@@ -16,6 +16,7 @@ import numpy as np
 from manim.appearance.material import UnlitMaterial
 from manim.constants import POINTS_PER_CUBIC_CURVE
 from manim.mobject.mobject import Mobject
+from manim.mobject.three_d.mesh import MeshMobject
 from manim.mobject.types.image_mobject import (
     AbstractImageMobject,
     ImageMobjectFromCamera,
@@ -32,6 +33,7 @@ from manim.renderer.snapshot import (
     RCameraView,
     RImage,
     RLinearGradient,
+    RMesh,
     RNode,
     RPaint,
     RPath,
@@ -81,6 +83,14 @@ _PATH_SLOTS: dict[str, tuple[str, ...]] = {
     "material": ("shade_in_3d",),
     "depth_reference": ("shade_in_3d", "points"),
     "mask": ("background_image",),
+}
+
+_MESH_SLOTS: dict[str, tuple[str, ...]] = {
+    "geometry": ("points", "triangles"),
+    "rgbas": ("rgbas",),
+    "uvs": ("uvs",),
+    "texture": ("texture",),
+    "material": ("material",),
 }
 
 
@@ -211,6 +221,16 @@ def _payload(mobject: Mobject) -> tuple[Payload | None, dict[str, tuple[str, ...
     """The payload of ``mobject`` and the fields each of its slots is made from."""
     if isinstance(mobject, VMobject):
         return _path(mobject), _PATH_SLOTS
+    if isinstance(mobject, MeshMobject):
+        return RMesh(
+            mobject.points,
+            mobject.triangles,
+            mobject.rgbas,
+            mobject.uvs,
+            mobject.texture,
+            mobject.material,
+            mobject.depth_test,
+        ), _MESH_SLOTS
     if isinstance(mobject, PMobject):
         return RPoints(mobject.points, mobject.rgbas, mobject.stroke_width), {
             "geometry": ("points",),
