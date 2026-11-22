@@ -59,7 +59,7 @@ class _SegmentCache:
     def _key(self, play: _Play) -> str:
         manager = self._manager
         scene = manager.scene
-        backend, drawing_state = manager.renderer._animation_cache_identity(scene)
+        backend, drawing_state = manager.renderer.cache_identity
         return get_hash_from_play_call(
             scene,
             manager.camera,
