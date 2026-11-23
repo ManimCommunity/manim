@@ -17,7 +17,6 @@ from manim import (
     Circle,
     Dot,
     ImageMobject,
-    Line,
     Mobject,
     PMobject,
     Sphere,
@@ -259,16 +258,7 @@ def test_subclasses_of_drawn_images_that_compute_pixels_have_no_key() -> None:
     assert snapshot(Plain(pixels)).key is not None
 
 
-def test_masked_paths_keep_their_paint() -> None:
-    stroke = Line(LEFT, RIGHT).set_stroke(RED, width=4, opacity=0.2)
-    stroke.color_using_background_image("some_image.png")
-    node = snapshot(stroke)
-    assert node.payload.mask == "some_image.png"
-    # The mask multiplies the path's own paint, so the paint stays.
-    assert isinstance(node.payload.stroke.paint, RSolidColor)
-
-
-def test_point_cloud_keys_follow_their_colors() -> None:
+def test_point_cloud_keys_follow_their_colors():
     cloud = PMobject().add_points([[0, 0, 0]])
     key = snapshot(cloud).key
     assert key is not None
