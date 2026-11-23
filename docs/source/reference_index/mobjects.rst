@@ -6,7 +6,9 @@ Mobjects
 .. autosummary::
    :toctree: ../reference
 
-   ~appearance
+   ~light
+   ~material
+   ~paint
    ~mobject.base
    ~mobject.frame
    ~mobject.geometry
