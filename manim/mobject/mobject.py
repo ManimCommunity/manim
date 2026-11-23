@@ -26,6 +26,8 @@ from manim.data_structures import MethodWithArgs
 
 from .._config import config, logger
 from ..constants import *
+from ..paint import Paint
+from ..utils.bezier import interpolate
 from ..utils.color import (
     BLACK,
     PURE_YELLOW,
@@ -595,7 +597,8 @@ class Mobject:
         # and so are the attributes a class lists in _shared_on_copy.
         # Writing to __dict__ directly keeps field versions.
         for k, v in self.__dict__.items():
-            if k in shared or is_immutable(v):
+            # Paints are values that cannot change either.
+            if k in shared or is_immutable(v) or isinstance(v, Paint):
                 attributes[k] = v
             elif k != "_field_versions":
                 attributes[k] = copy.deepcopy(v, clone_from_id)
