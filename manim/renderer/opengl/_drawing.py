@@ -12,6 +12,7 @@ fill, one draw call for their strokes.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
@@ -22,7 +23,6 @@ from PIL.Image import Resampling
 
 from manim.appearance.material import PbrMaterial
 from manim.renderer import _view
-from manim.renderer._lighting import AMBIENT, DEFAULT_LIGHT_INTENSITY
 from manim.renderer._mesh import faces_of
 from manim.renderer._paint import paint_colors, shows
 from manim.renderer._reuse import PrefixMemo, node_key, view_key
@@ -47,7 +47,7 @@ from ._winding_fill import WindingFill
 from .shader import OVER, Shader
 
 if TYPE_CHECKING:
-    from manim.renderer.protocol import CameraState
+    from manim.renderer.protocol import CameraState, LightState
     from manim.renderer.snapshot import Material
     from manim.typing import (
         BoolArray,
@@ -92,6 +92,8 @@ _STROKE_DTYPE = [
     ("color", np.float32, (4,)),
 ]
 _STROKE_FORMAT = "3f 3f 3f 3f 1f 4f"
+#: The most lights the mesh shader takes (``MAX_LIGHTS`` in ``mesh/frag.glsl``).
+MAX_LIGHTS = 8
 #: The texture unit colour fields are bound to (images and meshes use unit 0).
 _FIELD_TEXTURE_UNIT = 3
 _POINT_DTYPE = [("point", np.float32, (3,)), ("color", np.float32, (4,))]
@@ -297,6 +299,9 @@ class DrawTarget(NamedTuple):
     uniforms: dict[str, Any]
     #: See :attr:`.RenderConfig.reference_pixel_size`.
     reference_size: tuple[int, int]
+    #: See :attr:`.RenderConfig.lights` and :attr:`.RenderConfig.ambient`.
+    lights: tuple[LightState, ...] = ()
+    ambient: tuple[float, float, float] = (0.0, 0.0, 0.0)
 
 
 class _Group(NamedTuple):
@@ -418,7 +423,14 @@ class SnapshotDrawing:
         self._normals.next_frame()
         nodes = list(nodes)
         keys = [node_key(node) for node in nodes]
-        view = view_key(target.camera, target.size, target.reference_size, background)
+        view = view_key(
+            target.camera,
+            target.size,
+            target.reference_size,
+            background,
+            target.lights,
+            target.ambient,
+        )
         memo = self._memo
         context = self._renderer.context
         start = memo.count_reusable(keys, view)
@@ -522,24 +534,27 @@ class SnapshotDrawing:
                 width = camera.default_frame_width
                 shape = (width, width * base.size[1] / base.size[0])
             # The placed view is the camera's space (its center at the origin, not
-            # rotated): the light and the eye are moved into it too, so meshes drawn
-            # there are lit as the camera sees the light.
+            # rotated): the lights and the eye are moved into it too, so meshes
+            # drawn there are lit as the camera sees the lights.
             scene = base.view
-            light = (
-                None
-                if scene.light_source is None
-                else scene.rotation @ (scene.light_source - scene.center)
+            lights = tuple(
+                dataclasses.replace(
+                    light,
+                    position=scene.rotation @ (light.position - scene.center),
+                )
+                for light in base.lights
             )
             view = scene._replace(
                 center=np.zeros(3),
                 rotation=np.identity(3),
                 frame_shape=shape,
                 focal_distance=_FLAT_FOCAL_DISTANCE,
-                light_source=light,
                 eye=np.array([0.0, 0.0, _FLAT_FOCAL_DISTANCE]),
             )
             target = base._replace(
-                view=view, uniforms=self._renderer.camera_uniforms(view, base.size[1])
+                view=view,
+                uniforms=self._renderer.camera_uniforms(view, base.size[1]),
+                lights=lights,
             )
             frame.placed[kind] = target
         return target
@@ -696,27 +711,40 @@ class SnapshotDrawing:
         in the space of ``target``'s view: a mesh with a fixed orientation is drawn
         in the camera's space, and lit there (see :meth:`_placed_target`).
 
-        Meshes are lit by the light of a :class:`.ThreeDCamera`; under other cameras,
-        and when fixed in frame, they show their base colors.
+        Meshes are lit by the frame's lights; without lights, and when fixed in
+        frame, they show their base colors.
         """
-        view = target.view
-        light = view.light_source
+        lights = target.lights
         if (
             not isinstance(material, PbrMaterial)
-            or light is None
+            or not lights
             or node.is_fixed_in_frame
         ):
             return {"lit": 0.0}
+        if len(lights) > MAX_LIGHTS:
+            raise CapabilityError(
+                f"The OpenGL renderer draws at most {MAX_LIGHTS} lights; the frame "
+                f"has {len(lights)}."
+            )
+        padding = MAX_LIGHTS - len(lights)
         return {
             "lit": 1.0,
             "roughness": material.roughness,
             "metallic": material.metallic,
             "emissive": material.emissive,
-            "ambient": AMBIENT,
-            "light_position": tuple(light),
-            "light_rgb": (1.0, 1.0, 1.0),
-            "light_intensity": DEFAULT_LIGHT_INTENSITY,
-            "eye_position": tuple(view.eye),
+            "ambient": tuple(target.ambient),
+            "light_count": len(lights),
+            "light_positions": tuple(
+                [tuple(map(float, light.position)) for light in lights]
+                + [(0.0, 0.0, 0.0)] * padding
+            ),
+            "light_rgbs": tuple(
+                [tuple(light.rgb) for light in lights] + [(0.0, 0.0, 0.0)] * padding
+            ),
+            "light_intensities": tuple(
+                [float(light.intensity) for light in lights] + [0.0] * padding
+            ),
+            "eye_position": tuple(target.view.eye),
         }
 
     def _draw_image(self, target: DrawTarget, node: RNode, image: RImage) -> None:
@@ -893,7 +921,6 @@ class SnapshotDrawing:
     def _draw_strokes(
         self, target: DrawTarget, kind: str, group: _Group, background: bool
     ) -> None:
-        camera = target.camera
         geometry, widths, colors = [], [], []
         for node, geo in zip(group.nodes, group.geometry, strict=True):
             path: RPath = node.payload  # type: ignore[assignment]
@@ -906,7 +933,7 @@ class SnapshotDrawing:
                 paint_colors(
                     stroke.paint,
                     path,
-                    lambda path, rgbas: _view.shaded_rgbas(camera, path, rgbas),
+                    lambda path, rgbas: _view.shaded_rgbas(target.lights, path, rgbas),
                 )
             )
         if not geometry:
