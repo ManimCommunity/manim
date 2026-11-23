@@ -17,12 +17,18 @@ from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Seq
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
-from PIL.Image import Image
 
+from manim.appearance.paint import (
+    ColorField,
+    LinearGradient,
+    Paint,
+    Solid,
+    _stretched,
+    interpolate_paint,
+)
 from manim.constants import *
 from manim.mobject.base.stylable import Stylable, _scale_strokes
 from manim.mobject.mobject import Mobject
-from manim.appearance.paint import LinearGradient, Paint, Solid, _stretched, interpolate_paint
 from manim.utils._path_points import points_equal_2d, subpath_split_indices
 from manim.utils.bezier import (
     bezier,
@@ -112,7 +118,6 @@ class VMobject(Stylable):
     joint_type: Field[LineJointType] = Field()
     cap_style: Field[CapStyleType] = Field()
     shade_in_3d: Field[bool] = Field()
-    background_image: Field[Image | str | None] = Field()
     tolerance_for_point_equality: Field[float] = Field()
     target: VMobject
 
@@ -130,7 +135,6 @@ class VMobject(Stylable):
         close_new_points: bool = False,
         pre_function_handle_to_anchor_scale_factor: float = 0.01,
         make_smooth_after_applying_functions: bool = False,
-        background_image: Image | str | None = None,
         shade_in_3d: bool = False,
         # TODO, do we care about accounting for varying zoom levels?
         tolerance_for_point_equality: float = 1e-6,
@@ -158,7 +162,6 @@ class VMobject(Stylable):
         self.make_smooth_after_applying_functions: bool = (
             make_smooth_after_applying_functions
         )
-        self.background_image: Image | str | None = background_image
         self.shade_in_3d: bool = shade_in_3d
         self.tolerance_for_point_equality: float = tolerance_for_point_equality
         if n_points_per_cubic_curve != POINTS_PER_CUBIC_CURVE:
@@ -264,6 +267,11 @@ class VMobject(Stylable):
             current = _TRANSPARENT_BLACK
         if color is None and opacity is None:
             return current
+        if isinstance(current, ColorField):
+            # A field keeps its grid when only the opacity changes.
+            if color is None:
+                return current.with_opacity(opacity)  # type: ignore[arg-type]
+            current = Paint._from_rgbas(current.rgbas)
         rgbas = np.array(current.rgbas)
         if color is not None:
             colors = [ManimColor(c) if c is not None else BLACK for c in tuplify(color)]
@@ -392,7 +400,6 @@ class VMobject(Stylable):
         background_stroke_color: ParsableManimColor | None = None,
         background_stroke_width: float | None = None,
         background_stroke_opacity: float | None = None,
-        background_image: Image | str | None = None,
         **other: Any,
     ) -> None:
         self._set_own_fill(fill_color, fill_opacity)
@@ -403,25 +410,26 @@ class VMobject(Stylable):
             background_stroke_opacity,
             True,
         )
-        if background_image:
-            self.color_using_background_image(background_image)
 
     def _own_style(self, simple: bool) -> dict[str, Any]:
-        ret = {
-            "stroke_opacity": self.get_stroke_opacity(),
-            "stroke_width": self.get_stroke_width(),
-        }
+        """The style, as :meth:`.VMobject.set_style` takes it: with ``simple``,
+        one color and opacity each; otherwise the paints and the other style
+        settings.
+        """
+        ret: dict[str, Any] = {"stroke_width": self.get_stroke_width()}
+
         if simple:
             ret["fill_color"] = self.get_fill_color()
             ret["fill_opacity"] = self.get_fill_opacity()
             ret["stroke_color"] = self.get_stroke_color()
+            ret["stroke_opacity"] = self.get_stroke_opacity()
         else:
-            # Paints as values: they keep their stops and direction.
+            # Paints as values, opacities included: they keep their stops,
+            # direction and (colour fields) their grid.
             ret["fill_color"] = self.fill
             ret["stroke_color"] = self.stroke
             ret["background_stroke_color"] = self.background_stroke
             ret["background_stroke_width"] = self.get_stroke_width(background=True)
-            ret["background_image"] = self.get_background_image()
         return ret
 
     def scale(
@@ -604,20 +612,6 @@ class VMobject(Stylable):
     def split(self) -> list[VMobject]:
         result: list[VMobject] = [self] if len(self.points) > 0 else []
         return result + self.submobjects
-
-    def color_using_background_image(self, background_image: Image | str) -> Self:
-        self.background_image: Image | str = background_image
-        self.set_color(WHITE)
-        for submob in self.submobjects:
-            submob.color_using_background_image(background_image)
-        return self
-
-    def get_background_image(self) -> Image | str:
-        return self.background_image
-
-    def match_background_image(self, vmobject: VMobject) -> Self:
-        self.color_using_background_image(vmobject.get_background_image())
-        return self
 
     def set_shade_in_3d(self, value: bool = True) -> Self:
         for submob in self.get_family():
