@@ -48,7 +48,7 @@ from .shader import OVER, Shader
 if TYPE_CHECKING:
     import numpy.typing as npt
 
-    from manim.renderer.protocol import CameraState, LightState
+    from manim.renderer.protocol import CameraState, LightState, LightState
     from manim.renderer.snapshot import Material, MobjectUid
     from manim.typing import (
         BoolArray,
