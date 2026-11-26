@@ -14,11 +14,11 @@ __all__ = [
 import itertools as it
 import sys
 from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
+from numbers import Real
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 
-from manim.material import Material, UnlitMaterial, interpolate_material
 from manim.appearance.paint import (
     ColorField,
     LinearGradient,
@@ -28,6 +28,7 @@ from manim.appearance.paint import (
     interpolate_paint,
 )
 from manim.constants import *
+from manim.material import Material, UnlitMaterial, interpolate_material
 from manim.mobject.mobject import Mobject
 from manim.utils._path_points import points_equal_2d, subpath_split_indices
 from manim.utils.bezier import (
@@ -84,6 +85,15 @@ _NO_RGBAS = np.zeros((1, 4))
 _NO_RGBAS.flags.writeable = False
 
 
+class _StrokeWidth(Field[float]):
+    """A stroke width: stored as a float, with negative widths stored as 0."""
+
+    def __set__(self, obj: object, value: float) -> None:
+        if not isinstance(value, Real) or isinstance(value, bool):
+            raise TypeError(f"{self.name} must be a number, not {type(value).__name__}")
+        super().__set__(obj, max(0.0, float(value)))
+
+
 class VMobject(Mobject):
     """A vectorized mobject.
 
@@ -113,8 +123,8 @@ class VMobject(Mobject):
     stroke: Field[Paint] = Field()
     #: How the outline drawn behind the fill is colored.
     background_stroke: Field[Paint] = Field()
-    stroke_width: Field[float] = Field()
-    background_stroke_width: Field[float] = Field()
+    stroke_width: _StrokeWidth = _StrokeWidth()
+    background_stroke_width: _StrokeWidth = _StrokeWidth()
     joint_type: Field[LineJointType] = Field()
     cap_style: Field[CapStyleType] = Field()
     #: How the area is lit (:mod:`manim.material`): :class:`.UnlitMaterial` by default;
@@ -667,11 +677,9 @@ class VMobject(Mobject):
         colours as they are.
         Mobjects fixed in the frame are never lit.
         """
-        # Meshes in a group have a material too (they are VMobject-like);
-        # point clouds and images do not.
+        # The family of a path holds paths only.
         for mob in self.get_family() if family else [self]:
-            if _is_vmobject_like(mob):
-                mob.material = material
+            mob.material = material
         return self
 
     def set_sort_by_depth(self, value: bool = True, family: bool = True) -> Self:
