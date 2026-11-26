@@ -211,7 +211,7 @@ class VMobject(Mobject):
         for options.
     """
 
-    _vmobject_like = True
+    _can_be_in_vgroup = True
     #: How the area is coloured (see :mod:`manim.appearance.paint`).
     fill: Field[Paint] = Field()
     #: How the outline is coloured.
