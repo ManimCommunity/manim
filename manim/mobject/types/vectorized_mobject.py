@@ -80,6 +80,13 @@ if TYPE_CHECKING:
 #   That's kind of weird.
 
 
+def _is_vmobject_like(mobject: object) -> bool:
+    """Whether ``mobject`` may be a submobject of a :class:`VMobject`: vectorized
+    mobjects, and meshes, which have the styling methods that groups call.
+    """
+    return isinstance(mobject, Mobject) and type(mobject)._vmobject_like
+
+
 class VMobject(Mobject):
     """A vectorized mobject.
 
