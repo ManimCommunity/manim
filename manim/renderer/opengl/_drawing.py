@@ -625,6 +625,7 @@ class SnapshotDrawing:
             depth_test=mesh.depth_test,
             has_texture=float(texture is not None),
             image=0,
+            # The shader measures from the edge to each side: half the width.
             edge_width=0.5
             * STROKE_WIDTH_UNIT
             * float(mesh.stroke_width)
