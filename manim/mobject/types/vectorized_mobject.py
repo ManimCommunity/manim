@@ -19,7 +19,6 @@ from typing import TYPE_CHECKING, Any, Literal, Protocol, cast
 
 import numpy as np
 
-from manim.material import Material, UnlitMaterial, interpolate_material
 from manim.appearance.paint import (
     ColorField,
     LinearGradient,
@@ -29,6 +28,7 @@ from manim.appearance.paint import (
     interpolate_paint,
 )
 from manim.constants import *
+from manim.material import Material, UnlitMaterial, interpolate_material
 from manim.mobject.mobject import Mobject
 from manim.utils._path_points import points_equal_2d, subpath_split_indices
 from manim.utils.bezier import (
@@ -167,6 +167,15 @@ def _in_vgroup_allowed(mobject: object) -> bool:
     return isinstance(mobject, Mobject) and type(mobject)._can_be_in_vgroup
 
 
+class _StrokeWidth(Field[float]):
+    """A stroke width: stored as a float, with negative widths stored as 0."""
+
+    def __set__(self, obj: object, value: float) -> None:
+        if not isinstance(value, Real) or isinstance(value, bool):
+            raise TypeError(f"{self.name} must be a number, not {type(value).__name__}")
+        super().__set__(obj, max(0.0, float(value)))
+
+
 def _match_submobject_styles(
     mobject: VGroupMember, submobjects: list[Mobject], other: Mobject
 ) -> None:
@@ -211,8 +220,8 @@ class VMobject(Mobject):
     stroke: Field[Paint] = Field()
     #: How the outline drawn behind the fill is coloured.
     background_stroke: Field[Paint] = Field()
-    stroke_width: Field[float] = Field()
-    background_stroke_width: Field[float] = Field()
+    stroke_width: _StrokeWidth = _StrokeWidth()
+    background_stroke_width: _StrokeWidth = _StrokeWidth()
     joint_type: Field[LineJointType] = Field()
     cap_style: Field[CapStyleType] = Field()
     #: How the area is lit (:mod:`manim.material`): :class:`.UnlitMaterial` by default;
@@ -774,7 +783,7 @@ class VMobject(Mobject):
         # Meshes in a group have a material too (they are VMobject-like);
         # point clouds and images do not.
         for mob in self.get_family() if family else [self]:
-            if _is_vmobject_like(mob):
+            if _in_vgroup_allowed(mob):
                 mob.material = material
         return self
 
