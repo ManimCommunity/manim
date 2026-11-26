@@ -116,7 +116,7 @@ class VMobject(Stylable):
         for options.
     """
 
-    #: How the area is colored (see :mod:`manim.paint`).
+    #: How the area is colored (see :mod:`manim.appearance.paint`).
     fill: Field[Paint] = Field()
     #: How the outline is colored.
     stroke: Field[Paint] = Field()
