@@ -62,6 +62,7 @@ if TYPE_CHECKING:
 __all__ = [
     "FacingCamera",
     "FixedInFrame",
+    "InScene",
     "Payload",
     "Placement",
     "RCameraView",
