@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 #: The view: the context matrix's ``xx``, ``yy``, ``x0`` and ``y0``.
 View = tuple[float, float, float, float]
 
-#: What a target's background is made from: the image, or the colour with its opacity.
+#: What a target's background is made from: the image, or the color with its opacity.
 BackgroundKey: TypeAlias = tuple[str | None, tuple[float, float, float, float]]
 
 
