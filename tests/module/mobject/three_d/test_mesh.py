@@ -421,7 +421,7 @@ def test_surfaces_without_a_checkerboard_are_smooth():
     expected = (1 - values[:, None]) * RED.to_rgb() + values[:, None] * WHITE.to_rgb()
     np.testing.assert_allclose(surface.rgbas[:, :3], expected, atol=1e-9)
     # Each face's outline takes the color halfway around it.
-    values = axes.point_to_coords(_halfway_around(surface))[:, 2] / 4
+    values = axes.point_to_coords(surface._face_middles())[:, 2] / 4
 
 
     # Each face's outline takes the colour halfway around it.
