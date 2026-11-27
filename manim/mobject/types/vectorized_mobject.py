@@ -47,7 +47,7 @@ from manim.utils.iterables import (
     tuplify,
 )
 from manim.utils.space_ops import rotate_vector, shoelace_direction
-from manim.utils.versioned_fields import Field
+from manim.utils.versioned_fields import CoercedField, Field
 
 if TYPE_CHECKING:
     from typing import Self
@@ -84,6 +84,11 @@ _TRANSPARENT_BLACK = SolidColor(BLACK, 0.0)
 #: The colour stops of a missing paint.
 _NO_RGBAS = np.zeros((1, 4))
 _NO_RGBAS.flags.writeable = False
+
+
+def _non_negative_float(value: float) -> float:
+    """``value`` as a float, at least 0: how stroke widths are stored."""
+    return max(0.0, float(value))
 
 
 class VGroupMember(Protocol):
@@ -167,13 +172,6 @@ def _in_vgroup_allowed(mobject: object) -> bool:
     return isinstance(mobject, Mobject) and type(mobject)._can_be_in_vgroup
 
 
-class _StrokeWidth(Field[float]):
-    """A stroke width: stored as a float, with negative widths stored as 0."""
-
-    def __set__(self, obj: object, value: float) -> None:
-        super().__set__(obj, max(0.0, float(value)))
-
-
 def _match_submobject_styles(
     mobject: VGroupMember, submobjects: list[Mobject], other: Mobject
 ) -> None:
@@ -218,8 +216,8 @@ class VMobject(Mobject):
     stroke: Field[Paint] = Field()
     #: How the outline drawn behind the fill is coloured.
     background_stroke: Field[Paint] = Field()
-    stroke_width: _StrokeWidth = _StrokeWidth()
-    background_stroke_width: _StrokeWidth = _StrokeWidth()
+    stroke_width: Field[float] = CoercedField(_non_negative_float)
+    background_stroke_width: Field[float] = CoercedField(_non_negative_float)
     joint_type: Field[LineJointType] = Field()
     cap_style: Field[CapStyleType] = Field()
     #: How the area is lit (:mod:`manim.appearance.material`): :class:`.UnlitMaterial`
