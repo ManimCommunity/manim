@@ -40,6 +40,7 @@ from manim.utils.space_ops import normalize, perpendicular_bisector, z_to_vector
 if TYPE_CHECKING:
     from manim.mobject.graphing.coordinate_systems import ThreeDAxes
     from manim.typing import (
+        FloatRGBA_Array,
         Point3D,
         Point3D_Array,
         Point3DLike,
@@ -304,7 +305,7 @@ class Surface(ParametricSurface):
         rgbs = np.array([color.to_rgb() for color in new_colors])
         opacity = self.fill_opacity
 
-        def colours_at(points: np.ndarray) -> np.ndarray:
+        def colors_at(points: Point3D_Array) -> FloatRGBA_Array:
             values = np.asarray(axes.point_to_coords(points))[:, axis]
             rgb = np.stack(
                 [np.interp(values, pivots, rgbs[:, channel]) for channel in range(3)],
@@ -314,12 +315,12 @@ class Surface(ParametricSurface):
 
         if self.checkerboard_colors:
             # One color per face, on corners of its own (the surface is flat).
-            fills = colours_at(self._face_middles())
+            fills = colors_at(self._face_middles())
             self.set_face_colors(fills)
         else:
-            fills = colours_at(self.points)
+            fills = colors_at(self.points)
             # Each face's outline takes the color halfway around it.
-            fills_of_faces = colours_at(self._face_middles())
+            fills_of_faces = colors_at(self._face_middles())
             self.set_vertex_colors(fills)
             fills = fills_of_faces
         strokes = fills.copy()
