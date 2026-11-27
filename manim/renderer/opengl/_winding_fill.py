@@ -201,7 +201,7 @@ class WindingFill:
                 target.ambient,
                 "OpenGL",
             )
-            colours.append(paint_colors(path.fill, lit))
+            colors.append(paint_colors(path.fill, lit))
         if not filled:
             return
         paints = PathPaints(target, filled, colors)
