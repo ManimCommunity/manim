@@ -32,7 +32,6 @@ from .scene.scene_file_writer import SceneFileWriter
 from .scene.section import DefaultSectionType
 from .utils.exceptions import EndSceneEarlyException, RerunSceneException
 from .utils.file_ops import open_media_file
-from .utils.iterables import list_update
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -729,9 +728,7 @@ class Manager(Generic[SceneT]):
         if self._frame_builder is None:
             self._frame_builder = FrameBuilder(*self.session_spec.pixel_size)
         scene = self.scene
-        return self._frame_builder.build(
-            scene.camera, list_update(scene.mobjects, scene.foreground_mobjects)
-        )
+        return self._frame_builder.build(scene.camera, scene.mobjects)
 
     def setup(self) -> None:
         """Run the managed scene's :meth:`~manim.scene.scene.Scene.setup` hook."""

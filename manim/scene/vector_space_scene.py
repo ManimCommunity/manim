@@ -756,18 +756,20 @@ class LinearTransformationScene(VectorScene):
         """
         self.add_special_mobjects(self.background_mobjects, *mobjects)
 
-    # TODO, this conflicts with Scene.add_foreground_mobject
-    # Please be aware that there is also the method Scene.add_foreground_mobjects.
-    def add_foreground_mobject(self, *mobjects: Mobject) -> None:  # type: ignore[override]
+    def add_foreground_mobject(self, *mobjects: Mobject) -> None:
         """
         Adds the mobjects to the special list
-        self.foreground_mobjects.
+        self.foreground_mobjects and sets their
+        :attr:`~.Mobject.z_index` to 1, so they are drawn above
+        the mobjects with the default z_index.
 
         Parameters
         ----------
         *mobjects
             The mobjects to add to the list
         """
+        for mobject in mobjects:
+            mobject.set_z_index(1)
         self.add_special_mobjects(self.foreground_mobjects, *mobjects)
 
     def add_transformable_mobject(self, *mobjects: Mobject) -> None:

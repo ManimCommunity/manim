@@ -276,6 +276,29 @@ Removed scene classes and camera options
 - ``ThreeDCamera.exponential_projection``: points are projected with the factor
   ``focal_distance / (focal_distance - z)``.
 
+Foreground mobjects are removed
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Mobjects are drawn in the order of ``scene.mobjects``, stably sorted by
+``z_index``, and mobjects fixed in the frame after all others. The separate list
+of foreground mobjects only moved its mobjects back to the end of
+``scene.mobjects`` whenever something was added, so it is gone:
+``Scene.add_foreground_mobjects``, ``Scene.add_foreground_mobject``,
+``Scene.remove_foreground_mobjects``, ``Scene.remove_foreground_mobject`` and
+``Scene.foreground_mobjects``. To keep a mobject on top, give it a higher
+``z_index``:
+
+.. code-block:: python
+
+    self.add(label.set_z_index(1))  # instead of self.add_foreground_mobject(label)
+
+A ``z_index`` orders a mobject among all mobjects of the scene, so a mobject with
+a higher ``z_index`` still covers it. :meth:`.Mobject.fix_in_frame` draws a mobject
+after everything that is not fixed in the frame. :class:`.ZoomedScene` sets the
+``z_index`` of its zoomed frame and display to 1 when zooming is activated, and
+:meth:`.LinearTransformationScene.add_foreground_mobject` that of the mobjects it
+is given; ``LinearTransformationScene.foreground_mobjects`` stays its own list.
+
 Changed drawing
 ~~~~~~~~~~~~~~~
 
