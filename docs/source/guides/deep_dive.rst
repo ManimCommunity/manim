@@ -670,14 +670,8 @@ sounds like a simple task -- the problem is that ``Scene.mobjects``
 is not a "flat" list of mobjects, but a list of mobjects which
 might contain mobjects themselves, and so on.
 
-Stepping through the code in :meth:`.Scene.add`, we see that the list of so-called
-foreground mobjects (which are rendered on top of all other mobjects)
-is added to the list of passed mobjects. This is to ensure that the
-foreground mobjects will stay above of the other mobjects, even after
-adding the new ones. In our case, the list of foreground mobjects
-is actually empty, and nothing changes.
-
-Next, :meth:`.Scene.restructure_mobjects` is called with the list
+Stepping through the code in :meth:`.Scene.add`, we see that
+:meth:`.Scene.restructure_mobjects` is called with the list
 of mobjects to be added as the ``to_remove`` argument, which might
 sound odd at first. Practically, this ensures that mobjects are not
 added twice, as mentioned above: if they were present in the scene
