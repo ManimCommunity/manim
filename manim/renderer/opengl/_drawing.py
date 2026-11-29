@@ -37,6 +37,7 @@ from manim.renderer.snapshot import (
     RSolidColor,
 )
 
+from ._path_buffers import Geometry, concatenate, path_colors
 from ._winding_fill import WindingFill
 from .shader import OVER, Shader
 
@@ -141,36 +142,23 @@ def _bezier_derivative(cubics: np.ndarray, t: np.ndarray) -> np.ndarray:
     )
 
 
-class _Geometry(NamedTuple):
-    """A path's quadratic pieces, with what drawing them needs."""
-
-    version: int
-    tolerance: float
-    #: Quadratic control points, shape (m, 3, 3).
-    quads: np.ndarray
-    #: For each piece, the index of the first piece of its subpath.
-    subpath_start: np.ndarray
-    #: Bounding box: (low x, low y, low z, high x, high y, high z).
-    box: np.ndarray
-
-
 class _GeometryCache:
     """Quadratic geometry by uid, kept while the path is drawn in consecutive frames."""
 
     def __init__(self) -> None:
-        self._current: dict[int, _Geometry] = {}
-        self._previous: dict[int, _Geometry] = {}
+        self._current: dict[int, Geometry] = {}
+        self._previous: dict[int, Geometry] = {}
 
     def next_frame(self) -> None:
         self._previous, self._current = self._current, {}
 
-    def get(self, nodes: Sequence[RNode], tolerance: float) -> list[_Geometry]:
+    def get(self, nodes: Sequence[RNode], tolerance: float) -> list[Geometry]:
         """Geometry for each node; misses are converted in one batch.
 
         An entry is reused while the node's ``"geometry"`` slot (its points and
         point tolerance) keeps its version and the conversion tolerance is the same.
         """
-        result: list[_Geometry | None] = []
+        result: list[Geometry | None] = []
         missing: list[int] = []
         for position, node in enumerate(nodes):
             version = node.versions.get("geometry", 0)
@@ -194,7 +182,7 @@ class _GeometryCache:
         nodes: list[RNode],
         tolerance: float,
         positions: list[int],
-        result: list[_Geometry | None],
+        result: list[Geometry | None],
     ) -> None:
         paths: list[np.ndarray] = []
         for node in nodes:
@@ -213,7 +201,7 @@ class _GeometryCache:
         for node, position, start, stop, box in zip(
             nodes, positions, piece_starts, piece_ends, boxes, strict=True
         ):
-            entry = _Geometry(
+            entry = Geometry(
                 version=node.versions.get("geometry", 0),
                 tolerance=tolerance,
                 quads=quads[start:stop],
@@ -254,29 +242,6 @@ def _batch_boxes(paths: list[np.ndarray]) -> np.ndarray:
     return boxes
 
 
-def vertex_colors(
-    rgbas: np.ndarray,
-    gradient: np.ndarray | None,
-    points: np.ndarray,
-) -> np.ndarray:
-    """Colors at ``points`` with Cairo's semantics.
-
-    One color fills everything; several are stops of a linear gradient, evenly
-    spaced from the gradient's start to its end point.
-    """
-    if len(rgbas) == 1 or gradient is None:
-        return np.broadcast_to(rgbas[0], (len(points), 4))
-    start, end = (np.asarray(p, dtype=float) for p in gradient)
-    axis = end - start
-    length_sq = float(np.dot(axis, axis))
-    if length_sq == 0:
-        return np.broadcast_to(rgbas[0], (len(points), 4))
-    t = np.clip((points - start) @ axis / length_sq, 0, 1) * (len(rgbas) - 1)
-    low = np.minimum(t.astype(int), len(rgbas) - 2)
-    frac = (t - low)[:, None]
-    return rgbas[low] * (1 - frac) + rgbas[low + 1] * frac
-
-
 class DrawTarget(NamedTuple):
     """Where and from which camera to draw."""
 
@@ -291,7 +256,7 @@ class DrawTarget(NamedTuple):
 
 class _Group(NamedTuple):
     nodes: list[RNode]
-    geometry: list[_Geometry]
+    geometry: list[Geometry]
     #: Whether any member has a fill.
     filled: bool
     #: Pixel box containing what the group draws: (low x, low y, high x, high y).
@@ -393,7 +358,7 @@ class SnapshotDrawing:
             self._geometry.get(paths, self._tolerance(target)) if paths else ()
         )
         run: list[RNode] = []
-        run_geometry: list[_Geometry] = []
+        run_geometry: list[Geometry] = []
         run_kind = "normal"
         for node in nodes:
             kind, shift = self._placement(frame, node)
@@ -479,7 +444,7 @@ class SnapshotDrawing:
         return target
 
     def _draw_paths(
-        self, frame: _Pass, nodes: list[RNode], geometry: list[_Geometry], kind: str
+        self, frame: _Pass, nodes: list[RNode], geometry: list[Geometry], kind: str
     ) -> None:
         if not nodes:
             return
@@ -721,12 +686,12 @@ def _point_thickness(target: DrawTarget, stroke_width: float) -> float:
 
 
 def _stroke_vertices(
-    geometry: list[_Geometry],
+    geometry: list[Geometry],
     widths: list[float],
     colors: list[tuple[np.ndarray, np.ndarray | None]],
 ) -> np.ndarray:
     """Stroke shader input for the paths of one group, built in one pass."""
-    quads, counts, offsets = _concatenate(geometry)
+    quads, counts, offsets = concatenate(geometry)
     total = len(quads)
     path_of_piece = np.repeat(np.arange(len(counts)), counts)
     offset = offsets[path_of_piece]
@@ -739,38 +704,12 @@ def _stroke_vertices(
     vertices["next_point"] = quads[offset + (local + 1) % count].reshape(-1, 3)
     vertices["unit_normal"] = (0.0, 0.0, 1.0)
     vertices["stroke_width"] = np.repeat(widths, 3 * counts)[:, None]
-    vertices["color"] = _colors(colors, points, 3 * counts)
+    vertices["color"] = path_colors(colors, points, 3 * counts)
     return vertices
 
 
-def _concatenate(
-    geometry: Sequence[_Geometry],
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """All pieces of several paths, pieces per path and each path's first piece."""
-    counts = np.array([len(g.quads) for g in geometry])
-    quads = np.concatenate([g.quads for g in geometry])
-    offsets = np.r_[0, np.cumsum(counts)[:-1]]
-    return quads, counts, offsets
-
-
-def _colors(
-    colors: list[tuple[np.ndarray, np.ndarray | None]],
-    points: np.ndarray,
-    counts: np.ndarray,
-) -> np.ndarray:
-    """Vertex colors of several paths; ``counts`` vertices per path."""
-    first = np.array([rgbas[0] for rgbas, _ in colors])
-    result = np.repeat(first, counts, axis=0)
-    ends = np.cumsum(counts)
-    for (rgbas, gradient), end, count in zip(colors, ends, counts, strict=True):
-        if len(rgbas) > 1 and gradient is not None:
-            start = end - count
-            result[start:end] = vertex_colors(rgbas, gradient, points[start:end])
-    return result
-
-
 def _groups(
-    nodes: list[RNode], geometry: list[_Geometry], screen: _Screen
+    nodes: list[RNode], geometry: list[Geometry], screen: _Screen
 ) -> list[_Group]:
     """Split paths into runs that can be drawn together.
 
@@ -843,7 +782,7 @@ def _overlap(a: np.ndarray, b: np.ndarray) -> bool:
 
 
 def _piece_boxes(
-    geometry: list[_Geometry], wanted: np.ndarray, screen: _Screen, margins: np.ndarray
+    geometry: list[Geometry], wanted: np.ndarray, screen: _Screen, margins: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
     """Pixel boxes of the pieces of the wanted paths, projected in one batch.
 
