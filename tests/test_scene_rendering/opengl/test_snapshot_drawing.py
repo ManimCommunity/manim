@@ -34,6 +34,7 @@ from manim import (
     Text,
     ThreeDScene,
     Triangle,
+    UnlitMaterial,
     VMobject,
     ZoomedScene,
     tempconfig,
@@ -335,3 +336,32 @@ def test_a_lit_mesh_with_a_fixed_orientation_is_lit_like_one_in_the_scene():
 
     in_scene, facing = highlight(fixed=False), highlight(fixed=True)
     assert np.linalg.norm(facing - in_scene) < 0.25
+
+
+def _flat_mesh(color, z, offset):
+    return ParametricSurface(
+        lambda u, v: np.array([u + offset, v + offset, z]),
+        u_range=(-0.8, 0.8),
+        v_range=(-0.8, 0.8),
+        resolution=(2, 2),
+        color=color,
+    ).set_material(UnlitMaterial())
+
+
+def test_camera_views_hide_meshes_behind_others():
+    # Review of #5174: camera-view targets had no depth buffer, so a mesh behind
+    # another one, drawn later, covered it in a zoomed view (not in the frame).
+    def build(scene):
+        scene.setup()
+        scene.zoomed_camera.frame.move_to([0.3, 0.3, 0])
+        scene.zoomed_display.to_corner(UR)
+        scene.activate_zooming(animate=False)
+        return [_flat_mesh(RED, 1.0, 0.0), _flat_mesh(BLUE, 0.0, 0.3)]
+
+    pixels = _image("opengl", build, _zoomed_scene)
+    # The zoomed display (upper right) shows where the two overlap: red in front.
+    height, width = pixels.shape[:2]
+    display = pixels[: height // 2, width // 2 :]
+    red = (display[..., 0] > 0.6) & (display[..., 2] < 0.4)
+    blue = (display[..., 2] > 0.6) & (display[..., 0] < 0.4)
+    assert red.sum() > 3 * blue.sum()
