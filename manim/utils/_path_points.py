@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from manim.constants import ORIGIN, UP
+from manim.constants import ORIGIN, POINTS_PER_CUBIC_CURVE, UP
 from manim.utils.space_ops import get_unit_normal
 
 if TYPE_CHECKING:
@@ -62,7 +62,10 @@ def points_equal_2d(p0: Point2DLike, p1: Point2DLike, tolerance: float) -> bool:
 
 
 def subpath_split_indices(
-    points: CubicBezierPathLike, tolerance: float, n_dims: int = 3, nppcc: int = 4
+    points: CubicBezierPathLike,
+    tolerance: float,
+    n_dims: int = 3,
+    nppcc: int = POINTS_PER_CUBIC_CURVE,
 ) -> npt.NDArray[np.int_]:
     """The ``[start, end)`` point ranges of the subpaths of ``points``.
 

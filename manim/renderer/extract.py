@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from manim.appearance.material import UnlitMaterial
+from manim.constants import POINTS_PER_CUBIC_CURVE
 from manim.mobject.mobject import Mobject
 from manim.mobject.types.image_mobject import (
     AbstractImageMobject,
@@ -279,7 +280,10 @@ def _anchor_box(points: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
     if len(points) == 0:
         return None
     # As VMobject.get_anchors: the first and last point of every curve.
-    anchors = np.concatenate([points[::4], points[3::4]]) if len(points) > 1 else points
+    n = POINTS_PER_CUBIC_CURVE
+    anchors = (
+        np.concatenate([points[::n], points[n - 1 :: n]]) if len(points) > 1 else points
+    )
     return anchors.min(axis=0), anchors.max(axis=0)
 
 
