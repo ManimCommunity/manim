@@ -20,7 +20,7 @@ def test_fixed_mobjects():
     scene.add_fixed_orientation_mobjects(s, use_static_center_func=True)
     s.shift(RIGHT)
     assert s.is_fixed_orientation
-    assert np.allclose(s._get_fixed_orientation_anchor(), RIGHT)
+    assert np.allclose(s._fixed_orientation.anchor(), RIGHT)
     scene.remove_fixed_orientation_mobjects(s)
     assert not s.is_fixed_orientation
 

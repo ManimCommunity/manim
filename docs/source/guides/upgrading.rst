@@ -76,3 +76,8 @@ the mobject and its family: read ``mob.is_fixed_in_frame`` and
 ``mob.is_fixed_orientation``. :class:`.ThreeDCamera` no longer keeps its own
 records, so its ``fixed_in_frame_mobjects`` and ``fixed_orientation_mobjects``
 attributes are gone.
+
+Copies of fixed mobjects are fixed too, as the copied object is. A copy of a
+mobject with a fixed orientation faces the camera from its own center (also a
+member of a fixed group copied alone); a static center or a ``center_func`` stays
+as it is.
