@@ -53,3 +53,28 @@ def test_cached_geometry_follows_the_point_tolerance():
 
     path.tolerance_for_point_equality = 0.01
     assert subpath_starts(cache) == subpath_starts(_GeometryCache()) == [0]
+
+
+def test_the_path_passes_share_their_buffers_through_a_module_of_their_own():
+    # Review of #5174: the fill pass imported private helpers of the stroke module
+    # inside a function (an import cycle). Both import _path_buffers at the top.
+    import ast
+    from pathlib import Path
+
+    import manim.renderer.opengl as opengl
+
+    folder = Path(opengl.__file__).parent
+    for name in ("_drawing.py", "_winding_fill.py"):
+        tree = ast.parse((folder / name).read_text())
+        top_level = {
+            node.module
+            for node in tree.body
+            if isinstance(node, ast.ImportFrom) and node.module
+        }
+        assert "_path_buffers" in top_level, name
+        for function in ast.walk(tree):
+            if isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for node in ast.walk(function):
+                    assert not (
+                        isinstance(node, ast.ImportFrom) and node.module == "_drawing"
+                    ), f"{name}: {function.name} imports _drawing"

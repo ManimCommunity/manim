@@ -25,6 +25,7 @@ import numpy as np
 
 from manim.renderer._paint import paint_colors, shows
 
+from ._path_buffers import Geometry, concatenate, path_colors
 from .shader import OVER, Shader
 
 if TYPE_CHECKING:
@@ -32,7 +33,7 @@ if TYPE_CHECKING:
 
     from manim.renderer.snapshot import RNode, RPath
 
-    from ._drawing import DrawTarget, _Geometry
+    from ._drawing import DrawTarget
     from .renderer import OpenGLRenderer
 
 __all__ = ["WindingFill"]
@@ -71,13 +72,11 @@ void main(){
 
 
 def pack(
-    geometry: Sequence[_Geometry],
+    geometry: Sequence[Geometry],
     colors: list[tuple[np.ndarray, np.ndarray | None]],
 ) -> np.ndarray:
     """The two triangles per quadratic piece of several paths, built in one pass."""
-    from ._drawing import _colors, _concatenate
-
-    quads, counts, offsets = _concatenate(geometry)
+    quads, counts, offsets = concatenate(geometry)
     subpath_start = np.concatenate(
         [g.subpath_start + offset for g, offset in zip(geometry, offsets, strict=True)]
     )
@@ -88,7 +87,7 @@ def pack(
     vertices["point"] = corners
     vertices["corner_uv"] = _CORNER_UV
     vertices["fill_all"] = _CORNER_FILL_ALL
-    vertices["color"] = _colors(colors, corners.reshape(-1, 3), 6 * counts).reshape(
+    vertices["color"] = path_colors(colors, corners.reshape(-1, 3), 6 * counts).reshape(
         len(quads), 6, 4
     )
     return vertices.reshape(-1)
@@ -172,7 +171,7 @@ class WindingFill:
     def draw(
         self,
         nodes: Sequence[RNode],
-        geometry: Sequence[_Geometry],
+        geometry: Sequence[Geometry],
         target: DrawTarget,
         scissor: tuple[int, int, int, int] | None = None,
     ) -> None:
