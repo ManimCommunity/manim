@@ -84,23 +84,55 @@ _Updater: TypeAlias = _NonTimeBasedUpdater | _TimeBasedUpdater
 _UIDS = it.count(1)
 
 
-def _copied_center_func(
-    func: Callable[[], Point3D] | None, clone_from_id: dict[int, Any]
-) -> Callable[[], Point3D] | None:
-    """The fixed-orientation anchor of a copy of a mobject whose own is ``func``
-    (see :meth:`~.Mobject.fix_orientation`).
+class _FixedOrientation:
+    """How a mobject with a fixed orientation is placed: by the point it keeps
+    facing the camera from (see :meth:`Mobject.fix_orientation`).
 
-    A method of a mobject (``group.get_center``, what :meth:`~.Mobject.fix_orientation`
-    stores in every member of ``group``) is not deep-copied: that would copy the
-    mobject and its whole family along with each member. It becomes the method of
-    the mobject's copy when the mobject is copied too (a whole group is copied), and
-    stays the method of the mobject itself otherwise (a member copied alone keeps
-    following the group's center). Other functions are copied as any value.
+    One of:
+
+    - ``center_of``: the center of a mobject, followed as it moves (the mobject
+      itself, or the group it was fixed with);
+    - ``point``: a point that does not move (``use_static_center_func``);
+    - ``func``: a function giving the point (``center_func``).
+
+    A copy behaves as the copied object: the center of a mobject copied along (a
+    whole group) becomes the center of that mobject's copy, and the center of a
+    mobject not copied along (a member copied alone) becomes the copy's own center.
+    Points and functions stay as they are.
     """
-    if isinstance(func, types.MethodType) and isinstance(func.__self__, Mobject):
-        target = clone_from_id.get(id(func.__self__))
-        return func if target is None else types.MethodType(func.__func__, target)
-    return copy.deepcopy(func, clone_from_id)
+
+    __slots__ = ("center_of", "func", "owner", "point")
+
+    def __init__(
+        self,
+        owner: Mobject,
+        *,
+        center_of: Mobject | None = None,
+        point: Point3D | None = None,
+        func: Callable[[], Point3D] | None = None,
+    ) -> None:
+        #: The mobject this anchor places: a copy of it decides what the copy follows.
+        self.owner = owner
+        self.center_of = center_of
+        self.point = point
+        self.func = func
+
+    def anchor(self) -> Point3D:
+        """The point the mobject faces the camera from, now."""
+        if self.center_of is not None:
+            return self.center_of.get_center()
+        if self.point is not None:
+            return self.point
+        assert self.func is not None
+        return self.func()
+
+    def __deepcopy__(self, clone_from_id: dict[int, Any]) -> _FixedOrientation:
+        # Mobject.__deepcopy__ registers the copy before copying attributes.
+        owner_copy = clone_from_id.get(id(self.owner), self.owner)
+        if self.center_of is None:
+            return _FixedOrientation(owner_copy, point=self.point, func=self.func)
+        followed = clone_from_id.get(id(self.center_of), owner_copy)
+        return _FixedOrientation(owner_copy, center_of=followed)
 
 
 # Values of these types cannot be modified, so copies share them. Not ManimColor:
@@ -148,9 +180,9 @@ class Mobject:
     #: Whether the mobject is drawn as if the camera were at its default position
     #: (see :meth:`fix_in_frame`).
     is_fixed_in_frame: Field[bool] = Field()
-    # ``None``, or the function giving the point the mobject keeps facing the camera
-    # from (see :meth:`fix_orientation`); called for every frame.
-    _get_fixed_orientation_anchor: Field[Callable[[], Point3D] | None] = Field()
+    # ``None``, or how the mobject keeps facing the camera (see
+    # :meth:`fix_orientation`).
+    _fixed_orientation: Field[_FixedOrientation | None] = Field()
     #: Whether the mobject is drawn from its fields alone. A class that draws from
     #: other state (computed pixels, another camera's view) sets this to ``False``,
     #: and renderers then draw it anew every frame.
@@ -192,7 +224,7 @@ class Mobject:
         self.target = target
         self.z_index = z_index
         self.is_fixed_in_frame = False
-        self._get_fixed_orientation_anchor = None
+        self._fixed_orientation = None
         self.point_hash = None
         self.submobjects: list[Mobject] = []
         self.updaters: list[_Updater] = []
@@ -541,8 +573,6 @@ class Mobject:
         for k, v in self.__dict__.items():
             if isinstance(v, _IMMUTABLE_TYPES) or k in shared or is_frozen(v):
                 attributes[k] = v
-            elif k == "_get_fixed_orientation_anchor":
-                attributes[k] = _copied_center_func(v, clone_from_id)
             elif k != "_field_versions":
                 attributes[k] = copy.deepcopy(v, clone_from_id)
         copy_versions(self, result)
@@ -3664,6 +3694,11 @@ class Mobject:
         The mobject moves with the point returned by ``center_func`` (by default its
         current center) but is not rotated with the scene.
 
+        A copy keeps facing the camera as the copied object does: the copy of a
+        mobject (or of a whole group) follows its own center, also when a member of
+        a group is copied alone; a static center or a ``center_func`` is kept as it
+        is.
+
         Parameters
         ----------
         center_func
@@ -3683,7 +3718,7 @@ class Mobject:
     @property
     def is_fixed_orientation(self) -> bool:
         """Whether the mobject keeps facing the camera (see :meth:`fix_orientation`)."""
-        return self._get_fixed_orientation_anchor is not None
+        return self._fixed_orientation is not None
 
     def unfix_orientation(self) -> Self:
         """Undo :meth:`fix_orientation` for the mobject and its family."""
@@ -3703,19 +3738,16 @@ class Mobject:
         ``center_func`` and ``use_static_center_func`` are as for
         :meth:`fix_orientation`; they have no effect when ``value`` is ``False``.
         """
-        anchor = None
-        if value:
-            anchor = center_func
-            if anchor is None and use_static_center_func:
-                center = self.get_center()
-
-                def anchor() -> Point3D:
-                    return center
-
-            elif anchor is None:
-                anchor = self.get_center
+        point = self.get_center() if value and use_static_center_func else None
         for mob in self.get_family() if family else [self]:
-            mob._get_fixed_orientation_anchor = anchor
+            if not value:
+                mob._fixed_orientation = None
+            elif center_func is not None:
+                mob._fixed_orientation = _FixedOrientation(mob, func=center_func)
+            elif point is not None:
+                mob._fixed_orientation = _FixedOrientation(mob, point=point)
+            else:
+                mob._fixed_orientation = _FixedOrientation(mob, center_of=self)
         return self
 
     def set_z_index_by_z_Point3D(self) -> Self:
