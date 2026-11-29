@@ -25,7 +25,7 @@ from .._execution import _RendererExecutionView
 from ..cairo.camera import Camera, MultiCamera, ThreeDCamera
 from ..protocol import RendererCapabilities, RendererState
 from ._drawing import DrawTarget, SnapshotDrawing
-from .shader import release_programs
+from .shader import OVER, release_programs
 from .window_settings import _WindowSettings
 
 if TYPE_CHECKING:
@@ -250,12 +250,7 @@ class OpenGLRenderer(_RendererExecutionView):
                 frame.use()
             context.enable(moderngl.BLEND)
             context.wireframe = self._settings.wireframe
-            context.blend_func = (
-                moderngl.SRC_ALPHA,
-                moderngl.ONE_MINUS_SRC_ALPHA,
-                moderngl.ONE,
-                moderngl.ONE,
-            )
+            context.blend_func = OVER
         except BaseException:
             try:
                 resources.close()
