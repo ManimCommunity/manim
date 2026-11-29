@@ -30,7 +30,6 @@ from manim.utils.color import (
     ManimColor,
     ParsableManimColor,
     color_to_rgba,
-    interpolate_color,
 )
 from manim.utils.images import get_full_raster_image_path
 from manim.utils.iterables import stretch_array_to_length
@@ -483,15 +482,23 @@ def _colorscale(
     high: float,
     alpha: float,
 ) -> FloatRGBA_Array:
-    """RGBA values for ``values``, from colors evenly spread from ``low`` to ``high``."""
-    colors = [ManimColor(c) for c in colorscale]
-    t = np.clip((values - low) / (high - low), 0, 1) * (len(colors) - 1)
-    index = np.minimum(t.astype(int), len(colors) - 2)
-    rgbas = np.array(
-        [
-            interpolate_color(colors[i], colors[i + 1], f).to_rgba()
-            for i, f in zip(index, t - index, strict=True)
-        ]
-    )
+    """RGBA values for ``values``, from colors evenly spread from ``low`` to ``high``
+    (values beyond them get the first or last color). With ``low == high``, values up
+    to it get the first color and values above it the last.
+    """
+    stops = np.array([color_to_rgba(color) for color in colorscale], dtype=float)
+    values = np.asarray(values, dtype=float)
+    if len(stops) == 1:
+        rgbas = np.repeat(stops, len(values), axis=0)
+    else:
+        if high == low:
+            t = (values > high).astype(float)
+        else:
+            t = np.clip((values - low) / (high - low), 0, 1)
+        t = t * (len(stops) - 1)
+        index = np.minimum(t.astype(int), len(stops) - 2)
+        fraction = (t - index)[:, None]
+        # As interpolate_color: the stops' RGBA values mixed linearly.
+        rgbas = (1 - fraction) * stops[index] + fraction * stops[index + 1]
     rgbas[:, 3] = alpha
     return rgbas
