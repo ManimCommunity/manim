@@ -10,10 +10,23 @@ from typing import Any
 import moderngl
 
 SHADER_FOLDER = Path(__file__).parent / "shaders"
-shader_program_cache: dict[str, moderngl.Program] = {}
+#: Compiled programs, by the context that compiled them (its ``id()``) and the
+#: shader's name: a program works in its own context only, and several contexts can
+#: be alive at once (a scene's renderer and its image renderer).
+shader_program_cache: dict[tuple[int, str], moderngl.Program] = {}
 file_path_to_code_map: dict[Path, str] = {}
 
-__all__ = ["Shader"]
+__all__ = ["Shader", "release_programs"]
+
+
+def release_programs(context: moderngl.Context, release: bool = True) -> None:
+    """Forget the cached programs of ``context`` and, with ``release``, release
+    them (only while the context is alive).
+    """
+    for key in [key for key in shader_program_cache if key[0] == id(context)]:
+        program = shader_program_cache.pop(key)
+        if release:
+            program.release()
 
 
 def get_shader_code_from_file(file_path: Path) -> str:
@@ -42,17 +55,14 @@ class Shader:
         name: str | None = None,
         source: dict[str, Any] | None = None,
     ):
-        global shader_program_cache
         self.context = context
         self.name = name
         self.source = source
+        key = (id(context), name) if name is not None else None
 
-        # See if the program is cached.
-        if (
-            self.name in shader_program_cache
-            and shader_program_cache[self.name].ctx == self.context
-        ):
-            self.shader_program = shader_program_cache[self.name]
+        cached = shader_program_cache.get(key) if key is not None else None
+        if cached is not None and cached.ctx is context:
+            self.shader_program = cached
         elif self.source is not None:
             # Generate the shader from inline code if it was passed.
             self.shader_program = context.program(**self.source)
@@ -73,9 +83,8 @@ class Shader:
         else:
             raise Exception("Must either pass shader name or shader source.")
 
-        # Cache the shader.
-        if self.name is not None and self.name not in shader_program_cache:
-            shader_program_cache[self.name] = self.shader_program
+        if key is not None:
+            shader_program_cache[key] = self.shader_program
 
     def set_uniform(self, name: str, value: Any) -> None:
         with contextlib.suppress(KeyError):

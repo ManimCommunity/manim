@@ -25,7 +25,7 @@ from .._execution import _RendererExecutionView
 from ..cairo.camera import Camera, MultiCamera, ThreeDCamera
 from ..protocol import RendererCapabilities, RendererState
 from ._drawing import DrawTarget, SnapshotDrawing
-from .shader import shader_program_cache
+from .shader import release_programs
 from .window_settings import _WindowSettings
 
 if TYPE_CHECKING:
@@ -346,11 +346,9 @@ class OpenGLRenderer(_RendererExecutionView):
         if self._context is not None and host_alive:
             self._activate_context()
         self._state = RendererState.CLOSING
-        for name, program in list(shader_program_cache.items()):
-            if program.ctx is self._context:
-                del shader_program_cache[name]
-                if host_alive:
-                    release(program.release)
+        if self._context is not None:
+            context = self._context
+            release(lambda: release_programs(context, release=host_alive))
         if host_alive:
             release(self._resources.close)
         else:
