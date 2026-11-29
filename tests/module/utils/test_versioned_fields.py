@@ -298,17 +298,17 @@ def test_a_transform_gives_new_versions_only_to_the_fields_it_changes(change, ch
     assert {name for name in after if after[name] != before.get(name)} == changed
 
 
-def test_a_converted_field_stores_the_converted_value():
-    from manim.utils.versioned_fields import ConvertedField
+def test_a_coerced_field_stores_the_coerced_value():
+    from manim.utils.versioned_fields import CoercedField
 
     class Holder:
-        width = ConvertedField(lambda value: max(0.0, float(value)))
+        width = CoercedField(lambda value: max(0.0, float(value)))
 
     holder = Holder()
     holder.width = -3
     assert holder.width == 0.0
     version = field_version(holder, "width")
-    holder.width = -1  # converts to the same value: no new version
+    holder.width = -1  # coerced to the same value: no new version
     assert field_version(holder, "width") == version
     holder.width = 2
     assert holder.width == 2.0
