@@ -12,7 +12,7 @@ import cairo
 import numpy as np
 from PIL import Image
 
-from manim.constants import CapStyleType, LineJointType
+from manim.constants import POINTS_PER_CUBIC_CURVE, CapStyleType, LineJointType
 from manim.mobject.mobject import Mobject
 from manim.renderer.extract import extract
 from manim.renderer.protocol import CapabilityError
@@ -167,7 +167,7 @@ class _CairoDrawingContext:
         if len(points) == 0:
             return False
 
-        nppcc = 4
+        nppcc = POINTS_PER_CUBIC_CURVE
         split_indices = subpath_split_indices(points, path.tolerance, n_dims=2)
         if len(split_indices) == 0:
             return False

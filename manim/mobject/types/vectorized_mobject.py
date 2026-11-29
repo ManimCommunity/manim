@@ -103,6 +103,9 @@ class VMobject(Mobject):
         that it should count in parent mobject's path
     tolerance_for_point_equality
         This is within a pixel
+    n_points_per_cubic_curve
+        Points per cubic Bézier curve: always ``POINTS_PER_CUBIC_CURVE`` (4:
+        anchor, handle, handle, anchor). Other values raise a :class:`ValueError`.
     joint_type
         The line joint type used to connect the curve segments
         of this vectorized mobject. See :class:`.LineJointType`
@@ -143,7 +146,7 @@ class VMobject(Mobject):
         shade_in_3d: bool = False,
         # TODO, do we care about accounting for varying zoom levels?
         tolerance_for_point_equality: float = 1e-6,
-        n_points_per_cubic_curve: int = 4,
+        n_points_per_cubic_curve: int = POINTS_PER_CUBIC_CURVE,
         cap_style: CapStyleType = CapStyleType.AUTO,
         **kwargs: Any,
     ):
@@ -171,6 +174,12 @@ class VMobject(Mobject):
         self.background_image: Image | str | None = background_image
         self.shade_in_3d: bool = shade_in_3d
         self.tolerance_for_point_equality: float = tolerance_for_point_equality
+        if n_points_per_cubic_curve != POINTS_PER_CUBIC_CURVE:
+            raise ValueError(
+                "n_points_per_cubic_curve must be "
+                f"{POINTS_PER_CUBIC_CURVE} (anchor, handle, handle, anchor), "
+                f"not {n_points_per_cubic_curve}"
+            )
         self.n_points_per_cubic_curve: int = n_points_per_cubic_curve
         self._bezier_t_values: npt.NDArray[np.float64] = np.linspace(
             0, 1, n_points_per_cubic_curve
