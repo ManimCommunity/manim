@@ -151,6 +151,8 @@ class RPath(NamedTuple):
     - ``"mask"``: ``mask``
     """
 
+    #: Cubic Bézier curves, ``POINTS_PER_CUBIC_CURVE`` points each; a new subpath
+    #: starts where a curve does not start at the end of the one before.
     points: Point3D_Array
     fill: RPaint
     stroke: RStroke
