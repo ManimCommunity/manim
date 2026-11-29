@@ -125,3 +125,30 @@ def test_cold_snapshot_never_opens_preview_and_restores_previous_host(
     window.assert_not_called()
     # Read directly, without renderer access that could hide a missing restore.
     assert target.read(components=4) == before
+
+
+def test_resized_camera_views_do_not_pile_up_release_callbacks():
+    # Review of #5174: each new view target (a view or a fill buffer of a new size)
+    # added a release callback to the renderer, which kept the replaced targets
+    # alive until the renderer closed.
+    from manim import ZoomedScene
+
+    with tempconfig(
+        {"renderer": "opengl", "dry_run": True, "pixel_width": 320, "pixel_height": 180}
+    ):
+        scene = ZoomedScene()
+        scene.setup()
+        scene.add(Square(fill_opacity=1, color=BLUE))
+        scene.activate_zooming(animate=False)
+        renderer = scene.renderer
+        try:
+            scene.get_image()
+            renderer.update_frame(scene)
+            callbacks = len(renderer._resources._exit_callbacks)
+            for step in range(10):
+                scene.zoomed_display.stretch_to_fit_width(2 + 0.3 * step)
+                renderer.update_frame(scene)
+            assert len(renderer._resources._exit_callbacks) == callbacks
+            assert len(renderer._camera_view_targets) == 1
+        finally:
+            renderer.close()
