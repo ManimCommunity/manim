@@ -66,7 +66,6 @@ from ..scene.scene_file_writer import _SceneFileWriterSettings
 from ..utils.deprecation import deprecated
 from ..utils.exceptions import RerunSceneException
 from ..utils.family import extract_mobject_family_members
-from ..utils.iterables import list_update
 from ..utils.module_ops import scene_classes_from_file
 
 if TYPE_CHECKING:
@@ -278,8 +277,6 @@ class Scene:
         )
 
         self.mobjects: list[Mobject] = []
-        # TODO, remove need for foreground mobjects
-        self.foreground_mobjects: list[Mobject] = []
 
         random.seed(self.random_seed)
         np.random.seed(self.random_seed)  # noqa: NPY002 (only way to set seed globally)
@@ -552,7 +549,8 @@ class Scene:
     def add(self, *mobjects: Mobject) -> Self:
         """
         Mobjects will be displayed, from background to
-        foreground in the order with which they are added.
+        foreground in the order with which they are added,
+        stably sorted by their :attr:`~.Mobject.z_index`.
 
         Parameters
         ---------
@@ -565,12 +563,8 @@ class Scene:
             The same scene after adding the Mobjects in.
 
         """
-        new_and_foreground_mobjects: list[Mobject] = [
-            *mobjects,
-            *self.foreground_mobjects,
-        ]
-        self.restructure_mobjects(to_remove=new_and_foreground_mobjects)
-        self.mobjects += new_and_foreground_mobjects
+        self.restructure_mobjects(to_remove=mobjects)
+        self.mobjects += mobjects
         return self
 
     def add_mobjects_from_animations(self, animations: list[Animation]) -> None:
@@ -588,16 +582,14 @@ class Scene:
     def remove(self, *mobjects: Mobject) -> Self:
         """
         Removes mobjects in the passed list of mobjects
-        from the scene and the foreground, by removing them
-        from "mobjects" and "foreground_mobjects"
+        from the scene.
 
         Parameters
         ----------
         *mobjects
             The mobjects to remove.
         """
-        for list_name in "mobjects", "foreground_mobjects":
-            self.restructure_mobjects(mobjects, list_name, False)
+        self.restructure_mobjects(mobjects, extract_families=False)
         return self
 
     def replace(self, old_mobject: Mobject, new_mobject: Mobject) -> None:
@@ -651,13 +643,7 @@ class Scene:
             # (or the list was empty), indicate we did not make the replacement.
             return False
 
-        # Make use of short-circuiting conditionals to check mobjects and then
-        # foreground_mobjects
-        replaced = replace_in_list(
-            self.mobjects, old_mobject, new_mobject
-        ) or replace_in_list(self.foreground_mobjects, old_mobject, new_mobject)
-
-        if not replaced:
+        if not replace_in_list(self.mobjects, old_mobject, new_mobject):
             raise ValueError(f"Could not find {old_mobject} in scene")
 
     def add_updater(self, func: Callable[[float], None]) -> None:
@@ -716,7 +702,7 @@ class Scene:
         tl:wr
             If your scene has a Group(), and you removed a mobject from the Group,
             this dissolves the group and puts the rest of the mobjects directly
-            in self.mobjects or self.foreground_mobjects.
+            in self.mobjects.
 
         In cases where the scene contains a group, e.g. Group(m1, m2, m3), but one
         of its submobjects is removed, e.g. scene.remove(m1), the list of mobjects
@@ -729,7 +715,7 @@ class Scene:
             The Mobject to remove.
 
         mobject_list_name
-            The list of mobjects ("mobjects", "foreground_mobjects" etc) to remove from.
+            The name of the attribute holding the list of mobjects to remove from.
 
         extract_families
             Whether the mobject's families should be recursively extracted.
@@ -787,78 +773,6 @@ class Scene:
         add_safe_mobjects_from_list(mobjects, set(to_remove))
         return new_mobjects
 
-    # TODO, remove this, and calls to this
-    def add_foreground_mobjects(self, *mobjects: Mobject) -> Scene:
-        """
-        Adds mobjects to the foreground, and internally to the list
-        foreground_mobjects, and mobjects.
-
-        Parameters
-        ----------
-        *mobjects
-            The Mobjects to add to the foreground.
-
-        Returns
-        ------
-        Scene
-            The Scene, with the foreground mobjects added.
-        """
-        self.foreground_mobjects = list_update(self.foreground_mobjects, mobjects)
-        self.add(*mobjects)
-        return self
-
-    def add_foreground_mobject(self, mobject: Mobject) -> Scene:
-        """
-        Adds a single mobject to the foreground, and internally to the list
-        foreground_mobjects, and mobjects.
-
-        Parameters
-        ----------
-        mobject
-            The Mobject to add to the foreground.
-
-        Returns
-        ------
-        Scene
-            The Scene, with the foreground mobject added.
-        """
-        return self.add_foreground_mobjects(mobject)
-
-    def remove_foreground_mobjects(self, *to_remove: Mobject) -> Scene:
-        """
-        Removes mobjects from the foreground, and internally from the list
-        foreground_mobjects.
-
-        Parameters
-        ----------
-        *to_remove
-            The mobject(s) to remove from the foreground.
-
-        Returns
-        ------
-        Scene
-            The Scene, with the foreground mobjects removed.
-        """
-        self.restructure_mobjects(to_remove, "foreground_mobjects")
-        return self
-
-    def remove_foreground_mobject(self, mobject: Mobject) -> Scene:
-        """
-        Removes a single mobject from the foreground, and internally from the list
-        foreground_mobjects.
-
-        Parameters
-        ----------
-        mobject
-            The mobject to remove from the foreground.
-
-        Returns
-        ------
-        Scene
-            The Scene, with the foreground mobject removed.
-        """
-        return self.remove_foreground_mobjects(mobject)
-
     def bring_to_front(self, *mobjects: Mobject) -> Scene:
         """
         Adds the passed mobjects to the scene again,
@@ -901,17 +815,15 @@ class Scene:
     def clear(self) -> Self:
         """
         Removes all mobjects present in self.mobjects
-        and self.foreground_mobjects from the scene.
+        from the scene.
 
         Returns
         ------
         Scene
             The Scene, with all of its mobjects in
-            self.mobjects and self.foreground_mobjects
-            removed.
+            self.mobjects removed.
         """
         self.mobjects = []
-        self.foreground_mobjects = []
         return self
 
     def compile_animations(
