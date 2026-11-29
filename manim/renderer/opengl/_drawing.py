@@ -343,6 +343,22 @@ class _Screen(NamedTuple):
         return int(x0), int(y0), max(int(x1 - x0), 0), max(int(y1 - y0), 0)
 
 
+class _Pass:
+    """What one :meth:`SnapshotDrawing.draw` call draws into: the target it was
+    given, and the targets of nodes placed otherwise (see
+    :meth:`SnapshotDrawing._placement`), made from it when first needed.
+
+    Helpers get the target they draw into as an argument; nothing of a call is
+    kept on the :class:`SnapshotDrawing`.
+    """
+
+    __slots__ = ("base", "placed")
+
+    def __init__(self, base: DrawTarget) -> None:
+        self.base = base
+        self.placed: dict[str, DrawTarget] = {"normal": base}
+
+
 class SnapshotDrawing:
     """Draws render snapshots into the renderer's frame buffer."""
 
@@ -367,20 +383,20 @@ class SnapshotDrawing:
 
         ``views`` holds the pixels of camera views (``RCameraView`` nodes) by uid.
         """
-        self._base_target = target
-        self._placed_targets: dict[str, DrawTarget] = {"normal": target}
+        frame = _Pass(target)
         self._geometry.next_frame()
         self._textures.next_frame()
         self._normals.next_frame()
         nodes = list(nodes)
         paths = [node for node in nodes if isinstance(node.payload, RPath)]
-        self._target = target
-        geometry = iter(self._geometry.get(paths, self._tolerance()) if paths else ())
+        geometry = iter(
+            self._geometry.get(paths, self._tolerance(target)) if paths else ()
+        )
         run: list[RNode] = []
         run_geometry: list[_Geometry] = []
         run_kind = "normal"
         for node in nodes:
-            kind, shift = self._placement(node)
+            kind, shift = self._placement(frame, node)
             if isinstance(node.payload, RPath):
                 geo = next(geometry)
                 if shift is not None:
@@ -388,31 +404,31 @@ class SnapshotDrawing:
                         quads=geo.quads + shift, box=geo.box + np.r_[shift, shift]
                     )
                 if kind != run_kind:
-                    self._draw_paths(run, run_geometry, run_kind)
+                    self._draw_paths(frame, run, run_geometry, run_kind)
                     run, run_geometry, run_kind = [], [], kind
                 run.append(node)
                 run_geometry.append(geo)
                 continue
-            self._draw_paths(run, run_geometry, run_kind)
+            self._draw_paths(frame, run, run_geometry, run_kind)
             run, run_geometry = [], []
-            self._target = self._placed_target(kind)
+            placed = self._placed_target(frame, kind)
             payload = node.payload
             if shift is not None:
                 payload = payload._replace(points=payload.points + shift)
             if isinstance(payload, RPoints):
-                self._draw_points(payload)
+                self._draw_points(placed, payload)
             elif isinstance(payload, RMesh):
-                self._draw_mesh(node, payload)
+                self._draw_mesh(placed, node, payload)
             elif isinstance(payload, RImage):
-                self._draw_image(node, payload)
+                self._draw_image(placed, node, payload)
             elif isinstance(payload, RCameraView) and views:
                 texture = views.get(node.uid)
                 if texture is not None:
                     # Rendered textures start at the bottom row.
-                    self._draw_quad(payload.points, texture, bottom_up=True)
-        self._draw_paths(run, run_geometry, run_kind)
+                    self._draw_quad(placed, payload.points, texture, bottom_up=True)
+        self._draw_paths(frame, run, run_geometry, run_kind)
 
-    def _placement(self, node: RNode) -> tuple[str, np.ndarray | None]:
+    def _placement(self, frame: _Pass, node: RNode) -> tuple[str, np.ndarray | None]:
         """How a node is placed on screen, and the shift of its points if any.
 
         Fixed-in-frame nodes are drawn as from a camera at its default frame. Under a
@@ -421,17 +437,17 @@ class SnapshotDrawing:
         """
         if node.is_fixed_in_frame:
             return "frame", None
-        camera = self._base_target.camera
+        camera = frame.base.camera
         placement = node.placement
         if isinstance(placement, FacingCamera) and isinstance(camera, ThreeDCamera):
             center = placement.center
             return "frame", camera.project_point(center) - center
         return "normal", None
 
-    def _placed_target(self, kind: str) -> DrawTarget:
-        target = self._placed_targets.get(kind)
+    def _placed_target(self, frame: _Pass, kind: str) -> DrawTarget:
+        target = frame.placed.get(kind)
         if target is None:
-            base = self._base_target
+            base = frame.base
             camera = base.camera
             if isinstance(camera, ThreeDCamera):
                 # Its view transform is centered at the origin with its frame size.
@@ -439,29 +455,40 @@ class SnapshotDrawing:
             else:
                 width = float(config["frame_width"])
                 shape = (width, width * base.size[1] / base.size[0])
-            view = base.view._replace(
+            # The placed view is the camera's space (its center at the origin, not
+            # rotated): the light and the eye are moved into it too, so meshes drawn
+            # there are lit as the camera sees the light.
+            scene = base.view
+            light = (
+                None
+                if scene.light_source is None
+                else scene.rotation @ (scene.light_source - scene.center)
+            )
+            view = scene._replace(
                 center=np.zeros(3),
                 rotation=np.identity(3),
                 frame_shape=shape,
                 focal_distance=_FLAT_FOCAL_DISTANCE,
+                light_source=light,
+                eye=np.array([0.0, 0.0, _FLAT_FOCAL_DISTANCE]),
             )
             target = base._replace(
                 view=view, uniforms=self._renderer.camera_uniforms(view, base.size[1])
             )
-            self._placed_targets[kind] = target
+            frame.placed[kind] = target
         return target
 
     def _draw_paths(
-        self, nodes: list[RNode], geometry: list[_Geometry], kind: str
+        self, frame: _Pass, nodes: list[RNode], geometry: list[_Geometry], kind: str
     ) -> None:
         if not nodes:
             return
-        self._target = self._placed_target(kind)
-        screen = _Screen.of(self._target)
+        target = self._placed_target(frame, kind)
+        screen = _Screen.of(target)
         for group in _groups(nodes, geometry, screen):
-            self._draw_group(group, screen)
+            self._draw_group(target, group, screen)
 
-    def _draw_points(self, cloud: RPoints) -> None:
+    def _draw_points(self, target: DrawTarget, cloud: RPoints) -> None:
         if len(cloud.points) == 0:
             return
         vertices = np.empty(len(cloud.points), dtype=_POINT_DTYPE)
@@ -473,20 +500,18 @@ class SnapshotDrawing:
             else np.resize(rgbas, (len(cloud.points), 4))
         )
         self._renderer.context.enable(moderngl.PROGRAM_POINT_SIZE)
+        size = _point_thickness(target, cloud.stroke_width)
         self._pass(
+            target,
             "point_cloud",
             vertices,
             "3f 4f",
             moderngl.POINTS,
-            point_size=float(max(1, int(self._point_thickness(cloud.stroke_width)))),
+            point_size=float(max(1, int(size))),
         )
 
-    def _point_thickness(self, stroke_width: float) -> float:
-        """Point size in pixels, scaled with the resolution as on the Cairo renderer."""
-        base = int(config["pixel_width"]) + int(config["pixel_height"])
-        return 1 + (stroke_width - 1) * base / sum(self._target.size)
-
-    def _draw_mesh(self, node: RNode, mesh: RMesh) -> None:
+    def _draw_mesh(self, target: DrawTarget, node: RNode, mesh: RMesh) -> None:
+        """Draw ``mesh`` into ``target``, lit as seen in that target's view."""
         count = len(mesh.points)
         if count == 0 or len(mesh.triangles) == 0:
             return
@@ -507,15 +532,22 @@ class SnapshotDrawing:
         if mesh.depth_test and (rgbas[:, 3] < 1).any():
             # Translucent: show only the front-most layer of the mesh, so that how
             # its triangles are ordered does not show.
-            framebuffer = self._target.framebuffer
+            framebuffer = target.framebuffer
             framebuffer.color_mask = False, False, False, False
             try:
                 self._pass(
-                    "mesh", vertices, "3f 3f 4f 2f", moderngl.TRIANGLES, indices, True
+                    target,
+                    "mesh",
+                    vertices,
+                    "3f 3f 4f 2f",
+                    moderngl.TRIANGLES,
+                    indices,
+                    True,
                 )
             finally:
                 framebuffer.color_mask = True, True, True, True
         self._pass(
+            target,
             "mesh",
             vertices,
             "3f 3f 4f 2f",
@@ -524,16 +556,20 @@ class SnapshotDrawing:
             depth_test=mesh.depth_test,
             has_texture=float(texture is not None),
             image=0,
-            **self._lighting(node, mesh.material),
+            **self._lighting(target, node, mesh.material),
         )
 
-    def _lighting(self, node: RNode, material: Material) -> dict[str, Any]:
-        """The lighting uniforms of the mesh shader (see ``include/lighting.glsl``).
+    def _lighting(
+        self, target: DrawTarget, node: RNode, material: Material
+    ) -> dict[str, Any]:
+        """The lighting uniforms of the mesh shader (see ``include/lighting.glsl``),
+        in the space of ``target``'s view: a mesh with a fixed orientation is drawn
+        in the camera's space, and lit there (see :meth:`_placed_target`).
 
         Meshes are lit by the light of a :class:`.ThreeDCamera`; under other cameras,
         and when fixed in frame, they show their base colors.
         """
-        view = self._base_target.view
+        view = target.view
         light = view.light_source
         if (
             not isinstance(material, PbrMaterial)
@@ -553,7 +589,7 @@ class SnapshotDrawing:
             "eye_position": tuple(view.eye),
         }
 
-    def _draw_image(self, node: RNode, image: RImage) -> None:
+    def _draw_image(self, target: DrawTarget, node: RNode, image: RImage) -> None:
         texture = self._textures.get(
             node,
             "pixels",
@@ -562,10 +598,14 @@ class SnapshotDrawing:
         )
         if texture is None:
             return
-        self._draw_quad(image.points, texture)
+        self._draw_quad(target, image.points, texture)
 
     def _draw_quad(
-        self, points: np.ndarray, texture: moderngl.Texture, bottom_up: bool = False
+        self,
+        target: DrawTarget,
+        points: np.ndarray,
+        texture: moderngl.Texture,
+        bottom_up: bool = False,
     ) -> None:
         """Draw a texture onto four corners (upper left, upper right, lower left,
         lower right). Its rows start at the top unless ``bottom_up``.
@@ -576,10 +616,11 @@ class SnapshotDrawing:
         if bottom_up:
             vertices["uv"][:, 1] = 1 - _QUAD_UV[:, 1]
         texture.use(0)
-        self._pass("image_quad", vertices, "3f 2f", moderngl.TRIANGLES, image=0)
+        self._pass(target, "image_quad", vertices, "3f 2f", moderngl.TRIANGLES, image=0)
 
     def _pass(
         self,
+        target: DrawTarget,
         shader_name: str,
         vertices: np.ndarray,
         layout: str,
@@ -588,7 +629,7 @@ class SnapshotDrawing:
         depth_test: bool = False,
         **uniforms: float,
     ) -> None:
-        """Draw ``vertices`` with a shader, blending into the frame.
+        """Draw ``vertices`` with a shader into ``target``, blending over it.
 
         ``indices`` picks vertices by index. With ``depth_test``, fragments behind
         earlier ones drawn with a depth test are hidden.
@@ -596,7 +637,7 @@ class SnapshotDrawing:
         renderer = self._renderer
         context = renderer.context
         shader = Shader(context, name=shader_name)
-        for name, value in self._target.uniforms.items():
+        for name, value in target.uniforms.items():
             shader.set_uniform(name, value)
         for name, value in uniforms.items():
             shader.set_uniform(name, value)
@@ -616,7 +657,7 @@ class SnapshotDrawing:
                     context.disable(moderngl.DEPTH_TEST)
                 context.enable(moderngl.BLEND)
                 context.blend_func = OVER
-                self._target.framebuffer.use()
+                target.framebuffer.use()
                 array.render(primitive)
             finally:
                 array.release()
@@ -626,27 +667,29 @@ class SnapshotDrawing:
             if index_buffer is not None:
                 index_buffer.release()
 
-    def _tolerance(self) -> float:
+    def _tolerance(self, target: DrawTarget) -> float:
         """The conversion tolerance in scene units, rounded down to a power of two.
 
         Rounding keeps cached geometry valid while the camera zooms a little.
         """
-        frame_width = self._target.view.frame_shape[0]
-        tolerance = TOLERANCE_PIXELS * frame_width / self._target.size[0]
+        frame_width = target.view.frame_shape[0]
+        tolerance = TOLERANCE_PIXELS * frame_width / target.size[0]
         return 2.0 ** math.floor(math.log2(tolerance))
 
-    def _draw_group(self, group: _Group, screen: _Screen) -> None:
+    def _draw_group(self, target: DrawTarget, group: _Group, screen: _Screen) -> None:
         if any(_background_width(n.payload) > 0 for n in group.nodes):  # type: ignore[arg-type]
-            self._draw_strokes(group, background=True)
+            self._draw_strokes(target, group, background=True)
         if group.filled:
             self._fill.draw(
-                group.nodes, group.geometry, self._target, screen.scissor(group.box)
+                group.nodes, group.geometry, target, screen.scissor(group.box)
             )
         if any(n.payload.stroke.width > 0 for n in group.nodes):  # type: ignore[union-attr]
-            self._draw_strokes(group, background=False)
+            self._draw_strokes(target, group, background=False)
 
-    def _draw_strokes(self, group: _Group, background: bool) -> None:
-        camera = self._target.camera
+    def _draw_strokes(
+        self, target: DrawTarget, group: _Group, background: bool
+    ) -> None:
+        camera = target.camera
         geometry, widths, colors = [], [], []
         for node, geo in zip(group.nodes, group.geometry, strict=True):
             path: RPath = node.payload  # type: ignore[assignment]
@@ -661,6 +704,7 @@ class SnapshotDrawing:
         vertices = _stroke_vertices(geometry, widths, colors)
         first: RPath = group.nodes[0].payload  # type: ignore[assignment]
         self._pass(
+            target,
             "quadratic_bezier_stroke",
             vertices,
             _STROKE_FORMAT,
@@ -668,6 +712,12 @@ class SnapshotDrawing:
             joint_type=float(first.stroke.joint.value),
             flat_stroke=0.0,
         )
+
+
+def _point_thickness(target: DrawTarget, stroke_width: float) -> float:
+    """Point size in pixels, scaled with the resolution as on the Cairo renderer."""
+    base = int(config["pixel_width"]) + int(config["pixel_height"])
+    return 1 + (stroke_width - 1) * base / sum(target.size)
 
 
 def _stroke_vertices(

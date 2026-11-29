@@ -16,6 +16,7 @@ from manim import (
     RED,
     RESAMPLING_ALGORITHMS,
     RIGHT,
+    TAU,
     UL,
     UP,
     UR,
@@ -26,6 +27,7 @@ from manim import (
     ImageMobject,
     Line,
     MathTex,
+    ParametricSurface,
     PMobject,
     Scene,
     Square,
@@ -284,3 +286,52 @@ def test_everything_is_blended_with_one_over_function(monkeypatch):
     additive = (moderngl.ONE, moderngl.ONE)  # the winding fill's accumulation
     assert seen
     assert {value for value in seen if value != additive} == {OVER}
+
+
+def test_a_lit_mesh_with_a_fixed_orientation_is_lit_like_one_in_the_scene():
+    # Review of #5174: the mesh was drawn in the camera's space but lit with the
+    # scene's eye and light, so its highlight was on the wrong side. A sphere facing
+    # the camera has its highlight where the same sphere in the scene has it.
+    def highlight(fixed):
+        with tempconfig(
+            {
+                "renderer": "opengl",
+                "dry_run": True,
+                "pixel_width": 240,
+                "pixel_height": 135,
+            }
+        ):
+            scene = ThreeDScene()
+            scene.set_camera_orientation(phi=70 * DEGREES, theta=-30 * DEGREES)
+            sphere = ParametricSurface(
+                lambda u, v: (
+                    1.5
+                    * np.array(
+                        [np.cos(u) * np.sin(v), np.sin(u) * np.sin(v), -np.cos(v)]
+                    )
+                ),
+                u_range=(0, TAU),
+                v_range=(0, PI),
+                resolution=(24, 24),
+                color=BLUE,
+            )
+            if fixed:
+                scene.add_fixed_orientation_mobjects(sphere)
+            else:
+                scene.add(sphere)
+            try:
+                pixels = np.asarray(scene.get_image().convert("RGB"), dtype=float)
+            finally:
+                scene.renderer.close()
+        brightness = pixels.mean(axis=2)
+        drawn = np.argwhere(brightness > 10)
+        bright = np.argwhere(
+            brightness >= np.percentile(brightness[brightness > 10], 95)
+        )
+        # Where the brightest pixels are, relative to the sphere's center, in radii.
+        center = drawn.mean(axis=0)
+        radius = np.ptp(drawn[:, 1]) / 2
+        return (bright.mean(axis=0) - center) / radius
+
+    in_scene, facing = highlight(fixed=False), highlight(fixed=True)
+    assert np.linalg.norm(facing - in_scene) < 0.25
