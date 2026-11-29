@@ -1005,7 +1005,6 @@ class Scene:
         # added later in the animations, return the list from
         # that mobject on.
         # Imported inside the method to avoid cyclic import.
-        from ..animation.composition import AnimationGroup
         from ..animation.speedmodifier import ChangeSpeed
 
         def _collect_animation_mobjects(
