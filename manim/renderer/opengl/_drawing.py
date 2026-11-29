@@ -941,7 +941,6 @@ class _TextureCache:
         self._renderer = renderer
         self._current: dict[int, tuple[int, moderngl.Texture]] = {}
         self._previous: dict[int, tuple[int, moderngl.Texture]] = {}
-        self._registered = False
 
     def next_frame(self) -> None:
         for _, texture in self._previous.values():
@@ -967,10 +966,6 @@ class _TextureCache:
         if pixels.ndim != 3 or pixels.shape[2] != 4 or 0 in pixels.shape:
             return None
         height, width = pixels.shape[:2]
-        if not self._registered:
-            # Textures belong to the renderer's context and go with it.
-            self._renderer._resources.callback(self.release)
-            self._registered = True
         texture = self._renderer.context.texture((width, height), 4, pixels.tobytes())
         if nearest:
             texture.filter = (moderngl.NEAREST, moderngl.NEAREST)
@@ -987,4 +982,3 @@ class _TextureCache:
                 texture.release()
         self._current.clear()
         self._previous.clear()
-        self._registered = False
