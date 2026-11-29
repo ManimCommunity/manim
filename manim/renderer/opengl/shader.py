@@ -16,7 +16,17 @@ SHADER_FOLDER = Path(__file__).parent / "shaders"
 shader_program_cache: dict[tuple[int, str], moderngl.Program] = {}
 file_path_to_code_map: dict[Path, str] = {}
 
-__all__ = ["Shader", "release_programs"]
+__all__ = ["OVER", "Shader", "release_programs"]
+
+#: The blend function of everything drawn over the frame: Cairo's OVER on colors
+#: with straight alpha (a premultiplied source over the frame) and on alpha. A
+#: half-transparent fill over a transparent frame leaves alpha 0.5, as on Cairo.
+OVER = (
+    moderngl.SRC_ALPHA,
+    moderngl.ONE_MINUS_SRC_ALPHA,
+    moderngl.ONE,
+    moderngl.ONE_MINUS_SRC_ALPHA,
+)
 
 
 def release_programs(context: moderngl.Context, release: bool = True) -> None:
