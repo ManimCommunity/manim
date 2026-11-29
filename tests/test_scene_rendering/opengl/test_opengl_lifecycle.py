@@ -74,9 +74,11 @@ def test_render_opens_before_setup_and_close_retires_real_objects(
             vertex_shader="#version 330\nvoid main(){gl_Position=vec4(0);}",
             fragment_shader="#version 330\nout vec4 color;void main(){color=vec4(1);}",
         )
-        monkeypatch.setitem(shader_program_cache, "lifecycle-owned", program)
+        owned_key = (id(context), "lifecycle-owned")
+        monkeypatch.setitem(shader_program_cache, owned_key, program)
         unrelated = Mock(ctx=object())
-        monkeypatch.setitem(shader_program_cache, "lifecycle-unrelated", unrelated)
+        unrelated_key = (id(unrelated.ctx), "lifecycle-unrelated")
+        monkeypatch.setitem(shader_program_cache, unrelated_key, unrelated)
         resources = [
             context,
             frame,
@@ -89,7 +91,8 @@ def test_render_opens_before_setup_and_close_retires_real_objects(
     assert all(
         isinstance(resource.mglo, moderngl.InvalidObject) for resource in resources
     )
-    assert "lifecycle-owned" not in shader_program_cache
+    assert owned_key not in shader_program_cache
+    assert unrelated_key in shader_program_cache
     unrelated.release.assert_not_called()
     assert renderer._context is None
     assert not textures._current
