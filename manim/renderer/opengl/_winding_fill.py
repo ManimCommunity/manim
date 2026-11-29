@@ -25,7 +25,7 @@ import numpy as np
 
 from manim.renderer._paint import paint_colors, shows
 
-from .shader import Shader
+from .shader import OVER, Shader
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -237,7 +237,7 @@ class WindingFill:
                 # The resolve reads the buffer by pixel coordinate, which a
                 # viewport does not change.
                 frame.viewport = full if scissor is None else scissor
-                context.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
+                context.blend_func = OVER
                 self._accumulation_texture.use(0)
                 self._opacity_texture.use(1)
                 program = self._resolve_array.program

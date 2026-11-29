@@ -257,3 +257,30 @@ def test_fills_that_share_a_group_are_all_drawn(gap):
     # Each square is 2 of 8 units high: 67.5 pixels.
     assert covered[:, :240].sum() == pytest.approx(67.5**2, rel=0.03)
     assert covered[:, 240:].sum() == pytest.approx(67.5**2, rel=0.03)
+
+
+def test_everything_is_blended_with_one_over_function(monkeypatch):
+    # Review of #5174: passes set the two-factor (SRC_ALPHA, ONE_MINUS_SRC_ALPHA),
+    # which also blends alpha: a 0.5 fill over a transparent frame left alpha 0.25
+    # (Cairo: 0.5). Every pass now sets OVER, which blends alpha as Cairo does.
+    import moderngl
+
+    from manim.renderer.opengl.shader import OVER
+
+    assert OVER[2:] == (moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA)
+    seen = []
+    original = moderngl.Context.blend_func.fset
+
+    def record(context, value):
+        seen.append(tuple(value))
+        original(context, value)
+
+    monkeypatch.setattr(
+        moderngl.Context,
+        "blend_func",
+        property(moderngl.Context.blend_func.fget, record),
+    )
+    _image("opengl", lambda: [Square(fill_opacity=0.5), Circle(fill_opacity=0.5)])
+    additive = (moderngl.ONE, moderngl.ONE)  # the winding fill's accumulation
+    assert seen
+    assert {value for value in seen if value != additive} == {OVER}
