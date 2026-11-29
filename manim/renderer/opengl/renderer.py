@@ -268,9 +268,19 @@ class OpenGLRenderer(_RendererExecutionView):
         self._context_thread = threading.get_ident()
         self._capturing_image = False
         self._resources = resources.pop_all()
+        # The drawing state that holds GPU objects of this context: released once,
+        # with the context, whatever it holds by then.
+        self._resources.callback(self._release_view_targets)
+        self._resources.callback(self._snapshot_drawing.release)
         self._previous_renderer = previous
         _active_context.renderer = weakref.ref(self)
         self._state = RendererState.OPEN
+
+    def _release_view_targets(self) -> None:
+        """Release the targets of the camera views."""
+        targets, self._camera_view_targets = self._camera_view_targets, {}
+        for target in targets.values():
+            target.release()
 
     def _activate_context(self) -> None:
         if self.window is not None:
@@ -510,7 +520,7 @@ class OpenGLRenderer(_RendererExecutionView):
             )
             view_target.framebuffer.use()
             view_target.framebuffer.clear(
-                *camera.background_color.to_rgb(), camera.background_opacity
+                *camera.background_color.to_rgb(), camera.background_opacity, depth=1.0
             )
             nodes = extract(
                 mobjects,
@@ -1049,20 +1059,28 @@ class _CameraView(typing.NamedTuple):
 
 
 class _ViewTarget:
-    """An offscreen target for one camera view, with its own drawing state."""
+    """An offscreen target for one camera view, with its own drawing state.
+
+    It has a depth buffer, as the frame has, so meshes drawn with a depth test hide
+    what is behind them in camera views too. The renderer releases it when it is
+    replaced or no longer shown, and when the renderer closes
+    (:meth:`OpenGLRenderer._release_view_targets`).
+    """
 
     def __init__(self, renderer: OpenGLRenderer, size: tuple[int, int]) -> None:
         context = renderer.context
         self.size = size
         self.texture = context.texture(size, components=4)
         self.texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
-        self.framebuffer = context.framebuffer(color_attachments=[self.texture])
+        self.depth = context.depth_renderbuffer(size)
+        self.framebuffer = context.framebuffer(
+            color_attachments=[self.texture], depth_attachment=self.depth
+        )
         self.drawing = SnapshotDrawing(renderer)
-        renderer._resources.callback(self.release)
 
     def release(self) -> None:
         """Release the GPU objects; safe to call more than once."""
         self.drawing.release()
-        for resource in (self.framebuffer, self.texture):
+        for resource in (self.framebuffer, self.texture, self.depth):
             if not isinstance(resource.mglo, moderngl.InvalidObject):
                 resource.release()

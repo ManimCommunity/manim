@@ -142,7 +142,6 @@ class WindingFill:
             [(self._corners, "2f", "corner")],
         )
         self._size = size
-        self._renderer._resources.callback(self.release)
 
     def release(self) -> None:
         """Release the GPU objects; safe to call more than once."""
