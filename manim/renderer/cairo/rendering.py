@@ -15,6 +15,7 @@ from PIL import Image
 from manim.constants import CapStyleType, LineJointType
 from manim.mobject.mobject import Mobject
 from manim.renderer.extract import extract
+from manim.renderer.protocol import CapabilityError
 from manim.renderer.snapshot import (
     LegacyShaded,
     RCameraView,
@@ -110,8 +111,12 @@ class _CairoDrawingContext:
                     self._display_paths(list(group))
                 elif payload_type is RPoints:
                     self._display_point_clouds(group)
-                else:
+                elif payload_type is RImage or payload_type is RCameraView:
                     self._display_images(group)
+                else:
+                    raise CapabilityError(
+                        f"The Cairo renderer cannot draw {payload_type.__name__}."
+                    )
 
     def _display_paths(self, nodes: list[RNode]) -> None:
         for mask, batch in it.groupby(nodes, _mask):
