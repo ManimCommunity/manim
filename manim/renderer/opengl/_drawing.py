@@ -38,7 +38,7 @@ from manim.renderer.snapshot import (
 )
 
 from ._winding_fill import WindingFill
-from .shader import Shader
+from .shader import OVER, Shader
 
 if TYPE_CHECKING:
     from manim.renderer.cairo.camera import Camera
@@ -615,7 +615,7 @@ class SnapshotDrawing:
                 else:
                     context.disable(moderngl.DEPTH_TEST)
                 context.enable(moderngl.BLEND)
-                context.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
+                context.blend_func = OVER
                 self._target.framebuffer.use()
                 array.render(primitive)
             finally:
