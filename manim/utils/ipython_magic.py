@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from manim._config import config, logger, tempconfig
-from manim.renderer.opengl.shader import shader_program_cache
+from manim.renderer.opengl.shader import release_programs
 
 from ..constants import RendererType
 
@@ -145,8 +145,9 @@ else:
                     scene = SceneClass(renderer=renderer)
                     scene.render()
                 finally:
-                    # Shader cache becomes invalid as the context is destroyed
-                    shader_program_cache.clear()
+                    # The renderer's programs go with its context.
+                    if renderer is not None and renderer._context is not None:
+                        release_programs(renderer._context, release=False)
 
                     # Close OpenGL window here instead of waiting for the main thread to
                     # finish causing the window to stay open and freeze
