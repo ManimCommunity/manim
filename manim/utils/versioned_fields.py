@@ -40,7 +40,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "ArrayField",
-    "ConvertedField",
+    "CoercedField",
     "Field",
     "check_fields",
     "copy_versions",
@@ -133,25 +133,31 @@ class Field(Generic[T]):
         return f"<{type(self).__name__} {self.name!r}>"
 
 
-class ConvertedField(Field[T]):
-    """A versioned attribute whose assigned values go through ``convert`` first.
+class CoercedField(Field[T]):
+    """A versioned attribute whose assigned values are coerced into the stored form.
 
-    ``convert`` takes the assigned value and returns what is stored; it can also raise
-    for values the field does not take. For example, a width that is never negative::
+    ``coerce`` takes every assigned value and returns the value to store: it brings
+    values into one form (a number of one type, within a range) and raises for values
+    the field does not take. The version changes only when the stored value does. For
+    example, a width that is a float and never negative::
 
-        stroke_width = ConvertedField(lambda width: max(0.0, float(width)))
+        stroke_width: Field[float] = CoercedField(lambda width: max(0.0, float(width)))
+
+    Annotate the attribute as :class:`Field` of the stored type: type checkers then
+    check what is assigned against that type.
 
     Parameters
     ----------
-    convert
-        Turns an assigned value into the stored one.
+    coerce
+        Turns an assigned value into the stored one, or raises for values the field
+        does not take.
     """
 
-    def __init__(self, convert: Callable[[Any], T]) -> None:
-        self.convert = convert
+    def __init__(self, coerce: Callable[[Any], T]) -> None:
+        self.coerce = coerce
 
     def __set__(self, obj: object, value: Any) -> None:
-        _store(obj, self.name, self.convert(value))
+        _store(obj, self.name, self.coerce(value))
 
 
 class ArrayField(Field[T]):
@@ -178,8 +184,8 @@ class ArrayField(Field[T]):
 def _store(obj: object, name: str, value: object) -> None:
     attributes = obj.__dict__
     old = attributes.get(name, _UNSET)
-    # Assigning the value the field holds, or an equal number, flag or string, is
-    # not a change: keep the version. Arrays are compared by identity only.
+    # Do not update the version if the old and new values are the same.
+    # Arrays are compared by identity only.
     if old is value or (
         type(old) is type(value) and type(value) in _EQ_TYPES and old == value
     ):

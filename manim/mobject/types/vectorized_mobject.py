@@ -46,7 +46,7 @@ from manim.utils.iterables import (
     tuplify,
 )
 from manim.utils.space_ops import rotate_vector, shoelace_direction
-from manim.utils.versioned_fields import ArrayField, ConvertedField, Field
+from manim.utils.versioned_fields import ArrayField, CoercedField, Field
 
 if TYPE_CHECKING:
     from typing import Self
@@ -112,8 +112,8 @@ class VMobject(Mobject):
     fill_rgbas: ArrayField[FloatRGBA_Array] = ArrayField(np.float64)
     stroke_rgbas: ArrayField[FloatRGBA_Array] = ArrayField(np.float64)
     background_stroke_rgbas: ArrayField[FloatRGBA_Array] = ArrayField(np.float64)
-    stroke_width: ConvertedField[float] = ConvertedField(_non_negative_float)
-    background_stroke_width: ConvertedField[float] = ConvertedField(_non_negative_float)
+    stroke_width: Field[float] = CoercedField(_non_negative_float)
+    background_stroke_width: Field[float] = CoercedField(_non_negative_float)
     sheen_factor: Field[float] = Field()
     sheen_direction: ArrayField[Vector3D] = ArrayField(np.float64)
     joint_type: Field[LineJointType] = Field()
