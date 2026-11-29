@@ -13,6 +13,7 @@ from manim import (
 )
 from manim.appearance.material import PbrMaterial, UnlitMaterial
 from manim.renderer.protocol import CapabilityError
+from manim.utils.color import ManimColor
 from manim.utils.versioned_fields import field_version
 
 
@@ -226,3 +227,44 @@ def test_parametric_surface_ranges_and_resolution_are_pairs(name):
     )
     assert surface.u_range == (0, 2)
     assert surface.resolution == (3, 4)
+
+
+def test_a_colorscale_matches_interpolate_color_per_value():
+    # Review of #5174: the colors are computed on arrays, as interpolate_color
+    # gives them value by value.
+    from manim import GREEN, RED, interpolate_color
+    from manim.mobject.three_d.mesh import _colorscale
+
+    values = np.linspace(-1, 4, 41)
+    colors = [BLUE, GREEN, RED]
+    rgbas = _colorscale(values, colors, 0.0, 3.0, 0.7)
+    for value, rgba in zip(values, rgbas, strict=True):
+        t = np.clip(value / 3.0, 0, 1) * 2
+        i = min(int(t), 1)
+        expected = interpolate_color(
+            ManimColor(colors[i]), ManimColor(colors[i + 1]), t - i
+        )
+        np.testing.assert_allclose(rgba[:3], expected.to_rgba()[:3], atol=1e-12)
+    assert (rgbas[:, 3] == 0.7).all()
+
+
+def test_a_colorscale_over_an_empty_range_has_no_nan():
+    # Review of #5174: min_value == max_value divided by zero.
+    surface = _saddle().set_color_by_xyz_func(lambda p: p[:, 2], [BLUE, WHITE], 1, 1)
+    assert not np.isnan(surface.rgbas).any()
+    below = surface.points[:, 2] <= 1
+    np.testing.assert_allclose(
+        surface.rgbas[below, :3],
+        np.broadcast_to(ManimColor(BLUE).to_rgb(), surface.rgbas[below, :3].shape),
+    )
+    np.testing.assert_allclose(
+        surface.rgbas[~below, :3],
+        np.broadcast_to(ManimColor(WHITE).to_rgb(), surface.rgbas[~below, :3].shape),
+    )
+
+
+def test_a_colorscale_of_one_color_gives_that_color():
+    from manim.mobject.three_d.mesh import _colorscale
+
+    rgbas = _colorscale(np.array([0.0, 5.0]), [BLUE], 0.0, 1.0, 1.0)
+    np.testing.assert_allclose(rgbas[:, :3], [ManimColor(BLUE).to_rgb()] * 2)
