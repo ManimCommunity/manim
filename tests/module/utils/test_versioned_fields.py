@@ -313,3 +313,48 @@ def test_a_coerced_field_stores_the_coerced_value():
     holder.width = 2
     assert holder.width == 2.0
     assert field_version(holder, "width") != version
+
+
+def test_every_field_of_the_mobject_classes_is_assigned_in_init():
+    # Reading a field before it is assigned returns the field itself (reads cost no
+    # more than a plain attribute: no __get__ runs). So every class assigns all its
+    # fields when it is made; this covers each class that declares fields, and
+    # subclasses that build differently.
+    import numpy as np
+
+    from manim import (
+        Circle,
+        Dot,
+        ImageMobject,
+        Mobject,
+        PMobject,
+        Point,
+        Square,
+        Text,
+        VGroup,
+        VMobject,
+    )
+    from manim.utils.versioned_fields import Field
+
+    image = np.zeros((2, 2, 4), dtype=np.uint8)
+    made = [
+        Mobject(),
+        VMobject(),
+        VGroup(Square()),
+        Circle(),
+        Dot(),
+        PMobject(),
+        Point(),
+        ImageMobject(image),
+        Text("a"),
+    ]
+    for mobject in made:
+        fields = {
+            name
+            for cls in type(mobject).__mro__
+            for name, value in vars(cls).items()
+            if isinstance(value, Field)
+        }
+        assert fields
+        unassigned = sorted(n for n in fields if isinstance(getattr(mobject, n), Field))
+        assert not unassigned, f"{type(mobject).__name__}: {unassigned}"
