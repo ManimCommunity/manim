@@ -2,7 +2,20 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from manim import RIGHT, BraceLabel, Circle, Dot, Mobject, Square, VGroup
+import numpy as np
+
+from manim import (
+    DOWN,
+    LEFT,
+    RIGHT,
+    UP,
+    BraceLabel,
+    Circle,
+    Dot,
+    Mobject,
+    Square,
+    VGroup,
+)
 
 
 def test_mobject_copy():
@@ -50,32 +63,46 @@ def test_bracelabel_copy(tmp_path, config):
     config["tex_dir"] = original_tex_dir
 
 
-def test_a_member_of_a_group_with_a_fixed_orientation_is_copied_alone():
-    # fix_orientation stores the group's get_center in every member; copying a
-    # member must not copy the group along with it (review of #5173).
+def _anchor(mobject: Mobject) -> np.ndarray:
+    from manim.renderer.extract import placement_of
+
+    return placement_of(mobject).center
+
+
+def test_a_member_of_a_group_with_a_fixed_orientation_copied_alone_follows_itself():
+    # A copy behaves as the copied object (review of #5173): the member's copy is
+    # not in the group, so it follows its own center. The group is not copied.
     group = VGroup(Square(), Circle().shift(3 * RIGHT))
     group.fix_orientation()
 
-    member = group[0].copy()
+    member = group[0].copy().shift(3 * RIGHT)
 
-    assert member._get_fixed_orientation_anchor.__self__ is group
+    assert member.is_fixed_orientation
+    np.testing.assert_allclose(_anchor(member), member.get_center())
+    assert member._fixed_orientation.center_of is member
 
 
 def test_a_copied_group_with_a_fixed_orientation_follows_its_copy():
     group = VGroup(Square(), Circle().shift(3 * RIGHT))
     group.fix_orientation()
 
-    copied = group.copy()
+    copied = group.copy().shift(2 * UP)
 
     for mob in copied.get_family():
-        assert mob._get_fixed_orientation_anchor.__self__ is copied
+        assert mob._fixed_orientation.center_of is copied
+        np.testing.assert_allclose(_anchor(mob), copied.get_center())
+    np.testing.assert_allclose(_anchor(group[0]), group.get_center())
 
 
-def test_a_fixed_orientation_that_follows_another_mobject_still_does_when_copied():
-    anchor = Dot()
+def test_a_static_or_given_center_is_kept_when_copied():
+    anchor = Dot().shift(LEFT)
     label = Square().fix_orientation(anchor.get_center)
+    still = Square().shift(UP).fix_orientation(use_static_center_func=True)
 
-    assert label.copy()._get_fixed_orientation_anchor.__self__ is anchor
+    np.testing.assert_allclose(_anchor(label.copy().shift(RIGHT)), LEFT)
+    np.testing.assert_allclose(_anchor(still.copy().shift(RIGHT)), UP)
+    anchor.shift(DOWN)
+    np.testing.assert_allclose(_anchor(label.copy()), LEFT + DOWN)
 
 
 def test_changing_a_color_in_place_does_not_change_a_copy():
