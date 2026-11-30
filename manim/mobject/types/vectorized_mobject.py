@@ -382,16 +382,30 @@ class VMobject(Mobject):
         background_stroke_width: float | None = None,
         background_stroke_opacity: float | None = None,
         family: bool = True,
+        *,
+        fill: Paint | None = None,
+        stroke: Paint | None = None,
+        background_stroke: Paint | None = None,
     ) -> Self:
-        self.set_fill(color=fill_color, opacity=fill_opacity, family=family)
+        """Set the fill, the outline and the background outline: by colors and
+        opacities, or by paints (``fill``, ``stroke``, ``background_stroke``, as
+        :meth:`get_style` gives them), which take the place of the colors.
+        """
+        self.set_fill(
+            color=fill if fill is not None else fill_color,
+            opacity=fill_opacity,
+            family=family,
+        )
         self.set_stroke(
-            color=stroke_color,
+            color=stroke if stroke is not None else stroke_color,
             width=stroke_width,
             opacity=stroke_opacity,
             family=family,
         )
         self.set_background_stroke(
-            color=background_stroke_color,
+            color=background_stroke
+            if background_stroke is not None
+            else background_stroke_color,
             width=background_stroke_width,
             opacity=background_stroke_opacity,
             family=family,
@@ -400,7 +414,10 @@ class VMobject(Mobject):
 
     def get_style(self, simple: bool = False) -> dict[str, Any]:
         """The style, as :meth:`set_style` takes it: with ``simple``, one color and
-        opacity each; otherwise the paints and the other style settings.
+        opacity each (``fill_color``, ``fill_opacity``, ``stroke_color``,
+        ``stroke_opacity``, ``stroke_width``); otherwise the paints themselves,
+        opacities included (``fill``, ``stroke``, ``background_stroke``), and the
+        widths.
         """
         ret: dict[str, Any] = {"stroke_width": self.get_stroke_width()}
         if simple:
@@ -409,11 +426,11 @@ class VMobject(Mobject):
             ret["stroke_color"] = self.get_stroke_color()
             ret["stroke_opacity"] = self.get_stroke_opacity()
         else:
-            # Paints as values, opacities included: they keep their stops,
-            # direction and (color fields) their grid.
-            ret["fill_color"] = self.fill
-            ret["stroke_color"] = self.stroke
-            ret["background_stroke_color"] = self.background_stroke
+            # Paints as values: they keep their stops, direction and (color
+            # fields) their grid.
+            ret["fill"] = self.fill
+            ret["stroke"] = self.stroke
+            ret["background_stroke"] = self.background_stroke
             ret["background_stroke_width"] = self.get_stroke_width(background=True)
         return ret
 
