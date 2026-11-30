@@ -391,3 +391,21 @@ def test_paths_in_perspective_match_cairo(using_opengl_renderer):
     # Measured: 0.97 (as before the change); a divide missed or doubled: 0.67.
     assert overlap > 0.95
     assert opengl.sum() == pytest.approx(cairo.sum(), rel=0.05)
+
+
+def test_group_boxes_grow_with_their_members_and_meet_boxes_they_overlap():
+    # Review of #5175: _groups kept each group as [x0, y0, x1, y1, filled].
+    from manim.renderer.opengl._drawing import _GroupBox
+
+    group = _GroupBox("a", "ga", 0, 0, 10, 10, False)
+    group.add("b", "gb", 5, -5, 20, 8, True)
+    assert (group.x0, group.y0, group.x1, group.y1) == (0, -5, 20, 10)
+    assert group.filled
+    assert group.nodes == ["a", "b"]
+    assert group.geometry == ["ga", "gb"]
+    group.add("c", "gc", 1, 1, 2, 2, False)
+    assert group.filled
+    assert group.meets(19, 9, 30, 30)
+    assert not group.meets(20, 0, 30, 5)
+    assert not group.meets(0, 10, 5, 20)
+    assert not group.meets(-10, -10, 0, 0)

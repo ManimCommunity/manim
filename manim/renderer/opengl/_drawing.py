@@ -799,8 +799,7 @@ def _groups(
     filled = np.array([shows(p.fill) or _background_width(p) > 0 for p in paths])
     piece_boxes, piece_offsets = _piece_boxes(geometry, ~filled, screen, margins)
 
-    # Members, whether any is filled, and the pixel box of each group so far.
-    groups: list[tuple[list[RNode], list[Geometry], list[Any]]] = []
+    groups: list[_GroupBox] = []
     regions = _Boxes()
     color: tuple[float, ...] | None = None
     joint = None
@@ -819,38 +818,27 @@ def _groups(
         joins = bool(groups) and path.stroke.joint == joint
         if joins and is_filled:
             same_color = single is not None and single == color
-            gx0, gy0, gx1, gy1, _ = groups[-1][2]
             joins = same_color or not (
-                gx0 < x1
-                and gx1 > x0
-                and gy0 < y1
-                and gy1 > y0
-                and regions.overlaps(boxes[index])
+                groups[-1].meets(x0, y0, x1, y1) and regions.overlaps(boxes[index])
             )
         if is_filled or len(geo.quads) == 0:
             region = boxes[index : index + 1]
         else:
             region = piece_boxes[piece_offsets[index] : piece_offsets[index + 1]]
         if joins:
-            members, members_geometry, state = groups[-1]
-            members.append(node)
-            members_geometry.append(geo)
-            if is_filled and not state[4]:
+            group = groups[-1]
+            if is_filled and not group.filled:
                 color = single
-            state[0] = min(state[0], x0)
-            state[1] = min(state[1], y0)
-            state[2] = max(state[2], x1)
-            state[3] = max(state[3], y1)
-            state[4] = state[4] or is_filled
+            group.add(node, geo, x0, y0, x1, y1, is_filled)
         else:
-            groups.append(([node], [geo], [x0, y0, x1, y1, is_filled]))
+            groups.append(_GroupBox(node, geo, x0, y0, x1, y1, is_filled))
             regions = _Boxes()
             color = single
             joint = path.stroke.joint
         regions.add(region)
     return [
-        _Group(members, members_geometry, state[4], np.array(state[:4]))
-        for members, members_geometry, state in groups
+        _Group(g.nodes, g.geometry, g.filled, np.array([g.x0, g.y0, g.x1, g.y1]))
+        for g in groups
     ]
 
 
@@ -871,6 +859,53 @@ def _piece_boxes(
         [g.quads for g, c in zip(geometry, counts, strict=True) if c]
     )
     return screen.boxes(quads, np.repeat(margins, counts)), offsets
+
+
+class _GroupBox:
+    """A group of paths as :func:`_groups` builds it: its members, whether any is
+    filled, and the pixel box of what they draw, as Python numbers (updating them
+    for each member costs less than with numpy).
+    """
+
+    __slots__ = ("filled", "geometry", "nodes", "x0", "x1", "y0", "y1")
+
+    def __init__(
+        self,
+        node: RNode,
+        geometry: Geometry,
+        x0: float,
+        y0: float,
+        x1: float,
+        y1: float,
+        filled: bool,
+    ) -> None:
+        self.nodes = [node]
+        self.geometry = [geometry]
+        self.x0, self.y0, self.x1, self.y1 = x0, y0, x1, y1
+        self.filled = filled
+
+    def add(
+        self,
+        node: RNode,
+        geometry: Geometry,
+        x0: float,
+        y0: float,
+        x1: float,
+        y1: float,
+        filled: bool,
+    ) -> None:
+        """Add a member with pixel box ``(x0, y0, x1, y1)``."""
+        self.nodes.append(node)
+        self.geometry.append(geometry)
+        self.x0 = min(self.x0, x0)
+        self.y0 = min(self.y0, y0)
+        self.x1 = max(self.x1, x1)
+        self.y1 = max(self.y1, y1)
+        self.filled = self.filled or filled
+
+    def meets(self, x0: float, y0: float, x1: float, y1: float) -> bool:
+        """Whether the box ``(x0, y0, x1, y1)`` overlaps the group's box."""
+        return self.x0 < x1 and self.x1 > x0 and self.y0 < y1 and self.y1 > y0
 
 
 class _Boxes:
