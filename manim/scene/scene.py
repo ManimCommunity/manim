@@ -459,6 +459,16 @@ class Scene:
         """
         return [getattr(self, key) for key in keys]
 
+    def _own_lights(self) -> tuple[PointLight, ...]:
+        """The lights of the scene itself, apart from its mobjects: :attr:`light`,
+        unless it was also added as a mobject. Everything that updates, draws,
+        animates or caches the scene's content takes them from here.
+        """
+        light = self.light
+        if light is None or light in self.mobjects:
+            return ()
+        return (light,)
+
     def update_mobjects(self, dt: float) -> None:
         """
         Begins updating all mobjects in the Scene, and the scene's light.
@@ -470,8 +480,8 @@ class Scene:
         """
         for mobj in self.mobjects:
             mobj.update(dt)
-        if self.light is not None and self.light not in self.mobjects:
-            self.light.update(dt)
+        for light in self._own_lights():
+            light.update(dt)
 
     def update_self(self, dt: float) -> None:
         """Run all scene updater functions.
@@ -515,7 +525,10 @@ class Scene:
                 or wait_animation.stop_condition is not None
                 or any(
                     mob.has_time_based_updater()
-                    for mob in self.get_mobject_family_members()
+                    for mob in [
+                        *self.get_mobject_family_members(),
+                        *self._own_lights(),
+                    ]
                 )
             )
             wait_animation.is_static_wait = not should_update
@@ -587,7 +600,7 @@ class Scene:
             # scene gets added to the scene
             mob = animation.mobject
             # The scene's light is animated where it is, apart from the mobjects.
-            if mob is not None and mob is self.light:
+            if mob is not None and mob in self._own_lights():
                 continue
             if mob is not None and mob not in curr_mobjects:
                 self.add(mob)

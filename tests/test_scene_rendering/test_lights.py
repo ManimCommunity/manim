@@ -193,3 +193,33 @@ def test_animating_the_scene_light_keeps_it_apart_from_the_mobjects():
         scene.render()
     np.testing.assert_allclose(scene.light.position, 3 * LEFT)
     assert scene.light not in scene.mobjects
+
+
+def test_a_wait_with_an_updater_on_the_scene_light_is_not_static():
+    # Review of #5178: the static-wait check looked at the mobjects only, so a
+    # time-based updater on scene.light was ignored and the wait froze.
+    from manim import ORIGIN
+
+    class Turns(ThreeDScene):
+        def construct(self):
+            self.add(Sphere(resolution=(8, 4)))
+            self.light.add_updater(lambda m, dt: m.rotate(dt, about_point=ORIGIN))
+            self.wait(0.5)
+
+    with tempconfig({"dry_run": True, "frame_rate": 4, "progress_bar": "none"}):
+        scene = Turns()
+        start = np.array(ThreeDScene().light.position)
+        scene.render()
+    assert not np.allclose(scene.light.position, start)
+
+
+def test_the_scene_lights_come_from_one_place():
+    # Review of #5178: updating, animating, drawing and caching each asked whether
+    # scene.light is one of the mobjects. Scene._own_lights answers for all.
+    with tempconfig({"dry_run": True}):
+        scene = ThreeDScene()
+        assert scene._own_lights() == (scene.light,)
+        scene.add(scene.light)
+        assert scene._own_lights() == ()
+        scene.light = None
+        assert scene._own_lights() == ()
