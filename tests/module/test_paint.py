@@ -24,6 +24,7 @@ from manim import (
     interpolate_paint,
 )
 from manim.appearance.paint import Paint
+from manim.utils.color import ManimColor
 from manim.utils.space_ops import rotate_vector
 from manim.utils.versioned_fields import field_version
 
@@ -322,3 +323,89 @@ def test_renderers_raise_for_snapshot_paints_they_do_not_know(renderer):
             assert np.asarray(scene.get_image())[..., :3].any()
         finally:
             scene.renderer.close()
+
+
+class _Radial(Paint):
+    """A paint of one's own that changes its opacity and colors itself."""
+
+    __slots__ = ("_center",)
+
+    def __init__(self, rgbas, center=(0.0, 0.0, 0.0)):
+        object.__setattr__(self, "_rgbas", np.array(rgbas, dtype=float))
+        object.__setattr__(self, "_center", tuple(center))
+
+    def resolve(self, points):
+        from manim.renderer.snapshot import RSolidColor
+
+        return RSolidColor(self._rgbas[0])
+
+    def with_opacity(self, opacity):
+        rgbas = np.array(self._rgbas)
+        rgbas[:, 3] = np.atleast_1d(np.asarray(opacity, dtype=float))[0]
+        return _Radial(rgbas, self._center)
+
+    def with_colors(self, colors):
+        rgbas = np.array(self._rgbas)
+        rgbas[:, :3] = ManimColor(colors[0]).to_rgb()
+        return _Radial(rgbas, self._center)
+
+
+def test_paints_of_ones_own_keep_their_kind_when_changed_and_pickled():
+    # Review of #5178: set_opacity, fade, set_fill(opacity=...) and pickling
+    # rebuilt every paint as a SolidColor or LinearGradient.
+    import pickle
+
+    radial = _Radial([[1.0, 0, 0, 1], [0, 0, 1, 1]], center=(1.0, 2.0, 0.0))
+    square = Square().set_fill(radial)
+    for change in (
+        lambda: square.set_opacity(0.5),
+        lambda: square.fade(0.5),
+        lambda: square.set_fill(opacity=0.25),
+        lambda: square.set_fill(BLUE),
+    ):
+        change()
+        assert isinstance(square.fill, _Radial)
+        assert square.fill._center == (1.0, 2.0, 0.0)
+    copy = pickle.loads(pickle.dumps(square.fill))
+    assert type(copy) is _Radial
+    assert copy == square.fill
+
+
+def test_paints_without_a_way_to_change_say_so():
+    # A paint of one's own that does not implement the changes raises a clear
+    # error instead of turning into another paint.
+    square = Square().set_fill(_Opaque())
+    with pytest.raises(NotImplementedError, match="with_opacity"):
+        square.set_opacity(0.5)
+
+
+def test_paints_compare_and_hash_by_value_as_materials_do():
+    # Review of #5178: paints compared by identity, materials by value.
+    from manim.appearance.material import PbrMaterial
+
+    assert SolidColor(RED) == SolidColor(RED)
+    assert hash(SolidColor(RED)) == hash(SolidColor(RED))
+    assert SolidColor(RED) != SolidColor(RED, 0.5)
+    assert LinearGradient([RED, BLUE]) == LinearGradient([RED, BLUE])
+    assert LinearGradient([RED, BLUE]) != LinearGradient([RED, BLUE], direction=RIGHT)
+    assert SolidColor(RED) != LinearGradient([RED, RED])
+    grid = np.ones((2, 2, 4))
+    assert ColorField(grid, np.eye(3)) == ColorField(grid, np.eye(3))
+    assert ColorField(grid, np.eye(3)) != ColorField(grid * 0.5, np.eye(3))
+    assert _Stripes(2) == _Stripes(2) != _Stripes(3)
+    assert PbrMaterial() == PbrMaterial()
+    assert len({SolidColor(RED), SolidColor(RED), SolidColor(BLUE)}) == 2
+
+
+def test_paints_with_state_in_a_dict_hash_by_it():
+    # A paint of one's own without __slots__ keeps its state in __dict__; the play
+    # cache and equality read it.
+    from manim.utils.hashing import _get_json, _Memoizer
+
+    class Dotted(Paint):
+        def __init__(self, spacing):
+            object.__setattr__(self, "_rgbas", np.ones((1, 4)))
+            object.__setattr__(self, "spacing", spacing)
+
+    assert Dotted(1) == Dotted(1) != Dotted(2)
+    assert _get_json(Dotted(1), _Memoizer()) != _get_json(Dotted(2), _Memoizer())
