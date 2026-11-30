@@ -114,9 +114,9 @@ class _CairoDrawingContext:
         self,
         vmobjects: Iterable[VMobject],
     ) -> None:
-        context = self.target.get_context(self.camera)
-        for vmobject in vmobjects:
-            self._display_vectorized(vmobject, context)
+        with self.target.vector_context(self.camera) as context:
+            for vmobject in vmobjects:
+                self._display_vectorized(vmobject, context)
 
     def _display_vectorized(
         self,
