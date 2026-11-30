@@ -177,10 +177,17 @@ class OpenGLRenderer:
         # The drawing state that holds GPU objects of this context: released once,
         # with the context, whatever it holds by then.
         self._resources.callback(self._release_view_targets)
+        self._resources.callback(self._release_frame)
         self._resources.callback(self._snapshot_drawing.release)
         self._previous_renderer = previous
         _active_context.renderer = weakref.ref(self)
         self._state = RendererState.OPEN
+
+    def _release_frame(self) -> None:
+        """Release the offscreen framebuffer of the frames."""
+        frame, self._frame_buffer_object = self._frame_buffer_object, None
+        if frame is not None:
+            _release_framebuffer(frame)
 
     def _release_view_targets(self) -> None:
         """Release the targets of the camera views."""
@@ -218,9 +225,9 @@ class OpenGLRenderer:
         if frame is not None and frame.size == size:
             return
         replacement = self._make_framebuffer(self.context, 0, size=size)
-        self._resources.callback(_release_framebuffer, replacement)
         if frame is not None:
             _release_framebuffer(frame)
+        # Released with the context by _release_frame, whatever its size by then.
         self._frame_buffer_object = replacement
 
     def close(self) -> None:
