@@ -2,20 +2,22 @@
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Hashable
 from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 import numpy as np
 
+from manim._config import logger
 from manim.mobject.graph import Graph
-from manim.mobject.three_d.mesh import PolygonFace
+from manim.mobject.mobject import Mobject
+from manim.mobject.three_d.mesh import MeshMobject, PolygonFace
 from manim.mobject.three_d.three_dimensions import Dot3D
 from manim.mobject.types.vectorized_mobject import VGroup
 from manim.utils.color import BLUE
 from manim.utils.qhull import QuickHull
 
 if TYPE_CHECKING:
-    from manim.mobject.mobject import Mobject
     from manim.typing import Point3D, Point3DLike_Array
 
 __all__ = [
@@ -42,7 +44,12 @@ class Polyhedron(VGroup):
     faces_list
         A list of faces. Each face is a sublist containing the indices of the vertices that form the corners of that face.
     faces_config
-        Configuration for the polygons representing the faces of the polyhedron.
+        Configuration for the faces (:class:`.PolygonFace` meshes), added to
+        :attr:`default_faces_config`: their style (``fill_color``, ``fill_opacity``,
+        ``stroke_color``, ``stroke_width``, ``stroke_opacity``; ``color`` sets fill
+        and outline) and other arguments of :class:`.PolygonFace` (``material``,
+        ...). The outlines take the fill color unless ``stroke_color`` is given.
+        Other keys raise a :class:`TypeError`.
     graph_config
         Configuration for the graph containing the vertices and edges of the polyhedron.
 
@@ -97,8 +104,13 @@ class Polyhedron(VGroup):
     """
 
     #: Styling of the faces that ``faces_config`` adds to or overrides; a subclass
-    #: can change it for all its instances.
-    default_faces_config: ClassVar[dict[str, Any]] = {"fill_opacity": 0.5}
+    #: can change it for all its instances. ``color`` in ``faces_config`` replaces
+    #: the fill and outline colors given here.
+    default_faces_config: ClassVar[dict[str, Any]] = {
+        "fill_color": BLUE,
+        "fill_opacity": 0.5,
+        "stroke_width": 4,
+    }
 
     def __init__(
         self,
@@ -108,7 +120,11 @@ class Polyhedron(VGroup):
         graph_config: dict[str, Any] = {},
     ):
         super().__init__()
-        self.faces_config = {**self.default_faces_config, **faces_config}
+        defaults = dict(self.default_faces_config)
+        if "color" in faces_config:
+            defaults.pop("fill_color", None)
+            defaults.pop("stroke_color", None)
+        self.faces_config = {**defaults, **faces_config}
         self.graph_config = dict(
             {
                 "vertex_type": Dot3D,
@@ -146,12 +162,17 @@ class Polyhedron(VGroup):
         ``material``) from a list of face coordinates.
         """
         style, mesh_config = _face_style(self.faces_config)
-        return VGroup(
+        faces = VGroup(
             *(
                 PolygonFace(*corners, **mesh_config).set_style(**style)
                 for corners in face_coords
             )
         )
+        if style["stroke_color"] is None:
+            # Without any color in the config, the outlines take the faces' color.
+            for face in faces:
+                face.set_stroke(face.get_fill_color())
+        return faces
 
     def update_faces(self, m: Mobject) -> Self:
         for face, corners in zip(self.faces, self.extract_face_coords(), strict=True):
@@ -484,21 +505,44 @@ class ConvexHull3D(Polyhedron):
 def _face_style(config: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     """``faces_config`` split into the styling of :meth:`.MeshMobject.set_style`
     (``fill_color``, ``fill_opacity``, ``stroke_color``, ``stroke_width``,
-    ``stroke_opacity``; ``color`` sets fill and outline) and the other arguments of
-    :class:`.PolygonFace` (``material``, ...). ``shade_in_3d`` has no effect.
+    ``stroke_opacity``; ``color`` sets fill and outline, the outline takes the fill
+    color unless ``stroke_color`` is given) and the other arguments of
+    :class:`.PolygonFace` (``material``, ...).
 
-    As the faces were :class:`.Polygon` objects, they are outlined 4 wide in their
-    fill color unless the config says otherwise.
+    ``shade_in_3d`` (the faces were shaded paths) has no effect and logs a warning;
+    other keys raise a :class:`TypeError` that names the face option.
     """
     config = dict(config)
-    config.pop("shade_in_3d", None)
+    if "shade_in_3d" in config:
+        config.pop("shade_in_3d")
+        logger.warning(
+            "faces_config: shade_in_3d has no effect; faces are lit meshes "
+            "(set their material instead)."
+        )
     color = config.pop("color", None)
-    fill_color = config.pop("fill_color", None) or color or BLUE
+    fill_color = config.pop("fill_color", color)
     style = {
         "fill_color": fill_color,
         "fill_opacity": config.pop("fill_opacity", None),
         "stroke_color": config.pop("stroke_color", color or fill_color),
-        "stroke_width": config.pop("stroke_width", 4),
+        "stroke_width": config.pop("stroke_width", None),
         "stroke_opacity": config.pop("stroke_opacity", None),
     }
+    unknown = sorted(set(config) - _FACE_ARGUMENTS)
+    if unknown:
+        raise TypeError(
+            f"faces_config: unknown face option(s) {', '.join(map(repr, unknown))}; "
+            "faces are PolygonFace meshes, styled with fill_color, fill_opacity, "
+            "stroke_color, stroke_width, stroke_opacity and color."
+        )
     return style, config
+
+
+#: Arguments of :class:`.PolygonFace` other than its style and corners.
+_FACE_ARGUMENTS = frozenset(
+    name
+    for function in (MeshMobject.__init__, Mobject.__init__)
+    for name, parameter in inspect.signature(function).parameters.items()
+    if parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    or parameter.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+) - {"self", "points", "triangles"}

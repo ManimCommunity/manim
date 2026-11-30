@@ -616,3 +616,29 @@ def test_surfaces_color_each_face_by_value_and_by_checkerboard():
     assert [
         ManimColor(surface.rgbas[face[0], :3]).to_hex() for face in faces
     ] == expected
+
+
+def test_the_defaults_of_polyhedron_faces_are_in_default_faces_config():
+    # Review of #5175: outlines 4 wide in the fill color were added by a helper,
+    # out of reach of default_faces_config.
+    assert Tetrahedron.default_faces_config["stroke_width"] == 4
+
+    class Plain(Tetrahedron):
+        default_faces_config = {"fill_opacity": 0.5}
+
+    face = Plain().faces[0]
+    assert face.stroke_width == 0
+    assert face.stroke_color.to_hex() == face.fill_color.to_hex()
+    face = Tetrahedron(faces_config={"color": RED}).faces[0]
+    assert face.fill_color.to_hex() == RED.to_hex()
+    assert face.stroke_color.to_hex() == RED.to_hex()
+    assert face.stroke_width == 4
+    face = Tetrahedron(faces_config={"fill_color": RED}).faces[0]
+    assert face.stroke_color.to_hex() == RED.to_hex()
+
+
+def test_unknown_face_options_raise_and_shade_in_3d_warns(manim_caplog):
+    with pytest.raises(TypeError, match="unknown face option.*'bogus'"):
+        Tetrahedron(faces_config={"bogus": 1})
+    Tetrahedron(faces_config={"shade_in_3d": False})
+    assert "shade_in_3d has no effect" in manim_caplog.text
