@@ -30,6 +30,7 @@ from manim.mobject.types.vectorized_mobject import (
     VMobject,
     _match_submobject_styles,
 )
+from manim.utils._mesh_faces import faces_or_triangles
 from manim.utils.color import (
     BLUE_D,
     BLUE_E,
@@ -327,9 +328,11 @@ class MeshMobject(Mobject):
         """
         return self
 
-    def get_faces(self) -> np.ndarray:
-        """The polygons of the mesh: :attr:`faces`, or else the triangles."""
-        return self.faces if len(self.faces) else self.triangles
+    def get_faces(self) -> Face_Array:
+        """The polygons of the mesh: :attr:`faces`, or else the triangles (see
+        ``faces_or_triangles``, which the renderers use too).
+        """
+        return faces_or_triangles(self.faces, self.triangles)
 
     def set_vertex_colors(self, rgbas: FloatRGBALike_Array) -> Self:
         """Give every vertex its own color, as an ``(n, 4)`` array of RGBA values."""

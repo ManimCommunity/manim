@@ -560,3 +560,19 @@ def test_a_colorscale_of_one_color_gives_that_color():
 
     rgbas = _colorscale(np.array([0.0, 5.0]), [BLUE], 0.0, 1.0, 1.0)
     np.testing.assert_allclose(rgbas[:, :3], [ManimColor(BLUE).to_rgb()] * 2)
+
+
+def test_the_mobject_and_the_renderers_take_the_same_faces():
+    # Review of #5175: "empty faces mean the triangles" was written twice.
+    from manim.renderer._mesh import faces_of
+    from manim.renderer.extract import snapshot
+
+    for mesh in (
+        _saddle(),
+        MeshMobject(points=np.eye(3), triangles=np.array([[0, 1, 2]])),
+        Cube()[0],
+    ):
+        np.testing.assert_array_equal(
+            faces_of(snapshot(mesh).payload), mesh.get_faces()
+        )
+        assert len(mesh.get_faces())
