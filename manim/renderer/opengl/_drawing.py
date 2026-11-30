@@ -576,7 +576,7 @@ class SnapshotDrawing:
             # A fixed mesh hides its own triangles only: it neither tests against
             # nor leaves the depth of the scene or of other fixed meshes. Fixed
             # nodes are drawn last, so nothing needs the depth cleared here.
-            self._clear_depth()
+            _clear_depth(target)
         texture = None
         if len(mesh.uvs) == count:
             texture = self._textures.get(node, "texture", mesh.texture)
@@ -738,16 +738,6 @@ class SnapshotDrawing:
         texture.use(0)
         self._pass(target, "image_quad", vertices, "3f 2f", moderngl.TRIANGLES, image=0)
 
-    def _clear_depth(self) -> None:
-        framebuffer = self._target.framebuffer
-        if framebuffer.depth_attachment is None:
-            return
-        framebuffer.color_mask = False, False, False, False
-        try:
-            framebuffer.clear(depth=1.0)
-        finally:
-            framebuffer.color_mask = True, True, True, True
-
     def _pass(
         self,
         target: DrawTarget,
@@ -848,6 +838,18 @@ class SnapshotDrawing:
             joint_type=float(first.stroke.joint.value),
             flat_stroke=0.0,
         )
+
+
+def _clear_depth(target: DrawTarget) -> None:
+    """Clear the depth of ``target``, leaving its colors."""
+    framebuffer = target.framebuffer
+    if framebuffer.depth_attachment is None:
+        return
+    framebuffer.color_mask = False, False, False, False
+    try:
+        framebuffer.clear(depth=1.0)
+    finally:
+        framebuffer.color_mask = True, True, True, True
 
 
 def _point_thickness(target: DrawTarget, stroke_width: float) -> float:
@@ -1061,8 +1063,9 @@ class _Layer:
             if target.framebuffer.depth_attachment is not None
             else None
         )
+        # Released by its drawing (SnapshotDrawing.release, with the context) or
+        # when replaced by a layer of another size.
         self.framebuffer = context.framebuffer([self.texture], self.depth)
-        renderer._resources.callback(self.release)
 
     def release(self) -> None:
         """Release the GPU objects; safe to call more than once."""

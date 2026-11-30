@@ -1,5 +1,6 @@
 """OpenGL resources open on demand, close after use, and support fresh snapshots."""
 
+import dataclasses
 from unittest.mock import Mock
 
 import moderngl
@@ -66,7 +67,7 @@ def test_render_opens_before_setup_and_close_retires_real_objects(
     monkeypatch.setattr(scene, "setup", setup)
     with scene._get_manager() as manager:
         scene.render()
-        renderer.render(*scene.manager._frame())
+        renderer.render(*scene._get_manager()._frame())
         context = renderer.context
         frame = renderer.frame_buffer_object
         textures = renderer._snapshot_drawing._textures
@@ -142,12 +143,19 @@ def test_resized_camera_views_do_not_pile_up_release_callbacks():
         scene.activate_zooming(animate=False)
         renderer = scene.renderer
         try:
-            scene.get_image()
-            renderer.update_frame(scene)
+            renderer.render(*scene._get_manager()._frame())
             callbacks = len(renderer._resources._exit_callbacks)
+            manager = scene._get_manager()
             for step in range(10):
                 scene.zoomed_display.stretch_to_fit_width(2 + 0.3 * step)
-                renderer.update_frame(scene)
+                nodes, frame_config = manager._frame()
+                # Frames of other sizes too: the frame's own buffer is replaced.
+                frame_config = dataclasses.replace(
+                    frame_config,
+                    pixel_width=320 + 16 * step,
+                    pixel_height=180 + 9 * step,
+                )
+                renderer.render(nodes, frame_config)
             assert len(renderer._resources._exit_callbacks) == callbacks
             assert len(renderer._camera_view_targets) == 1
         finally:
