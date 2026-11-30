@@ -132,7 +132,8 @@ A scene is given a *factory*, not a renderer: a renderer selection with its
 options (the :class:`.RendererFactory` protocol). It is immutable, knows what its
 renderers can do without creating one, and creates one renderer per scene, plus
 one for images apart from the frames of a run (:meth:`.Scene.get_image`,
-evaluation).
+evaluation). Outside a render, image renderers are kept by factory, which is
+therefore hashable (frozen dataclasses are); see :func:`.draw_image`.
 
 .. code-block:: python
 

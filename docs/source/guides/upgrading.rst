@@ -431,7 +431,9 @@ Selecting a renderer
   ``open()``, and ``renderer.capabilities`` and ``renderer.cache_identity`` moved
   to the factory. ``Scene.get_image()`` and evaluation draw with a second renderer
   of the scene's factory, kept for a ``with manager:`` block, a render or an
-  evaluation and closed with it.
+  evaluation and closed with it. Outside these, ``Scene.get_image()`` and
+  ``Mobject.get_image()`` draw with an image renderer kept per factory, which
+  :func:`.close_image_renderers` closes.
 - The graphical test harness takes ``renderer="opengl"`` instead of
   ``renderer_class=OpenGLRenderer``.
 - The OpenGL renderer raises :class:`~.CapabilityError` for a camera's
