@@ -20,11 +20,9 @@ import numpy as np
 
 from manim.appearance.material import Material, UnlitMaterial, interpolate_material
 from manim.appearance.paint import (
-    ColorField,
     LinearGradient,
     Paint,
     SolidColor,
-    _stretched,
     interpolate_paint,
 )
 from manim.constants import *
@@ -259,30 +257,15 @@ class VMobject(Mobject):
         """
         if isinstance(color, Paint):
             return color if opacity is None else color.with_opacity(opacity)
-        if current is None:
-            current = _TRANSPARENT_BLACK
-        if color is None and opacity is None:
-            return current
-        if isinstance(current, ColorField):
-            # A field keeps its grid when only the opacity changes.
-            if color is None:
-                return current.with_opacity(opacity)  # type: ignore[arg-type]
-            current = Paint._from_rgbas(current.rgbas)
-        rgbas = np.array(current.rgbas)
+        paint = _TRANSPARENT_BLACK if current is None else current
+        # The paint itself changes (Paint.with_colors, Paint.with_opacity): a
+        # field keeps its grid when only the opacity changes, a paint of one's own
+        # stays one.
         if color is not None:
-            colors = [ManimColor(c) if c is not None else BLACK for c in tuplify(color)]
-            new = np.array([c.to_rgb() for c in colors], dtype=float)
-            length = max(len(rgbas), len(new))
-            rgbas = _stretched(rgbas, length)
-            rgbas[:, :3] = _stretched(new, length)
+            paint = paint.with_colors(list(tuplify(color)))
         if opacity is not None:
-            opacities = np.array(
-                [o if o is not None else 0.0 for o in tuplify(opacity)], dtype=float
-            )
-            length = max(len(rgbas), len(opacities))
-            rgbas = _stretched(rgbas, length)
-            rgbas[:, 3] = _stretched(opacities, length)
-        return Paint._from_rgbas(rgbas, getattr(current, "_direction", None))
+            paint = paint.with_opacity(list(tuplify(opacity)))
+        return paint
 
     def set_fill(
         self,
