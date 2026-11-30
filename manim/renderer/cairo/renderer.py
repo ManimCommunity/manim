@@ -42,8 +42,6 @@ class CairoRenderer:
         # their keys.
         self._memo = PrefixMemo()
         self._saved_pixels: RGBAPixelArray | None = None
-        #: Cairo has no preview window.
-        self.preview: None = None
         self._state = RendererState.UNOPENED
 
     @property

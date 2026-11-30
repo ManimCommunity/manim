@@ -22,7 +22,7 @@ def test_preview_presents_without_advancing_time(scene, monkeypatch):
     monkeypatch.setattr(scene.renderer, "render", draw)
     present = Mock()
     monkeypatch.setattr(manager.preview, "present", present)
-    manager._render_preview_frame(-1)
+    manager._render_preview_frame()
     draw.assert_called_once()
     # The frame drawn is shown, without reading its pixels.
     present.assert_called_once_with(draw.return_value)
@@ -37,7 +37,7 @@ def test_embed_redraws_through_manager_before_and_after_commands(scene, monkeypa
     monkeypatch.setattr("IPython.terminal.embed.InteractiveShellEmbed", lambda: shell)
     with pytest.raises(Exception, match="Exiting scene"):
         scene.embed()
-    redraw.assert_called_once_with(-1)
+    redraw.assert_called_once_with()
     event, callback = shell.events.register.call_args.args
     assert event == "post_run_cell"
     callback()
@@ -48,7 +48,7 @@ def test_embed_redraws_through_manager_before_and_after_commands(scene, monkeypa
 def test_interactive_idle_redraw_uses_manager(scene, monkeypatch):
     monkeypatch.setattr("manim.scene.scene.Observer", Mock())
 
-    def redraw(_):
+    def redraw():
         scene.quit_interaction = True
 
     redraw = Mock(side_effect=redraw)
