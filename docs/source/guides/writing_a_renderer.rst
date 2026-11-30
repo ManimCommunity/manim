@@ -190,7 +190,9 @@ The preview window
 ------------------
 
 A renderer can show frames in a window while the scene renders (the live
-preview). Its factory says so with ``live_preview`` in its capabilities. When a
+preview). Its factory says so with ``live_preview`` in its capabilities; a
+renderer that must draw on the main thread (as OpenGL windows must) says so with
+``main_thread``, and interactive scenes then run plays there. When a
 scene renders with a live preview, the factory's ``create`` is given a
 :class:`.PreviewRequest`, which holds what the window needs:
 
