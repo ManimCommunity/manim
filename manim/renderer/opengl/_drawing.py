@@ -477,8 +477,7 @@ class SnapshotDrawing:
             elif isinstance(payload, RImage):
                 self._draw_image(placed, node, payload)
             elif isinstance(payload, RCameraView) and views:
-                # Copies of a view show the picture of the same camera.
-                texture = views.get(node.uid, views.get(("camera", payload.camera_id)))
+                texture = views.get(payload.view_uid)
                 if texture is not None:
                     # Rendered textures start at the bottom row.
                     self._draw_quad(placed, payload.points, texture, bottom_up=True)

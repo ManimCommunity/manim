@@ -80,12 +80,11 @@ class CameraView:
     """What one camera view (an :class:`.ImageMobjectFromCamera`) shows in a frame.
 
     The renderer draws :attr:`nodes` as :attr:`config` sets them up, and shows the
-    picture on the frame's node with :attr:`uid` (an :class:`.RCameraView`), and on
-    the copies of that node, which have the same :attr:`camera_id`.
+    picture on every :class:`.RCameraView` node whose ``view_uid`` is :attr:`uid`:
+    the view's own node and its copies.
     """
 
     uid: int
-    camera_id: int
     config: RenderConfig
     nodes: Sequence[RNode]
 

@@ -210,3 +210,32 @@ def test_a_fixed_label_is_not_ordered_by_the_depth_of_the_scene(renderer):
         finally:
             scene.renderer.close()
     assert pixel[0] > pixel[1]
+
+
+def test_copies_of_a_camera_view_show_the_picture_of_the_view():
+    # Review of #5177: renderers found the picture of a copy of a view by a
+    # ("camera", id) key convention. The frame builder says which view's picture
+    # each camera view node shows.
+    from manim import LEFT, RIGHT, Camera, ImageMobjectFromCamera, MultiCamera
+    from manim.renderer.snapshot import RCameraView
+
+    source = Camera()
+    view = ImageMobjectFromCamera(source).shift(3 * LEFT)
+    copy = view.copy().shift(6 * RIGHT)
+    other = ImageMobjectFromCamera(Camera())
+    camera = MultiCamera([view, other])
+    nodes, config = FrameBuilder(160, 90).build(camera, [view, copy, other])
+    shown = {
+        node.uid: node.payload.view_uid
+        for node in nodes
+        if isinstance(node.payload, RCameraView)
+    }
+    assert shown == {view.uid: view.uid, copy.uid: view.uid, other.uid: other.uid}
+    assert {v.uid for v in config.camera_views} == {view.uid, other.uid}
+    # A view's own picture shows the copies too, but not the view itself.
+    (seen_by_view,) = [v for v in config.camera_views if v.uid == view.uid]
+    assert {
+        node.uid: node.payload.view_uid
+        for node in seen_by_view.nodes
+        if isinstance(node.payload, RCameraView)
+    } == {copy.uid: view.uid, other.uid: other.uid}

@@ -12,13 +12,14 @@ from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING
 
 from manim.camera import MultiCamera
+from manim.mobject.types.image_mobject import ImageMobjectFromCamera
 from manim.renderer.extract import Extractor
 from manim.renderer.protocol import CameraView, RenderConfig
+from manim.renderer.snapshot import RCameraView
 
 if TYPE_CHECKING:
     from manim.camera import Camera
     from manim.mobject.mobject import Mobject
-    from manim.mobject.types.image_mobject import ImageMobjectFromCamera
     from manim.renderer.snapshot import RNode
 
 __all__ = ["FrameBuilder"]
@@ -49,12 +50,17 @@ class FrameBuilder:
         """
         mobjects = list(mobjects)
         views: tuple[CameraView, ...] = ()
+        # The view each camera's pictures come from: copies of a view show it.
+        sources: dict[int, int] = {}
         if isinstance(camera, MultiCamera):
+            for view in camera.image_mobjects_from_cameras:
+                sources.setdefault(id(view.camera), view.uid)
             views = tuple(
-                self._view(camera, view, mobjects)
+                self._view(camera, view, mobjects, sources)
                 for view in camera.image_mobjects_from_cameras
             )
-        return self.nodes(camera, mobjects), self.config(
+        nodes = _shown_views(self.nodes(camera, mobjects), sources, mobjects)
+        return nodes, self.config(
             camera, (self.pixel_width, self.pixel_height), camera_views=views
         )
 
@@ -104,6 +110,7 @@ class FrameBuilder:
         camera: Camera,
         view: ImageMobjectFromCamera,
         mobjects: Sequence[Mobject],
+        sources: dict[int, int],
     ) -> CameraView:
         # The picture has the resolution the view has in the frame.
         pixel_width = max(1, int(self.pixel_width * view.width / camera.frame_width))
@@ -111,10 +118,36 @@ class FrameBuilder:
             1, int(self.pixel_height * view.height / camera.frame_height)
         )
         view_camera = view.camera
+        nodes = self.nodes(view_camera, mobjects, excluded_mobjects=[view])
         return CameraView(
             uid=view.uid,
-            camera_id=id(view_camera),
             config=self.config(view_camera, (pixel_width, pixel_height)),
             # A view does not show itself.
-            nodes=self.nodes(view_camera, mobjects, excluded_mobjects=[view]),
+            nodes=_shown_views(nodes, sources, mobjects),
         )
+
+
+def _shown_views(
+    nodes: list[RNode], sources: dict[int, int], mobjects: Sequence[Mobject]
+) -> list[RNode]:
+    """``nodes``, with each camera view node showing the picture of the view of its
+    camera in ``sources`` (camera id to view uid): a copy of a view shows the view's
+    picture.
+    """
+    if not any(isinstance(node.payload, RCameraView) for node in nodes):
+        return nodes
+    cameras = {
+        member.uid: id(member.camera)
+        for mobject in mobjects
+        for member in mobject.get_family()
+        if isinstance(member, ImageMobjectFromCamera)
+    }
+    shown = []
+    for node in nodes:
+        payload = node.payload
+        if isinstance(payload, RCameraView):
+            source = sources.get(cameras.get(node.uid, -1), payload.view_uid)
+            if source != payload.view_uid:
+                node = node._replace(payload=payload._replace(view_uid=source))
+        shown.append(node)
+    return shown
