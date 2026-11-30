@@ -256,3 +256,24 @@ def test_mobject_get_image_takes_a_renderer(renderer):
     assert image.size == (64, 36)
     if isinstance(renderer, Plain):
         assert (200, 200, 200, 255) in set(image.getdata())
+
+
+def test_the_opengl_factory_keeps_the_window_settings_it_was_selected_with():
+    # Review of #5177: OpenGL.create() read the window settings from the
+    # configuration when the renderer was created, not when it was selected.
+    from manim.renderer.protocol import PreviewRequest
+
+    with tempconfig({"window_size": (300, 200), "window_monitor": 0}):
+        from manim import config as manim_config
+
+        factory = backend("opengl", manim_config)
+        default = OpenGL()
+    with tempconfig({"window_size": (640, 360)}):
+        renderer = factory.create(PreviewRequest(input=Mock(), view=Mock()))
+        try:
+            assert renderer.preview.settings.size == (300, 200)
+        finally:
+            renderer.close()
+    assert factory.window.size == (300, 200)
+    assert default.window.size == (300, 200)
+    assert factory == OpenGL(window=factory.window)
