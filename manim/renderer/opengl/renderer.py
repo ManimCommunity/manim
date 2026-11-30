@@ -26,7 +26,7 @@ from .shader import OVER, release_programs
 from .window_settings import _WindowSettings
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Iterator, Sequence
 
     from manim.typing import (
         RGBAPixelArray,
@@ -360,9 +360,11 @@ class OpenGLRenderer:
         """Draw ``nodes`` as ``config`` sets them up; return the frame.
 
         The picture stays in the renderer's framebuffer, which a preview window
-        shows; it is read back only when its pixels are asked for.
+        shows; it is read back only when its pixels are asked for. The context
+        that was current before (another renderer's) is current again afterwards.
         """
-        self._draw(nodes, config)
+        with self._made_current():
+            self._draw(nodes, config)
         self._frames_drawn += 1
         return _GLFrame(
             self, self._frames_drawn, (config.pixel_width, config.pixel_height)
@@ -464,11 +466,26 @@ class OpenGLRenderer:
         resources.pop_all()
         return frame
 
+    @contextlib.contextmanager
+    def _made_current(self) -> Iterator[None]:
+        """Make the renderer's context current, and the one that was current
+        before (another renderer's) current again afterwards: a renderer drawing
+        an image leaves the scene renderer's context as it found it.
+        """
+        previous = getattr(_active_context, "renderer", None)
+        try:
+            self.open()
+            yield
+        finally:
+            if previous is not None and previous() is not self:
+                self._restore_renderer(previous)
+
     def _read_pixels(self) -> RGBAPixelArray:
         """The framebuffer's pixels as RGBA, row zero at the top; a new array."""
-        frame = self.frame_buffer_object
-        width, height = frame.size
-        raw = frame.read(viewport=(0, 0, width, height), components=4, dtype="f1")
+        with self._made_current():
+            frame = self.frame_buffer_object
+            width, height = frame.size
+            raw = frame.read(viewport=(0, 0, width, height), components=4, dtype="f1")
         pixels = np.frombuffer(raw, dtype=np.uint8).reshape((height, width, 4))
         return np.flipud(pixels).copy()
 
