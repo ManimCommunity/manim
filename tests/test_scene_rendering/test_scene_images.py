@@ -93,8 +93,24 @@ def test_cairo_snapshot_camera_and_nested_view_parity(scene_class):
 
 @pytest.mark.parametrize("image_scene", ["opengl"], indirect=True)
 def test_opengl_snapshot_requires_owner_thread(image_scene):
-    image_scene.renderer.open()
+    # Review of #5177: the renderer checks its own thread; the Manager reads no
+    # private attribute of it.
+    renderer = image_scene.renderer
+    nodes, frame_config = image_scene._get_manager()._frame()
+    renderer.render(nodes, frame_config)
     with ThreadPoolExecutor(1) as pool:
-        future = pool.submit(image_scene.get_image)
-        with pytest.raises(RuntimeError, match="render thread"):
+        future = pool.submit(renderer.render, nodes, frame_config)
+        with pytest.raises(RuntimeError, match="owning thread"):
             future.result()
+        # Outside a scope, an image has a renderer of its own, on any thread.
+        assert pool.submit(image_scene.get_image).result().size == (128, 128)
+
+
+def test_images_of_a_scope_are_drawn_on_one_thread(image_scene):
+    # The image renderer a scope keeps is used on the thread that made it.
+    with image_scene._get_manager():
+        image_scene.get_image()
+        with ThreadPoolExecutor(1) as pool:
+            future = pool.submit(image_scene.get_image)
+            with pytest.raises(RuntimeError, match="render thread"):
+                future.result()
