@@ -23,6 +23,7 @@ import numpy as np
 from PIL import Image
 
 from manim.appearance.material import Material, PbrMaterial, interpolate_material
+from manim.appearance.paint import Paint
 from manim.mobject.base.stylable import Stylable
 from manim.mobject.mobject import Mobject
 from manim.mobject.types.vectorized_mobject import (
@@ -80,6 +81,22 @@ def _first_opacity(opacity: float | Iterable[float] | None) -> float | None:
     if isinstance(opacity, list) or (isinstance(opacity, np.ndarray) and opacity.ndim):
         return float(opacity[0]) if len(opacity) else None
     return opacity  # type: ignore[return-value]
+
+
+def _first_stop(
+    color: ParsableManimColor | Iterable[ParsableManimColor] | Paint | None,
+    opacity: float | Iterable[float] | None,
+) -> tuple[ParsableManimColor | None, float | None]:
+    """The color and opacity a mesh takes from a style: of a :class:`.Paint` (as
+    :meth:`.VMobject.get_style` gives fills and strokes), its first stop, with its
+    opacity unless ``opacity`` is given; of a list (a gradient), the first.
+    """
+    if isinstance(color, Paint):
+        first = color.rgbas[0]
+        own = float(first[3])
+        given = _first_opacity(opacity)
+        return ManimColor(first[:3]), own if given is None else given
+    return _first_color(color), _first_opacity(opacity)
 
 
 class MeshMobject(Stylable):
@@ -161,8 +178,7 @@ class MeshMobject(Stylable):
         """One color, or one opacity, for the whole mesh; of a list of colors or
         opacities (a gradient of a :class:`.VMobject`), the first.
         """
-        first_color = _first_color(color)
-        first_opacity = _first_opacity(opacity)
+        first_color, first_opacity = _first_stop(color, opacity)
         if first_color is not None:
             # Without an opacity, the mesh keeps that of its most opaque vertex.
             kept = (
@@ -189,7 +205,7 @@ class MeshMobject(Stylable):
         """
         if background:
             return
-        color, opacity = _first_color(color), _first_opacity(opacity)
+        color, opacity = _first_stop(color, opacity)
         if color is not None or opacity is not None:
             rgbas = np.array(self.stroke_rgbas)
             if color is not None:

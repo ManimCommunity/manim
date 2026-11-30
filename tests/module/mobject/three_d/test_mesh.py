@@ -652,7 +652,12 @@ def test_face_colors_follow_the_faces_whatever_their_corners():
 
 
 def test_surfaces_color_each_face_by_value_and_by_checkerboard():
-    surface = Surface(lambda u, v: [u, v, u], u_range=[0, 1], v_range=[0, 1])
+    surface = Surface(
+        lambda u, v: [u, v, u],
+        u_range=[0, 1],
+        v_range=[0, 1],
+        checkerboard_colors=[BLUE, WHITE],
+    )
     axes = ThreeDAxes(x_range=[0, 1], y_range=[0, 1], z_range=[0, 1])
     surface.set_fill_by_value(axes, [RED, WHITE], axis=0)
     faces = surface.get_faces()
@@ -693,8 +698,9 @@ def test_the_defaults_of_polyhedron_faces_are_in_default_faces_config():
     assert face.stroke_color.to_hex() == RED.to_hex()
 
 
-def test_unknown_face_options_raise_and_shade_in_3d_warns(manim_caplog):
+def test_unknown_face_options_raise():
     with pytest.raises(TypeError, match="unknown face option.*'bogus'"):
         Tetrahedron(faces_config={"bogus": 1})
-    Tetrahedron(faces_config={"shade_in_3d": False})
-    assert "shade_in_3d has no effect" in manim_caplog.text
+    # shade_in_3d is gone on this branch (materials and depth ordering).
+    with pytest.raises(TypeError, match="unknown face option.*'shade_in_3d'"):
+        Tetrahedron(faces_config={"shade_in_3d": False})
