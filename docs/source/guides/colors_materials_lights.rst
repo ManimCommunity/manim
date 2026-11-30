@@ -111,8 +111,9 @@ clouds and images) has an :class:`.UnlitMaterial`. Mobjects fixed in the frame a
 never lit.
 
 Use :meth:`~.VMobject.set_material` to change it, for example to light a flat shape
-in a 3D scene or to show a surface's colors unshaded. A lit vectorized mobject must
-be flat and have a solid fill.
+in a 3D scene or to show a surface's colors unshaded. A lit vectorized mobject is
+shaded with the normal of its plane (the closest plane, for one that is not flat),
+the same for every stop of a gradient; a color field is shown as it is.
 
 Under a 3D camera, mobjects are drawn in the order they are in the scene, with
 two exceptions:
