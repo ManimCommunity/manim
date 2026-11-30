@@ -255,3 +255,18 @@ def test_copies_of_a_camera_view_show_the_picture_of_the_view():
         for node in seen_by_view.nodes
         if isinstance(node.payload, RCameraView)
     } == {copy.uid: view.uid, other.uid: other.uid}
+
+
+def test_a_frame_config_is_lit_by_its_arguments_only():
+    # Review of #5178: config() read the lights build() had stored, so a config
+    # made on its own had the last frame's lights.
+    from manim import PointLight
+
+    builder = FrameBuilder(16, 9)
+    builder.build(Camera(), [PointLight([1, 2, 3])], ambient_light=0.5)
+    alone = builder.config(Camera(), (16, 9))
+    assert alone.lights == ()
+    assert alone.ambient == (0.0, 0.0, 0.0)
+    _, built = builder.build(Camera(), [PointLight([1, 2, 3])], ambient_light=0.5)
+    assert len(built.lights) == 1
+    assert built.ambient == (0.5, 0.5, 0.5)
