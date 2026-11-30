@@ -177,9 +177,15 @@ class RendererState(enum.Enum):
 
 @dataclass(frozen=True, slots=True)
 class RendererCapabilities:
-    """Optional session features implemented by a renderer."""
+    """What a renderer can do, and what it needs, as its factory says without
+    creating one.
+    """
 
+    #: Whether the renderer can show frames in a preview window.
     live_preview: bool = False
+    #: Whether the renderer must draw on the main thread, as OpenGL windows must.
+    #: An interactive scene then runs plays from its other threads there.
+    main_thread: bool = False
 
 
 @runtime_checkable
