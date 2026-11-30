@@ -19,6 +19,7 @@ import numpy as np
 from typing_extensions import TypeIs
 
 from manim.appearance.material import PbrMaterial, UnlitMaterial
+from manim.constants import DEFAULT_LIGHT_INTENSITY
 from manim.renderer.protocol import CapabilityError
 
 if TYPE_CHECKING:
@@ -34,8 +35,6 @@ if TYPE_CHECKING:
     )
 
 __all__ = [
-    "AMBIENT",
-    "DEFAULT_LIGHT_INTENSITY",
     "LightData",
     "is_lit",
     "linear_to_srgb",
@@ -43,12 +42,6 @@ __all__ = [
     "srgb_to_linear",
 ]
 
-#: Intensity of the default light (candela, as in ``KHR_lights_punctual``): it lights a
-#: white diffuse surface at the origin, facing the light at the default light position
-#: (distance sqrt(230)), fully: ``pi * distance**2``.
-DEFAULT_LIGHT_INTENSITY = math.pi * 230.0
-#: Intensity of the uniform white light that reaches every surface.
-AMBIENT = 0.25
 #: Smallest roughness; at 0 the highlight's exponent divides by zero.
 MIN_ROUGHNESS = 0.03
 #: Smallest squared distance to a light (as the native renderer).
