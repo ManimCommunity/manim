@@ -1170,18 +1170,14 @@ class Mobject:
         from PIL import Image
 
         from manim.camera import Camera
-        from manim.renderer.backends import backend
+        from manim.renderer.backends import backend, draw_image
         from manim.renderer.frame import FrameBuilder
 
         camera = Camera() if camera is None else camera
         frame = FrameBuilder(config.pixel_width, config.pixel_height).build(
             camera, [self]
         )
-        drawer = backend(renderer, config).create()
-        try:
-            return Image.fromarray(drawer.render(*frame).pixels())
-        finally:
-            drawer.close()
+        return Image.fromarray(draw_image(backend(renderer, config), *frame))
 
     def show(
         self,
