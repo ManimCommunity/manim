@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from manim.utils._mesh_faces import faces_or_triangles
 from manim.utils.bezier import interpolate
 
 if TYPE_CHECKING:
@@ -42,9 +43,10 @@ _THIRDS = np.array([0, 1 / 3, 2 / 3, 1])
 
 
 def faces_of(mesh: RMesh) -> Face_Array:
-    """The polygons of ``mesh``, as vertex indices: its faces, or its triangles."""
-    faces = np.asarray(mesh.faces)
-    return faces if len(faces) else np.asarray(mesh.triangles)
+    """The polygons of ``mesh``, as vertex indices: its faces, or its triangles (as
+    :meth:`.MeshMobject.get_faces` gives them).
+    """
+    return faces_or_triangles(mesh.faces, mesh.triangles)
 
 
 def face_outlines(corners: FaceCorners) -> FaceOutlines:
