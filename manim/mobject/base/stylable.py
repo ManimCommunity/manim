@@ -63,9 +63,15 @@ class Stylable(Mobject):
         """Set this mobject's style from what :meth:`get_style` gives; a subclass with
         more than a fill and an outline extends it.
         """
-        self._set_own_fill(style.get("fill_color"), style.get("fill_opacity"))
+        # Paints (as a path's full style gives them) take the place of colors.
+        fill = style.get("fill")
+        stroke = style.get("stroke")
+        self._set_own_fill(
+            fill if fill is not None else style.get("fill_color"),
+            style.get("fill_opacity"),
+        )
         self._set_own_stroke(
-            style.get("stroke_color"),
+            stroke if stroke is not None else style.get("stroke_color"),
             style.get("stroke_width"),
             style.get("stroke_opacity"),
             background=False,

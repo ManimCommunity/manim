@@ -380,12 +380,27 @@ class VMobject(Stylable):
         background_stroke_color: ParsableManimColor | None = None,
         background_stroke_width: float | None = None,
         background_stroke_opacity: float | None = None,
+        *,
+        fill: Paint | None = None,
+        stroke: Paint | None = None,
+        background_stroke: Paint | None = None,
         **other: Any,
     ) -> None:
-        self._set_own_fill(fill_color, fill_opacity)
-        self._set_own_stroke(stroke_color, stroke_width, stroke_opacity, False)
+        """Set the fill, the outline and the background outline: by colors and
+        opacities, or by paints (``fill``, ``stroke``, ``background_stroke``, as
+        :meth:`get_style` gives them), which take the place of the colors.
+        """
+        self._set_own_fill(fill if fill is not None else fill_color, fill_opacity)
         self._set_own_stroke(
-            background_stroke_color,
+            stroke if stroke is not None else stroke_color,
+            stroke_width,
+            stroke_opacity,
+            False,
+        )
+        self._set_own_stroke(
+            background_stroke
+            if background_stroke is not None
+            else background_stroke_color,
             background_stroke_width,
             background_stroke_opacity,
             True,
@@ -393,8 +408,10 @@ class VMobject(Stylable):
 
     def _own_style(self, simple: bool) -> dict[str, Any]:
         """The style, as :meth:`.VMobject.set_style` takes it: with ``simple``,
-        one color and opacity each; otherwise the paints and the other style
-        settings.
+        one color and opacity each (``fill_color``, ``fill_opacity``,
+        ``stroke_color``, ``stroke_opacity``, ``stroke_width``); otherwise the
+        paints themselves, opacities included (``fill``, ``stroke``,
+        ``background_stroke``), and the widths.
         """
         ret: dict[str, Any] = {"stroke_width": self.get_stroke_width()}
 
@@ -404,11 +421,11 @@ class VMobject(Stylable):
             ret["stroke_color"] = self.get_stroke_color()
             ret["stroke_opacity"] = self.get_stroke_opacity()
         else:
-            # Paints as values, opacities included: they keep their stops,
-            # direction and (color fields) their grid.
-            ret["fill_color"] = self.fill
-            ret["stroke_color"] = self.stroke
-            ret["background_stroke_color"] = self.background_stroke
+            # Paints as values: they keep their stops, direction and (color
+            # fields) their grid.
+            ret["fill"] = self.fill
+            ret["stroke"] = self.stroke
+            ret["background_stroke"] = self.background_stroke
             ret["background_stroke_width"] = self.get_stroke_width(background=True)
         return ret
 
