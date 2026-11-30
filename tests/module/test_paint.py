@@ -409,3 +409,27 @@ def test_paints_with_state_in_a_dict_hash_by_it():
 
     assert Dotted(1) == Dotted(1) != Dotted(2)
     assert _get_json(Dotted(1), _Memoizer()) != _get_json(Dotted(2), _Memoizer())
+
+
+def test_get_style_gives_paints_under_their_own_keys():
+    # Review of #5178: get_style put paints under fill_color/stroke_color and
+    # dropped the opacities, so the keys no longer meant what they said.
+    gradient = LinearGradient([RED, BLUE], opacities=0.5, direction=RIGHT)
+    source = Square().set_fill(gradient).set_stroke(GREEN, 3, opacity=0.25)
+    style = source.get_style()
+    assert style["fill"] == gradient
+    assert style["stroke"] == SolidColor(GREEN, 0.25)
+    assert "fill_color" not in style
+    assert "stroke_color" not in style
+    simple = source.get_style(simple=True)
+    assert simple["fill_color"].to_hex() == RED.to_hex()
+    assert simple["fill_opacity"] == 0.5
+    target = Square().set_style(**style)
+    assert target.fill == gradient
+    assert target.stroke == SolidColor(GREEN, 0.25)
+    assert target.stroke_width == 3
+    from manim import BackgroundRectangle
+
+    rectangle = BackgroundRectangle(Square(), fill_opacity=0.9)
+    rectangle.match_style(Square(fill_opacity=0.4))
+    assert rectangle.get_fill_opacity() == pytest.approx(0.4)
