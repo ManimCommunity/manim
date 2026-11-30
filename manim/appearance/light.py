@@ -15,12 +15,11 @@ linear RGB. A white surface facing a light of intensity ``pi * d**2`` at distanc
 
 from __future__ import annotations
 
-import math
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from manim.constants import ORIGIN
+from manim.constants import DEFAULT_AMBIENT_LIGHT, DEFAULT_LIGHT_INTENSITY, ORIGIN
 from manim.mobject.mobject import Mobject
 from manim.utils.bezier import interpolate
 from manim.utils.color import WHITE, ManimColor, ParsableManimColor
@@ -38,12 +37,6 @@ __all__ = [
     "PointLight",
 ]
 
-#: A white surface facing the light at the default position (``sqrt(230)`` away)
-#: is fully lit.
-DEFAULT_LIGHT_INTENSITY = math.pi * 230.0
-#: The intensity of the white light that reaches every surface
-#: (:attr:`.Scene.ambient_light`).
-DEFAULT_AMBIENT_LIGHT = 0.25
 #: Where :class:`.ThreeDScene` puts its light.
 DEFAULT_LIGHT_POSITION = np.array([-7.0, -9.0, 10.0])
 

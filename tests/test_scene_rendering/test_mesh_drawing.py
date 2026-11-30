@@ -182,7 +182,8 @@ def test_meshes_are_not_lit_under_a_flat_camera(renderer):
 
 
 def test_the_mesh_shader_shades_as_the_lighting_function(using_opengl_renderer):
-    from manim.renderer._lighting import AMBIENT, LightData, shade
+    from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
+    from manim.renderer._lighting import LightData, shade
 
     material = PbrMaterial(roughness=0.4, metallic=0.3)
     plane = ParametricSurface(
@@ -200,10 +201,7 @@ def test_the_mesh_shader_shades_as_the_lighting_function(using_opengl_renderer):
     # The centre of the plane is drawn at the centre of the frame.
     rotation = camera.get_rotation_matrix()
     eye = camera.frame_center + rotation.T @ [0, 0, camera.get_focal_distance()]
-    light = Light(camera.light_position)
-
-
-    light = LightData(camera.light_source.get_center())
+    light = LightData(camera.light_position)
     expected = shade(
         np.array([plane.rgbas[0, :3]]),
         np.array([[0.0, 0.0, 1.0]]),
@@ -219,7 +217,8 @@ def test_the_mesh_shader_shades_as_the_lighting_function(using_opengl_renderer):
 def test_the_mesh_shader_draws_the_highlight_of_the_lighting_function(
     using_opengl_renderer,
 ):
-    from manim.renderer._lighting import AMBIENT, LightData, shade
+    from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
+    from manim.renderer._lighting import LightData, shade
 
     material = PbrMaterial(roughness=0.3, metallic=0.0)
     plane = ParametricSurface(
@@ -233,10 +232,7 @@ def test_the_mesh_shader_draws_the_highlight_of_the_lighting_function(
     pixels, camera = _image("opengl", lambda: [plane], ThreeDScene)
     # Seen straight from above: the highlight is where the half vector is the normal.
     eye = camera.frame_center + [0, 0, camera.get_focal_distance()]
-    light = Light(camera.light_position)
-
-
-    light = LightData(camera.light_source.get_center())
+    light = LightData(camera.light_position)
     xs = np.linspace(-5, 5, 11)
     points = np.array([[x, y, 0.0] for x in xs for y in np.linspace(-3, 3, 7)])
     expected = shade(
@@ -271,7 +267,8 @@ def test_rough_meshes_have_no_holes_on_their_dark_side(using_opengl_renderer):
 
 @RENDERERS
 def test_faces_are_lit_as_the_lighting_function(renderer):
-    from manim.renderer._lighting import AMBIENT, LightData, shade
+    from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
+    from manim.renderer._lighting import LightData, shade
 
     material = PbrMaterial(roughness=0.4, metallic=0.3)
     plane = ParametricSurface(
@@ -293,10 +290,7 @@ def test_faces_are_lit_as_the_lighting_function(renderer):
         np.array([[0.0, 0.0, 1.0]]),
         np.zeros((1, 3)),
         eye,
-        [Light(camera.light_position)],
-
-
-        [LightData(camera.light_source.get_center())],
+        [LightData(camera.light_position)],
         AMBIENT,
         material,
     )
