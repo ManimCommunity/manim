@@ -363,6 +363,38 @@ def test_scene_play_queues_interactive_calls_without_attaching_manager(
     }
 
 
+@pytest.mark.parametrize("main_thread", [True, False])
+def test_interactive_plays_go_to_the_main_thread_by_the_factory_capability(
+    dry_run, monkeypatch, main_thread
+):
+    # Review of #5177: the guard compared backend.name with "opengl"; a factory of
+    # another name whose renderer needs the main thread was not covered.
+    from dataclasses import dataclass
+
+    from manim.renderer.protocol import RendererCapabilities
+    from tests.helpers.plain_renderer import Plain
+
+    @dataclass(frozen=True)
+    class NeedsMain(Plain):
+        @property
+        def name(self):
+            return "opengl-hq"
+
+        @property
+        def capabilities(self):
+            return RendererCapabilities(main_thread=main_thread)
+
+    scene = Scene(renderer=NeedsMain())
+    scene.interactive_mode = True
+    played = Mock()
+    monkeypatch.setattr(Manager, "play", played)
+    worker_thread = threading.Thread(name="Worker")
+    monkeypatch.setattr(threading, "current_thread", lambda: worker_thread)
+    scene.play(Wait(), run_time=1)
+    assert scene.queue.empty() is not main_thread
+    assert played.called is not main_thread
+
+
 def test_scene_next_section_records_metadata(dry_run):
     scene = Scene()
     scene.next_section("intro", "presentation.skip", skip_animations=True)
