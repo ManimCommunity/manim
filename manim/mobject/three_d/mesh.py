@@ -331,6 +331,28 @@ class MeshMobject(Mobject):
         """
         return faces_or_triangles(self.faces, self.triangles)
 
+    def set_face_colors(self, rgbas: FloatRGBALike_Array) -> Self:
+        """Give every face (see :meth:`get_faces`) one color, as an ``(m, 4)`` array
+        of RGBA values, one row per face.
+
+        Each face needs corners of its own (as the flat quads of a
+        :class:`.ParametricSurface` have); a :class:`ValueError` says when faces share one.
+        """
+        faces = self.get_faces()
+        colors = np.asarray(rgbas, dtype=float)
+        if colors.shape != (len(faces), 4):
+            raise ValueError(
+                f"Expected one RGBA color per face, shape ({len(faces)}, 4); "
+                f"got shape {colors.shape}."
+            )
+        if (np.bincount(faces.ravel(), minlength=len(self.points)) > 1).any():
+            raise ValueError(
+                "Faces share corners, so they cannot have colors of their own."
+            )
+        vertex_colors = np.array(stretch_array_to_length(self.rgbas, len(self.points)))
+        vertex_colors[faces] = colors[:, None]
+        return self.set_vertex_colors(vertex_colors)
+
     def set_vertex_colors(self, rgbas: FloatRGBALike_Array) -> Self:
         """Give every vertex its own color, as an ``(n, 4)`` array of RGBA values."""
         self.rgbas = rgbas
@@ -549,7 +571,7 @@ class ParametricSurface(MeshMobject):
             color_to_rgba(colors[(i + j) % len(colors)], alpha)
             for i, j in it.product(range(nu), range(nv))
         ]
-        return self.set_vertex_colors(np.repeat(pattern, 4, axis=0))
+        return self.set_face_colors(pattern)
 
     def set_fill_by_value(
         self,
