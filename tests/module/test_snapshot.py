@@ -17,6 +17,7 @@ from manim import (
     Line,
     Mobject,
     PMobject,
+    Sphere,
     Square,
     VGroup,
     VMobject,
@@ -292,3 +293,49 @@ def test_resampling_algorithms_given_as_numbers_are_stored_as_the_enum(camera_vi
     image.set_resampling_algorithm(0)
     assert type(image.resampling_algorithm) is Resampling
     assert snapshot(image).payload.resampling_algorithm is Resampling.NEAREST
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda: Square(fill_opacity=1).set_stroke(width=3, background=True),
+        lambda: Sphere(resolution=(4, 2)),
+        lambda: PMobject().add_points([[0.0, 0, 0]]),
+        lambda: ImageMobject(np.zeros((2, 2, 4), dtype=np.uint8)),
+    ],
+    ids=["path", "mesh", "point cloud", "image"],
+)
+def test_every_field_a_snapshot_reads_is_in_a_slot(build, monkeypatch):
+    # Review of #5178: the slot maps (_PATH_SLOTS, _MESH_SLOTS, ...) list by name
+    # the fields each slot is made from, apart from the code that reads them. A
+    # field read but missing from every slot would never change a slot's version.
+    from manim.renderer import extract as extract_module
+    from manim.utils.versioned_fields import Field
+
+    mobject = build()
+    read: list[str] = []
+
+    def recording_get(self, obj, owner=None):
+        if obj is None:
+            return self
+        read.append(self.name)
+        return obj.__dict__[self.name]
+
+    class RecordingDict(dict):
+        def get(self, key, default=None):
+            read.append(key)
+            return super().get(key, default)
+
+        def __getitem__(self, key):
+            read.append(key)
+            return super().__getitem__(key)
+
+    monkeypatch.setattr(Field, "__get__", recording_get, raising=False)
+    mobject.__dict__ = RecordingDict(mobject.__dict__)
+    _, slots = extract_module._payload(mobject)
+    fields = {
+        name for name in read if isinstance(getattr(type(mobject), name, None), Field)
+    }
+    assert fields
+    in_slots = {name for names in slots.values() for name in names}
+    assert sorted(fields - in_slots) == []
