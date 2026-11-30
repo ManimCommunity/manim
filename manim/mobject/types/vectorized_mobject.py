@@ -153,11 +153,11 @@ class VMobject(Mobject):
         cap_style: CapStyleType = CapStyleType.AUTO,
         **kwargs: Any,
     ):
-        # The paints come from these and the mobject's color in init_colors(),
-        # which Mobject.__init__ calls.
-        self._initial_fill_opacity = fill_opacity
-        self._initial_stroke_opacity = stroke_opacity
-        self._initial_background_stroke = (
+        # The paints: the mobject's color with these opacities (Mobject.__init__
+        # calls init_colors, which colors them; until then they are transparent).
+        self.fill = SolidColor(BLACK, fill_opacity)
+        self.stroke = SolidColor(BLACK, stroke_opacity)
+        self.background_stroke = SolidColor(
             BLACK if background_stroke_color is None else background_stroke_color,
             background_stroke_opacity,
         )
@@ -199,8 +199,6 @@ class VMobject(Mobject):
             self.set_fill(fill_color)
         if stroke_color is not None:
             self.set_stroke(stroke_color)
-        del self._initial_fill_opacity, self._initial_stroke_opacity
-        del self._initial_background_stroke
 
     def _assert_valid_submobjects(self, submobjects: Iterable[VMobject]) -> Self:
         return self._assert_valid_submobjects_internal(submobjects, VMobject)
@@ -222,36 +220,22 @@ class VMobject(Mobject):
 
     # Colors
     def init_colors(self, propagate_colors: bool = True) -> Self:
-        """Color the mobject with its :attr:`color`.
-
-        In the constructor, the opacities are those it was given; called again
-        later (as text does to recolor glyphs), the current opacities stay and
-        only the colors change.
+        """Color the fill and the stroke with the mobject's :attr:`color` and their
+        opacities (those the constructor was given, the first time), and give the
+        family (with ``propagate_colors``) the same colors, opacities and
+        background stroke.
         """
         color = self.color
-        constructing = "_initial_fill_opacity" in self.__dict__
-        if constructing:
-            fill_opacity = self._initial_fill_opacity
-            stroke_opacity = self._initial_stroke_opacity
-            background, background_opacity = self._initial_background_stroke
-        else:
-            fill_opacity = stroke_opacity = background_opacity = None
-            background = None
-        self.set_fill(
-            color=color,
-            opacity=fill_opacity,
-            family=propagate_colors,
-        )
+        self.set_fill(color=color, opacity=self.fill.opacities, family=propagate_colors)
         self.set_stroke(
             color=color,
             width=self.stroke_width,
-            opacity=stroke_opacity,
+            opacity=self.stroke.opacities,
             family=propagate_colors,
         )
         self.set_background_stroke(
-            color=background,
+            color=self.background_stroke,
             width=self.background_stroke_width,
-            opacity=background_opacity,
             family=propagate_colors,
         )
 

@@ -785,3 +785,25 @@ def test_a_vmobject_has_four_points_per_cubic_curve():
     assert VMobject().n_points_per_cubic_curve == POINTS_PER_CUBIC_CURVE == 4
     with pytest.raises(ValueError, match="n_points_per_cubic_curve must be 4"):
         VMobject(n_points_per_cubic_curve=3)
+
+
+def test_init_colors_keeps_the_opacities_after_a_failed_constructor():
+    # Review of #5178: the constructor kept its opacities in temporary attributes
+    # for init_colors and removed them at its end. When it raised after
+    # Mobject.__init__ (here: an invalid fill color), they stayed, and every later
+    # init_colors (as text recolors glyphs) reset the opacities to them.
+    from manim import ManimColor
+
+    mob = VMobject.__new__(VMobject)
+    with pytest.raises(ValueError):
+        mob.__init__(fill_opacity=0.25, stroke_opacity=0.5, fill_color="no color")
+    assert not [name for name in mob.__dict__ if name.startswith("_initial")]
+    mob.set_fill(opacity=0.75).set_stroke(opacity=0.125)
+    mob.color = ManimColor("#FC6255")
+    mob.init_colors()
+    assert mob.get_fill_opacity() == 0.75
+    assert mob.get_stroke_opacity() == 0.125
+    assert mob.get_fill_color().to_hex() == "#FC6255"
+    fresh = VMobject(fill_opacity=0.25, stroke_opacity=0.5)
+    assert fresh.get_fill_opacity() == 0.25
+    assert fresh.get_stroke_opacity() == 0.5
