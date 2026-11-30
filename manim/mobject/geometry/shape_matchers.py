@@ -135,13 +135,13 @@ class BackgroundRectangle(SurroundingRectangle):
     ) -> Self:
         """Set the opacity of the rectangle; its colors stay black.
 
-        Without ``fill_opacity``, the opacity of a ``fill_color`` paint is taken, as
-        :meth:`match_style` passes it (the style of a :class:`.VMobject` holds its
-        opacities in its paints). Other arguments are ignored.
+        Without ``fill_opacity``, the opacity of a ``fill`` paint is taken, as
+        :meth:`match_style` passes it (:meth:`.VMobject.get_style`). Other arguments
+        are ignored.
         """
-        fill_color = kwargs.pop("fill_color", None)
-        if fill_opacity is None and isinstance(fill_color, Paint):
-            fill_opacity = float(fill_color.opacities[0])
+        fill = kwargs.pop("fill", None)
+        if fill_opacity is None and isinstance(fill, Paint):
+            fill_opacity = float(fill.opacities[0])
         super().set_style(
             stroke_color=BLACK,
             stroke_width=0,

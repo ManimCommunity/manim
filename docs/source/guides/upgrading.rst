@@ -475,10 +475,11 @@ before; ``set_fill`` and ``set_stroke`` also take a paint. ``fill_opacity``,
 :meth:`~.VMobject.rotate` turns the direction of gradients.
 
 :meth:`~.VMobject.get_style` returns the paints themselves, with their opacities,
-under ``fill_color``, ``stroke_color`` and ``background_stroke_color``; it no longer
-has ``fill_opacity``, ``stroke_opacity`` or ``background_stroke_opacity``. A
+under ``fill``, ``stroke`` and ``background_stroke`` (and the widths);
+:meth:`~.VMobject.set_style` takes them. The colors and opacities
+(``fill_color``, ``fill_opacity``, ...) are only in ``get_style(simple=True)``. A
 subclass that overrides :meth:`~.VMobject.set_style` (as :meth:`~.VMobject.match_style`
-calls it with such a style) must not require them.
+calls it with such a style) takes ``fill``, ``stroke`` and ``background_stroke``.
 
 .. list-table::
    :header-rows: 1

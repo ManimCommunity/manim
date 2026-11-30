@@ -205,18 +205,26 @@ class MeshMobject(Mobject):
         stroke_width: float | None = None,
         stroke_opacity: float | None = None,
         family: bool = True,
+        *,
+        fill: Paint | None = None,
+        stroke: Paint | None = None,
         **vmobject_style: Any,
     ) -> Self:
         """Set the color of the faces and of their outlines.
 
         Takes the style of a :class:`.VMobject` as :meth:`.VMobject.get_style` gives
-        it (see :meth:`set_fill` for gradients). The other arguments of
-        :meth:`.VMobject.set_style` (background strokes, background images) have no
-        effect on meshes.
+        it: of a paint (``fill``, ``stroke``) or a gradient, the first color, with
+        its opacity (see :meth:`set_fill`). The other arguments of
+        :meth:`.VMobject.set_style` (background strokes) have no effect on meshes.
         """
-        self.set_fill(fill_color, fill_opacity, family=family)
+        self.set_fill(
+            fill if fill is not None else fill_color, fill_opacity, family=family
+        )
         return self.set_stroke(
-            stroke_color, stroke_width, stroke_opacity, family=family
+            stroke if stroke is not None else stroke_color,
+            stroke_width,
+            stroke_opacity,
+            family=family,
         )
 
     def get_style(self, simple: bool = False) -> dict[str, Any]:
