@@ -1,6 +1,6 @@
 import pytest
 
-from manim.utils.iterables import list_difference_update, list_update
+from manim.utils.iterables import list_difference_update, list_update, uniq_chain
 
 ORDERED_ITERABLE_TYPES = [
     # Common non-list iterables
@@ -208,3 +208,7 @@ def test_list_update_with_key_function_matches_different_types(l1, l2, key, expe
     function, even if they are not equal.
     """
     assert list_update(l1, l2, key=key) == expected
+
+
+def test_uniq_chain_keeps_unhashable_items():
+    assert list(uniq_chain([[1], [2], [1], [3]])) == [[1], [2], [3]]

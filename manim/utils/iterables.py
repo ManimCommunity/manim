@@ -532,10 +532,16 @@ def uniq_chain(*args: Iterable[T]) -> Generator[T, None, None]:
         (1, 2, 3, 4)
     """
     unique_items = set()
+    unhashable_items: list[T] = []
     for x in it.chain(*args):
-        if x in unique_items:
-            continue
-        unique_items.add(x)
+        try:
+            if x in unique_items:
+                continue
+            unique_items.add(x)
+        except TypeError:
+            if x in unhashable_items:
+                continue
+            unhashable_items.append(x)
         yield x
 
 
