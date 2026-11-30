@@ -65,6 +65,7 @@ class AbstractImageMobject(Mobject):
     resampling_algorithm: Field[Resampling] = Field()
     # Subclasses compute their pixels in get_pixel_array().
     _drawn_from_fields = False
+    _snapshot_methods = ("get_pixel_array",)
 
     def __init__(
         self,

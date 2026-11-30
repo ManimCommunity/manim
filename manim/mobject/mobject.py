@@ -185,8 +185,13 @@ class Mobject:
     _fixed_orientation: Field[_FixedOrientation | None] = Field()
     #: Whether the mobject is drawn from its fields alone. A class that draws from
     #: other state (computed pixels, another camera's view) sets this to ``False``,
-    #: and renderers then draw it anew every frame.
+    #: and renderers then draw it anew every frame. A subclass that overrides one of
+    #: :attr:`_snapshot_methods` without setting this flag itself is taken as
+    #: drawing from other state.
     _drawn_from_fields: ClassVar[bool] = True
+    #: The methods a render snapshot of the mobject calls (see
+    #: :mod:`manim.renderer.extract`), such as ``get_pixel_array`` of images.
+    _snapshot_methods: ClassVar[tuple[str, ...]] = ()
     # uid depends on construction order; versions on edit history.
     _hash_excluded_attributes = frozenset({"uid", "_field_versions"})
 
@@ -205,6 +210,11 @@ class Mobject:
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         check_fields(cls)
+        if "_drawn_from_fields" not in cls.__dict__ and any(
+            name in cls.__dict__ for name in cls._snapshot_methods
+        ):
+            # What it overrides may compute what is drawn: draw it anew every frame.
+            cls._drawn_from_fields = False
 
         cls.animation_overrides = {}
         cls._add_intrinsic_animation_overrides()
