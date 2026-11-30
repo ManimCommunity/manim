@@ -225,6 +225,26 @@ def test_image_subclasses_that_compute_pixels_have_no_key():
     assert snapshot(ImageMobject(np.zeros((2, 2, 4), dtype=np.uint8))).key is not None
 
 
+def test_subclasses_of_drawn_images_that_compute_pixels_have_no_key():
+    # Review of #5173: an ImageMobject subclass computing its pixels inherited
+    # _drawn_from_fields = True, and its first snapshot was reused forever.
+    class Noise(ImageMobject):
+        def get_pixel_array(self):
+            return np.random.default_rng().integers(0, 255, (2, 2, 4), np.uint8)
+
+    class Declared(Noise):
+        # Says itself that it draws from its fields.
+        _drawn_from_fields = True
+
+    class Plain(ImageMobject):
+        pass
+
+    pixels = np.zeros((2, 2, 4), dtype=np.uint8)
+    assert snapshot(Noise(pixels)).key is None
+    assert snapshot(Declared(pixels)).key is not None
+    assert snapshot(Plain(pixels)).key is not None
+
+
 def test_masked_paths_keep_their_paint():
     stroke = Line(LEFT, RIGHT).set_stroke(RED, width=4, opacity=0.2)
     stroke.color_using_background_image("some_image.png")
