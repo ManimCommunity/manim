@@ -213,8 +213,8 @@ class RMesh(NamedTuple):
     """A triangle mesh (:class:`~.MeshMobject`).
 
     Slots: ``"geometry"`` (``points``, ``triangles``, ``faces``), ``"rgbas"``,
-    ``"uvs"``, ``"texture"``, ``"material"``, ``"stroke"`` (``stroke_rgbas``,
-    ``stroke_width``).
+    ``"uvs"``, ``"texture"``, ``"material"``, ``"depth_test"``, ``"stroke"``
+    (``stroke_rgbas``, ``stroke_width``).
     """
 
     points: Point3D_Array
