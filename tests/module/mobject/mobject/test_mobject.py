@@ -525,3 +525,26 @@ def test_family_setters_stop_at_cycles():
     z.add(x)
     x.set_z_index(2).set_fixed_in_frame(True).set_fixed_orientation(True)
     assert all(m.z_index == 2 and m.is_fixed_in_frame for m in x.get_family())
+
+
+def test_critical_points_take_the_extremum_rule_of_get_extremum_along_dim():
+    # Review of #5175: get_critical_point had its own copy of the rule, used only
+    # when get_extremum_along_dim was not overridden.
+    from manim import DL, UR, Mobject
+
+    class Shifted(Mobject):
+        def get_extremum_along_dim(self, points=None, dim=0, key=0):
+            return super().get_extremum_along_dim(points, dim, key) + 1
+
+    mob = Shifted()
+    mob.points = np.array([[0.0, 0, 0], [2, 4, 6]])
+    np.testing.assert_allclose(mob.get_critical_point(UR), [3, 5, 4])
+    plain = Mobject()
+    plain.points = mob.points
+    np.testing.assert_allclose(plain.get_critical_point(DL), [0, 0, 3])
+    np.testing.assert_allclose(plain.get_center(), [1, 2, 3])
+    assert plain.get_extremum_along_dim(dim=2, key=-1) == 0
+    assert isinstance(plain.get_extremum_along_dim(dim=1, key=1), float)
+    np.testing.assert_allclose(
+        plain.get_extremum_along_dim(dim=[0, 2], key=[1, 0]), [2, 3]
+    )
