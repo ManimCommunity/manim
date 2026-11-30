@@ -10,12 +10,16 @@ edges of the mobject's own bounding box. Assign one to a mobject's ``fill``,
     square.set_fill([RED, BLUE], opacity=1)  # the same, with the default direction
 
 Paints of your own subclass :class:`Paint`: :meth:`Paint.resolve` gives what
-renderers draw (a render snapshot paint of :mod:`manim.renderer.snapshot`), and
-:meth:`Paint.interpolate` animates it. A paint that resolves to the built-in
-snapshot paints is drawn by every renderer; renderers raise
-:class:`~.CapabilityError` for snapshot paints they do not know.
+renderers draw (a render snapshot paint of :mod:`manim.renderer.snapshot`),
+:meth:`Paint.interpolate` animates it, and :meth:`Paint.with_opacity` and
+:meth:`Paint.with_colors` change it for :meth:`.VMobject.set_fill`, ``fade`` and
+the like. A paint that resolves to the built-in snapshot paints is drawn by every
+renderer; renderers raise :class:`~.CapabilityError` for snapshot paints they do
+not know.
 
-Paints are compared by identity: two equal paints made separately are two values.
+Paints are values: equal paints (of one class, with equal state) compare and hash
+equal, as materials do. A paint keeps its state in slots (``__slots__``) or, for a
+class without them, in its ``__dict__``; both count.
 A gradient's end points are recomputed from the mobject's current points (its own
 bounding box projected on ``direction``); :meth:`.VMobject.rotate` turns the
 direction, but on a shape that is not square the end points do not turn rigidly
@@ -79,8 +83,11 @@ class Paint:
     See :mod:`manim.appearance.paint`.
     """
 
-    __slots__ = ("_rgbas",)
+    __slots__ = ("_key", "_rgbas")
     _rgbas: FloatRGBA_Array
+    _key: tuple[Any, ...]
+    #: State that is not part of the paint's value (caches, process-local ids).
+    _not_value: frozenset[str] = frozenset({"_key"})
 
     def __setattr__(self, name: str, value: Any) -> None:
         raise AttributeError(f"{type(self).__name__} is immutable.")
@@ -94,8 +101,54 @@ class Paint:
     def __deepcopy__(self, memo: dict[int, Any]) -> Self:
         return self
 
+    def _state(self) -> dict[str, Any]:
+        """What the paint holds: its slots, of every class, and its ``__dict__``
+        if it has one. Equality, hashing, pickling and the play cache read it.
+        """
+        state = {
+            name: getattr(self, name)
+            for klass in type(self).__mro__
+            for name in getattr(klass, "__slots__", ())
+            if name != "_key" and hasattr(self, name)
+        }
+        state.update(getattr(self, "__dict__", {}))
+        return state
+
+    def _value_state(self) -> dict[str, Any]:
+        """:meth:`_state` without what is not part of the value."""
+        return {
+            name: value
+            for name, value in self._state().items()
+            if name not in self._not_value
+        }
+
+    def _value_key(self) -> tuple[Any, ...]:
+        """The paint as a hashable value (made once: paints are immutable)."""
+        try:
+            return self._key
+        except AttributeError:
+            key = (
+                type(self),
+                *sorted(
+                    (name, _hashable(value))
+                    for name, value in self._value_state().items()
+                ),
+            )
+            object.__setattr__(self, "_key", key)
+            return key
+
+    def __eq__(self, other: object) -> bool:
+        if self is other:
+            return True
+        if not isinstance(other, Paint):
+            return NotImplemented
+        return self._value_key() == other._value_key()
+
+    def __hash__(self) -> int:
+        return hash(self._value_key())
+
     def __reduce__(self) -> tuple[Any, ...]:
-        return (Paint._from_rgbas, (self._rgbas, getattr(self, "_direction", None)))
+        return (_rebuild, (type(self), self._state()))
 
     @property
     def rgbas(self) -> FloatRGBA_Array:
@@ -114,25 +167,30 @@ class Paint:
         """The opacities of the stops (read-only)."""
         return self._rgbas[:, 3]
 
-    def with_opacity(self, opacity: float | Sequence[float]) -> Paint:
-        """The same colors with ``opacity`` (one for all stops, or one per stop)."""
-        rgbas = self._rgbas.copy()
-        opacities = np.asarray(opacity, dtype=float)
-        if opacities.ndim and len(opacities) != len(rgbas):
-            rgbas = _stretched(rgbas, max(len(rgbas), len(opacities)))
-            opacities = _stretched(opacities, len(rgbas))
-        rgbas[:, 3] = opacities
-        return Paint._from_rgbas(rgbas, getattr(self, "_direction", None))
+    def with_opacity(self, opacity: float | Sequence[float | None]) -> Paint:
+        """The paint with ``opacity`` (one for all stops, or one per stop; ``None``
+        in a list stands for 0), as :meth:`.VMobject.set_fill`, ``fade`` and
+        ``set_opacity`` change it.
 
-    def with_colors(self, colors: Sequence[ParsableManimColor]) -> Paint:
-        """The same opacities with other colors (a list makes a gradient)."""
-        rgbs = np.array([ManimColor(c).to_rgb() for c in colors], dtype=float)
-        opacities = self._rgbas[:, 3]
-        length = max(len(rgbs), len(opacities))
-        rgbas = np.empty((length, 4))
-        rgbas[:, :3] = _stretched(rgbs, length)
-        rgbas[:, 3] = _stretched(opacities, length)
-        return Paint._from_rgbas(rgbas, getattr(self, "_direction", None))
+        Subclasses implement it; the built-in paints keep their kind (a field its
+        grid).
+        """
+        raise NotImplementedError(
+            f"{type(self).__name__} cannot change its opacity: implement "
+            "Paint.with_opacity."
+        )
+
+    def with_colors(self, colors: Sequence[ParsableManimColor | None]) -> Paint:
+        """The paint with other ``colors`` (a list of more than one makes a
+        gradient; ``None`` stands for black), as :meth:`.VMobject.set_fill` and
+        ``set_color`` change it.
+
+        Subclasses implement it.
+        """
+        raise NotImplementedError(
+            f"{type(self).__name__} cannot change its colors: implement "
+            "Paint.with_colors."
+        )
 
     def resolve(self, points: Point3D_Array) -> RPaint:
         """What renderers draw for this paint on a path with ``points`` (its own,
@@ -177,7 +235,43 @@ class Paint:
         return paint
 
 
-class SolidColor(Paint):
+class _StopPaint(Paint):
+    """A paint of color stops (:class:`SolidColor`, :class:`LinearGradient`): its
+    opacities and colors change stop by stop, and more stops than it has make a
+    gradient along its direction.
+    """
+
+    __slots__ = ()
+
+    def with_opacity(self, opacity: float | Sequence[float | None]) -> Paint:
+        rgbas = self._rgbas.copy()
+        opacities = np.array(
+            [
+                0.0 if o is None else o
+                for o in np.atleast_1d(np.asarray(opacity, dtype=object))
+            ],
+            dtype=float,
+        )
+        if len(opacities) != len(rgbas) and len(opacities) > 1:
+            rgbas = _stretched(rgbas, max(len(rgbas), len(opacities)))
+            opacities = _stretched(opacities, len(rgbas))
+        rgbas[:, 3] = opacities
+        return Paint._from_rgbas(rgbas, getattr(self, "_direction", None))
+
+    def with_colors(self, colors: Sequence[ParsableManimColor | None]) -> Paint:
+        rgbs = np.array(
+            [ManimColor(c if c is not None else "#000000").to_rgb() for c in colors],
+            dtype=float,
+        )
+        opacities = self._rgbas[:, 3]
+        length = max(len(rgbs), len(opacities))
+        rgbas = np.empty((length, 4))
+        rgbas[:, :3] = _stretched(rgbs, length)
+        rgbas[:, 3] = _stretched(opacities, length)
+        return Paint._from_rgbas(rgbas, getattr(self, "_direction", None))
+
+
+class SolidColor(_StopPaint):
     """One color.
 
     Parameters
@@ -214,7 +308,7 @@ class SolidColor(Paint):
         return f"SolidColor({self.color.to_hex()!r}, opacity={self.opacity:g})"
 
 
-class LinearGradient(Paint):
+class LinearGradient(_StopPaint):
     """Evenly spaced color stops along ``direction``, from one edge of the
     mobject's own bounding box to the other.
 
@@ -376,6 +470,8 @@ class ColorField(Paint):
     """
 
     __slots__ = ("_corners", "_grid", "_grid_id", "_opacity")
+    # Equal grids are equal fields, whatever storage they have.
+    _not_value = frozenset({"_key", "_grid_id"})
     _grid: np.ndarray
     _corners: np.ndarray
     _opacity: float
@@ -455,9 +551,12 @@ class ColorField(Paint):
         """Identifies the grid's storage: equal ids, the same colors."""
         return self._grid_id
 
-    def with_opacity(self, opacity: float | Sequence[float]) -> ColorField:
-        """The same grid and placement with another ``opacity``."""
-        value = float(np.asarray(opacity, dtype=float).reshape(-1)[0])
+    def with_opacity(self, opacity: float | Sequence[float | None]) -> ColorField:
+        """The same grid and placement with another ``opacity`` (of a list, the
+        first; ``None`` for 0).
+        """
+        first = np.atleast_1d(np.asarray(opacity, dtype=object))[0]
+        value = 0.0 if first is None else float(first)
         field = object.__new__(ColorField)
         for name in ("_grid", "_corners", "_grid_id"):
             object.__setattr__(field, name, getattr(self, name))
@@ -469,9 +568,12 @@ class ColorField(Paint):
         )
         return field
 
-    def with_colors(self, colors: Sequence[ParsableManimColor]) -> Paint:
+    def with_colors(self, colors: Sequence[ParsableManimColor | None]) -> Paint:
         """Colors replace the field: a solid or a gradient with its opacity."""
-        rgbs = np.array([ManimColor(c).to_rgb() for c in colors], dtype=float)
+        rgbs = np.array(
+            [ManimColor(c if c is not None else "#000000").to_rgb() for c in colors],
+            dtype=float,
+        )
         rgbas = np.column_stack([rgbs, np.full(len(rgbs), self._rgbas[0, 3])])
         return Paint._from_rgbas(rgbas)
 
@@ -530,6 +632,25 @@ class ColorField(Paint):
     def __repr__(self) -> str:
         rows, columns = self._grid.shape[:2]
         return f"ColorField({rows}x{columns}, opacity={self._opacity:g})"
+
+
+def _rebuild(cls: type[Paint], state: dict[str, Any]) -> Paint:
+    """A paint of ``cls`` holding ``state`` (unpickling, see :meth:`Paint._state`)."""
+    paint = object.__new__(cls)
+    for name, value in state.items():
+        object.__setattr__(paint, name, value)
+    return paint
+
+
+def _hashable(value: Any) -> Any:
+    """``value`` as something hashable that compares as the value: arrays by
+    shape, type and content.
+    """
+    if isinstance(value, np.ndarray):
+        return (value.shape, value.dtype.str, value.tobytes())
+    if isinstance(value, (list, tuple)):
+        return tuple(_hashable(item) for item in value)
+    return value
 
 
 def _rgba_of(color: Any) -> FloatRGBA:

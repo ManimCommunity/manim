@@ -334,15 +334,12 @@ class _CustomEncoder(json.JSONEncoder):
                 "opacity": obj.opacity,
             }
         elif isinstance(obj, Paint):
-            # Immutable values without a __dict__: hash what they hold, the slots of
-            # every class (so that paints of one's own hash by their values too).
-            slots = {
-                name: getattr(obj, name)
-                for klass in type(obj).__mro__
-                for name in getattr(klass, "__slots__", ())
-                if hasattr(obj, name)
-            }
-            return self._cleaned_iterable({"paint": type(obj).__qualname__, **slots})
+            # Immutable values: hash what they hold (Paint._value_state: the slots
+            # of every class and a __dict__), so paints of one's own hash by their
+            # values too.
+            return self._cleaned_iterable(
+                {"paint": type(obj).__qualname__, **obj._value_state()}
+            )
         elif isinstance(obj, np.ndarray):
             if obj.__class__ is not np.ndarray or obj.dtype.hasobject:
                 if obj.size > 1000:
