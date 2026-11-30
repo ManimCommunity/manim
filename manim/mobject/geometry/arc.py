@@ -189,7 +189,12 @@ class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
         tip.rotate(
             angles[1] - PI - tip.tip_angle,
         )  # Rotates the tip along the azimuthal
-        if not hasattr(self, "_init_positioning_axis"):
+        # Compute the polar delta from the tip's current polar angle so each tip
+        # (including start_tip on DoubleArrow and repositioned tips) rotates to
+        # the target polar angle (PI - angles[2]) without double-rotating.
+        tip_angles = cartesian_to_spherical(tip.vector)
+        polar_angle = PI - angles[2] - tip_angles[2]
+        if not np.isclose(polar_angle, 0, atol=1e-12):
             axis = np.array(
                 [
                     np.sin(angles[1]),
@@ -198,10 +203,9 @@ class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
                 ]
             )  # Obtains the perpendicular of the tip
             tip.rotate(
-                -angles[2] + PI / 2,
+                polar_angle,
                 axis=axis,
             )  # Rotates the tip along the vertical wrt the axis
-            self._init_positioning_axis = axis
 
         tip.shift(anchor - tip.tip_point)
         return tip
