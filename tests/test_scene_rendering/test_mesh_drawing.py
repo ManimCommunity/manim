@@ -182,7 +182,8 @@ def test_meshes_are_not_lit_under_a_flat_camera(renderer):
 
 
 def test_the_mesh_shader_shades_as_the_lighting_function(using_opengl_renderer):
-    from manim.renderer._lighting import AMBIENT, Light, shade
+    from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
+    from manim.renderer._lighting import Light, shade
 
     material = PbrMaterial(roughness=0.4, metallic=0.3)
     plane = ParametricSurface(
@@ -216,7 +217,8 @@ def test_the_mesh_shader_shades_as_the_lighting_function(using_opengl_renderer):
 def test_the_mesh_shader_draws_the_highlight_of_the_lighting_function(
     using_opengl_renderer,
 ):
-    from manim.renderer._lighting import AMBIENT, Light, shade
+    from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
+    from manim.renderer._lighting import Light, shade
 
     material = PbrMaterial(roughness=0.3, metallic=0.0)
     plane = ParametricSurface(
@@ -265,7 +267,8 @@ def test_rough_meshes_have_no_holes_on_their_dark_side(using_opengl_renderer):
 
 @RENDERERS
 def test_faces_are_lit_as_the_lighting_function(renderer):
-    from manim.renderer._lighting import AMBIENT, Light, shade
+    from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
+    from manim.renderer._lighting import Light, shade
 
     material = PbrMaterial(roughness=0.4, metallic=0.3)
     plane = ParametricSurface(

@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 
 from manim.appearance.material import PbrMaterial, UnlitMaterial
+from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
+from manim.constants import DEFAULT_LIGHT_INTENSITY
 from manim.renderer._lighting import (
-    AMBIENT,
-    DEFAULT_LIGHT_INTENSITY,
     Light,
     linear_to_srgb,
     shade,
@@ -161,3 +161,18 @@ def test_interpolate_material_keeps_the_start_at_alpha_zero():
     # Materials that cannot be blended switch at the end.
     assert interpolate_material(start, UnlitMaterial(), 0.5) is start
     assert interpolate_material(start, UnlitMaterial(), 1) == UnlitMaterial()
+
+
+def test_the_light_defaults_are_defined_once():
+    # Review of #5178: appearance.light and renderer._lighting each defined the
+    # default intensity (and _lighting an unused AMBIENT).
+    import manim.renderer._lighting as lighting
+    from manim import constants
+    from manim.appearance import light
+
+    assert light.DEFAULT_LIGHT_INTENSITY is constants.DEFAULT_LIGHT_INTENSITY
+    assert light.DEFAULT_AMBIENT_LIGHT is constants.DEFAULT_AMBIENT_LIGHT
+    assert lighting.Light._field_defaults["intensity"] is (
+        constants.DEFAULT_LIGHT_INTENSITY
+    )
+    assert not hasattr(lighting, "AMBIENT")
