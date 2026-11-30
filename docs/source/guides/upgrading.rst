@@ -247,6 +247,9 @@ default; ``Cube(material=...)`` and ``faces_config={"material": ...}`` set anoth
   its ``points``.
 - ``faces_config`` takes the styling arguments it took
   (``fill_color``, ``fill_opacity``, ``stroke_color``, ``stroke_width``,
-  ``stroke_opacity``); ``shade_in_3d`` has no effect.
+  ``stroke_opacity``) and the other arguments of :class:`.PolygonFace`;
+  ``shade_in_3d`` has no effect and logs a warning, other keys raise a
+  ``TypeError``. The defaults (outlines 4 wide in the fill color) are in
+  ``Polyhedron.default_faces_config``.
 - A face is transformed only into a face with as many corners; ``Create`` shows a
   face at once instead of drawing its outline.
