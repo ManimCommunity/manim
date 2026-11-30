@@ -687,14 +687,12 @@ class Manager(Generic[SceneT]):
         window and leaves the scene renderer's drawing alone.
 
         Inside a managed scope (a render, an evaluation, a ``with manager:``
-        block) one image renderer is kept and closed when the scope ends;
-        otherwise a temporary one is closed before this returns. Images are drawn
-        on the thread that draws the scene's frames.
+        block) one image renderer is kept and closed when the scope ends, and
+        images are drawn on the thread that drew the first; otherwise a temporary
+        one is closed before this returns. A renderer bound to a thread raises
+        itself when it is used from another one.
         """
         thread = threading.get_ident()
-        owner = getattr(self.renderer, "_context_thread", None)
-        if owner is not None and owner != thread:
-            raise RuntimeError("Scene images must be requested on the render thread.")
         if self._image_thread is not None and self._image_thread != thread:
             raise RuntimeError("Scene images must be requested on the render thread.")
         renderer = self._image_renderer
