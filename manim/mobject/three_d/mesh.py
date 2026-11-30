@@ -24,7 +24,12 @@ from PIL import Image
 
 from manim.appearance.material import Material, PbrMaterial
 from manim.mobject.mobject import Mobject
-from manim.mobject.types.vectorized_mobject import VGroup, VMobject
+from manim.mobject.types.vectorized_mobject import (
+    VGroup,
+    VGroupMember,
+    VMobject,
+    _match_submobject_styles,
+)
 from manim.utils.color import (
     BLUE_D,
     BLUE_E,
@@ -59,6 +64,15 @@ if TYPE_CHECKING:
 T = TypeVar("T")
 
 
+def _first(value: Any) -> Any:
+    """The first of a list of colors or an array of opacities (a style of a
+    :class:`.VMobject`), or ``value`` itself.
+    """
+    if isinstance(value, list) or (isinstance(value, np.ndarray) and value.ndim):
+        return value[0] if len(value) else None
+    return value
+
+
 class MeshMobject(Mobject):
     """A mobject made of triangles.
 
@@ -84,8 +98,8 @@ class MeshMobject(Mobject):
         The outlines of the faces (see :attr:`faces`); no outlines by default.
     """
 
-    # Meshes have the styling methods of VMobjects that groups call, so they can be
-    # in a VGroup (spheres as the vertices of a graph, for example).
+    # Meshes implement VGroupMember, the styling methods groups call on their
+    # members, so they can be in a VGroup (spheres as the vertices of a graph).
     _can_be_in_vgroup = True
     #: Vertex indices, three per triangle (int32, as renderers upload them).
     triangles: ArrayField[TriangleIndices_Array] = ArrayField(np.int32)
@@ -161,8 +175,10 @@ class MeshMobject(Mobject):
         family: bool = True,
     ) -> Self:
         """Set one color, or one opacity, for the whole mesh (and, with
-        ``family``, its submobjects).
+        ``family``, its submobjects). Of a list of colors or opacities (a gradient
+        of a :class:`.VMobject`), the mesh takes the first.
         """
+        color, opacity = _first(color), _first(opacity)
         if color is not None:
             self.set_color(color, opacity, family=family)
         elif opacity is not None:
@@ -181,13 +197,37 @@ class MeshMobject(Mobject):
     ) -> Self:
         """Set the color of the faces and of their outlines.
 
-        The other arguments of :meth:`.VMobject.set_style` (background strokes,
-        sheen, background images) have no effect on meshes.
+        Takes the style of a :class:`.VMobject` as :meth:`.VMobject.get_style` gives
+        it (see :meth:`set_fill` for gradients). The other arguments of
+        :meth:`.VMobject.set_style` (background strokes, sheen, background images)
+        have no effect on meshes.
         """
         self.set_fill(fill_color, fill_opacity, family=family)
         return self.set_stroke(
             stroke_color, stroke_width, stroke_opacity, family=family
         )
+
+    def get_style(self, simple: bool = False) -> dict[str, Any]:
+        """The fill and outline of the mesh, as :meth:`set_style` takes them (with
+        or without ``simple``: meshes have one color per style).
+        """
+        return {
+            "fill_color": self.fill_color,
+            "fill_opacity": self.fill_opacity,
+            "stroke_color": self.stroke_color,
+            "stroke_width": self.stroke_width,
+            "stroke_opacity": self.stroke_opacity,
+        }
+
+    def match_style(self, mobject: VGroupMember, family: bool = True) -> Self:
+        """Take the fill and outline of ``mobject``, a mesh or a :class:`.VMobject`;
+        with ``family``, match up the submobjects as well as possible.
+        """
+        self.set_style(**mobject.get_style(simple=True), family=False)
+        if family:
+            assert isinstance(mobject, Mobject)
+            _match_submobject_styles(self, self.submobjects, mobject)
+        return self
 
     @property
     def fill_color(self) -> ManimColor:
@@ -223,6 +263,10 @@ class MeshMobject(Mobject):
     def get_stroke_width(self) -> float:
         return self.stroke_width
 
+    def get_stroke_opacity(self) -> float:
+        """The highest opacity of the outlines."""
+        return self.stroke_opacity
+
     def set_opacity(self, opacity: float, family: bool = True) -> Self:
         rgbas = np.array(self.rgbas)
         rgbas[:, 3] = opacity
@@ -247,7 +291,8 @@ class MeshMobject(Mobject):
         family: bool = True,
     ) -> Self:
         """Set the outlines of the faces (and, with ``family``, those of its
-        submobjects). Meshes have no background strokes.
+        submobjects). Meshes have no background strokes; of a list of colors or
+        opacities (a gradient), they take the first.
         """
         if family:
             for submob in self.submobjects:
@@ -257,6 +302,7 @@ class MeshMobject(Mobject):
                     )
         if background:
             return self
+        color, opacity = _first(color), _first(opacity)
         if color is not None or opacity is not None:
             rgbas = np.array(self.stroke_rgbas)
             if color is not None:
