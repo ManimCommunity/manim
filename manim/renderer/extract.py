@@ -91,6 +91,7 @@ _MESH_SLOTS: Mapping[str, tuple[str, ...]] = {
     "uvs": ("uvs",),
     "texture": ("texture",),
     "material": ("material",),
+    "depth_test": ("depth_test",),
     "stroke": ("stroke_rgbas", "stroke_width"),
 }
 
