@@ -197,11 +197,14 @@ with tempconfig({"renderer": "opengl", "format": "none", "live_preview": True,
     frame = renderer.render(*FrameBuilder(*frame_size).build(scene.camera, scene.mobjects))
     other = None
     if sys.argv[1] == "after another renderer drew":
-        # Another renderer draws offscreen and stays open: its context is current.
+        # Another renderer draws offscreen and stays open. Its drawing leaves the
+        # window's context current; other code may still make its own current.
         with tempconfig({"live_preview": False}):
             other = Scene()
             other.add(Square())
             other.renderer.render(*other._get_manager()._frame())
+        assert native_context() == window_context
+        other.renderer.open()
         assert native_context() != window_context
     bound.clear()
     preview.present(frame)
