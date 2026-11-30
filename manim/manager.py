@@ -29,6 +29,7 @@ from ._run.selection import _OutputSelection
 from ._run.state import _ExecutionState
 from .renderer.backends import draw_image
 from .renderer.frame import FrameBuilder
+from .renderer.protocol import Preview, PreviewRenderer
 from .scene.scene_file_writer import SceneFileWriter
 from .scene.section import DefaultSectionType
 from .utils.exceptions import EndSceneEarlyException, RerunSceneException
@@ -47,7 +48,7 @@ if TYPE_CHECKING:
     from .animation.animation import Animation
     from .camera import Camera
     from .mobject.mobject import Mobject, _AnimationBuilder
-    from .renderer.protocol import Preview, RenderConfig, Renderer
+    from .renderer.protocol import RenderConfig, Renderer
     from .renderer.snapshot import RNode
     from .scene.scene import Scene
     from .timeline import Timeline
@@ -323,13 +324,21 @@ class Manager(Generic[SceneT]):
         ------
         RuntimeError
             If the session asks for a live preview and the renderer has none.
+        TypeError
+            If the renderer's ``preview`` is not a :class:`.Preview` handle.
         """
         if not self.session_spec.presentation.live_preview:
             return None
-        preview: Preview | None = getattr(self.renderer, "preview", None)
+        renderer = self.renderer
+        preview = renderer.preview if isinstance(renderer, PreviewRenderer) else None
         if preview is None:
             raise RuntimeError(
-                f"{type(self.renderer).__name__} promised a live preview but has none."
+                f"{type(renderer).__name__} promised a live preview but has none."
+            )
+        if not isinstance(preview, Preview):
+            raise TypeError(
+                f"{type(renderer).__name__}.preview is {preview!r}, not a Preview "
+                "handle (see manim.renderer.protocol.PreviewRenderer)."
             )
         return preview
 
@@ -973,7 +982,7 @@ class Manager(Generic[SceneT]):
         output = self.output_spec
         return output.is_video or output.is_image_sequence
 
-    def _render_preview_frame(self, frame_offset: float) -> None:
+    def _render_preview_frame(self) -> None:
         """Draw and show the current state without advancing animation time.
 
         Interactive OpenGL sessions use this between commands. Unless the current

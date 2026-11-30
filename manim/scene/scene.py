@@ -1326,7 +1326,7 @@ class Scene:
             else:
                 dt = time.time() - last_time
                 last_time = time.time()
-                self._get_manager()._render_preview_frame(dt)
+                self._get_manager()._render_preview_frame()
                 self.update_mobjects(dt)
                 self.update_self(dt)
 
@@ -1358,7 +1358,7 @@ class Scene:
             logger.warning("embed() is skipped while writing to a file.")
             return
 
-        self._get_manager()._render_preview_frame(-1)
+        self._get_manager()._render_preview_frame()
 
         # Configure IPython shell.
         from IPython.terminal.embed import InteractiveShellEmbed
@@ -1368,7 +1368,7 @@ class Scene:
         # Have the frame update after each command
         shell.events.register(
             "post_run_cell",
-            lambda *a, **kw: self._get_manager()._render_preview_frame(-1),
+            lambda *a, **kw: self._get_manager()._render_preview_frame(),
         )
 
         # Use the locals of the caller as the local namespace
