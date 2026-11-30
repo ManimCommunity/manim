@@ -226,6 +226,29 @@ def test_a_promised_preview_without_a_handle_is_reported_by_name(tmp_path):
             scene._get_manager().preview
 
 
+def test_a_renderer_is_a_preview_renderer_by_the_protocol_only(tmp_path):
+    # Review of #5177: the Manager found the preview by getattr(renderer, "preview"),
+    # so an unrelated attribute of that name was taken for a preview handle.
+    from manim.renderer.protocol import RendererCapabilities
+
+    class Thumbnailing(PlainRenderer):
+        def preview(self):
+            return "a thumbnail"
+
+    class Promises(Plain):
+        @property
+        def capabilities(self):
+            return RendererCapabilities(live_preview=True)
+
+        def create(self, preview=None):
+            return Thumbnailing(self.shade)
+
+    with _settings(tmp_path, format="none", live_preview=True):
+        scene = Scene(renderer=Promises())
+        with pytest.raises(TypeError, match="not a Preview handle"):
+            scene._get_manager().preview
+
+
 @pytest.mark.parametrize("renderer", [None, "cairo", Plain(shade=200)])
 def test_mobject_get_image_takes_a_renderer(renderer):
     with tempconfig({"pixel_width": 64, "pixel_height": 36, "frame_rate": 15}):
