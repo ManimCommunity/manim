@@ -6,6 +6,7 @@ import pytest
 from manim import (
     BLUE,
     DEGREES,
+    DOWN,
     DR,
     GREEN,
     LEFT,
@@ -365,3 +366,28 @@ def test_camera_views_hide_meshes_behind_others():
     red = (display[..., 0] > 0.6) & (display[..., 2] < 0.4)
     blue = (display[..., 2] > 0.6) & (display[..., 0] < 0.4)
     assert red.sum() > 3 * blue.sum()
+
+
+def _paths_in_perspective(scene):
+    # Strokes and fills of a scene seen in strong perspective (review of #5174: the
+    # perspective divide moved to the GPU; paths are drawn as on Cairo).
+    scene.set_camera_orientation(
+        phi=75 * DEGREES, theta=-60 * DEGREES, focal_distance=5
+    )
+    return [
+        Circle(2.2, fill_opacity=0.6, color=BLUE).set_stroke(YELLOW, 6),
+        Square(1.5, color=GREEN, stroke_width=10).shift(3 * LEFT + DOWN),
+        Triangle(fill_opacity=1, color=RED).shift(3 * RIGHT + UP),
+    ]
+
+
+def test_paths_in_perspective_match_cairo(using_opengl_renderer):
+    cairo = _image("cairo", _paths_in_perspective, ThreeDScene)
+    opengl = _image("opengl", _paths_in_perspective, ThreeDScene)
+
+    # Where the paths are: what Cairo and OpenGL both draw, over what either does.
+    drawn_cairo, drawn_opengl = cairo.max(axis=2) > 0.1, opengl.max(axis=2) > 0.1
+    overlap = (drawn_cairo & drawn_opengl).sum() / (drawn_cairo | drawn_opengl).sum()
+    # Measured: 0.97 (as before the change); a divide missed or doubled: 0.67.
+    assert overlap > 0.95
+    assert opengl.sum() == pytest.approx(cairo.sum(), rel=0.05)
