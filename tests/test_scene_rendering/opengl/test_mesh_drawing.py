@@ -223,3 +223,118 @@ def test_rough_meshes_have_no_holes_on_their_dark_side(using_opengl_renderer):
     away = -light / np.linalg.norm(light)
     for radius in (0.5, 1.0, 1.5, 1.8):
         assert _pixel(pixels, *(radius * away)).sum() > 0.3
+
+
+def _tilted_view(build):
+    from manim import DEGREES, ThreeDScene, tempconfig
+
+    with tempconfig(
+        {"renderer": "opengl", "dry_run": True, "pixel_width": 320, "pixel_height": 180}
+    ):
+        scene = ThreeDScene()
+        scene.set_camera_orientation(
+            phi=68 * DEGREES, theta=-60 * DEGREES, focal_distance=7
+        )
+        scene.add(*build())
+        try:
+            return np.asarray(scene.get_image().convert("RGB"), dtype=int)
+        finally:
+            scene.renderer.close()
+
+
+def _height_field(z, resolution, **kwargs):
+    from manim import ParametricSurface, UnlitMaterial
+
+    return ParametricSurface(
+        lambda u, v: np.array([u, v, z(u, v)]),
+        u_range=(-3, 3),
+        v_range=(-3, 3),
+        resolution=resolution,
+        **kwargs,
+    ).set_material(UnlitMaterial())
+
+
+def _differing(a, b):
+    drawn = (a.sum(axis=2) > 0) | (b.sum(axis=2) > 0)
+    return ((np.abs(a - b).sum(axis=2) > 60) & drawn).sum() / drawn.sum()
+
+
+def test_textures_are_mapped_in_perspective():
+    # Review of #5174: texture coordinates were interpolated on the screen, so a
+    # large triangle under a perspective camera sheared its texture. Two
+    # triangles now show what a fine grid shows.
+    checker = (np.indices((8, 8)).sum(axis=0) % 2 * 255).astype(np.uint8)
+    texture = np.dstack(
+        [checker, 255 - checker // 2, checker, np.full_like(checker, 255)]
+    )
+    texture = texture.repeat(32, 0).repeat(32, 1)
+
+    def flat(resolution):
+        return _tilted_view(
+            lambda: [_height_field(lambda u, v: 0, resolution, texture=texture)]
+        )
+
+    assert _differing(flat((1, 1)), flat((32, 32))) < 0.01
+
+
+def test_meshes_meet_where_their_surfaces_do():
+    # Review of #5174: depth was interpolated on the screen, so where two large
+    # triangles crossed, the wrong one showed along the intersection.
+    from manim import BLUE, RED
+
+    def crossing(resolution):
+        return _tilted_view(
+            lambda: [
+                _height_field(lambda u, v: 0, resolution).set_color(RED),
+                _height_field(lambda u, v: 0.6 * u + 0.3 * v, resolution).set_color(
+                    BLUE
+                ),
+            ]
+        )
+
+    assert _differing(crossing((1, 1)), crossing((32, 32))) < 0.005
+
+
+def test_a_mesh_reaching_behind_the_camera_is_clipped_where_it_passes_it():
+    # Review of #5174: points behind the camera were drawn without projection, so a
+    # surface passing the camera showed as a small wrong patch. It is now clipped
+    # at the camera: a large triangle reaching behind the camera shows what a fine
+    # grid of its part in front of the camera shows (which grows towards the
+    # camera, as near things do).
+    from manim import (
+        DEGREES,
+        ORANGE,
+        ParametricSurface,
+        ThreeDScene,
+        UnlitMaterial,
+        tempconfig,
+    )
+
+    def strip(u_max, resolution):
+        with tempconfig(
+            {
+                "renderer": "opengl",
+                "dry_run": True,
+                "pixel_width": 320,
+                "pixel_height": 180,
+            }
+        ):
+            scene = ThreeDScene()
+            scene.set_camera_orientation(phi=0, theta=-90 * DEGREES, focal_distance=4)
+            # From x = -3 (z = 0) rising to z = 4, the camera's plane, at x = -1.
+            surface = ParametricSurface(
+                lambda u, v: np.array([u, v, 2 * (u + 3)]),
+                u_range=(-3, u_max),
+                v_range=(-0.5, 0.5),
+                resolution=resolution,
+            )
+            scene.add(surface.set_color(ORANGE).set_material(UnlitMaterial()))
+            try:
+                return np.asarray(scene.get_image().convert("RGB"), dtype=int)
+            finally:
+                scene.renderer.close()
+
+    clipped = strip(3, (1, 1))
+    in_front = strip(-1.02, (64, 1))
+    assert clipped.sum() > 0
+    assert _differing(clipped, in_front) < 0.02
