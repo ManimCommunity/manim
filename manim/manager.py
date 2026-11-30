@@ -735,7 +735,7 @@ class Manager(Generic[SceneT]):
         return self._frame_builder.build(
             scene.camera,
             scene.mobjects,
-            lights=() if scene.light is None else (scene.light,),
+            lights=scene._own_lights(),
             ambient_light=scene.ambient_light,
         )
 
