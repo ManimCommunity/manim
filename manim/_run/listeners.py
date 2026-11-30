@@ -90,6 +90,10 @@ class _Encoder(_RunListener):
         self._manager.file_writer.end_scene(self._manager.time)
 
 
+#: Seconds between handling the window's events while a frame stays on screen.
+_POLL_INTERVAL = 1 / 60
+
+
 class _Preview(_RunListener):
     """Show each frame of the output in the preview window, paced by wall-clock
     time: a frame is shown until its time in the play has passed.
@@ -118,8 +122,10 @@ class _Preview(_RunListener):
         # A frozen frame stays for the whole play; others until the next frame.
         until = frame.play.run_time if frame.play.frozen else frame.offset
         preview.present(drawn)
-        while time.monotonic() - self._start < until:
-            preview.present(drawn)
+        # Shown once; the window keeps handling its events until the frame's time.
+        while (remaining := until - (time.monotonic() - self._start)) > 0:
+            time.sleep(min(remaining, _POLL_INTERVAL))
+            preview.poll()
 
 
 class _FrameRequests(_RunListener):

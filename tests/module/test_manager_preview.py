@@ -140,3 +140,28 @@ def test_interaction_ends_and_closes_the_renderer_when_the_window_closes(
     scene.interact(Mock(pt_app=None), Mock())
     redraw.assert_not_called()
     assert not scene.renderer.state.accepts_work
+
+
+def test_a_frozen_wait_shows_its_frame_once_and_keeps_the_window_responding(
+    monkeypatch,
+):
+    # Review of #5177: a frozen wait presented the same frame (a copy and a buffer
+    # swap) in a busy loop for the whole wait.
+    from manim._run import listeners
+
+    clock = [0.0]
+    monkeypatch.setattr(listeners.time, "monotonic", lambda: clock[0])
+
+    def sleep(seconds):
+        clock[0] += seconds
+
+    monkeypatch.setattr(listeners.time, "sleep", sleep)
+    preview = Mock()
+    manager = Mock(preview=preview, scene=Mock(skip_animation_preview=False))
+    listener = listeners._Preview(manager)
+    listener.play_started(Mock())
+    play = Mock(drawn=True, frozen=True, run_time=2.0)
+    listener.frame(Mock(play=play, offset=0.0))
+    preview.present.assert_called_once()
+    assert preview.poll.call_count >= 2.0 / listeners._POLL_INTERVAL - 1
+    assert clock[0] == pytest.approx(2.0)
