@@ -577,6 +577,11 @@ class _WindowPreview:
         assert renderer._frame_buffer_object is not None
         window.show(renderer._frame_buffer_object)
 
+    def poll(self) -> None:
+        window = self._renderer.window
+        if window is not None:
+            window._window.dispatch_events()
+
     def _scene_point(self, x: float, y: float, relative: bool) -> Point3D:
         """The scene point at a window position given as fractions of its width and
         height from the bottom left; with ``relative``, the scene offset of a move
