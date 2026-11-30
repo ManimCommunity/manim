@@ -10,7 +10,7 @@ from click.testing import CliRunner
 from manim import RIGHT, WHITE, Scene, Square, Tex, Text, Vector, tempconfig
 from manim._config.output import OutputFormat, OutputSpec
 from manim._config.render_session import resolve_render_session
-from manim._config.utils import ManimConfig
+from manim._config.utils import ManimConfig, make_config_parser
 from manim.cli.render.commands import render
 from manim.constants import RendererType
 from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
@@ -29,6 +29,15 @@ def _resolve_session(config):
 
 def _resolve_output(config):
     return _resolve_session(config).output
+
+
+def test_digest_parser_strips_whitespace_from_plugins():
+    parser = make_config_parser()
+    parser["CLI"]["plugins"] = "first_plugin, second_plugin"
+
+    config = ManimConfig().digest_parser(parser)
+
+    assert config.plugins == ["first_plugin", "second_plugin"]
 
 
 def test_tempconfig(config):
