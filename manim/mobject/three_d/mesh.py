@@ -23,6 +23,7 @@ import numpy as np
 from PIL import Image
 
 from manim.appearance.material import Material, PbrMaterial, interpolate_material
+from manim.appearance.paint import Paint
 from manim.mobject.mobject import Mobject
 from manim.mobject.types.vectorized_mobject import (
     VGroup,
@@ -69,6 +70,19 @@ def _first(value: Any) -> Any:
     if isinstance(value, list) or (isinstance(value, np.ndarray) and value.ndim):
         return value[0] if len(value) else None
     return value
+
+
+def _first_stop(
+    color: ParsableManimColor | Paint | None, opacity: float | None
+) -> tuple[ParsableManimColor | None, float | None]:
+    """The color and opacity a mesh takes from a style: of a :class:`.Paint` (as
+    :meth:`.VMobject.get_style` gives fills and strokes), its first stop, with its
+    opacity unless ``opacity`` is given; of a list (a gradient), the first.
+    """
+    if isinstance(color, Paint):
+        first = color.rgbas[0]
+        return ManimColor(first[:3]), (float(first[3]) if opacity is None else opacity)
+    return _first(color), _first(opacity)
 
 
 class MeshMobject(Mobject):
@@ -176,7 +190,7 @@ class MeshMobject(Mobject):
         ``family``, its submobjects). Of a list of colors or opacities (a gradient
         of a :class:`.VMobject`), the mesh takes the first.
         """
-        color, opacity = _first(color), _first(opacity)
+        color, opacity = _first_stop(color, opacity)
         if color is not None:
             self.set_color(color, opacity, family=family)
         elif opacity is not None:
@@ -300,7 +314,7 @@ class MeshMobject(Mobject):
                     )
         if background:
             return self
-        color, opacity = _first(color), _first(opacity)
+        color, opacity = _first_stop(color, opacity)
         if color is not None or opacity is not None:
             rgbas = np.array(self.stroke_rgbas)
             if color is not None:
