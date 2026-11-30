@@ -193,6 +193,10 @@ class Renderer(Protocol):
     between frames, keyed by :attr:`.RNode.key`. It acquires its resources when it
     first needs them, and reports where it is in its life; the Manager closes it.
     Renderers are made by a :class:`RendererFactory`, one per scene.
+
+    A renderer whose resources belong to one thread (an OpenGL context, for
+    example) checks that itself: it raises a :class:`RuntimeError` when it is used
+    from another thread.
     """
 
     @property
