@@ -16,6 +16,7 @@ from manim import (
     RIGHT,
     UP,
     Circle,
+    PointLight,
     Scene,
     Square,
     ThreeDScene,
@@ -154,25 +155,67 @@ def test_lit_paths_that_cannot_be_one_color_are_drawn_without_lights(renderer):
 
 
 @RENDERERS
-@pytest.mark.parametrize(
-    ("build", "message"),
-    [
-        (
-            lambda: Square(fill_opacity=1).set_fill([PURE_RED, PURE_BLUE]),
-            "solid color",
-        ),
-        (
-            lambda: Square(fill_opacity=1).apply_function(
-                lambda point: point + (point[0] * point[1]) * OUT
-            ),
-            "flat",
-        ),
-    ],
-    ids=["gradient", "not flat"],
-)
-def test_lit_paths_that_cannot_be_one_color_raise(renderer, build, message):
-    with pytest.raises(CapabilityError, match=message):
-        _image(renderer, lambda: [build().set_material(PbrMaterial())])
+def test_lit_gradients_light_every_stop_alike(renderer):
+    # Review of #5178: a lit path with a gradient raised at render time; each stop
+    # is lit as a solid of that color would be.
+    def lit(build):
+        return _image(renderer, lambda: [build().set_material(PbrMaterial())])
+
+    gradient = lit(
+        lambda: Square(3, fill_opacity=1, stroke_width=0).set_fill([PURE_RED, PURE_RED])
+    )
+    solid = lit(lambda: Square(3, fill_color=PURE_RED, fill_opacity=1, stroke_width=0))
+    assert np.abs(gradient[27, 48, :3] - solid[27, 48, :3]).max() <= 2
+    two = lit(
+        lambda: Square(3, fill_opacity=1, stroke_width=0).set_fill(
+            [PURE_RED, PURE_BLUE]
+        )
+    )
+    assert len(_colors(two)) > 10
+
+
+@RENDERERS
+def test_lit_paths_that_are_not_flat_are_lit_from_their_closest_plane(renderer):
+    # Review of #5178: a ThreeDVMobject (lit by default) that is not flat raised.
+    from manim import ThreeDVMobject
+
+    def build():
+        return [
+            ThreeDVMobject()
+            .set_points_smoothly(
+                [[np.cos(t), np.sin(t), t / 4] for t in np.linspace(0, 4 * PI, 40)]
+            )
+            .set_fill(PURE_BLUE, 1)
+            .set_stroke(width=0)
+        ]
+
+    lit = _image(renderer, build)
+    unlit = _image(renderer, lambda: [m.set_material(UnlitMaterial()) for m in build()])
+    assert _colors(lit)
+    assert _colors(lit) != _colors(unlit)
+
+
+@RENDERERS
+def test_lit_paths_filled_with_a_color_field_show_the_field(renderer):
+    # Both renderers draw a field as it is, lit or not (OpenGL raised before).
+    from manim import ColorField
+
+    field = ColorField(
+        np.random.default_rng(0).uniform(size=(4, 4, 4)),
+        [[-1, 1, 0], [1, 1, 0], [-1, -1, 0]],
+    )
+
+    def build(material):
+        return lambda: [
+            PointLight([0, 0, 10]),
+            Square(fill_opacity=1, stroke_width=0)
+            .set_fill(field)
+            .set_material(material),
+        ]
+
+    lit = _image(renderer, build(PbrMaterial()), Scene)
+    unlit = _image(renderer, build(UnlitMaterial()), Scene)
+    np.testing.assert_array_equal(lit, unlit)
 
 
 @RENDERERS
