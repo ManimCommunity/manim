@@ -828,7 +828,7 @@ def _groups(
     piece_boxes, piece_offsets = _piece_boxes(geometry, ~filled, screen, margins)
 
     # Members, whether any is filled, and the pixel box of each group so far.
-    groups: list[tuple[list[RNode], list[_Geometry], list[Any]]] = []
+    groups: list[tuple[list[RNode], list[Geometry], list[Any]]] = []
     regions = _Boxes()
     color: tuple[float, ...] | None = None
     joint = None
