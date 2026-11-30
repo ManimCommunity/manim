@@ -6,8 +6,10 @@ import pytest
 
 from manim import (
     Circle,
+    Create,
     Dot,
     FadeIn,
+    FadeOut,
     Group,
     Line,
     Mobject,
@@ -15,6 +17,7 @@ from manim import (
     ShowPassingFlash,
     Square,
     Succession,
+    VGroup,
 )
 from manim.animation.animation import Wait
 
@@ -48,6 +51,45 @@ def test_scene_add_remove(dry_run):
 
     # Check that Scene.remove() returns the instance (for chained calls)
     assert scene.add(Mobject()) is scene
+
+
+def test_scene_remove_extracts_family_members(dry_run):
+    scene = Scene()
+    line1 = Line()
+    extra_line = Line()
+    nested_dot = Dot()
+    nested_group = VGroup(nested_dot)
+    group = VGroup(line1)
+
+    scene.add(group, extra_line)
+    scene.add_foreground_mobject(nested_dot)
+    group.add(extra_line, nested_group)
+
+    scene.remove(group)
+
+    assert scene.mobjects == []
+    assert scene.foreground_mobjects == []
+
+    # Removing a single member from a group still keeps its siblings
+    sibling = Square()
+    target = Circle()
+    scene.add(VGroup(target, sibling))
+    scene.remove(target)
+    assert scene.mobjects == [sibling]
+
+
+def test_fade_out_group_with_member_added_after_create(dry_run):
+    scene = Scene()
+    group = VGroup(Line())
+    extra_line = Line()
+
+    scene.play(Create(group), run_time=0.1)
+    scene.play(Create(extra_line), run_time=0.1)
+    group.add(extra_line)
+    scene.play(FadeOut(group), run_time=0.1)
+
+    assert scene.mobjects == []
+    assert extra_line not in scene.get_mobject_family_members()
 
 
 def test_scene_time(dry_run):
