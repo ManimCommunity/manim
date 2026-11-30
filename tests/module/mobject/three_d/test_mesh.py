@@ -576,3 +576,43 @@ def test_the_mobject_and_the_renderers_take_the_same_faces():
             faces_of(snapshot(mesh).payload), mesh.get_faces()
         )
         assert len(mesh.get_faces())
+
+
+def test_face_colors_follow_the_faces_whatever_their_corners():
+    # Review of #5175: colors per face were repeated 4 times, as if every face had
+    # four corners of its own in order.
+    corners = np.array(
+        [[0, 0, 0], [1, 0, 0], [0, 1, 0], [2, 0, 0], [3, 0, 0], [2, 1, 0]], dtype=float
+    )
+    mesh = MeshMobject(points=corners, triangles=np.array([[3, 4, 5], [0, 1, 2]]))
+    mesh.set_face_colors([[1, 0, 0, 1], [0, 0, 1, 0.5]])
+    np.testing.assert_array_equal(mesh.rgbas[[3, 4, 5]], [[1, 0, 0, 1]] * 3)
+    np.testing.assert_array_equal(mesh.rgbas[[0, 1, 2]], [[0, 0, 1, 0.5]] * 3)
+    with pytest.raises(ValueError, match="one RGBA color per face"):
+        mesh.set_face_colors([[1, 0, 0, 1]])
+    smooth = _saddle()
+    with pytest.raises(ValueError, match="share corners"):
+        smooth.set_face_colors(np.ones((len(smooth.get_faces()), 4)))
+
+
+def test_surfaces_color_each_face_by_value_and_by_checkerboard():
+    surface = Surface(lambda u, v: [u, v, u], u_range=[0, 1], v_range=[0, 1])
+    axes = ThreeDAxes(x_range=[0, 1], y_range=[0, 1], z_range=[0, 1])
+    surface.set_fill_by_value(axes, [RED, WHITE], axis=0)
+    faces = surface.get_faces()
+    per_face = surface.rgbas[faces]
+    # One color per face, growing with x from red to white.
+    np.testing.assert_allclose(per_face, per_face[:, :1].repeat(faces.shape[1], 1))
+    middle_x = surface.points[faces][:, :, 0].mean(axis=1)
+    order = np.argsort(middle_x)
+    assert (np.diff(per_face[order, 0, 1]) >= -1e-12).all()
+    surface.set_fill_by_checkerboard(RED, BLUE)
+    nu, nv = surface.resolution
+    expected = [
+        (ManimColor(RED) if (i + j) % 2 == 0 else ManimColor(BLUE)).to_hex()
+        for i in range(nu)
+        for j in range(nv)
+    ]
+    assert [
+        ManimColor(surface.rgbas[face[0], :3]).to_hex() for face in faces
+    ] == expected

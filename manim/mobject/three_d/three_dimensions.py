@@ -279,7 +279,7 @@ class Surface(ParametricSurface):
             grid = self._grid()
             self.flat = True
             self._build(grid)
-        self.set_vertex_colors(np.repeat(fills, 4, axis=0))
+        self.set_face_colors(fills)
         strokes = fills.copy()
         strokes[:, 3] = self.stroke_opacity
         # As each face's outline took its color, too.
