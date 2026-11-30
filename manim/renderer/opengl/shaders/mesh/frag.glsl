@@ -17,10 +17,12 @@ in vec3 v_scene_point;
 in vec3 v_scene_normal;
 in vec4 v_color;
 in vec2 v_uv;
+in float v_frame_z;
 
 out vec4 frag_color;
 
 #include ../include/lighting.glsl
+#include ../include/frame_depth.glsl
 
 void main(){
     vec4 color = v_color;
@@ -29,4 +31,7 @@ void main(){
         color = vec4(texel.rgb, texel.a * v_color.a);
     }
     frag_color = vec4(shade(color.rgb, v_scene_normal, v_scene_point), color.a);
+    // Depth from the frame z interpolated in perspective: depth tests between
+    // meshes meet where their surfaces do.
+    gl_FragDepth = frame_depth(v_frame_z);
 }
