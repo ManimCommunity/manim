@@ -105,9 +105,9 @@ node is drawn anew every time.
 
 ``config.camera_views`` lists the pictures of camera views
 (:class:`.ImageMobjectFromCamera`): draw each :class:`.CameraView` from its own
-``nodes`` and ``config``, then show it on the frame's node with its ``uid`` and on
-copies of it, which have the same ``camera_id``. A renderer that cannot draw
-something it is given raises :class:`~.CapabilityError`.
+``nodes`` and ``config``, then show it on each :class:`.RCameraView` node whose
+``view_uid`` is the view's ``uid`` (the view's node and its copies). A renderer
+that cannot draw something it is given raises :class:`~.CapabilityError`.
 
 The frame
 ~~~~~~~~~

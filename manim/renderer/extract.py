@@ -353,9 +353,9 @@ def _payload(mobject: Mobject) -> tuple[Payload | None, dict[str, tuple[str, ...
             "pixels": ("pixel_array", "resampling_algorithm"),
         }
     if isinstance(mobject, ImageMobjectFromCamera):
-        return RCameraView(
-            mobject.points, mobject.resampling_algorithm, id(mobject.camera)
-        ), {"geometry": ("points",)}
+        return RCameraView(mobject.points, mobject.resampling_algorithm, mobject.uid), {
+            "geometry": ("points",)
+        }
     if isinstance(mobject, Mobject):
         return None, {}
     raise TypeError(

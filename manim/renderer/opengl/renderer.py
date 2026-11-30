@@ -388,11 +388,9 @@ class OpenGLRenderer:
             background=background,
         )
 
-    def _draw_camera_views(self, config: RenderConfig) -> dict[Any, Any]:
-        """Draw each camera view into a texture; return them by the uid of the
-        view's node, and by ``("camera", camera_id)`` for copies of a view.
-        """
-        textures: dict[Any, Any] = {}
+    def _draw_camera_views(self, config: RenderConfig) -> dict[int, Any]:
+        """Draw each camera view into a texture; return them by view uid."""
+        textures: dict[int, Any] = {}
         drawn = set()
         for view in config.camera_views:
             view_config = view.config
@@ -412,9 +410,7 @@ class OpenGLRenderer:
                 target,
                 background=background,
             )
-            textures[view.uid] = textures[("camera", view.camera_id)] = (
-                view_target.texture
-            )
+            textures[view.uid] = view_target.texture
             drawn.add(view.uid)
         for uid in self._camera_view_targets.keys() - drawn:
             self._camera_view_targets.pop(uid).release()
