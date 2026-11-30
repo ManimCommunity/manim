@@ -213,9 +213,9 @@ class SampleSpace(Rectangle):
 
     def __getitem__(self, index: Any) -> VMobject:
         if hasattr(self, "horizontal_parts"):
-            return self.horizontal_parts[index]
+            return cast(VMobject, self.horizontal_parts[index])
         elif hasattr(self, "vertical_parts"):
-            return self.vertical_parts[index]
+            return cast(VMobject, self.vertical_parts[index])
         return cast(VMobject, super().__getitem__(index))
 
 

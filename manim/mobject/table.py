@@ -68,7 +68,7 @@ __all__ = [
 
 import itertools as it
 from collections.abc import Callable, Iterable, Sequence
-from typing import Any
+from typing import Any, cast
 
 from manim.mobject.geometry.line import Line
 from manim.mobject.geometry.polygram import Polygon
@@ -630,10 +630,10 @@ class Table(VGroup):
                 and self.top_left_entry is None
             ):
                 index = len(self.mob_table[0]) * (pos[0] - 1) + pos[1] - 2
-                return self.elements[index]
+                return cast(VMobject, self.elements[index])
             else:
                 index = len(self.mob_table[0]) * (pos[0] - 1) + pos[1] - 1
-                return self.elements[index]
+                return cast(VMobject, self.elements[index])
         else:
             return self.elements
 
@@ -678,7 +678,7 @@ class Table(VGroup):
         """
         if pos is not None:
             index = self.col_dim * (pos[0] - 1) + pos[1] - 1
-            return self.elements_without_labels[index]
+            return cast(VMobject, self.elements_without_labels[index])
         else:
             return self.elements_without_labels
 
