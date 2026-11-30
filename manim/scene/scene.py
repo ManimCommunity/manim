@@ -1005,11 +1005,12 @@ class Scene:
             animations instead.
 
         """
-        # If we are in interactive embedded mode, make sure this is running on the main thread (required for OpenGL)
+        # In interactive mode, a renderer that needs the main thread (OpenGL) gets
+        # plays from other threads there.
         if (
             self.interactive_mode
-            and self.backend.name == "opengl"
-            and threading.current_thread().name != "MainThread"
+            and self.backend.capabilities.main_thread
+            and threading.current_thread() is not threading.main_thread()
         ):
             # TODO: are these actually being used?
             kwargs.update(

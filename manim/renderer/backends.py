@@ -81,7 +81,7 @@ class OpenGL:
 
     @property
     def capabilities(self) -> RendererCapabilities:
-        return RendererCapabilities(live_preview=True)
+        return RendererCapabilities(live_preview=True, main_thread=True)
 
     @property
     def cache_identity(self) -> Mapping[str, Any]:
