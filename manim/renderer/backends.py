@@ -13,7 +13,9 @@ only when a renderer is created.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import atexit
+import threading
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -27,8 +29,11 @@ from manim.renderer.protocol import (
 
 if TYPE_CHECKING:
     from manim._config.utils import ManimConfig
+    from manim.renderer.protocol import RenderConfig
+    from manim.renderer.snapshot import RNode
+    from manim.typing import RGBAPixelArray
 
-__all__ = ["Cairo", "OpenGL", "backend"]
+__all__ = ["Cairo", "OpenGL", "backend", "close_image_renderers", "draw_image"]
 
 
 @dataclass(frozen=True)
@@ -129,3 +134,53 @@ def backend(
     raise TypeError(
         f"Scene(renderer=...) takes a renderer factory or name, not {selection!r}."
     )
+
+
+#: Renderers that draw images apart from a run, kept by factory and thread: a loop of
+#: images (``Mobject.get_image`` in a notebook, say) reuses one, with its OpenGL
+#: context and compiled shaders.
+_image_renderers: dict[tuple[Any, int], Renderer] = {}
+
+
+def draw_image(
+    factory: RendererFactory, nodes: Sequence[RNode], config: RenderConfig
+) -> RGBAPixelArray:
+    """The pixels of a frame drawn by an image renderer of ``factory``: one kept for
+    this factory on this thread (see :func:`close_image_renderers`), or, for a
+    factory that cannot be a dictionary key, one closed before this returns.
+
+    A renderer that fails to draw is closed and forgotten.
+    """
+    key: tuple[Any, int] | None = (factory, threading.get_ident())
+    try:
+        renderer = _image_renderers.get(key)  # type: ignore[arg-type]
+    except TypeError:
+        key, renderer = None, None
+    if renderer is None:
+        renderer = factory.create()
+        if key is not None:
+            _image_renderers[key] = renderer
+    try:
+        return renderer.render(nodes, config).pixels()
+    except BaseException:
+        if key is not None:
+            _image_renderers.pop(key, None)
+        renderer.close()
+        raise
+    finally:
+        if key is None:
+            renderer.close()
+
+
+def close_image_renderers() -> None:
+    """Close the image renderers that :func:`draw_image` kept for this thread.
+
+    Renderers kept for other threads are closed by those threads; the ones still
+    open when the interpreter exits are left to it.
+    """
+    thread = threading.get_ident()
+    for key in [key for key in _image_renderers if key[1] == thread]:
+        _image_renderers.pop(key).close()
+
+
+atexit.register(close_image_renderers)

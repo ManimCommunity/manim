@@ -87,6 +87,15 @@ def temp_media_dir(tmpdir, monkeypatch, request):
             yield tmpdir
 
 
+@pytest.fixture(autouse=True)
+def close_kept_image_renderers():
+    """Close the image renderers kept by draw_image, so none outlives its test."""
+    yield
+    from manim.renderer.backends import close_image_renderers
+
+    close_image_renderers()
+
+
 @pytest.fixture
 def manim_caplog(caplog):
     logger = logging.getLogger("manim")

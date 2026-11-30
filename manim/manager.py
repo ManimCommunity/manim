@@ -27,6 +27,7 @@ from ._run.loop import (
 from ._run.mode import _EvaluationRun, _RunMode
 from ._run.selection import _OutputSelection
 from ._run.state import _ExecutionState
+from .renderer.backends import draw_image
 from .renderer.frame import FrameBuilder
 from .scene.scene_file_writer import SceneFileWriter
 from .scene.section import DefaultSectionType
@@ -688,32 +689,28 @@ class Manager(Generic[SceneT]):
 
         Inside a managed scope (a render, an evaluation, a ``with manager:``
         block) one image renderer is kept and closed when the scope ends, and
-        images are drawn on the thread that drew the first; otherwise a temporary
-        one is closed before this returns. A renderer bound to a thread raises
-        itself when it is used from another one.
+        images are drawn on the thread that drew the first; otherwise the image
+        renderer kept for the factory is used (see :func:`.draw_image`). A
+        renderer bound to a thread raises itself when it is used from another one.
         """
+        if not (self._scope_depth > 0 and self._state.usable):
+            return draw_image(self.scene.backend, *self._frame())
         thread = threading.get_ident()
         if self._image_thread is not None and self._image_thread != thread:
             raise RuntimeError("Scene images must be requested on the render thread.")
         renderer = self._image_renderer
         if renderer is None:
-            renderer = self.scene.backend.create()
-            if self._scope_depth > 0 and self._state.usable:
-                self._image_renderer = renderer
-                self._image_thread = thread
+            renderer = self._image_renderer = self.scene.backend.create()
+            self._image_thread = thread
         try:
-            pixels = renderer.render(*self._frame()).pixels()
+            return renderer.render(*self._frame()).pixels()
         except BaseException:
-            if renderer is self._image_renderer:
-                self._image_renderer = None
+            self._image_renderer = None
             try:
                 renderer.close()
             except BaseException:
                 logger.exception("Failed to close the image renderer")
             raise
-        if renderer is not self._image_renderer:
-            renderer.close()
-        return pixels
 
     def _close_image_renderer(self) -> None:
         renderer, self._image_renderer = self._image_renderer, None
