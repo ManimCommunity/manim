@@ -202,7 +202,8 @@ scene renders with a live preview, the factory's ``create`` is given a
 
 The renderer it creates then has a ``preview`` attribute
 (:class:`.PreviewRenderer`): a :class:`.Preview` handle that the manager uses to
-show frames. Check for it this way:
+show frames (``present``) and, while a frame stays on screen, to let the window
+handle its events (``poll``). Check for it this way:
 
 .. code-block:: python
 

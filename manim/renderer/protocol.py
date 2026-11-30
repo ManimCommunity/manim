@@ -274,6 +274,12 @@ class Preview(Protocol):
         """Show ``frame``, a frame of the renderer, in the window."""
         ...
 
+    def poll(self) -> None:
+        """Handle the window's pending input and events, without drawing: while a
+        frame stays on screen, the window keeps responding.
+        """
+        ...
+
 
 @runtime_checkable
 class PreviewRenderer(Renderer, Protocol):
