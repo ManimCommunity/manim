@@ -200,6 +200,10 @@ void main() {
     vec3 next[3];
     bezier_degree = get_reduced_control_points(vec3[3](bp[0], bp[1], bp[2]), controls);
     if(bezier_degree == 0.0) return;  // Null curve
+    for(int i = 0; i < 3; i++){
+        // At or behind the camera: the curve has no picture.
+        if(clip_w(controls[i].z) <= 0.0) return;
+    }
     int degree = int(bezier_degree);
     get_reduced_control_points(vec3[3](prev_bp[0], prev_bp[1], prev_bp[2]), prev);
     get_reduced_control_points(vec3[3](next_bp[0], next_bp[1], next_bp[2]), next);
@@ -246,9 +250,12 @@ void main() {
         uv_coords = (xy_to_uv * vec3(corners[i], 1.0)).xy;
         uv_stroke_width = scaled_strokes[index_map[i]] / scale_factor;
         color = v_color[index_map[i]];
+        // Corners are already projected (flatten_points): screen coordinates,
+        // w = 1, so the stroke's coordinates are interpolated on screen.
         gl_Position = vec4(
-            get_gl_Position(vec3(corners[i], 0.0)).xy,
-            get_gl_Position(controls[index_map[i]]).zw
+            corners[i] * 2.0 / frame_shape,
+            2.0 * frame_depth(controls[index_map[i]].z) - 1.0,
+            1.0
         );
         EmitVertex();
     }
