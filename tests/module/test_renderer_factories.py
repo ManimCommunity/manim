@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from manim import Manager, Scene, Square, tempconfig
-from manim.renderer.backends import Cairo, OpenGL, backend
+from manim.renderer.backends import Cairo, OpenGL, backend, close_image_renderers
 from manim.renderer.cairo import CairoRenderer
 from manim.renderer.protocol import Renderer, RendererFactory, RendererState
 from tests.helpers.plain_renderer import Plain, PlainRenderer
@@ -143,11 +143,53 @@ def test_images_in_a_managed_scope_share_one_renderer_closed_with_the_scope(
             assert len(created) == 1
             assert created[0].state is RendererState.OPEN
         assert created[0].state is RendererState.CLOSED
-        # Outside a scope, a temporary renderer is closed before returning.
+        # Outside a scope, the image renderer kept for the factory draws, until
+        # close_image_renderers().
         scene.get_image()
+        scene.get_image()
+        Square().get_image(renderer=factory)
         assert len(created) == 2
+        assert created[1].state is RendererState.OPEN
+        close_image_renderers()
         assert created[1].state is RendererState.CLOSED
     assert scene_renderer.state is RendererState.CLOSED
+
+
+def test_images_outside_a_scope_reuse_one_renderer_per_factory(tmp_path):
+    # Review of #5177: each image outside a scope created and closed a renderer
+    # (for OpenGL, a context and all its shaders).
+    created = []
+
+    class Counted(Plain):
+        def create(self, preview=None):
+            renderer = super().create(preview)
+            created.append(renderer)
+            return renderer
+
+    with _settings(tmp_path):
+        try:
+            for _ in range(5):
+                Square().get_image(renderer=Counted(shade=10))
+            Square().get_image(renderer=Counted(shade=20))
+            assert len(created) == 2
+            assert all(r.state is RendererState.OPEN for r in created)
+        finally:
+            close_image_renderers()
+    assert all(r.state is RendererState.CLOSED for r in created)
+
+
+def test_a_renderer_that_fails_an_image_is_closed_and_not_kept(tmp_path):
+    from manim.renderer import backends
+
+    class Failing(Plain):
+        def create(self, preview=None):
+            renderer = super().create(preview)
+            renderer.render = Mock(side_effect=RuntimeError("image failed"))
+            return renderer
+
+    with _settings(tmp_path), pytest.raises(RuntimeError, match="image failed"):
+        Square().get_image(renderer=Failing())
+    assert not any(isinstance(k[0], Failing) for k in backends._image_renderers)
 
 
 def test_a_failing_image_renderer_does_not_close_the_scene_renderer(tmp_path):
