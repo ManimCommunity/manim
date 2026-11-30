@@ -40,7 +40,7 @@ __all__ = [
 ]
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any, Self, cast
 
 import numpy as np
 
@@ -263,7 +263,7 @@ class Flash(AnimationGroup):
     def create_line_anims(self) -> Iterable[ShowPassingFlash]:
         return [
             ShowPassingFlash(
-                line,
+                cast(VMobject, line),
                 time_width=self.time_width,
                 run_time=self.run_time,
                 **self.animation_config,

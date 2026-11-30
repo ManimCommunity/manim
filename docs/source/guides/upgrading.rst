@@ -240,8 +240,9 @@ now :class:`.PolygonFace` meshes, lit by a ``material`` (:class:`.PbrMaterial` b
 default; ``Cube(material=...)`` and ``faces_config={"material": ...}`` set another):
 
 - ``cube[i]`` and ``polyhedron.faces[i]`` are still the faces, in a
-  :class:`.VGroup`, and ``set_fill``, ``set_stroke``, ``set_color`` and
-  ``set_opacity`` work on them as before. Methods of paths
+  :class:`.VGroup`, and the styling methods of groups (``set_fill``,
+  ``set_stroke``, ``set_color``, ``set_opacity``, ``match_style``, ...; see
+  :class:`.VGroupMember`) work on them as before. Methods of paths
   (``get_vertices``, ``point_from_proportion``, ...) do not; a face's corners are
   its ``points``.
 - ``faces_config`` takes the styling arguments it took
