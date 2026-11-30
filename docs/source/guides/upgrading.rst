@@ -589,9 +589,9 @@ a 3D camera". They are now two settings of :class:`.VMobject`:
 
 - ``material`` (:mod:`manim.appearance.material`, ``set_material``):
   :class:`.UnlitMaterial` by default; :class:`.PbrMaterial` lights the path by the
-  scene's lights in one color, from the normal of its plane. A lit path must be flat
-  and have a solid fill, otherwise drawing it raises :class:`.CapabilityError`. Its
-  stroke is not lit, and mobjects fixed in the frame are never lit.
+  scene's lights, from the normal of its plane (the closest plane, for a path that
+  is not flat), each stop of a gradient alike. Color fields, strokes and mobjects
+  fixed in the frame are not lit.
 - ``sort_by_depth`` (``set_sort_by_depth``): under a perspective camera, the path is
   ordered far to near by the center of its own points. This is not a depth test:
   of two intersecting shapes, one is drawn over the other.
