@@ -16,7 +16,7 @@ from __future__ import annotations
 import atexit
 import threading
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from manim.constants import RendererType
@@ -29,6 +29,7 @@ from manim.renderer.protocol import (
 
 if TYPE_CHECKING:
     from manim._config.utils import ManimConfig
+    from manim.renderer.opengl.window_settings import _WindowSettings
     from manim.renderer.protocol import RenderConfig
     from manim.renderer.snapshot import RNode
     from manim.typing import RGBAPixelArray
@@ -70,10 +71,18 @@ class OpenGL:
         Draw the edges of triangles only, for debugging.
     anti_alias_width
         The width of the antialiased edge of shapes, in pixels.
+    window
+        The size and place of a preview window. By default, taken from the
+        configuration when the factory is made (``window_size``, ``window_monitor``,
+        ``fullscreen``, ``window_position``), so that later changes to it leave
+        the factory as it was selected.
     """
 
     wireframe: bool = False
     anti_alias_width: float = 1.5
+    window: _WindowSettings = field(
+        default_factory=lambda: _window_settings_from_config()
+    )
 
     @property
     def name(self) -> str:
@@ -88,16 +97,21 @@ class OpenGL:
         return {"wireframe": self.wireframe, "anti_alias_width": self.anti_alias_width}
 
     def create(self, preview: PreviewRequest | None = None) -> Renderer:
-        from manim._config import config
         from manim.renderer.opengl.renderer import OpenGLRenderer
-        from manim.renderer.opengl.window_settings import _WindowSettings
 
         renderer = OpenGLRenderer(
             wireframe=self.wireframe, anti_alias_width=self.anti_alias_width
         )
         if preview is not None:
-            renderer._request_preview(preview, _WindowSettings.from_config(config))
+            renderer._request_preview(preview, self.window)
         return renderer
+
+
+def _window_settings_from_config() -> _WindowSettings:
+    from manim._config import config
+    from manim.renderer.opengl.window_settings import _WindowSettings
+
+    return _WindowSettings.from_config(config)
 
 
 def backend(
@@ -121,7 +135,12 @@ def backend(
     if selection is RendererType.CAIRO:
         return Cairo()
     if selection is RendererType.OPENGL:
-        return OpenGL(wireframe=bool(config.enable_wireframe))
+        from manim.renderer.opengl.window_settings import _WindowSettings
+
+        return OpenGL(
+            wireframe=bool(config.enable_wireframe),
+            window=_WindowSettings.from_config(config),
+        )
     if isinstance(selection, RendererFactory):
         return selection
     if isinstance(selection, Renderer):
