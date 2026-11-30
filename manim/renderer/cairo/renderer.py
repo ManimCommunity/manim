@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Self
 
 from ..._config import logger
 from .._reuse import PrefixMemo, node_key, view_key
@@ -69,8 +69,7 @@ class CairoRenderer:
 
         def resolve_image(node: RNode) -> RGBAPixelArray | None:
             view: RCameraView = node.payload  # type: ignore[assignment]
-            # Copies of a view show the picture of the same camera.
-            return pictures.get(node.uid, pictures.get(("camera", view.camera_id)))
+            return pictures.get(view.view_uid)
 
         target.reset(config)
         context = _CairoDrawingContext(
@@ -94,11 +93,9 @@ class CairoRenderer:
             target = self._target = _CairoRenderTarget(settings, self._image_files)
         return target
 
-    def _draw_camera_views(self, config: RenderConfig) -> dict[Any, RGBAPixelArray]:
-        """Draw each camera view into an image; return them by view uid and by
-        ``("camera", camera_id)``.
-        """
-        pictures: dict[Any, RGBAPixelArray] = {}
+    def _draw_camera_views(self, config: RenderConfig) -> dict[int, RGBAPixelArray]:
+        """Draw each camera view into an image; return them by view uid."""
+        pictures: dict[int, RGBAPixelArray] = {}
         drawn = set()
         try:
             for view in config.camera_views:
@@ -122,9 +119,7 @@ class CairoRenderer:
                 )
                 context.start_frame()
                 context.draw_nodes(self._faces(view.nodes, view_config))
-                pictures[view.uid] = pictures[("camera", view.camera_id)] = (
-                    target.pixels
-                )
+                pictures[view.uid] = target.pixels
                 drawn.add(view.uid)
         finally:
             # Retire targets of removed views and of views whose drawing failed.
