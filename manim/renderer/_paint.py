@@ -63,11 +63,14 @@ def paint_colors(
     """The stop colors of ``paint`` and the start and end point of the line they are
     spaced along; ``None`` for one color.
 
-    ``lit`` is the color of a lit path's fill (see :func:`lit_color`), which
-    replaces the paint.
+    ``lit`` is the lit stop colors of a path's fill (see :func:`lit_color`), which
+    replace the paint's; a gradient keeps its line.
     """
     if lit is not None:
-        return np.asarray(lit, dtype=float).reshape(1, 4), None
+        lit = np.asarray(lit, dtype=float).reshape(-1, 4)
+        if isinstance(paint, RLinearGradient):
+            return lit, np.array([paint.start, paint.end])
+        return lit[:1], None
     if isinstance(paint, RColorField):
         # Renderers sample the field where they draw; this color is not used.
         return np.ones((1, 4)), None
@@ -83,17 +86,18 @@ def lit_color(
     ambient: Sequence[float],
     renderer: str,
 ) -> FloatRGBA_Array | None:
-    """The one color of a lit path's fill: :func:`.shade` at the center of its
-    anchors, with the normal of their plane, two-sided. ``None`` for a path that is
-    not lit (:class:`.UnlitMaterial`, fixed in the frame, or no lights).
-    ``renderer`` names the renderer in error messages.
+    """The stop colors of a lit path's fill, as :func:`paint_colors` takes them:
+    each stop is :func:`.shade` d at the center of the path's anchors, with the
+    normal of their plane (the plane closest to them, for a path that is not
+    flat), two-sided. ``None`` for a path that is not lit (:class:`.UnlitMaterial`,
+    fixed in the frame, or no lights) and for a fill with a color field, which
+    renderers sample where they draw, as it is. ``renderer`` names the renderer in
+    error messages.
 
     Raises
     ------
     CapabilityError
         For a material other than :class:`.PbrMaterial` and :class:`.UnlitMaterial`.
-    CapabilityError
-        For a lit path that is not flat or whose fill is not one color.
     """
     path: RPath = node.payload  # type: ignore[assignment]
     if not is_lit(path.material, renderer) or not lights or node.is_fixed_in_frame:
@@ -101,42 +105,37 @@ def lit_color(
     points = np.asarray(path.points, dtype=float)
     if len(points) == 0 or not shows(path.fill):
         return None
-    if not isinstance(path.fill, RSolidColor):
-        raise CapabilityError(
-            "A lit (PbrMaterial) path is drawn in one color: its fill must be a solid "
-            "color, not a gradient or a color field."
-        )
+    fill = path.fill
+    if isinstance(fill, RColorField):
+        return None
+    rgbas = np.array(
+        fill.rgbas if isinstance(fill, RLinearGradient) else [fill.rgba], dtype=float
+    ).reshape(-1, 4)
     anchors = np.concatenate([points[::4], points[3::4]])
     center = anchors.mean(axis=0)
     normal = _plane_normal(anchors - center)
-    rgba = np.array(path.fill.rgba, dtype=float)
-    rgba[:3] = shade(
-        rgba[None, :3],
-        normal[None],
-        center[None],
+    rgbas[:, :3] = shade(
+        rgbas[:, :3],
+        np.broadcast_to(normal, (len(rgbas), 3)),
+        np.broadcast_to(center, (len(rgbas), 3)),
         np.asarray(eye, dtype=float),
         [Light(light.position, light.rgb, light.intensity) for light in lights],
         ambient,
         path.material,
-    )[0]
-    return rgba
+    )
+    return rgbas
 
 
 def _plane_normal(offsets: Vector3D_Array) -> Vector3D:
-    """The normal of the plane of points (given relative to their center).
-
-    Raises
-    ------
-    CapabilityError
-        If the points do not lie in one plane.
+    """The normal of the plane of points (given relative to their center): for
+    points that are not in one plane, of the plane closest to them (least
+    squares). Up for points on a line or one point.
     """
     scale = max(float(np.abs(offsets).max()), 1.0)
     if np.ptp(offsets[:, 2]) <= _FLAT_TOLERANCE * scale:
         return np.array([0.0, 0.0, 1.0])
     _, singular, vt = np.linalg.svd(offsets, full_matrices=False)
-    if singular[-1] > _FLAT_TOLERANCE * scale * max(len(offsets), 1) ** 0.5:
-        raise CapabilityError(
-            "A lit (PbrMaterial) path is drawn in one color and must be flat; "
-            "this one is not."
-        )
+    if len(singular) < 3 or singular[1] <= _FLAT_TOLERANCE * scale:
+        # On a line: no plane of their own.
+        return np.array([0.0, 0.0, 1.0])
     return vt[-1]

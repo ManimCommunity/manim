@@ -629,9 +629,9 @@ class VMobject(Stylable):
     def set_material(self, material: Material, family: bool = True) -> Self:
         """Set how the mobject (and, with ``family``, its submobjects) is lit.
 
-        :class:`.PbrMaterial` lights a path by the scene's lights with one color
-        (it must be flat and have a solid fill); :class:`.UnlitMaterial` shows its
-        colors as they are.
+        :class:`.PbrMaterial` lights a path by the scene's lights, from the normal
+        of its plane (the closest plane, for a path that is not flat), each color
+        of a gradient alike; :class:`.UnlitMaterial` shows its colors as they are.
         Mobjects fixed in the frame are never lit.
         """
         # Meshes in a group have a material too (they are VMobject-like);
