@@ -74,10 +74,6 @@ class OpenGLRenderer:
         # Measured in pixel widths, used for vector graphics
         self.anti_alias_width = anti_alias_width
 
-        self.perspective_uniforms: dict[str, Any] = {}
-        # Set for each frame by _set_view.
-        self.camera_view: _CameraView
-        self._camera_state: CameraState
         self._snapshot_drawing = SnapshotDrawing(self)
         self._camera_view_targets: dict[int, _ViewTarget] = {}
         #: The preview handle; ``None`` if no preview was requested.
@@ -322,20 +318,14 @@ class OpenGLRenderer:
         ):
             prior.open()
 
-    def _set_view(self, config: RenderConfig) -> None:
-        """Set the camera uniforms for the frame of ``config``.
+    def camera_uniforms(self, view: _CameraView, pixel_height: int) -> dict[str, Any]:
+        """The shaders' camera uniforms for a view drawn ``pixel_height`` pixels high.
 
         The shaders rotate points about the frame center, divide by the frame
         shape and apply a perspective factor ``focal_distance / (focal_distance - z)``,
         which is what :meth:`.ThreeDCamera.project_points` does on the CPU. A
         camera without rotation draws orthographically.
         """
-        self._camera_state = config.camera
-        view = self.camera_view = _CameraView.of(config.camera)
-        self.perspective_uniforms = self.camera_uniforms(view, config.pixel_height)
-
-    def camera_uniforms(self, view: _CameraView, pixel_height: int) -> dict[str, Any]:
-        """The shaders' camera uniforms for a view drawn ``pixel_height`` pixels high."""
         _, frame_height = view.frame_shape
         return {
             "frame_shape": view.frame_shape,
@@ -346,13 +336,18 @@ class OpenGLRenderer:
             "focal_distance": view.focal_distance,
         }
 
-    def _frame_target(self, config: RenderConfig) -> DrawTarget:
+    def _target(self, framebuffer: Framebuffer, config: RenderConfig) -> DrawTarget:
+        """What a frame of ``config`` (the frame or a camera view) is drawn into:
+        ``framebuffer``, with the view and uniforms of its camera, computed here
+        for this frame.
+        """
+        view = _CameraView.of(config.camera)
         return DrawTarget(
-            self.frame_buffer_object,
+            framebuffer,
             (config.pixel_width, config.pixel_height),
-            self._camera_state,
-            self.camera_view,
-            self.perspective_uniforms,
+            config.camera,
+            view,
+            self.camera_uniforms(view, config.pixel_height),
             config.reference_pixel_size,
         )
 
@@ -381,14 +376,13 @@ class OpenGLRenderer:
                 )
         self.open()
         self._size_frame((config.pixel_width, config.pixel_height))
-        self._set_view(config)
         views = self._draw_camera_views(config)
         self.frame_buffer_object.use()
         background = _background_rgba(config)
         self.frame_buffer_object.clear(*background)
         self._snapshot_drawing.draw(
             _views.sort_for_display(config.camera, list(nodes)),
-            self._frame_target(config),
+            self._target(self.frame_buffer_object, config),
             views,
             background=background,
         )
@@ -408,21 +402,12 @@ class OpenGLRenderer:
                     view_target.release()
                 view_target = _ViewTarget(self, size)
                 self._camera_view_targets[view.uid] = view_target
-            state = view_config.camera
-            camera_view = _CameraView.of(state)
-            target = DrawTarget(
-                view_target.framebuffer,
-                size,
-                state,
-                camera_view,
-                self.camera_uniforms(camera_view, size[1]),
-                view_config.reference_pixel_size,
-            )
+            target = self._target(view_target.framebuffer, view_config)
             view_target.framebuffer.use()
             background = _background_rgba(view_config)
             view_target.framebuffer.clear(*background, depth=1.0)
             view_target.drawing.draw(
-                _views.sort_for_display(state, list(view.nodes)),
+                _views.sort_for_display(view_config.camera, list(view.nodes)),
                 target,
                 background=background,
             )
@@ -490,19 +475,6 @@ class OpenGLRenderer:
         return np.flipud(pixels).copy()
 
 
-#: Focal distance standing in for "no perspective" (a camera without rotation).
-_ORTHOGRAPHIC_FOCAL_DISTANCE = 1e6
-
-
-def _eye(center: Point3D, rotation: np.ndarray, focal_distance: float) -> np.ndarray:
-    """The camera position in scene coordinates: at the focal distance from the
-    frame center, on the view axis.
-    """
-    return np.asarray(center, dtype=float) + np.asarray(rotation).T @ np.array(
-        [0.0, 0.0, focal_distance]
-    )
-
-
 class _CameraView(typing.NamedTuple):
     """What the shaders need to know about a camera."""
 
@@ -522,14 +494,15 @@ class _CameraView(typing.NamedTuple):
         zoom = state.zoom
         focal_distance = state.focal_distance
         if focal_distance is None:
-            focal_distance = _ORTHOGRAPHIC_FOCAL_DISTANCE
+            # A flat view: as far as the eye of _view.eye, nearly orthographic.
+            focal_distance = _views._FLAT_EYE_DISTANCE
         return cls(
             center=np.asarray(state.center, dtype=float),
             rotation=state.rotation,
             frame_shape=(state.frame_width / zoom, state.frame_height / zoom),
             focal_distance=focal_distance,
             light_source=state.light,
-            eye=_eye(state.center, state.rotation, focal_distance),
+            eye=_views.eye(state),
         )
 
 

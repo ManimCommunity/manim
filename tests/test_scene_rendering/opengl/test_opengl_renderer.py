@@ -174,3 +174,46 @@ def test_a_background_image_raises_instead_of_being_left_out(
             scene.renderer.render(*scene._get_manager()._frame())
     finally:
         scene.renderer.close()
+
+
+def test_the_opengl_eye_is_the_shared_eye_of_a_camera_state():
+    # Review of #5177: OpenGL computed the eye with its own copy of the rule and
+    # flat-view distance.
+    from manim import DEGREES, Scene, ThreeDScene
+    from manim.renderer import _view
+    from manim.renderer.frame import FrameBuilder
+    from manim.renderer.opengl.renderer import _CameraView
+
+    flat = FrameBuilder(64, 36).build(Scene().camera, [])[1].camera
+    scene = ThreeDScene()
+    scene.set_camera_orientation(phi=60 * DEGREES, theta=-30 * DEGREES)
+    deep = FrameBuilder(64, 36).build(scene.camera, [])[1].camera
+    for state in (flat, deep):
+        np.testing.assert_allclose(_CameraView.of(state).eye, _view.eye(state))
+
+
+def test_a_frame_is_drawn_from_its_config_alone():
+    # Review of #5177: the view of a frame was kept on the renderer between
+    # _set_view and drawing. A renderer that drew another camera before draws the
+    # frame as a new one does, and keeps no view of its own.
+    from manim import DEGREES, Square, ThreeDScene, tempconfig
+    from manim.renderer.backends import OpenGL
+
+    with tempconfig({"pixel_width": 96, "pixel_height": 54}):
+        scene = ThreeDScene()
+        scene.add(Square(fill_opacity=1))
+        other_nodes, other = scene._get_manager()._frame()
+        scene.set_camera_orientation(phi=60 * DEGREES, theta=-30 * DEGREES)
+        nodes, config = scene._get_manager()._frame()
+        used, fresh = OpenGL().create(), OpenGL().create()
+        try:
+            used.render(other_nodes, other).pixels()
+            after_other = used.render(nodes, config).pixels()
+            np.testing.assert_array_equal(
+                after_other, fresh.render(nodes, config).pixels()
+            )
+            kept = {"camera_view", "perspective_uniforms", "_camera_state"}
+            assert not kept & set(vars(used))
+        finally:
+            used.close()
+            fresh.close()
