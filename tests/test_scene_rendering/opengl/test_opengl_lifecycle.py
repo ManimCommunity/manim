@@ -5,9 +5,8 @@ from unittest.mock import Mock
 import moderngl
 import numpy as np
 import pytest
-from PIL import Image
 
-from manim import BLUE, RED, Scene, Square, tempconfig
+from manim import BLUE, RED, ImageMobject, Scene, Square, tempconfig
 from manim.renderer.opengl.shader import shader_program_cache
 from manim.renderer.protocol import RendererState
 
@@ -52,11 +51,12 @@ def test_scene_construction_and_cold_close_open_nothing(scene_factory, monkeypat
 
 
 def test_render_opens_before_setup_and_close_retires_real_objects(
-    scene_factory, monkeypatch, tmp_path
+    scene_factory, monkeypatch
 ):
     scene = scene_factory()
     renderer = scene.renderer
-    scene.add(Square(fill_opacity=1))
+    # The image's texture is a resource of the renderer.
+    scene.add(Square(fill_opacity=1), ImageMobject(np.full((4, 4, 4), 255, np.uint8)))
 
     def setup():
         assert renderer._context is not None
@@ -65,34 +65,37 @@ def test_render_opens_before_setup_and_close_retires_real_objects(
     monkeypatch.setattr(scene, "setup", setup)
     with scene._get_manager():
         scene.render()
-        image_path = tmp_path / "texture.png"
-        Image.new("RGBA", (4, 4), "red").save(image_path)
-        renderer.get_texture_id(str(image_path))
+        # The final state is drawn when it is read.
+        renderer.get_frame()
         context = renderer.context
         frame = renderer.frame_buffer_object
+        textures = renderer._snapshot_drawing._textures
         program = context.program(
             vertex_shader="#version 330\nvoid main(){gl_Position=vec4(0);}",
             fragment_shader="#version 330\nout vec4 color;void main(){color=vec4(1);}",
         )
-        monkeypatch.setitem(shader_program_cache, "lifecycle-owned", program)
+        owned_key = (id(context), "lifecycle-owned")
+        monkeypatch.setitem(shader_program_cache, owned_key, program)
         unrelated = Mock(ctx=object())
-        monkeypatch.setitem(shader_program_cache, "lifecycle-unrelated", unrelated)
+        unrelated_key = (id(unrelated.ctx), "lifecycle-unrelated")
+        monkeypatch.setitem(shader_program_cache, unrelated_key, unrelated)
         resources = [
             context,
             frame,
             *frame.color_attachments,
             frame.depth_attachment,
             program,
-            *renderer._textures,
+            *(texture for _, texture in textures._current.values()),
         ]
+        assert textures._current
     assert all(
         isinstance(resource.mglo, moderngl.InvalidObject) for resource in resources
     )
-    assert "lifecycle-owned" not in shader_program_cache
+    assert owned_key not in shader_program_cache
+    assert unrelated_key in shader_program_cache
     unrelated.release.assert_not_called()
     assert renderer._context is None
-    assert renderer._textures == []
-    assert renderer.path_to_texture_id == {}
+    assert not textures._current
     with pytest.raises(RuntimeError, match="closed"):
         renderer.open()
 
@@ -122,3 +125,30 @@ def test_cold_snapshot_never_opens_preview_and_restores_previous_host(
     window.assert_not_called()
     # Read directly, without renderer access that could hide a missing restore.
     assert target.read(components=4) == before
+
+
+def test_resized_camera_views_do_not_pile_up_release_callbacks():
+    # Review of #5174: each new view target (a view or a fill buffer of a new size)
+    # added a release callback to the renderer, which kept the replaced targets
+    # alive until the renderer closed.
+    from manim import ZoomedScene
+
+    with tempconfig(
+        {"renderer": "opengl", "dry_run": True, "pixel_width": 320, "pixel_height": 180}
+    ):
+        scene = ZoomedScene()
+        scene.setup()
+        scene.add(Square(fill_opacity=1, color=BLUE))
+        scene.activate_zooming(animate=False)
+        renderer = scene.renderer
+        try:
+            scene.get_image()
+            renderer.update_frame(scene)
+            callbacks = len(renderer._resources._exit_callbacks)
+            for step in range(10):
+                scene.zoomed_display.stretch_to_fit_width(2 + 0.3 * step)
+                renderer.update_frame(scene)
+            assert len(renderer._resources._exit_callbacks) == callbacks
+            assert len(renderer._camera_view_targets) == 1
+        finally:
+            renderer.close()
