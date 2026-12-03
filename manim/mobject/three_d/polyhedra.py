@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 import numpy as np
 
-from manim._config import logger
 from manim.mobject.graph import Graph
 from manim.mobject.mobject import Mobject
 from manim.mobject.three_d.mesh import MeshMobject, PolygonFace
@@ -507,18 +506,10 @@ def _face_style(config: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]
     (``fill_color``, ``fill_opacity``, ``stroke_color``, ``stroke_width``,
     ``stroke_opacity``; ``color`` sets fill and outline, the outline takes the fill
     color unless ``stroke_color`` is given) and the other arguments of
-    :class:`.PolygonFace` (``material``, ...).
-
-    ``shade_in_3d`` (the faces were shaded paths) has no effect and logs a warning;
-    other keys raise a :class:`TypeError` that names the face option.
+    :class:`.PolygonFace` (``material``, ...). Other keys raise a
+    :class:`TypeError` that names the face option.
     """
     config = dict(config)
-    if "shade_in_3d" in config:
-        config.pop("shade_in_3d")
-        logger.warning(
-            "faces_config: shade_in_3d has no effect; faces are lit meshes "
-            "(set their material instead)."
-        )
     color = config.pop("color", None)
     fill_color = config.pop("fill_color", color)
     style = {

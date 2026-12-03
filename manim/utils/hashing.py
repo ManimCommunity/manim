@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, overload
 import numpy as np
 
 from manim._config import config, logger
+from manim.appearance.paint import ColorField, Paint
 
 if TYPE_CHECKING:
     from manim.animation.animation import Animation
@@ -324,6 +325,21 @@ class _CustomEncoder(json.JSONEncoder):
                 # See https://github.com/ManimCommunity/manim/pull/402.
                 code = ""
             return self._cleaned_iterable({"code": code, "nonlocals": cvardict})
+        elif isinstance(obj, ColorField):
+            # The content, never the process-local grid id.
+            return {
+                "paint": "ColorField",
+                "grid": _hash_ndarray(obj.grid),
+                "corners": _hash_ndarray(obj.corners),
+                "opacity": obj.opacity,
+            }
+        elif isinstance(obj, Paint):
+            # Immutable values: hash what they hold (Paint._value_state: the slots
+            # of every class and a __dict__), so paints of one's own hash by their
+            # values too.
+            return self._cleaned_iterable(
+                {"paint": type(obj).__qualname__, **obj._value_state()}
+            )
         elif isinstance(obj, np.ndarray):
             if obj.__class__ is not np.ndarray or obj.dtype.hasobject:
                 if obj.size > 1000:

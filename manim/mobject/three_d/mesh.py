@@ -5,9 +5,9 @@ the Cairo renderer as one polygon per face, sorted far to near and lit per face.
 :class:`.Surface` and the 3D primitives (:class:`.Sphere`, :class:`.Torus`, ...) are
 parametric surfaces of this kind.
 
-A mesh has a :mod:`material <manim.appearance.material>`: :class:`.PbrMaterial`
-(the default) lights it under a :class:`.ThreeDCamera`'s light,
-:class:`.UnlitMaterial` shows its colors as they are.
+A mesh has a :mod:`material <manim.appearance.material>`: :class:`.PbrMaterial` (the default)
+lights it by the scene's lights (:mod:`manim.appearance.light`), :class:`.UnlitMaterial` shows its
+colors as they are.
 """
 
 from __future__ import annotations
@@ -22,7 +22,8 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from PIL import Image
 
-from manim.appearance.material import Material, PbrMaterial
+from manim.appearance.material import Material, PbrMaterial, interpolate_material
+from manim.appearance.paint import Paint
 from manim.mobject.mobject import Mobject
 from manim.mobject.types.vectorized_mobject import (
     VGroup,
@@ -69,6 +70,19 @@ def _first(value: Any) -> Any:
     if isinstance(value, list) or (isinstance(value, np.ndarray) and value.ndim):
         return value[0] if len(value) else None
     return value
+
+
+def _first_stop(
+    color: ParsableManimColor | Paint | None, opacity: float | None
+) -> tuple[ParsableManimColor | None, float | None]:
+    """The color and opacity a mesh takes from a style: of a :class:`.Paint` (as
+    :meth:`.VMobject.get_style` gives fills and strokes), its first stop, with its
+    opacity unless ``opacity`` is given; of a list (a gradient), the first.
+    """
+    if isinstance(color, Paint):
+        first = color.rgbas[0]
+        return ManimColor(first[:3]), (float(first[3]) if opacity is None else opacity)
+    return _first(color), _first(opacity)
 
 
 class MeshMobject(Mobject):
@@ -176,7 +190,7 @@ class MeshMobject(Mobject):
         ``family``, its submobjects). Of a list of colors or opacities (a gradient
         of a :class:`.VMobject`), the mesh takes the first.
         """
-        color, opacity = _first(color), _first(opacity)
+        color, opacity = _first_stop(color, opacity)
         if color is not None:
             self.set_color(color, opacity, family=family)
         elif opacity is not None:
@@ -191,18 +205,26 @@ class MeshMobject(Mobject):
         stroke_width: float | None = None,
         stroke_opacity: float | None = None,
         family: bool = True,
+        *,
+        fill: Paint | None = None,
+        stroke: Paint | None = None,
         **vmobject_style: Any,
     ) -> Self:
         """Set the color of the faces and of their outlines.
 
         Takes the style of a :class:`.VMobject` as :meth:`.VMobject.get_style` gives
-        it (see :meth:`set_fill` for gradients). The other arguments of
-        :meth:`.VMobject.set_style` (background strokes, sheen, background images)
-        have no effect on meshes.
+        it: of a paint (``fill``, ``stroke``) or a gradient, the first color, with
+        its opacity (see :meth:`set_fill`). The other arguments of
+        :meth:`.VMobject.set_style` (background strokes) have no effect on meshes.
         """
-        self.set_fill(fill_color, fill_opacity, family=family)
+        self.set_fill(
+            fill if fill is not None else fill_color, fill_opacity, family=family
+        )
         return self.set_stroke(
-            stroke_color, stroke_width, stroke_opacity, family=family
+            stroke if stroke is not None else stroke_color,
+            stroke_width,
+            stroke_opacity,
+            family=family,
         )
 
     def get_style(self, simple: bool = False) -> dict[str, Any]:
@@ -300,7 +322,7 @@ class MeshMobject(Mobject):
                     )
         if background:
             return self
-        color, opacity = _first(color), _first(opacity)
+        color, opacity = _first_stop(color, opacity)
         if color is not None or opacity is not None:
             rgbas = np.array(self.stroke_rgbas)
             if color is not None:
@@ -311,18 +333,6 @@ class MeshMobject(Mobject):
             self.stroke_rgbas = rgbas
         if width is not None:
             self.stroke_width = width
-        return self
-
-    # What VMobject methods ask of the members of a group.
-
-    def set_sheen(self, *args: Any, **kwargs: Any) -> Self:
-        """Meshes have no sheen; for groups of vectorized mobjects and meshes."""
-        return self
-
-    def color_using_background_image(self, *args: Any, **kwargs: Any) -> Self:
-        """Meshes have no background image; for groups of vectorized mobjects and
-        meshes.
-        """
         return self
 
     def get_faces(self) -> Face_Array:
@@ -408,7 +418,7 @@ class MeshMobject(Mobject):
             if start_width == end_width
             else float((1 - alpha) * start_width + alpha * end_width)
         )
-        self.material = _interpolate_material(
+        self.material = interpolate_material(
             mobject1.material, mobject2.material, alpha
         )
         return self
@@ -687,30 +697,6 @@ class PolygonFace(MeshMobject):
         """Move the corners of the polygon, keeping their number."""
         self.points = np.asarray(corners, dtype=float)
         return self
-
-
-def _interpolate_material(start: Material, end: Material, alpha: float) -> Material:
-    """The material at progress ``alpha`` from ``start`` to ``end``.
-
-    Two :class:`.PbrMaterial` materials interpolate their parameters; at ``alpha`` 1 the
-    result is ``end`` itself. Between other materials, the material switches to
-    ``end`` when ``alpha`` reaches 1.
-    """
-    if alpha >= 1 or start == end:
-        return end
-    if isinstance(start, PbrMaterial) and isinstance(end, PbrMaterial):
-        if alpha <= 0:
-            return start
-        return PbrMaterial(
-            roughness=(1 - alpha) * start.roughness + alpha * end.roughness,
-            metallic=(1 - alpha) * start.metallic + alpha * end.metallic,
-            emissive=(
-                (1 - alpha) * start.emissive[0] + alpha * end.emissive[0],
-                (1 - alpha) * start.emissive[1] + alpha * end.emissive[1],
-                (1 - alpha) * start.emissive[2] + alpha * end.emissive[2],
-            ),
-        )
-    return start
 
 
 def _pair(values: Sequence[Any], name: str) -> tuple[Any, Any]:

@@ -16,29 +16,25 @@ import math
 from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
+from typing_extensions import TypeIs
 
-from manim.appearance.material import PbrMaterial
+from manim.appearance.material import PbrMaterial, UnlitMaterial
+from manim.constants import DEFAULT_LIGHT_INTENSITY
+from manim.renderer.protocol import CapabilityError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from manim.renderer.snapshot import Material
+    from manim.appearance.material import Material
 
 __all__ = [
-    "AMBIENT",
-    "DEFAULT_LIGHT_INTENSITY",
     "Light",
+    "is_lit",
     "linear_to_srgb",
     "shade",
     "srgb_to_linear",
 ]
 
-#: Intensity of the default light (candela, as in ``KHR_lights_punctual``): it lights a
-#: white diffuse surface at the origin, facing the light at the default light position
-#: (distance sqrt(230)), fully: ``pi * distance**2``.
-DEFAULT_LIGHT_INTENSITY = math.pi * 230.0
-#: Intensity of the uniform white light that reaches every surface.
-AMBIENT = 0.25
 #: Smallest roughness; at 0 the highlight's exponent divides by zero.
 MIN_ROUGHNESS = 0.03
 #: Smallest squared distance to a light (as the native renderer).
@@ -64,13 +60,33 @@ def linear_to_srgb(rgb: np.ndarray) -> np.ndarray:
     return np.where(rgb <= 0.0031308, rgb * 12.92, 1.055 * rgb ** (1 / 2.4) - 0.055)
 
 
+def is_lit(material: Material, renderer: str) -> TypeIs[PbrMaterial]:
+    """Whether ``material`` is lit: ``True`` for a :class:`.PbrMaterial`, ``False``
+    for an :class:`.UnlitMaterial`.
+
+    Raises
+    ------
+    CapabilityError
+        For any other material: ``renderer`` (its name, for the message) cannot
+        draw it. Materials of your own need a renderer that draws them.
+    """
+    if isinstance(material, PbrMaterial):
+        return True
+    if isinstance(material, UnlitMaterial):
+        return False
+    raise CapabilityError(
+        f"The {renderer} renderer cannot draw {type(material).__name__}: it draws "
+        "PbrMaterial and UnlitMaterial."
+    )
+
+
 def shade(
     base_rgb: np.ndarray,
     normals: np.ndarray,
     points: np.ndarray,
     eye: np.ndarray,
     lights: Sequence[Light],
-    ambient: float,
+    ambient: float | Sequence[float],
     material: Material,
 ) -> np.ndarray:
     """The colors of surface elements, lit.
@@ -90,17 +106,24 @@ def shade(
     lights
         The point lights.
     ambient
-        Intensity of the uniform white light.
+        The light that reaches every surface: one intensity of white light, or
+        linear RGB.
     material
-        Only :class:`.PbrMaterial` materials are lit; any other material (also the
-        provisional :class:`.LegacyShaded` of snapshots) is left as it is.
+        A :class:`.PbrMaterial` is lit; an :class:`.UnlitMaterial` is left as it is.
+        Without lights nothing is shaded (the ambient light alone does not shade
+        either).
+
+    Raises
+    ------
+    CapabilityError
+        For any other material (see :func:`is_lit`).
 
     Returns
     -------
     sRGB colors, shape ``(n, 3)``, clamped to ``[0, 1]``.
     """
     base_rgb = np.asarray(base_rgb, dtype=float)
-    if not isinstance(material, PbrMaterial) or not lights:
+    if not is_lit(material, "built-in") or not lights:
         return base_rgb
     base = srgb_to_linear(base_rgb)
     points = np.asarray(points, dtype=float)
@@ -111,7 +134,8 @@ def shade(
     exponent = 2 / alpha**2 - 2
     diffuse = base * (1 - metallic)
     f0 = 0.04 * (1 - metallic) + base * metallic
-    out = np.asarray(material.emissive, dtype=float) + ambient * (diffuse + f0)
+    ambient_rgb = np.broadcast_to(np.asarray(ambient, dtype=float), (3,))
+    out = np.asarray(material.emissive, dtype=float) + ambient_rgb * (diffuse + f0)
 
     # A face without area has a zero normal, so no light reaches it.
     n = _unit(normals)
