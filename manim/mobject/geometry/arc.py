@@ -264,8 +264,8 @@ class TipableVMobject(VMobject):
         if len(tips) == 0:
             raise Exception("tip not found")
         else:
-            tip: VMobject = tips[0]
-            return tip
+            # Tips are VMobjects; a VGroup may hold meshes too.
+            return cast(VMobject, tips[0])
 
     def get_default_tip_length(self) -> float:
         return self.tip_length

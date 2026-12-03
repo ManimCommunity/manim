@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterable, Iterator, MutableSet, Sequence
 from contextlib import suppress
 from functools import partialmethod, reduce
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast, overload
 
 import numpy as np
 
@@ -54,6 +54,7 @@ from ..utils.versioned_fields import (
 if TYPE_CHECKING:
     from typing import Self, TypeAlias
 
+    import numpy.typing as npt
     from PIL import Image
 
     from manim.mobject.types.point_cloud_mobject import Point
@@ -175,6 +176,11 @@ class Mobject:
     """
 
     points: ArrayField[Point3D_Array] = ArrayField(np.float64)
+    #: Whether instances may be submobjects of a :class:`.VGroup` (and any VMobject):
+    #: true for classes that implement :class:`.VGroupMember`, the styling methods
+    #: groups call on their members, which are VMobjects and meshes. A class flag,
+    #: as ``_accepts_submobject`` asks it for every member.
+    _can_be_in_vgroup: ClassVar[bool] = False
     z_index: Field[float] = Field()
     #: Whether the mobject is drawn as if the camera were at its default position
     #: (see :meth:`fix_in_frame`).
@@ -276,11 +282,18 @@ class Mobject:
         """
         return self._assert_valid_submobjects_internal(submobjects, Mobject)
 
+    @classmethod
+    def _accepts_submobject(cls, submobject: object) -> bool:
+        """Whether ``submobject`` may be a submobject of a mobject that holds only
+        mobjects of this class.
+        """
+        return isinstance(submobject, cls)
+
     def _assert_valid_submobjects_internal(
         self, submobjects: Iterable[Mobject], mob_class: type[Mobject]
     ) -> Self:
         for i, submob in enumerate(submobjects):
-            if not isinstance(submob, mob_class):
+            if not mob_class._accepts_submobject(submob):
                 error_message = (
                     f"Only values of type {mob_class.__name__} can be added "
                     f"as submobjects of {type(self).__name__}, but the value "
@@ -2509,24 +2522,45 @@ class Mobject:
     def get_num_points(self) -> int:
         return len(self.points)
 
+    @overload
     def get_extremum_along_dim(
-        self, points: Point3DLike_Array | None = None, dim: int = 0, key: int = 0
-    ) -> float:
+        self, points: Point3DLike_Array | None = None, dim: int = 0, key: float = 0
+    ) -> float: ...
+
+    @overload
+    def get_extremum_along_dim(
+        self,
+        points: Point3DLike_Array | None,
+        dim: Sequence[int],
+        key: npt.ArrayLike,
+    ) -> npt.NDArray[np.float64]: ...
+
+    def get_extremum_along_dim(
+        self,
+        points: Point3DLike_Array | None = None,
+        dim: int | Sequence[int] = 0,
+        key: float | npt.ArrayLike = 0,
+    ) -> float | npt.NDArray[np.float64]:
+        """The lowest (``key < 0``), highest (``key > 0``) or middle (``key == 0``)
+        coordinate ``dim`` of ``points`` (by default, the points defining the
+        boundary of the mobject).
+
+        ``dim`` and ``key`` may be sequences of the same length: the extrema along
+        each of those dimensions, as an array (how :meth:`get_critical_point` asks
+        for all of them at once).
+        """
         np_points: Point3D_Array = (
             self.get_points_defining_boundary()
             if points is None
             else np.asarray(points)
         )
         values = np_points[:, dim]
-        if key < 0:
-            rv: float = np.min(values)
-            return rv
-        elif key == 0:
-            rv = (np.min(values) + np.max(values)) / 2
-            return rv
-        else:
-            rv = np.max(values)
-            return rv
+        low, high = values.min(axis=0), values.max(axis=0)
+        keys = np.asarray(key)
+        extrema = np.where(keys < 0, low, np.where(keys > 0, high, (low + high) / 2))
+        if np.ndim(dim) == 0:
+            return float(extrema)
+        return extrema
 
     def get_critical_point(self, direction: Vector3DLike) -> Point3D:
         """Picture a box bounding the :class:`~.Mobject`.  Such a box has
@@ -2543,17 +2577,12 @@ class Mobject:
             max_y_3 = sample.get_extremum_along_dim(dim=1, key=1)
 
         """
-        result = np.zeros(self.dim)
         all_points = self.get_points_defining_boundary()
         if len(all_points) == 0:
-            return result
-        for dim in range(self.dim):
-            result[dim] = self.get_extremum_along_dim(
-                all_points,
-                dim=dim,
-                key=np.array(direction[dim]),
-            )
-        return result
+            return np.zeros(self.dim)
+        return self.get_extremum_along_dim(
+            all_points, dim=range(self.dim), key=np.asarray(direction)[: self.dim]
+        )
 
     # Pseudonyms for more general get_critical_point method
 
