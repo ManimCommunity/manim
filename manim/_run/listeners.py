@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import platform
+import time
 from bisect import bisect_right
 from typing import TYPE_CHECKING
 
@@ -89,25 +90,42 @@ class _Encoder(_RunListener):
         self._manager.file_writer.end_scene(self._manager.time)
 
 
-class _Preview(_RunListener):
-    """Draw each frame of the output into the renderer's target and show it.
+#: Seconds between handling the window's events while a frame stays on screen.
+_POLL_INTERVAL = 1 / 60
 
-    Only OpenGL shows frames, in its preview window, paced by wall-clock time.
+
+class _Preview(_RunListener):
+    """Show each frame of the output in the preview window, paced by wall-clock
+    time: a frame is shown until its time in the play has passed.
+
+    Only scenes rendered with a live preview show frames.
     """
 
     def __init__(self, manager: Manager) -> None:
         self._manager = manager
+        self._start = 0.0
+
+    def play_started(self, play: _Play) -> None:
+        self._start = time.monotonic()
 
     def frame(self, frame: _Frame) -> None:
         manager = self._manager
-        scene = manager.scene
-        if not frame.play.drawn or scene.skip_animation_preview:
+        preview = manager.preview
+        if (
+            preview is None
+            or not frame.play.drawn
+            or manager.scene.skip_animation_preview
+        ):
             return
-        frame.draw()
-        if frame.play.frozen:
-            manager.renderer._present_frozen_frame(scene, frame.play.run_time)
-        else:
-            manager.renderer._present_frame(scene, frame.offset)
+        # Shown where the renderer drew it, without reading its pixels back.
+        drawn = frame.drawn()
+        # A frozen frame stays for the whole play; others until the next frame.
+        until = frame.play.run_time if frame.play.frozen else frame.offset
+        preview.present(drawn)
+        # Shown once; the window keeps handling its events until the frame's time.
+        while (remaining := until - (time.monotonic() - self._start)) > 0:
+            time.sleep(min(remaining, _POLL_INTERVAL))
+            preview.poll()
 
 
 class _FrameRequests(_RunListener):

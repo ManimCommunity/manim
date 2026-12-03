@@ -45,6 +45,7 @@ from collections.abc import Hashable, Mapping
 from typing import TYPE_CHECKING, NamedTuple, TypeAlias
 
 from manim.appearance.material import PbrMaterial, UnlitMaterial
+from manim.constants import STROKE_WIDTH_UNIT
 
 if TYPE_CHECKING:
     import numpy as np
@@ -60,7 +61,6 @@ if TYPE_CHECKING:
     )
 
 __all__ = [
-    "CameraId",
     "FacingCamera",
     "FixedInFrame",
     "InScene",
@@ -78,6 +78,7 @@ __all__ = [
     "RPath",
     "RPoints",
     "RSolidColor",
+    "STROKE_WIDTH_UNIT",
     "RStroke",
 ]
 
@@ -87,8 +88,6 @@ __all__ = [
 
 #: Identifies a mobject within the process (:attr:`.Mobject.uid`); copies get new ones.
 MobjectUid: TypeAlias = int
-#: Identifies the camera a camera view shows (its ``id()``); copies of a view share it.
-CameraId: TypeAlias = int
 
 
 class RSolidColor(NamedTuple):
@@ -199,14 +198,17 @@ class RCameraView(NamedTuple):
     """Where to show the view of another camera: the snapshot of an
     :class:`~.ImageMobjectFromCamera`.
 
-    The renderer supplies the pixels, looked up by the node's ``uid``. Nodes of camera
-    views have no key: the view can change without the mobject changing.
+    The renderer supplies the pixels: the picture of the :class:`.CameraView` with
+    uid :attr:`view_uid` in the frame's ``camera_views``. Nodes of camera views have
+    no key: the view can change without the mobject changing.
     """
 
     points: Point3D_Array
     resampling_algorithm: Resampling
-    #: ``id()`` of the camera whose view is shown; copies of a view share it.
-    camera_id: CameraId
+    #: Which camera view's picture this node shows, by uid. A view shows its own;
+    #: a copy shows that of the view of the same camera, as the
+    #: :class:`.FrameBuilder` resolves copies.
+    view_uid: MobjectUid
 
 
 class RMesh(NamedTuple):
