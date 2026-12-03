@@ -639,7 +639,7 @@ def test_bounded_become():
             theta = 2 * PI * i / n_points
             m.add_line_to(center + [cos(theta) * r, sin(theta) * r, 0])
 
-    # o must contain some points, or else become behaves differently
+    # Start the repeated replacements with an existing path.
     draw_circle(o, 2)
 
     for _ in range(20):
@@ -654,6 +654,27 @@ def test_bounded_become():
 
     # The number of points should be similar to the size of a and b
     assert len(o.points) <= (20 + 15 + 15) * 4
+
+
+def test_empty_vmobject_becomes_path_without_changing_target():
+    path = VMobject()
+    for target in (Line(), VMobject(), Line([0, 0, 0], [2, 1, 0]), VGroup()):
+        points = target.points.copy()
+        path.become(target)
+        np.testing.assert_array_equal(path.points, points)
+        np.testing.assert_array_equal(target.points, points)
+        assert not path.submobjects
+        assert not target.submobjects
+        if len(points):
+            np.testing.assert_array_equal(path.get_end(), points[-1])
+
+
+@pytest.mark.parametrize("group_type", [VGroup, VDict])
+def test_empty_vectorized_group_becomes_path_in_its_child(group_type):
+    group = group_type().become(Line([0, 0, 0], [2, 1, 0]))
+    assert group.has_no_points()
+    assert len(group.submobjects) == 1
+    np.testing.assert_array_equal(group.submobjects[0].get_end(), [2, 1, 0])
 
 
 def test_vmobject_same_points_become():

@@ -3457,11 +3457,14 @@ class Mobject:
             if match_center:
                 mobject.move_to(self.get_center())
 
-        self.align_data(mobject, skip_point_alignment=True)
+        self._align_for_become(mobject)
         for sm1, sm2 in zip(self.get_family(), mobject.get_family(), strict=True):
             sm1.points = np.array(sm2.points)
             sm1.interpolate_color(sm1, sm2, 1)
         return self
+
+    def _align_for_become(self, mobject: Mobject) -> None:
+        self.align_data(mobject, skip_point_alignment=True)
 
     def match_points(self, mobject: Mobject, copy_submobjects: bool = True) -> Self:
         """Edit points, positions, and submobjects to be identical
