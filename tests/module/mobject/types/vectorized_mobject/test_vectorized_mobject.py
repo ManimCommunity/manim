@@ -774,3 +774,14 @@ def test_pointwise_become_partial_where_vmobject_is_self():
         ]
     )
     np.testing.assert_allclose(sq.points, expected_points)
+
+
+def test_a_vmobject_has_four_points_per_cubic_curve():
+    # Paths are groups of four points (anchor, handle, handle, anchor): renderers
+    # read their snapshots that way. Other counts never worked (main fails in
+    # set_anchors_and_handles); they are refused when the mobject is made.
+    from manim.constants import POINTS_PER_CUBIC_CURVE
+
+    assert VMobject().n_points_per_cubic_curve == POINTS_PER_CUBIC_CURVE == 4
+    with pytest.raises(ValueError, match="n_points_per_cubic_curve must be 4"):
+        VMobject(n_points_per_cubic_curve=3)

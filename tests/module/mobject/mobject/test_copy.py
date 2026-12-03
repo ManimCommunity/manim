@@ -2,7 +2,20 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from manim import BraceLabel, Mobject
+import numpy as np
+
+from manim import (
+    DOWN,
+    LEFT,
+    RIGHT,
+    UP,
+    BraceLabel,
+    Circle,
+    Dot,
+    Mobject,
+    Square,
+    VGroup,
+)
 
 
 def test_mobject_copy():
@@ -48,3 +61,57 @@ def test_bracelabel_copy(tmp_path, config):
     # Restore the original folders
     config["text_dir"] = original_text_dir
     config["tex_dir"] = original_tex_dir
+
+
+def _anchor(mobject: Mobject) -> np.ndarray:
+    from manim.renderer.extract import placement_of
+
+    return placement_of(mobject).center
+
+
+def test_a_member_of_a_group_with_a_fixed_orientation_copied_alone_follows_itself():
+    # A copy behaves as the copied object (review of #5173): the member's copy is
+    # not in the group, so it follows its own center. The group is not copied.
+    group = VGroup(Square(), Circle().shift(3 * RIGHT))
+    group.fix_orientation()
+
+    member = group[0].copy().shift(3 * RIGHT)
+
+    assert member.is_fixed_orientation
+    np.testing.assert_allclose(_anchor(member), member.get_center())
+    assert member._fixed_orientation.center_of is member
+
+
+def test_a_copied_group_with_a_fixed_orientation_follows_its_copy():
+    group = VGroup(Square(), Circle().shift(3 * RIGHT))
+    group.fix_orientation()
+
+    copied = group.copy().shift(2 * UP)
+
+    for mob in copied.get_family():
+        assert mob._fixed_orientation.center_of is copied
+        np.testing.assert_allclose(_anchor(mob), copied.get_center())
+    np.testing.assert_allclose(_anchor(group[0]), group.get_center())
+
+
+def test_a_static_or_given_center_is_kept_when_copied():
+    anchor = Dot().shift(LEFT)
+    label = Square().fix_orientation(anchor.get_center)
+    still = Square().shift(UP).fix_orientation(use_static_center_func=True)
+
+    np.testing.assert_allclose(_anchor(label.copy().shift(RIGHT)), LEFT)
+    np.testing.assert_allclose(_anchor(still.copy().shift(RIGHT)), UP)
+    anchor.shift(DOWN)
+    np.testing.assert_allclose(_anchor(label.copy()), LEFT + DOWN)
+
+
+def test_changing_a_color_in_place_does_not_change_a_copy():
+    # HSV colors have setters: copies do not share colors (review of #5173).
+    from manim.utils.color import HSV
+
+    mob = Mobject()
+    mob.color = HSV((0.1, 1, 1))
+    copied = mob.copy()
+    assert copied.color is not mob.color
+    mob.color.hue = 0.6
+    assert copied.color.to_hex() == HSV((0.1, 1, 1)).to_hex()

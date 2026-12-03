@@ -6,6 +6,7 @@ __all__ = ["Mobject", "Group", "override_animate"]
 
 
 import copy
+import enum
 import inspect
 import itertools as it
 import math
@@ -17,7 +18,7 @@ from collections.abc import Callable, Iterable, Iterator, MutableSet, Sequence
 from contextlib import suppress
 from functools import partialmethod, reduce
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 import numpy as np
 
@@ -43,6 +44,13 @@ from ..utils.iterables import (
 from ..utils.paths import straight_path
 from ..utils.simple_functions import clip
 from ..utils.space_ops import angle_between_vectors, normalize, rotation_matrix
+from ..utils.versioned_fields import (
+    ArrayField,
+    Field,
+    check_fields,
+    copy_versions,
+    is_frozen,
+)
 
 if TYPE_CHECKING:
     from typing import Self, TypeAlias
@@ -73,6 +81,77 @@ _NonTimeBasedUpdater: TypeAlias = Callable[["Mobject"], object]
 _Updater: TypeAlias = _NonTimeBasedUpdater | _TimeBasedUpdater
 
 
+_UIDS = it.count(1)
+
+
+class _FixedOrientation:
+    """How a mobject with a fixed orientation is placed: by the point it keeps
+    facing the camera from (see :meth:`Mobject.fix_orientation`).
+
+    One of:
+
+    - ``center_of``: the center of a mobject, followed as it moves (the mobject
+      itself, or the group it was fixed with);
+    - ``point``: a point that does not move (``use_static_center_func``);
+    - ``func``: a function giving the point (``center_func``).
+
+    A copy behaves as the copied object: the center of a mobject copied along (a
+    whole group) becomes the center of that mobject's copy, and the center of a
+    mobject not copied along (a member copied alone) becomes the copy's own center.
+    Points and functions stay as they are.
+    """
+
+    __slots__ = ("center_of", "func", "owner", "point")
+
+    def __init__(
+        self,
+        owner: Mobject,
+        *,
+        center_of: Mobject | None = None,
+        point: Point3D | None = None,
+        func: Callable[[], Point3D] | None = None,
+    ) -> None:
+        #: The mobject this anchor places: a copy of it decides what the copy follows.
+        self.owner = owner
+        self.center_of = center_of
+        self.point = point
+        self.func = func
+
+    def anchor(self) -> Point3D:
+        """The point the mobject faces the camera from, now."""
+        if self.center_of is not None:
+            return self.center_of.get_center()
+        if self.point is not None:
+            return self.point
+        assert self.func is not None
+        return self.func()
+
+    def __deepcopy__(self, clone_from_id: dict[int, Any]) -> _FixedOrientation:
+        # Mobject.__deepcopy__ registers the copy before copying attributes.
+        owner_copy = clone_from_id.get(id(self.owner), self.owner)
+        if self.center_of is None:
+            return _FixedOrientation(owner_copy, point=self.point, func=self.func)
+        followed = clone_from_id.get(id(self.center_of), owner_copy)
+        return _FixedOrientation(owner_copy, center_of=followed)
+
+
+# Values of these types cannot be modified, so copies share them. Not ManimColor:
+# HSV colors have setters and every color's array is writable, so a shared color
+# changed through one mobject would change its copies too.
+_IMMUTABLE_TYPES = (
+    int,  # bool too
+    float,
+    complex,
+    str,
+    bytes,
+    range,
+    slice,
+    type(None),
+    enum.Enum,
+    np.generic,
+)
+
+
 class Mobject:
     """Mathematical Object: base class for objects that can be displayed on screen.
 
@@ -84,14 +163,41 @@ class Mobject:
     ----------
     submobjects : List[:class:`Mobject`]
         The contained objects.
+    uid : :class:`int`
+        Identifies the mobject within the running process; copies get a new one.
     points : :class:`numpy.ndarray`
-        The points of the objects.
+        The points of the objects. The array is read-only: to change the points,
+        assign a new array.
 
         .. seealso::
 
             :class:`~.VMobject`
 
     """
+
+    points: ArrayField[Point3D_Array] = ArrayField(np.float64)
+    z_index: Field[float] = Field()
+    #: Whether the mobject is drawn as if the camera were at its default position
+    #: (see :meth:`fix_in_frame`).
+    is_fixed_in_frame: Field[bool] = Field()
+    # ``None``, or how the mobject keeps facing the camera (see
+    # :meth:`fix_orientation`).
+    _fixed_orientation: Field[_FixedOrientation | None] = Field()
+    #: Whether the mobject is drawn from its fields alone. A class that draws from
+    #: other state (computed pixels, another camera's view) sets this to ``False``,
+    #: and renderers then draw it anew every frame. A subclass that overrides one of
+    #: :attr:`_snapshot_methods` without setting this flag itself is taken as
+    #: drawing from other state.
+    _drawn_from_fields: ClassVar[bool] = True
+    #: The methods a render snapshot of the mobject calls (see
+    #: :mod:`manim.renderer.extract`), such as ``get_pixel_array`` of images.
+    _snapshot_methods: ClassVar[tuple[str, ...]] = ()
+    # uid depends on construction order; versions on edit history.
+    _hash_excluded_attributes = frozenset({"uid", "_field_versions"})
+
+    #: Attributes whose values are never modified after construction, so copies of
+    #: the mobject share them instead of copying them.
+    _shared_on_copy: ClassVar[frozenset[str]] = frozenset()
 
     original_id: str
     _original__init__: Callable[..., None]
@@ -103,6 +209,12 @@ class Mobject:
     @classmethod
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
+        check_fields(cls)
+        if "_drawn_from_fields" not in cls.__dict__ and any(
+            name in cls.__dict__ for name in cls._snapshot_methods
+        ):
+            # What it overrides may compute what is drawn: draw it anew every frame.
+            cls._drawn_from_fields = False
 
         cls.animation_overrides = {}
         cls._add_intrinsic_animation_overrides()
@@ -116,10 +228,13 @@ class Mobject:
         target: Mobject | None = None,
         z_index: float = 0,
     ):
+        self.uid = next(_UIDS)
         self.name = self.__class__.__name__ if name is None else name
         self.dim = dim
         self.target = target
         self.z_index = z_index
+        self.is_fixed_in_frame = False
+        self._fixed_orientation = None
         self.point_hash = None
         self.submobjects: list[Mobject] = []
         self.updaters: list[_Updater] = []
@@ -460,9 +575,27 @@ class Mobject:
         cls = self.__class__
         result = cls.__new__(cls)
         clone_from_id[id(self)] = result
+        attributes = result.__dict__
+        shared = cls._shared_on_copy
+        # Values that cannot change are shared with the copy: immutable scalars,
+        # frozen field arrays and the attributes a class lists in _shared_on_copy.
+        # Writing to __dict__ directly keeps field versions.
         for k, v in self.__dict__.items():
-            setattr(result, k, copy.deepcopy(v, clone_from_id))
+            if isinstance(v, _IMMUTABLE_TYPES) or k in shared or is_frozen(v):
+                attributes[k] = v
+            elif k != "_field_versions":
+                attributes[k] = copy.deepcopy(v, clone_from_id)
+        copy_versions(self, result)
         result.original_id = str(id(self))
+        result.uid = next(_UIDS)
+        return result
+
+    def __copy__(self) -> Self:
+        cls = self.__class__
+        result = cls.__new__(cls)
+        result.__dict__.update(self.__dict__)
+        copy_versions(self, result)
+        result.uid = next(_UIDS)
         return result
 
     def __repr__(self) -> str:
@@ -1420,8 +1553,7 @@ class Mobject:
         """
         total_vector = reduce(op.add, vectors)
         for mob in self.family_members_with_points():
-            mob.points = mob.points.astype("float")
-            mob.points += total_vector
+            mob.points = mob.points + total_vector
 
         return self
 
@@ -1720,9 +1852,7 @@ class Mobject:
         # Make a copy to prevent mutation of the original array if about_point is a view
         about_point = np.array(about_point, copy=True)
         for mob in self.family_members_with_points():
-            mob.points -= about_point
-            mob.points = func(mob.points)
-            mob.points += about_point
+            mob.points = func(mob.points - about_point) + about_point
         return self
 
     def pose_at_angle(self, **kwargs: Any) -> Self:
@@ -2556,9 +2686,8 @@ class Mobject:
         )
 
     def get_z_index_reference_point(self) -> Point3D:
-        # TODO, better place to define default z_index_group?
-        z_index_group = getattr(self, "z_index_group", self)
-        return z_index_group.get_center()
+        """The point by which a camera with perspective orders the mobject by depth."""
+        return self.get_center()
 
     def has_points(self) -> bool:
         """Check if :class:`~.Mobject` contains points."""
@@ -3536,10 +3665,99 @@ class Mobject:
                     self.add(tex)
                     self.add(circle)
         """
-        if family:
-            for submob in self.submobjects:
-                submob.set_z_index(z_index_value, family=family)
-        self.z_index = z_index_value
+        for mob in self.get_family() if family else [self]:
+            mob.z_index = z_index_value
+        return self
+
+    def fix_in_frame(self) -> Self:
+        """Keep the mobject and its family in place on screen when the camera moves.
+
+        They are drawn as if the camera were at its default position: centered at
+        the origin, with the default frame size, without rotation or zoom. Useful
+        for titles and labels in scenes with a moving or rotating camera.
+
+        See Also
+        --------
+        :meth:`unfix_from_frame`, :meth:`.ThreeDScene.add_fixed_in_frame_mobjects`
+        """
+        return self.set_fixed_in_frame(True)
+
+    def unfix_from_frame(self) -> Self:
+        """Undo :meth:`fix_in_frame` for the mobject and its family."""
+        return self.set_fixed_in_frame(False)
+
+    def set_fixed_in_frame(self, value: bool, family: bool = True) -> Self:
+        """Set :attr:`is_fixed_in_frame` of the mobject (and, with ``family``, of its
+        family); :meth:`fix_in_frame` and :meth:`unfix_from_frame` call it.
+        """
+        for mob in self.get_family() if family else [self]:
+            mob.is_fixed_in_frame = value
+        return self
+
+    def fix_orientation(
+        self,
+        center_func: Callable[[], Point3D] | None = None,
+        use_static_center_func: bool = False,
+    ) -> Self:
+        """Keep the mobject and its family facing the camera when it rotates.
+
+        The mobject moves with the point returned by ``center_func`` (by default its
+        current center) but is not rotated with the scene.
+
+        A copy keeps facing the camera as the copied object does: the copy of a
+        mobject (or of a whole group) follows its own center, also when a member of
+        a group is copied alone; a static center or a ``center_func`` is kept as it
+        is.
+
+        Parameters
+        ----------
+        center_func
+            The function returning the point the mobject moves with.
+        use_static_center_func
+            Without ``center_func``: use the center at the time of this call instead
+            of following the mobject's center.
+
+        See Also
+        --------
+        :meth:`unfix_orientation`, :meth:`.ThreeDScene.add_fixed_orientation_mobjects`
+        """
+        return self.set_fixed_orientation(
+            True, center_func=center_func, use_static_center_func=use_static_center_func
+        )
+
+    @property
+    def is_fixed_orientation(self) -> bool:
+        """Whether the mobject keeps facing the camera (see :meth:`fix_orientation`)."""
+        return self._fixed_orientation is not None
+
+    def unfix_orientation(self) -> Self:
+        """Undo :meth:`fix_orientation` for the mobject and its family."""
+        return self.set_fixed_orientation(False)
+
+    def set_fixed_orientation(
+        self,
+        value: bool,
+        *,
+        center_func: Callable[[], Point3D] | None = None,
+        use_static_center_func: bool = False,
+        family: bool = True,
+    ) -> Self:
+        """Set :attr:`is_fixed_orientation` of the mobject (and, with ``family``, of
+        its family); :meth:`fix_orientation` and :meth:`unfix_orientation` call it.
+
+        ``center_func`` and ``use_static_center_func`` are as for
+        :meth:`fix_orientation`; they have no effect when ``value`` is ``False``.
+        """
+        point = self.get_center() if value and use_static_center_func else None
+        for mob in self.get_family() if family else [self]:
+            if not value:
+                mob._fixed_orientation = None
+            elif center_func is not None:
+                mob._fixed_orientation = _FixedOrientation(mob, func=center_func)
+            elif point is not None:
+                mob._fixed_orientation = _FixedOrientation(mob, point=point)
+            else:
+                mob._fixed_orientation = _FixedOrientation(mob, center_of=self)
         return self
 
     def set_z_index_by_z_Point3D(self) -> Self:
