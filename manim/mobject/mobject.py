@@ -6,7 +6,6 @@ __all__ = ["Mobject", "Group", "override_animate"]
 
 
 import copy
-import enum
 import inspect
 import itertools as it
 import math
@@ -47,9 +46,9 @@ from ..utils.space_ops import angle_between_vectors, normalize, rotation_matrix
 from ..utils.versioned_fields import (
     ArrayField,
     Field,
-    check_fields,
+    check_overridden_fields,
     copy_versions,
-    is_frozen,
+    is_immutable,
 )
 
 if TYPE_CHECKING:
@@ -135,23 +134,6 @@ class _FixedOrientation:
         return _FixedOrientation(owner_copy, center_of=followed)
 
 
-# Values of these types cannot be modified, so copies share them. Not ManimColor:
-# HSV colors have setters and every color's array is writable, so a shared color
-# changed through one mobject would change its copies too.
-_IMMUTABLE_TYPES = (
-    int,  # bool too
-    float,
-    complex,
-    str,
-    bytes,
-    range,
-    slice,
-    type(None),
-    enum.Enum,
-    np.generic,
-)
-
-
 class Mobject:
     """Mathematical Object: base class for objects that can be displayed on screen.
 
@@ -209,7 +191,7 @@ class Mobject:
     @classmethod
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        check_fields(cls)
+        check_overridden_fields(cls)
         if "_drawn_from_fields" not in cls.__dict__ and any(
             name in cls.__dict__ for name in cls._snapshot_methods
         ):
@@ -577,11 +559,11 @@ class Mobject:
         clone_from_id[id(self)] = result
         attributes = result.__dict__
         shared = cls._shared_on_copy
-        # Values that cannot change are shared with the copy: immutable scalars,
-        # frozen field arrays and the attributes a class lists in _shared_on_copy.
+        # Values that cannot change are shared with the copy (see is_immutable),
+        # and so are the attributes a class lists in _shared_on_copy.
         # Writing to __dict__ directly keeps field versions.
         for k, v in self.__dict__.items():
-            if isinstance(v, _IMMUTABLE_TYPES) or k in shared or is_frozen(v):
+            if k in shared or is_immutable(v):
                 attributes[k] = v
             elif k != "_field_versions":
                 attributes[k] = copy.deepcopy(v, clone_from_id)
