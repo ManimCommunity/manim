@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import functools
+import inspect
 import os
 import sys
 from datetime import datetime
@@ -93,6 +94,31 @@ autodoc_type_aliases = {
     for alias_name in category_dict
 }
 autoclass_content = "both"
+
+
+def _animation_class_signature(
+    app, what, name, obj, options, signature, return_annotation
+):
+    """Use __init__ signatures for Animation classes.
+
+    Animation.__new__ implements mobject-specific overrides. Sphinx otherwise
+    uses that inherited __new__ signature for every animation class, hiding
+    the parameters accepted by the subclass constructor.
+    """
+    if (
+        what != "class"
+        or not inspect.isclass(obj)
+        or not issubclass(obj, manim.Animation)
+    ):
+        return None
+
+    init_parameters = list(inspect.signature(obj.__init__).parameters.values())
+    parameters = [
+        parameter.replace(annotation=inspect.Parameter.empty)
+        for parameter in init_parameters[1:]
+    ]
+    return str(inspect.Signature(parameters=parameters)), None
+
 
 # controls whether functions documented by the autofunction directive
 # appear with their full module names
@@ -213,3 +239,7 @@ inheritance_edge_attrs = {
 html_js_files = ["responsiveSvg.js", "collapsibleSidebars.js"]
 
 graphviz_output_format = "svg"
+
+
+def setup(app):
+    app.connect("autodoc-process-signature", _animation_class_signature)
