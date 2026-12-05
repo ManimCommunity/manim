@@ -547,3 +547,34 @@ def test_switching_renderers_recollects_derived_attributes():
             assert "triangulation" in hashing._derived_attribute_names(Indirect)
 
         assert "triangulation" not in hashing._derived_attribute_names(Indirect)
+
+
+def test_a_function_is_serialized_the_same_in_every_process():
+    # getclosurevars collects a function's globals in a set, whose order changes
+    # with the hash seed; the serialization must not.
+    import subprocess
+    import sys
+    import textwrap
+
+    code = textwrap.dedent(
+        """
+        from manim.utils.hashing import get_json
+        A = 1
+        B = 2
+        C = 3
+        def f():
+            return A + B + C
+        print(get_json(f))
+        """
+    )
+    outputs = {
+        subprocess.run(
+            [sys.executable, "-c", code],
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**__import__("os").environ, "PYTHONHASHSEED": str(seed)},
+        ).stdout
+        for seed in range(6)
+    }
+    assert len(outputs) == 1
