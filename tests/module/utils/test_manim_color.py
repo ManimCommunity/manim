@@ -224,3 +224,21 @@ def test_darker() -> None:
         0.8 * c._internal_value[:3] + 0.2 * BLACK._internal_value[:3],
     )
     nt.assert_equal(cd[-1], c[-1])
+
+
+def test_hsv_and_hsl_round_trips_keep_the_color() -> None:
+    # these used to lose 1 from a channel to floating point error
+    for hex_code in ("#336699", "#C5D714", "#9BF4B7", "#473080", "#84F8CF"):
+        color = ManimColor(hex_code)
+        for converted in (
+            ManimColor.from_hsv(color.to_hsv()),
+            ManimColor.from_hsl(color.to_hsl()),
+        ):
+            assert converted.to_hex() == hex_code
+            nt.assert_array_equal(converted.to_int_rgb(), color.to_int_rgb())
+            nt.assert_array_equal(converted.to_int_rgba(), color.to_int_rgba())
+            assert converted.to_integer() == color.to_integer()
+
+
+def test_to_int_rgb_still_truncates_real_fractions() -> None:
+    nt.assert_array_equal(ManimColor((0.5, 0.999, 1.0)).to_int_rgb(), (127, 254, 255))
