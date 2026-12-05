@@ -163,6 +163,10 @@ def test_materials_are_value_types():
         PbrMaterial(roughness=2)
     with pytest.raises(ValueError, match="emissive"):
         PbrMaterial(emissive=(-1, 0, 0))
+    # The annotation is not enforced; other lengths are refused.
+    for emissive in ((1, 0), (1, 0, 0, 0)):
+        with pytest.raises(ValueError, match="emissive"):
+            PbrMaterial(emissive=emissive)
 
 
 # A mobject is drawn from its own geometry: its children do not change its snapshot.
