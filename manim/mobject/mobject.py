@@ -6,6 +6,7 @@ __all__ = ["Mobject", "Group", "override_animate"]
 
 
 import copy
+import functools
 import inspect
 import itertools as it
 import math
@@ -45,6 +46,7 @@ from ..utils.space_ops import angle_between_vectors, normalize, rotation_matrix
 from ..utils.versioned_fields import (
     ArrayField,
     Field,
+    check_assigned_fields,
     check_overridden_fields,
     copy_versions,
     is_immutable,
@@ -133,6 +135,31 @@ class _FixedOrientation:
         return _FixedOrientation(owner_copy, center_of=followed)
 
 
+def _checking_fields(
+    owner: type[Mobject], init: Callable[..., None]
+) -> Callable[..., None]:
+    """``init``, the ``__init__`` of ``owner``, run with
+    :func:`~.check_assigned_fields` when it finishes an object's construction: when
+    ``owner`` is the most derived class of the object that defines ``__init__``. So a
+    subclass may assign fields after calling ``super().__init__()``.
+    """
+
+    @functools.wraps(init)
+    def __init__(self: Mobject, *args: Any, **kwargs: Any) -> None:
+        init(self, *args, **kwargs)
+        cls: type = type(self)
+        if _init_owner(cls) is owner:
+            check_assigned_fields(self)
+
+    return __init__
+
+
+@functools.cache
+def _init_owner(cls: type) -> type:
+    """The most derived class of ``cls`` that defines ``__init__``."""
+    return next(k for k in cls.__mro__ if "__init__" in vars(k))
+
+
 class Mobject:
     """Mathematical Object: base class for objects that can be displayed on screen.
 
@@ -199,6 +226,9 @@ class Mobject:
 
         cls.animation_overrides = {}
         cls._add_intrinsic_animation_overrides()
+        if "__init__" in cls.__dict__:
+            # An __init__ that leaves a field unassigned raises when it returns.
+            cls.__init__ = _checking_fields(cls, cls.__dict__["__init__"])
         cls._original__init__ = cls.__init__
 
     def __init__(
@@ -3748,6 +3778,10 @@ class Mobject:
         z_coord = self.get_center()[-1]
         self.set_z_index(z_coord)
         return self
+
+
+# __init_subclass__ wraps the __init__ of subclasses; Mobject's own is wrapped here.
+Mobject.__init__ = _checking_fields(Mobject, Mobject.__init__)
 
 
 class Group(Mobject):
