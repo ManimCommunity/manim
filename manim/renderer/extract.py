@@ -44,7 +44,7 @@ from manim.utils.family import extract_mobject_family_members
 from manim.utils.iterables import list_difference_update
 
 if TYPE_CHECKING:
-    from manim.typing import FloatRGBA_Array, Point3D
+    from manim.typing import FloatRGBA_Array, Point3D, Point3D_Array
 
 __all__ = ["extract", "placement_of", "snapshot"]
 
@@ -52,6 +52,36 @@ _UNLIT = UnlitMaterial()
 _LEGACY_SHADED = LegacyShaded()
 _FIXED_IN_FRAME = FixedInFrame()
 _IN_SCENE = InScene()
+# A path's colors when it has none of a kind.
+_NO_COLOR = np.zeros((1, 4))
+_NO_COLOR.flags.writeable = False
+
+# The fields each slot of a path is made from. A gradient's ends come from the points.
+_PATH_SLOTS: dict[str, tuple[str, ...]] = {
+    "geometry": ("points", "tolerance_for_point_equality"),
+    "fill": ("fill_rgbas", "sheen_direction", "points", "shade_in_3d"),
+    "stroke": (
+        "stroke_rgbas",
+        "stroke_width",
+        "joint_type",
+        "cap_style",
+        "sheen_direction",
+        "points",
+        "shade_in_3d",
+    ),
+    "background_stroke": (
+        "background_stroke_rgbas",
+        "background_stroke_width",
+        "joint_type",
+        "cap_style",
+        "sheen_direction",
+        "points",
+        "shade_in_3d",
+    ),
+    "material": ("shade_in_3d",),
+    "depth_reference": ("shade_in_3d", "points"),
+    "mask": ("background_image",),
+}
 
 
 def extract(
@@ -204,34 +234,6 @@ def _payload(mobject: Mobject) -> tuple[Payload | None, dict[str, tuple[str, ...
     )
 
 
-# The fields each slot of a path is made from. A gradient's ends come from the points.
-_PATH_SLOTS: dict[str, tuple[str, ...]] = {
-    "geometry": ("points", "tolerance_for_point_equality"),
-    "fill": ("fill_rgbas", "sheen_direction", "points", "shade_in_3d"),
-    "stroke": (
-        "stroke_rgbas",
-        "stroke_width",
-        "joint_type",
-        "cap_style",
-        "sheen_direction",
-        "points",
-        "shade_in_3d",
-    ),
-    "background_stroke": (
-        "background_stroke_rgbas",
-        "background_stroke_width",
-        "joint_type",
-        "cap_style",
-        "sheen_direction",
-        "points",
-        "shade_in_3d",
-    ),
-    "material": ("shade_in_3d",),
-    "depth_reference": ("shade_in_3d", "points"),
-    "mask": ("background_image",),
-}
-
-
 def _path(vmobject: VMobject) -> RPath:
     attributes: dict[str, Any] = vmobject.__dict__
     points = vmobject.points
@@ -275,7 +277,7 @@ def _path(vmobject: VMobject) -> RPath:
     )
 
 
-def _anchor_box(points: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+def _anchor_box(points: Point3D_Array) -> tuple[Point3D, Point3D] | None:
     """The bounding box of the anchors of a path's own points (not its family's)."""
     if len(points) == 0:
         return None
@@ -287,7 +289,7 @@ def _anchor_box(points: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
     return anchors.min(axis=0), anchors.max(axis=0)
 
 
-def _own_center(points: np.ndarray) -> Point3D:
+def _own_center(points: Point3D_Array) -> Point3D:
     box = _anchor_box(points)
     if box is None:
         return np.zeros(3)
@@ -295,22 +297,20 @@ def _own_center(points: np.ndarray) -> Point3D:
 
 
 def _gradient_ends(
-    vmobject: VMobject, points: np.ndarray, shade_in_3d: bool
+    vmobject: VMobject, points: Point3D_Array, shade_in_3d: bool
 ) -> tuple[Point3D, Point3D]:
     """Where a path's gradient starts and ends, from the path's own points."""
+    if len(points) == 0:
+        # Nothing is drawn: any ends do.
+        return np.zeros(3), np.zeros(3)
     if shade_in_3d:
         # As the 3D shading always did: between the path's first and last corner.
         return start_corner(points), end_corner(points)
     box = _anchor_box(points)
-    if box is None:
-        return np.zeros(3), np.zeros(3)
+    assert box is not None  # the path has points
     low, high = box
     center = (low + high) / 2
     # Along the sheen direction, to the edges of the box (as
     # get_gradient_start_and_end_points does with the family's box).
     offset = (high - low) / 2 * np.asarray(vmobject.sheen_direction, dtype=float)
     return center - offset, center + offset
-
-
-_NO_COLOR = np.zeros((1, 4))
-_NO_COLOR.flags.writeable = False

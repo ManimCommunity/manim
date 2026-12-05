@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from manim.constants import ORIGIN, POINTS_PER_CUBIC_CURVE, UP
+from manim.constants import POINTS_PER_CUBIC_CURVE, UP
 from manim.utils.space_ops import get_unit_normal
 
 if TYPE_CHECKING:
@@ -113,14 +113,28 @@ def end_corner_index(points: Point3D_Array) -> int:
 
 
 def start_corner(points: Point3D_Array) -> Point3D:
+    """The first corner of a path, where its 3D shading starts.
+
+    Raises
+    ------
+    ValueError
+        If the path has no points.
+    """
     if len(points) == 0:
-        return np.array(ORIGIN)
+        raise ValueError("A path without points has no corners.")
     return points[0]
 
 
 def end_corner(points: Point3D_Array) -> Point3D:
+    """The corner opposite the path's first one, where its 3D shading ends.
+
+    Raises
+    ------
+    ValueError
+        If the path has no points.
+    """
     if len(points) == 0:
-        return np.array(ORIGIN)
+        raise ValueError("A path without points has no corners.")
     return points[end_corner_index(points)]
 
 
