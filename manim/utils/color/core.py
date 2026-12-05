@@ -454,6 +454,15 @@ class ManimColor:
         else:
             raise ValueError(f"Color {name} not found")
 
+    @staticmethod
+    def _scale_to_255(values: np.ndarray) -> np.ndarray:
+        """Scale floats from 0.0-1.0 to 0-255, ready to be truncated to integers.
+
+        The small offset keeps floating point error, such as 194.99999999999997
+        after an HSV or HSL conversion, from being truncated one step too low.
+        """
+        return values * 255 + 1e-6
+
     def to_integer(self) -> int:
         """Convert the current :class:`ManimColor` into an integer.
 
@@ -465,7 +474,7 @@ class ManimColor:
         int
             Integer representation of the color.
         """
-        tmp = (self._internal_value[:3] * 255).astype(dtype=np.byte).tobytes()
+        tmp = self._scale_to_255(self._internal_value[:3]).astype(np.byte).tobytes()
         return int.from_bytes(tmp, "big")
 
     def to_rgb(self) -> FloatRGB:
@@ -486,7 +495,7 @@ class ManimColor:
         RGB_Array_Int
             RGB array of 3 integers from 0 to 255.
         """
-        return (self._internal_value[:3] * 255).astype(int)
+        return self._scale_to_255(self._internal_value[:3]).astype(int)
 
     def to_rgba(self) -> FloatRGBA:
         """Convert the current :class:`ManimColor` into an RGBA array of floats.
@@ -507,7 +516,7 @@ class ManimColor:
         RGBA_Array_Int
             RGBA array of 4 integers from 0 to 255.
         """
-        return (self._internal_value * 255).astype(int)
+        return self._scale_to_255(self._internal_value).astype(int)
 
     def to_rgba_with_alpha(self, alpha: float) -> FloatRGBA:
         """Convert the current :class:`ManimColor` into an RGBA array of floats. This is
@@ -540,9 +549,7 @@ class ManimColor:
         RGBA_Array_Int
             RGBA array of 4 integers from 0 to 255.
         """
-        tmp = self._internal_value * 255
-        tmp[3] = alpha * 255
-        return tmp.astype(int)
+        return self._scale_to_255(self.to_rgba_with_alpha(alpha)).astype(int)
 
     def to_hex(self, with_alpha: bool = False) -> str:
         """Convert the :class:`ManimColor` to a hexadecimal representation of the color.
@@ -559,13 +566,10 @@ class ManimColor:
             A hex string starting with a ``#``, with either 6 or 8 nibbles depending on
             the ``with_alpha`` parameter. By default, it has 6 nibbles, i.e. ``#XXXXXX``.
         """
-        tmp = (
-            f"#{int(self._internal_value[0] * 255):02X}"
-            f"{int(self._internal_value[1] * 255):02X}"
-            f"{int(self._internal_value[2] * 255):02X}"
-        )
+        red, green, blue, alpha = self.to_int_rgba()
+        tmp = f"#{red:02X}{green:02X}{blue:02X}"
         if with_alpha:
-            tmp += f"{int(self._internal_value[3] * 255):02X}"
+            tmp += f"{alpha:02X}"
         return tmp
 
     def to_hsv(self) -> FloatHSV:
