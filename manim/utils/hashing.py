@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import copy
 import functools
 import hashlib
 import inspect
@@ -320,7 +319,14 @@ class _CustomEncoder(json.JSONEncoder):
             (MethodType, FunctionType),
         ):
             cvars = inspect.getclosurevars(obj)
-            cvardict = {**copy.copy(cvars.globals), **copy.copy(cvars.nonlocals)}
+            # Sorted by name: getclosurevars collects the globals in a set, whose
+            # order changes with the hash seed of each process, and so would keys.
+            cvardict = dict(
+                sorted(
+                    {**cvars.globals, **cvars.nonlocals}.items(),
+                    key=lambda item: item[0],
+                )
+            )
             for i in list(cvardict):
                 # NOTE : All module types objects are removed, because otherwise it
                 # throws ValueError: Circular reference detected if not. TODO
