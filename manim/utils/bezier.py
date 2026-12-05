@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, overload
 import numpy as np
 
 from manim.utils.simple_functions import choose
-from manim.utils.versioned_fields import is_frozen
+from manim.utils.versioned_fields import is_immutable
 
 if TYPE_CHECKING:
     from manim.typing import (
@@ -1068,11 +1068,7 @@ def interpolate(
         :mod:`manim.utils.versioned_fields`). Other values give a new result, which
         callers may change.
     """
-    if (
-        start is end
-        and not isinstance(alpha, np.ndarray)
-        and (isinstance(end, (int, float, np.number)) or is_frozen(end))
-    ):
+    if start is end and not isinstance(alpha, np.ndarray) and is_immutable(end):
         return end
     return (1 - alpha) * start + alpha * end
 

@@ -27,6 +27,7 @@ number (see :attr:`.RNode.key`); with a counter per field, it would need all of 
 
 from __future__ import annotations
 
+import enum
 import itertools as it
 from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar, overload
 
@@ -42,10 +43,11 @@ __all__ = [
     "ArrayField",
     "CoercedField",
     "Field",
-    "check_fields",
+    "check_overridden_fields",
     "copy_versions",
     "field_version",
     "is_frozen",
+    "is_immutable",
 ]
 
 
@@ -75,6 +77,30 @@ def is_frozen(value: object) -> TypeIs[np.ndarray]:
     """
     # A plain array only (not a subclass): views of other types are copied.
     return type(value) is np.ndarray and type(value.base) is _Owner  # type: ignore[attr-defined]
+
+
+# Values of these types cannot be modified. Not ManimColor: HSV colors have setters
+# and every color's array is writable.
+_IMMUTABLE_TYPES = (
+    int,  # bool too
+    float,
+    complex,
+    str,
+    bytes,
+    range,
+    slice,
+    type(None),
+    enum.Enum,
+    np.generic,
+)
+
+
+def is_immutable(value: object) -> bool:
+    """Whether ``value`` cannot be modified: an immutable scalar (numbers, strings,
+    ``None``, enum members, numpy scalars) or an array frozen by a field. Such values
+    can be shared instead of copied.
+    """
+    return isinstance(value, _IMMUTABLE_TYPES) or is_frozen(value)
 
 
 def _freeze(value: npt.ArrayLike, dtype: npt.DTypeLike | None) -> np.ndarray:
@@ -107,7 +133,7 @@ class Field(Generic[T]):
     place (numbers, enums, flags). Use :class:`ArrayField` for arrays.
 
     A subclass must not replace a field by a class attribute (``stroke_width = 8`` in
-    the class body): assignments would bypass the field. :func:`check_fields` raises
+    the class body): assignments would bypass the field. :func:`check_overridden_fields` raises
     for that; :class:`~.Mobject` calls it for every subclass.
     """
 
@@ -220,7 +246,7 @@ def copy_versions(source: object, target: object) -> None:
         target.__dict__["_field_versions"] = versions.copy()
 
 
-def check_fields(cls: type) -> None:
+def check_overridden_fields(cls: type) -> None:
     """Raise if ``cls`` replaces a field of a base class by a plain class attribute.
 
     Assignments on instances would then bypass the field and get no version.
