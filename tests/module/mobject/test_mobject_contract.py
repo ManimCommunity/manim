@@ -117,9 +117,11 @@ def test_partial_curve_at_zero_full_and_half_length():
     partial.pointwise_become_partial(circle, 0, 1)
     np.testing.assert_allclose(partial.points, circle.points)
 
+    # Half of 8 curves: the first 4 whole (16 points), then a degenerate curve
+    # ending where the half ends, so nothing is drawn beyond it.
     partial.pointwise_become_partial(circle, 0, 0.5)
     np.testing.assert_allclose(partial.points[:16], circle.points[:16])
-    np.testing.assert_allclose(partial.points[-1], circle.points[15])
+    np.testing.assert_allclose(partial.points[16:], [circle.points[15]] * 4)
 
 
 def test_partial_curve_inside_one_curve_is_a_piece_of_that_curve():

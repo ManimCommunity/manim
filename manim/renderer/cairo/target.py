@@ -21,6 +21,10 @@ if TYPE_CHECKING:
     from .camera import Camera
 
 
+#: The view: the context matrix's ``xx``, ``yy``, ``x0`` and ``y0``.
+View = tuple[float, float, float, float]
+
+
 @dataclass(frozen=True, slots=True)
 class _CairoRasterSettings:
     """Immutable dimensions and scaling used by one Cairo raster target."""
@@ -90,10 +94,6 @@ class _ImageFiles:
     def clear(self) -> None:
         """Forget the images read so far."""
         self._images.clear()
-
-
-#: The view: the context matrix's ``xx``, ``yy``, ``x0`` and ``y0``.
-View = tuple[float, float, float, float]
 
 
 class _PathCache:
