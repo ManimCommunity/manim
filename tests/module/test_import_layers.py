@@ -91,6 +91,26 @@ RULES: list[tuple[str, str, str]] = [
     ),
     *(
         (
+            "manim.appearance",
+            forbidden,
+            "paints and materials are values: they know no mobject, camera, scene"
+            " or renderer, only the snapshot paints they resolve to",
+        )
+        for forbidden in (
+            "manim.mobject",
+            "manim.animation",
+            "manim.camera",
+            "manim.scene",
+            "manim.manager",
+            "manim._run",
+            "manim.renderer.extract",
+            "manim.renderer.frame",
+            "manim.renderer.cairo",
+            "manim.renderer.opengl",
+        )
+    ),
+    *(
+        (
             "manim.mobject",
             forbidden,
             "mobjects are what is drawn: frames are made from them above"

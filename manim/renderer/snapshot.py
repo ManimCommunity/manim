@@ -44,7 +44,6 @@ from __future__ import annotations
 from collections.abc import Hashable, Mapping
 from typing import TYPE_CHECKING, NamedTuple, TypeAlias
 
-from manim.appearance.material import Material
 from manim.constants import STROKE_WIDTH_UNIT
 
 if TYPE_CHECKING:
@@ -52,6 +51,7 @@ if TYPE_CHECKING:
     import numpy.typing as npt
     from PIL.Image import Resampling
 
+    from manim.appearance.material import Material
     from manim.appearance.paint import GridId
     from manim.constants import CapStyleType, LineJointType
     from manim.typing import (

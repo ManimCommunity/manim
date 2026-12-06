@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any, TypeAlias
 import numpy as np
 
 from manim.constants import UL
+from manim.renderer.snapshot import RColorField, RLinearGradient, RSolidColor
 from manim.utils._path_points import path_anchors
 from manim.utils.color import BLACK, ManimColor, ParsableManimColor
 from manim.utils.iterables import tuplify
@@ -338,9 +339,6 @@ class SolidColor(_StopPaint):
         return float(self._rgbas[0, 3])
 
     def resolve(self, points: Point3D_Array) -> RPaint:
-        # Imported here: manim.renderer.snapshot imports manim.appearance.
-        from manim.renderer.snapshot import RSolidColor
-
         # One color everywhere: the path's points do not matter.
         return RSolidColor(self._rgbas[0])
 
@@ -409,9 +407,6 @@ class LinearGradient(_StopPaint):
         """The stops spaced between the edges of the bounding box of the path's
         anchors along :attr:`direction`.
         """
-        # Imported here: manim.renderer.snapshot imports manim.appearance.
-        from manim.renderer.snapshot import RLinearGradient
-
         start, end = _gradient_ends(self._direction, points)
         return RLinearGradient(start, end, self._rgbas)
 
@@ -782,9 +777,6 @@ class ColorField(Paint):
         return np.concatenate([rgb, alpha * self._opacity], axis=1)
 
     def resolve(self, points: Point3D_Array) -> RPaint:
-        # Imported here: manim.renderer.snapshot imports manim.appearance.
-        from manim.renderer.snapshot import RColorField
-
         # The grid is placed by its corners, not by the path's points.
         return RColorField(self._grid, self._corners, self._opacity, self._grid_id)
 

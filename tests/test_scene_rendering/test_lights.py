@@ -23,7 +23,7 @@ from manim import (
     Transform,
     tempconfig,
 )
-from manim.appearance.light import DEFAULT_AMBIENT_LIGHT, DEFAULT_LIGHT_INTENSITY
+from manim.constants import DEFAULT_AMBIENT_LIGHT, DEFAULT_LIGHT_INTENSITY
 
 RENDERERS = pytest.mark.parametrize("renderer", ["cairo", "opengl"])
 

@@ -221,7 +221,7 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
 - The arguments ``should_make_jagged``, ``surface_piece_config`` and
   ``pre_function_handle_to_anchor_scale_factor`` are gone.
 - They are lit by their ``material`` (:class:`.PbrMaterial` by default) under the
-  scene's lights (:mod:`manim.appearance.light`; a :class:`.ThreeDScene` has one):
+  scene's lights (:mod:`manim.mobject.light`; a :class:`.ThreeDScene` has one):
   faces turned away from the light are darker than before, and the surface has
   highlights.
   ``material=UnlitMaterial()`` shows its colors as they are. Without lights,
@@ -553,7 +553,7 @@ Lights belong to the scene
 --------------------------
 
 Lit materials (:class:`.PbrMaterial`, the default of meshes and surfaces) are shaded by
-:class:`.PointLight` mobjects (see :mod:`manim.appearance.light`). A
+:class:`.PointLight` mobjects (see :mod:`manim.mobject.light`). A
 :class:`.ThreeDScene` starts with one, ``scene.light``, at the position of the camera's
 former light, added like any mobject (so :meth:`.Scene.clear` removes it). Move or
 animate it like any mobject, or add more lights with :meth:`.Scene.add`. ``scene.ambient_light`` (0.25) is the white light that reaches every

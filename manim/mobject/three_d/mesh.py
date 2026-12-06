@@ -6,7 +6,7 @@ the Cairo renderer as one polygon per face, sorted far to near and lit per face.
 parametric surfaces of this kind.
 
 A mesh has a :mod:`material <manim.appearance.material>`: :class:`.PbrMaterial` (the default)
-lights it by the scene's lights (:mod:`manim.appearance.light`), :class:`.UnlitMaterial` shows its
+lights it by the scene's lights (:mod:`manim.mobject.light`), :class:`.UnlitMaterial` shows its
 colors as they are.
 """
 

@@ -19,9 +19,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from manim.constants import (
-    DEFAULT_AMBIENT_LIGHT,
     DEFAULT_LIGHT_INTENSITY,
-    DEFAULT_LIGHT_POSITION,
     ORIGIN,
 )
 from manim.mobject.mobject import Mobject
@@ -35,12 +33,7 @@ if TYPE_CHECKING:
 
     from manim.typing import Point3D, Point3DLike
 
-__all__ = [
-    "DEFAULT_AMBIENT_LIGHT",
-    "DEFAULT_LIGHT_INTENSITY",
-    "DEFAULT_LIGHT_POSITION",
-    "PointLight",
-]
+__all__ = ["PointLight"]
 
 
 class PointLight(Mobject):
@@ -53,7 +46,7 @@ class PointLight(Mobject):
     color
         Its color.
     intensity
-        Its intensity in candela (see :mod:`manim.appearance.light`).
+        Its intensity in candela (see :mod:`manim.mobject.light`).
 
     Examples
     --------

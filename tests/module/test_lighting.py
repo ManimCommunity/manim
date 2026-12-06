@@ -186,18 +186,18 @@ def test_interpolate_material_keeps_the_start_at_alpha_zero():
 def test_the_light_defaults_are_defined_once():
     # Review of #5178: appearance.light and renderer._lighting each defined the
     # default intensity (and _lighting an unused AMBIENT).
+    import manim.appearance as appearance
     import manim.renderer._lighting as lighting
     from manim import constants
-    from manim.appearance import light
 
-    assert light.DEFAULT_LIGHT_INTENSITY is constants.DEFAULT_LIGHT_INTENSITY
-    assert light.DEFAULT_AMBIENT_LIGHT is constants.DEFAULT_AMBIENT_LIGHT
+    assert appearance.DEFAULT_LIGHT_INTENSITY is constants.DEFAULT_LIGHT_INTENSITY
+    assert appearance.DEFAULT_AMBIENT_LIGHT is constants.DEFAULT_AMBIENT_LIGHT
     assert not hasattr(lighting, "AMBIENT")
 
 
 def test_a_light_fades_with_its_family_and_stores_intensities_as_floats():
     # Review of #5178 (GniLudio): fade ignored family; intensity is a CoercedField.
-    from manim.appearance.light import PointLight
+    from manim.mobject.light import PointLight
 
     light = PointLight()
     inner = PointLight()

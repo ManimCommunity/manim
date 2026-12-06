@@ -56,9 +56,9 @@ from .._config.output_plan import (
 from .._config.render_session import resolve_render_session
 from .._run.frames import frame_count
 from ..animation.animation import Animation, Wait, prepare_animation
-from ..appearance.light import DEFAULT_AMBIENT_LIGHT
 from ..camera import Camera, ThreeDCamera
 from ..constants import *
+from ..constants import DEFAULT_AMBIENT_LIGHT
 from ..manager import Manager
 from ..mobject.types.point_cloud_mobject import Point
 from ..renderer.backends import backend
@@ -279,7 +279,7 @@ class Scene:
 
         self.mobjects: list[Mobject] = []
         #: The intensity of the white light that reaches every surface (lit
-        #: materials only; see :mod:`manim.appearance.light`).
+        #: materials only; see :mod:`manim.mobject.light`).
         self.ambient_light: float = DEFAULT_AMBIENT_LIGHT
 
         random.seed(self.random_seed)
