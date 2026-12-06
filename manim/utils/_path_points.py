@@ -20,12 +20,28 @@ if TYPE_CHECKING:
     from manim.typing import (
         CubicBezierPathLike,
         Point2DLike,
+        Point3D_Array,
     )
 
 __all__ = [
+    "path_anchors",
     "points_equal_2d",
     "subpath_split_indices",
 ]
+
+
+def path_anchors(points: Point3D_Array) -> Point3D_Array:
+    """The anchors of a path's points: the first and last point of every curve (as
+    :meth:`.VMobject.get_anchors` has them); a path of one point or none as it is.
+    """
+    if len(points) <= 1:
+        return points
+    n = POINTS_PER_CUBIC_CURVE
+    starts, ends = points[::n], points[n - 1 :: n]
+    anchors = np.empty((2 * len(ends), points.shape[1]))
+    anchors[0::2] = starts[: len(ends)]
+    anchors[1::2] = ends
+    return anchors
 
 
 #: Relative tolerance below which two coordinates are equal (``np.isclose``'s

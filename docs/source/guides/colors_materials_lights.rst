@@ -38,7 +38,7 @@ so ``set_fill(SolidColor(RED))`` fills the circle.
     :save_last_frame:
 
     class PaintsExample(Scene):
-        def construct(self):
+        def construct(self) -> None:
             solid = Square().set_fill(BLUE, opacity=0.8)
             default_direction = Square().set_fill([RED, YELLOW], opacity=1)
             sideways = Square()
@@ -66,7 +66,7 @@ camera keeps the colors where they are in the scene.
 .. manim:: ColorFieldExample
 
     class ColorFieldExample(Scene):
-        def construct(self):
+        def construct(self) -> None:
             field = ColorField.from_function(
                 lambda point: (abs(point[0]) / 7, 0.4, 1 - abs(point[1]) / 4),
                 x_range=(-7, 7),
@@ -128,7 +128,7 @@ two exceptions:
     :renderer: opengl
 
     class MaterialsExample(ThreeDScene):
-        def construct(self):
+        def construct(self) -> None:
             self.set_camera_orientation(phi=65 * DEGREES, theta=-90 * DEGREES)
             def ball():
                 return Sphere(radius=1, resolution=(32, 16)).set_color(BLUE)
@@ -166,7 +166,7 @@ plain :class:`.Scene` has no light.
     :renderer: opengl
 
     class LightsExample(ThreeDScene):
-        def construct(self):
+        def construct(self) -> None:
             self.set_camera_orientation(phi=70 * DEGREES, theta=-60 * DEGREES)
             self.add(Torus(), Sphere(radius=0.5).set_color(GREY_B))
             self.play(self.light.animate.move_to(4 * RIGHT + 2 * OUT))

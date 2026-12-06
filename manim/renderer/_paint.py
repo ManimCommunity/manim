@@ -12,9 +12,11 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from manim.constants import OUT
 from manim.renderer._lighting import LightData, is_lit, shade
 from manim.renderer.protocol import CapabilityError
 from manim.renderer.snapshot import RColorField, RLinearGradient, RSolidColor
+from manim.utils._path_points import path_anchors
 
 if TYPE_CHECKING:
     from manim.renderer.protocol import LightState
@@ -111,7 +113,7 @@ def lit_color(
     rgbas = np.array(
         fill.rgbas if isinstance(fill, RLinearGradient) else [fill.rgba], dtype=float
     ).reshape(-1, 4)
-    anchors = np.concatenate([points[::4], points[3::4]])
+    anchors = path_anchors(points)
     center = anchors.mean(axis=0)
     normal = _plane_normal(anchors - center)
     rgbas[:, :3] = shade(
@@ -133,9 +135,9 @@ def _plane_normal(offsets: Vector3D_Array) -> Vector3D:
     """
     scale = max(float(np.abs(offsets).max()), 1.0)
     if np.ptp(offsets[:, 2]) <= _FLAT_TOLERANCE * scale:
-        return np.array([0.0, 0.0, 1.0])
+        return OUT.copy()
     _, singular, vt = np.linalg.svd(offsets, full_matrices=False)
     if len(singular) < 3 or singular[1] <= _FLAT_TOLERANCE * scale:
         # On a line: no plane of their own.
-        return np.array([0.0, 0.0, 1.0])
+        return OUT.copy()
     return vt[-1]

@@ -774,7 +774,8 @@ class StreamLines(VectorField):
             ]
         self.ranges = [self.x_range, self.y_range]
 
-        if three_dimensions or z_range:
+        self._three_dimensions = bool(three_dimensions or z_range)
+        if self._three_dimensions:
             if z_range:
                 self.z_range = list(z_range)
             else:
@@ -874,7 +875,7 @@ class StreamLines(VectorField):
         ]
 
     def _is_3d(self) -> bool:
-        return bool(np.any(np.asarray(self.z_range) != np.array([0, 0.5, 0.5])))
+        return self._three_dimensions
 
     def _color_field(self) -> ColorField:
         """The colors of the vector field where the lines can reach: the seed

@@ -35,15 +35,20 @@ from typing import TYPE_CHECKING, Any, TypeAlias
 import numpy as np
 
 from manim.constants import UL
+from manim.utils._path_points import path_anchors
 from manim.utils.color import ManimColor, ParsableManimColor
 
 if TYPE_CHECKING:
     from typing import Self
 
+    import numpy.typing as npt
+
     from manim.renderer.snapshot import RPaint
     from manim.typing import (
         FloatRGBA,
         FloatRGBA_Array,
+        FloatRGBALike_Array,
+        Point3D,
         Point3D_Array,
         Point3DLike_Array,
         Vector3D,
@@ -63,7 +68,9 @@ __all__ = [
 GridId: TypeAlias = int
 
 
-def _frozen_array(array: Any, shape: tuple[int, ...] | None = None) -> np.ndarray:
+def _frozen_array(
+    array: npt.ArrayLike, shape: tuple[int, ...] | None = None
+) -> npt.NDArray[np.float64]:
     """``array`` as a new read-only float64 array, reshaped to ``shape`` if given.
 
     Paints keep their arrays to themselves this way. Unlike
@@ -163,7 +170,7 @@ class Paint:
         return [ManimColor(rgba[:3]) for rgba in self._rgbas]
 
     @property
-    def opacities(self) -> np.ndarray:
+    def opacities(self) -> npt.NDArray[np.float64]:
         """The opacities of the stops (read-only)."""
         return self._rgbas[:, 3]
 
@@ -216,7 +223,9 @@ class Paint:
         return end if alpha >= 1 else self
 
     @staticmethod
-    def _from_rgbas(rgbas: Any, direction: Any = None) -> Paint:
+    def _from_rgbas(
+        rgbas: FloatRGBALike_Array, direction: Vector3DLike | None = None
+    ) -> Paint:
         """A paint from RGBA rows: one row a :class:`SolidColor`, more a
         :class:`LinearGradient` along ``direction`` (default ``UL``).
         """
@@ -381,14 +390,14 @@ def _stretched(array: np.ndarray, length: int) -> np.ndarray:
 
 
 def _gradient_ends(
-    direction: np.ndarray, points: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
+    direction: Vector3D, points: Point3D_Array
+) -> tuple[Point3D, Point3D]:
     """Where a path's gradient starts and ends: the edges of the bounding box of
     its anchors (the first and last point of every curve) along ``direction``.
     """
     if len(points) == 0:
         return np.zeros(3), np.zeros(3)
-    anchors = np.concatenate([points[::4], points[3::4]]) if len(points) > 1 else points
+    anchors = path_anchors(points)
     low, high = anchors.min(axis=0), anchors.max(axis=0)
     center = (low + high) / 2
     offset = (high - low) / 2 * np.asarray(direction, dtype=float)
@@ -472,12 +481,17 @@ class ColorField(Paint):
     __slots__ = ("_corners", "_grid", "_grid_id", "_opacity")
     # Equal grids are equal fields, whatever storage they have.
     _not_value = frozenset({"_key", "_grid_id"})
-    _grid: np.ndarray
-    _corners: np.ndarray
+    _grid: npt.NDArray[np.float64]
+    _corners: Point3D_Array
     _opacity: float
-    _grid_id: int
+    _grid_id: GridId
 
-    def __init__(self, grid: Any, corners: Any, opacity: float = 1.0) -> None:
+    def __init__(
+        self,
+        grid: npt.ArrayLike,
+        corners: Point3DLike_Array,
+        opacity: float = 1.0,
+    ) -> None:
         grid = _frozen_array(grid)
         if grid.ndim != 3 or grid.shape[2] != 4 or min(grid.shape[:2]) < 1:
             raise ValueError("A ColorField's grid has shape (rows, columns, 4).")
@@ -528,17 +542,17 @@ class ColorField(Paint):
             colors = np.column_stack([colors, np.ones(len(colors))])
         return cls(
             colors.reshape(rows, columns, 4),
-            [[x0, y1, z], [x1, y1, z], [x0, y0, z]],
+            [(x0, y1, z), (x1, y1, z), (x0, y0, z)],
             opacity,
         )
 
     @property
-    def grid(self) -> np.ndarray:
+    def grid(self) -> npt.NDArray[np.float64]:
         """The colors (read-only), shape ``(rows, columns, 4)``."""
         return self._grid
 
     @property
-    def corners(self) -> np.ndarray:
+    def corners(self) -> Point3D_Array:
         """Upper left, upper right and lower left corner (read-only)."""
         return self._corners
 
@@ -653,7 +667,7 @@ def _hashable(value: Any) -> Any:
     return value
 
 
-def _rgba_of(color: Any) -> FloatRGBA:
+def _rgba_of(color: ParsableManimColor | npt.ArrayLike) -> FloatRGBA:
     if isinstance(color, (str, ManimColor)):
         return np.asarray(ManimColor(color).to_rgba(), dtype=float)
     array = np.asarray(color, dtype=float).reshape(-1)
