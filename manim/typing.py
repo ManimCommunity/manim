@@ -124,6 +124,14 @@ __all__ = [
     "RGBAPixelArray",
     "StrPath",
     "StrOrBytesPath",
+    "PixelBox",
+    "PixelBox_Array",
+    "Box3D",
+    "Box3D_Array",
+    "IndexArray",
+    "BoolArray",
+    "FloatArray",
+    "VertexArray",
 ]
 
 
@@ -1038,4 +1046,62 @@ directory or file.
 StrOrBytesPath: TypeAlias = str | bytes | PathLike[str] | PathLike[bytes]
 """A string, bytes or :class:`.os.PathLike` object representing a path
 to a directory or file.
+"""
+
+"""
+[CATEGORY]
+Renderer types
+"""
+
+PixelBox: TypeAlias = npt.NDArray[np.float64]
+"""``shape: (4,)``
+
+A rectangle on screen in pixels: ``[low x, low y, high x, high y]``.
+"""
+
+PixelBox_Array: TypeAlias = npt.NDArray[np.float64]
+"""``shape: (M, 4)``
+
+An array of :class:`.PixelBox` objects.
+"""
+
+Box3D: TypeAlias = npt.NDArray[np.float64]
+"""``shape: (6,)``
+
+An axis-aligned box in scene space: ``[low x, low y, low z, high x, high y,
+high z]``.
+"""
+
+Box3D_Array: TypeAlias = npt.NDArray[np.float64]
+"""``shape: (M, 6)``
+
+An array of :class:`.Box3D` objects.
+"""
+
+IndexArray: TypeAlias = npt.NDArray[np.intp]
+"""``shape: (M,)``
+
+Indices or counts into another array, one per element: for example, for each
+piece of a path, the index of the first piece of its subpath.
+"""
+
+BoolArray: TypeAlias = npt.NDArray[np.bool_]
+"""``shape: (M,)``
+
+One flag per element of another array: for example, which paths of a group are
+filled.
+"""
+
+FloatArray: TypeAlias = npt.NDArray[np.float64]
+"""``shape: (M,)``
+
+One number per element of another array: for example, a margin in pixels per
+path.
+"""
+
+VertexArray: TypeAlias = npt.NDArray[np.void]
+"""``shape: (M,)``
+
+A structured NumPy array of vertices as a shader reads them: one record per
+vertex, with a field for each attribute (``point``, ``color``, ...).
 """

@@ -15,7 +15,7 @@ __all__ = ["MeshMobject", "ParametricSurface"]
 import itertools as it
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import numpy as np
 from PIL import Image
@@ -44,12 +44,15 @@ if TYPE_CHECKING:
     from manim.typing import (
         FloatRGBA_Array,
         FloatRGBALike_Array,
+        IndexArray,
         PixelArray,
         Point3D,
         Point3D_Array,
         UV_Array,
         UVLike_Array,
     )
+
+T = TypeVar("T")
 
 
 class MeshMobject(Mobject):
@@ -76,7 +79,7 @@ class MeshMobject(Mobject):
     """
 
     #: Vertex indices, three per triangle (int32, as renderers upload them).
-    triangles: ArrayField[np.ndarray] = ArrayField(np.int32)
+    triangles: ArrayField[IndexArray] = ArrayField(np.int32)
     #: Colors: one row for the whole mesh, or one per vertex.
     rgbas: ArrayField[FloatRGBA_Array] = ArrayField(np.float64)
     uvs: ArrayField[UV_Array] = ArrayField(np.float64)
@@ -134,7 +137,7 @@ class MeshMobject(Mobject):
 
     def set_vertex_colors(self, rgbas: FloatRGBALike_Array) -> Self:
         """Give every vertex its own color, as an ``(n, 4)`` array of RGBA values."""
-        self.rgbas = rgbas
+        self.rgbas = np.asarray(rgbas)
         return self
 
     def set_color_by_xyz_func(
@@ -440,7 +443,7 @@ def _interpolate_material(start: Material, end: Material, alpha: float) -> Mater
     return start
 
 
-def _pair(values: Sequence[Any], name: str) -> tuple[Any, Any]:
+def _pair(values: Sequence[T], name: str) -> tuple[T, T]:
     """``values`` as a pair; raises if it does not have two entries."""
     if len(values) != 2:
         raise ValueError(f"{name} needs two values, not {len(values)}: {values!r}")

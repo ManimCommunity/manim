@@ -25,13 +25,14 @@ import numpy as np
 
 from manim.renderer._paint import paint_colors, shows
 
-from ._path_buffers import Geometry, concatenate, path_colors
+from ._path_buffers import Geometry, PathColors, concatenate, path_colors
 from .shader import OVER, Shader
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from manim.renderer.snapshot import RNode, RPath
+    from manim.typing import VertexArray
 
     from ._drawing import DrawTarget
     from .renderer import OpenGLRenderer
@@ -73,8 +74,8 @@ void main(){
 
 def pack(
     geometry: Sequence[Geometry],
-    colors: list[tuple[np.ndarray, np.ndarray | None]],
-) -> np.ndarray:
+    colors: list[PathColors],
+) -> VertexArray:
     """The two triangles per quadratic piece of several paths, built in one pass."""
     quads, counts, offsets = concatenate(geometry)
     subpath_start = np.concatenate(
@@ -184,7 +185,8 @@ class WindingFill:
         fills for some rectangles on a multisampled float buffer.
         """
         camera = target.camera
-        filled, colors = [], []
+        filled: list[Geometry] = []
+        colors: list[PathColors] = []
         for node, geo in zip(nodes, geometry, strict=True):
             path: RPath = node.payload  # type: ignore[assignment]
             if len(geo.quads) == 0 or not shows(path.fill):

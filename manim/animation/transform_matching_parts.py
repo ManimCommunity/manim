@@ -11,7 +11,7 @@ import numpy as np
 from manim.mobject.text.tex_mobject import MathTexPart
 
 from ..mobject.mobject import Group, Mobject
-from ..mobject.types.vectorized_mobject import VGroup, VMobject
+from ..mobject.types.vectorized_mobject import VGroup
 from .composition import AnimationGroup
 from .fading import FadeIn, FadeOut
 from .transform import FadeTransformPieces, Transform
@@ -73,9 +73,7 @@ class TransformMatchingAbstractBase(AnimationGroup):
         key_map: dict | None = None,
         **kwargs: Any,
     ):
-        group_type: type[VGroup | Group] = (
-            VGroup if isinstance(mobject, VMobject) else Group
-        )
+        group_type = mobject.get_group_class()
 
         source_map = self.get_shape_map(mobject)
         target_map = self.get_shape_map(target_mobject)
