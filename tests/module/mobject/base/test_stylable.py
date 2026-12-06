@@ -128,3 +128,55 @@ def test_rotating_a_group_turns_the_sheen_of_its_paths():
     group = Group(path, Sphere())
     group.rotate(PI / 2)
     np.testing.assert_allclose(path.sheen_direction, [-1, -1, 0], atol=1e-9)
+
+
+def test_fading_a_mesh_fades_its_outlines_and_keeps_its_vertex_alphas():
+    face = Cube().set_stroke(RED, 2)[0]
+    face.set_vertex_colors(np.array([[1, 0, 0, 1.0], [0, 1, 0, 0.5]] * 2))
+    face.fade(0.5)
+    np.testing.assert_allclose(np.array(face.rgbas)[:, 3], [0.5, 0.25] * 2)
+    np.testing.assert_allclose(np.array(face.stroke_rgbas)[:, 3], 0.5)
+
+
+def test_fading_a_path_fades_its_fill_and_both_outlines():
+    square = Square().set_fill(RED, 1).set_stroke(BLUE, opacity=1)
+    square.set_background_stroke(opacity=0.8)
+    square.fade(0.5)
+    assert square.get_fill_opacity() == 0.5
+    assert square.get_stroke_opacity() == 0.5
+    assert square.get_stroke_opacity(background=True) == pytest.approx(0.4)
+
+
+def test_mesh_outline_widths_are_stored_as_non_negative_floats():
+    sphere = Sphere(resolution=(4, 4))
+    sphere.set_stroke(width=-1)
+    assert sphere.stroke_width == 0.0
+    sphere.set_stroke(width=np.int64(2))
+    assert type(sphere.stroke_width) is float
+
+
+def test_color_and_opacity_reach_every_member_of_a_family():
+    image, nested = _image(), _image()
+    outer = Sphere(resolution=(4, 4))
+    inner = Sphere(resolution=(4, 4)).add(nested)
+    outer.add(inner)
+    group = Group(image, Square(), outer)
+    group.set_opacity(0.3)
+    for img in (image, nested):
+        assert int(img.pixel_array[0, 0, 3]) == int(255 * 0.3)
+    outer.set_color(RED)
+    assert nested.pixel_array[0, 0, :3].tolist() == [252, 98, 85]
+    outer.fade(0.5)
+    assert int(nested.pixel_array[0, 0, 3]) == int(255 * 0.5)
+
+
+def test_groups_report_the_style_match_style_takes():
+    # The first member with points; without one, the first member.
+    for members, color in (
+        ([Square().set_fill(RED, 1).clear_points(), Square().set_fill(BLUE, 1)], BLUE),
+        ([Square().set_fill(RED, 1).clear_points()], RED),
+    ):
+        group = Group(*members, _image())
+        target = Square()
+        target.match_style(group)
+        assert group.get_fill_color() == target.get_fill_color() == color
