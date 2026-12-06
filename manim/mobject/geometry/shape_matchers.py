@@ -131,7 +131,11 @@ class BackgroundRectangle(SurroundingRectangle):
         return self
 
     def _set_own_style(  # type: ignore[override]
-        self, fill_opacity: float | None = None, **kwargs: Any
+        self,
+        fill_opacity: float | None = None,
+        *,
+        fill: Paint | None = None,
+        **kwargs: Any,
     ) -> None:
         """Set the opacity of the rectangle; its colors stay black.
 
@@ -139,8 +143,7 @@ class BackgroundRectangle(SurroundingRectangle):
         :meth:`match_style` passes it (:meth:`.VMobject.get_style`). Other arguments
         are ignored.
         """
-        fill = kwargs.pop("fill", None)
-        if fill_opacity is None and isinstance(fill, Paint):
+        if fill_opacity is None and fill is not None:
             fill_opacity = float(fill.opacities[0])
         super()._set_own_style(
             stroke_color=BLACK,

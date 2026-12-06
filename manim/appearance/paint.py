@@ -66,6 +66,8 @@ __all__ = [
 
 #: Identifies the storage of a :class:`ColorField`'s grid: equal ids, the same colors.
 GridId: TypeAlias = int
+#: Where the next grid id comes from.
+_GRID_IDS = it.count(1)
 
 
 def _frozen_array(
@@ -167,7 +169,7 @@ class Paint:
     @property
     def colors(self) -> list[ManimColor]:
         """The colors of the stops."""
-        return [ManimColor(rgba[:3]) for rgba in self._rgbas]
+        return [ManimColor(rgb) for rgb in self._rgbas[:, :3]]
 
     @property
     def opacities(self) -> npt.NDArray[np.float64]:
@@ -306,8 +308,10 @@ class SolidColor(_StopPaint):
         return float(self._rgbas[0, 3])
 
     def resolve(self, points: Point3D_Array) -> RPaint:
+        # Imported here: manim.renderer.snapshot imports manim.appearance.
         from manim.renderer.snapshot import RSolidColor
 
+        # One color everywhere: the path's points do not matter.
         return RSolidColor(self._rgbas[0])
 
     def interpolate(self, end: Paint, alpha: float) -> Paint:
@@ -365,6 +369,7 @@ class LinearGradient(_StopPaint):
         """The stops spaced between the edges of the bounding box of the path's
         anchors along :attr:`direction`.
         """
+        # Imported here: manim.renderer.snapshot imports manim.appearance.
         from manim.renderer.snapshot import RLinearGradient
 
         start, end = _gradient_ends(self._direction, points)
@@ -444,9 +449,6 @@ def _blend_stops(start: Paint, end: Paint, alpha: float) -> Paint:
     else:
         direction = (1 - alpha) * d0 + alpha * d1
     return Paint._from_rgbas(rgbas, direction)
-
-
-_GRID_IDS = it.count(1)
 
 
 class ColorField(Paint):
@@ -625,8 +627,10 @@ class ColorField(Paint):
         return np.concatenate([rgb, alpha * self._opacity], axis=1)
 
     def resolve(self, points: Point3D_Array) -> RPaint:
+        # Imported here: manim.renderer.snapshot imports manim.appearance.
         from manim.renderer.snapshot import RColorField
 
+        # The grid is placed by its corners, not by the path's points.
         return RColorField(self._grid, self._corners, self._opacity, self._grid_id)
 
     def interpolate(self, end: Paint, alpha: float) -> Paint:
