@@ -29,14 +29,15 @@ with it.
 from __future__ import annotations
 
 import itertools as it
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import TYPE_CHECKING, Any, TypeAlias
 
 import numpy as np
 
 from manim.constants import UL
 from manim.utils._path_points import path_anchors
-from manim.utils.color import ManimColor, ParsableManimColor
+from manim.utils.color import BLACK, ManimColor, ParsableManimColor
+from manim.utils.iterables import tuplify
 
 if TYPE_CHECKING:
     from typing import Self
@@ -62,7 +63,10 @@ __all__ = [
     "LinearGradient",
     "Paint",
     "SolidColor",
+    "VertexColors",
     "interpolate_paint",
+    "painted",
+    "sample_paint",
 ]
 
 #: Identifies the storage of a :class:`ColorField`'s grid: equal ids, the same colors.
@@ -488,6 +492,120 @@ def _blend_stops(start: _StopPaint, end: Paint, alpha: float) -> Paint:
     return Paint._from_rgbas(rgbas, direction)
 
 
+class VertexColors(Paint):
+    """One color per vertex of a mesh (or per face outline), as
+    :meth:`.MeshMobject.set_vertex_colors` and the colorings of surfaces give them.
+    Only meshes are painted with it: it has no meaning on a path.
+
+    Parameters
+    ----------
+    rgbas
+        RGBA colors, shape ``(n, 4)``, one per vertex.
+    """
+
+    __slots__ = ("_rgbas",)
+    _rgbas: FloatRGBA_Array
+
+    def __init__(self, rgbas: FloatRGBALike_Array) -> None:
+        rgbas = _frozen_array(rgbas)
+        if rgbas.ndim != 2 or rgbas.shape[1] != 4:
+            raise ValueError("VertexColors takes RGBA rows, shape (n, 4).")
+        object.__setattr__(self, "_rgbas", rgbas)
+
+    @property
+    def rgbas(self) -> FloatRGBA_Array:
+        """The colors, one row per vertex (read-only)."""
+        return self._rgbas
+
+    def with_opacity(self, opacity: float | Sequence[float | None]) -> VertexColors:
+        """The same colors with one opacity (of a list, the first)."""
+        rgbas = self._rgbas.copy()
+        rgbas[:, 3] = _opacities_of(opacity)[0]
+        return VertexColors(rgbas)
+
+    def with_colors(self, colors: Sequence[ParsableManimColor | None]) -> Paint:
+        """Colors replace the vertex colors: one color (of a list, the first) with
+        the most opaque vertex's opacity.
+        """
+        return SolidColor(
+            ManimColor(colors[0] if colors[0] is not None else "#000000"),
+            float(self._rgbas[:, 3].max()),
+        )
+
+    def resolve(self, points: Point3D_Array) -> RPaint:
+        raise TypeError(
+            "VertexColors paints meshes only; a path takes a SolidColor, a "
+            "LinearGradient or a ColorField."
+        )
+
+    def interpolate(self, end: Paint, alpha: float) -> Paint:
+        """Towards vertex colors of the same count, the colors blend; otherwise the
+        paint switches at the end.
+        """
+        if isinstance(end, VertexColors) and len(end.rgbas) == len(self._rgbas):
+            return VertexColors((1 - alpha) * self._rgbas + alpha * end.rgbas)
+        return Paint.interpolate(self, end, alpha)
+
+    def __repr__(self) -> str:
+        return f"VertexColors({len(self._rgbas)} colors)"
+
+
+def painted(
+    current: Paint | None,
+    color: ParsableManimColor | Iterable[ParsableManimColor] | Paint | None,
+    opacity: float | Iterable[float] | None,
+) -> Paint:
+    """``current`` with ``color`` and ``opacity`` changed, as ``set_fill`` and
+    ``set_stroke`` change paths and meshes.
+
+    ``color`` may be a paint (taken as it is), one color or a list (a gradient,
+    along ``current``'s direction); ``None`` keeps the colors. ``opacity`` (one or
+    a list) changes only the opacities. The paint itself changes
+    (:meth:`Paint.with_colors`, :meth:`Paint.with_opacity`): a field keeps its grid
+    when only the opacity changes, a paint of one's own stays one.
+    """
+    opacities: list[float | None] | None = (
+        None if opacity is None else list(tuplify(opacity))  # type: ignore[arg-type]
+    )
+    if isinstance(color, Paint):
+        return color if opacities is None else color.with_opacity(opacities)
+    paint = _TRANSPARENT_BLACK if current is None else current
+    if color is not None:
+        paint = paint.with_colors(list(tuplify(color)))
+    if opacities is not None:
+        paint = paint.with_opacity(opacities)
+    return paint
+
+
+def sample_paint(paint: Paint, points: Point3D_Array) -> FloatRGBA_Array:
+    """The colors of ``paint`` at ``points`` (a mesh's vertices or face middles),
+    one RGBA row each: a solid color everywhere; a gradient along its direction
+    between the ends of the points' bounding box, as on a path; a color field
+    where it is; vertex colors as they are (resized to the points).
+    """
+    points = np.asarray(points, dtype=float).reshape(-1, 3)
+    if isinstance(paint, VertexColors):
+        rgbas = paint.rgbas
+        return np.asarray(
+            rgbas if len(rgbas) == len(points) else _stretched(rgbas, len(points))
+        )
+    if isinstance(paint, ColorField):
+        return paint.sample(points)
+    if isinstance(paint, LinearGradient) and len(points):
+        low, high = points.min(axis=0), points.max(axis=0)
+        center, offset = (low + high) / 2, (high - low) / 2 * paint.direction
+        start, end = center - offset, center + offset
+        axis = end - start
+        length = float(axis @ axis)
+        t = (points - start) @ axis / length if length > 0 else np.zeros(len(points))
+        stops = paint.rgbas
+        t = np.clip(t, 0, 1) * (len(stops) - 1)
+        index = np.minimum(t.astype(int), len(stops) - 2)
+        fraction = (t - index)[:, None]
+        return (1 - fraction) * stops[index] + fraction * stops[index + 1]
+    return np.repeat(np.asarray(paint.rgbas[:1]), len(points), axis=0)
+
+
 class ColorField(Paint):
     """Colors that lie in the scene, not on the mobject: a grid of RGBA colors
     and where it is. A mobject painted with a field shows the field's color
@@ -713,3 +831,7 @@ def _rgba_of(color: ParsableManimColor | npt.ArrayLike) -> FloatRGBA:
         return np.asarray(ManimColor(color).to_rgba(), dtype=float)
     array = np.asarray(color, dtype=float).reshape(-1)
     return array if len(array) == 4 else np.r_[array[:3], 1.0]
+
+
+#: What :func:`painted` starts from without a paint.
+_TRANSPARENT_BLACK = SolidColor(BLACK, 0.0)
