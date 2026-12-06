@@ -99,7 +99,7 @@ class FrameBuilder:
             pixel_height=pixel_height,
             background_color=camera.background_color,
             background_opacity=camera.background_opacity,
-            camera=camera._state(),
+            camera=camera.state(),
             reference_pixel_size=(self.pixel_width, self.pixel_height),
             background_image=camera.background_image,
             camera_views=camera_views,

@@ -89,6 +89,23 @@ RULES: list[tuple[str, str, str]] = [
         for importer in ("manim.scene", "manim.manager", "manim._run")
         for package in ("cairo", "opengl")
     ),
+    *(
+        (
+            "manim.mobject",
+            forbidden,
+            "mobjects are what is drawn: frames are made from them above"
+            " (manim.renderer.backends composes Mobject.get_image)",
+        )
+        for forbidden in (
+            "manim.renderer.frame",
+            "manim.renderer.extract",
+            "manim.renderer.cairo",
+            "manim.renderer.opengl",
+            "manim.scene",
+            "manim.manager",
+            "manim._run",
+        )
+    ),
 ]
 
 

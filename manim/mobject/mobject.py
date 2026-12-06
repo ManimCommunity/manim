@@ -1167,18 +1167,12 @@ class Mobject:
             default the one ``config.renderer`` names. For an image of a whole scene
             with the renderer it renders with, use :meth:`.Scene.get_image`.
         """
-        # local import to avoid import cycle
         from PIL import Image
 
-        from manim.camera import Camera
-        from manim.renderer.backends import backend, draw_image
-        from manim.renderer.frame import FrameBuilder
+        # Drawing is composed above the mobjects (manim.renderer.backends).
+        from manim.renderer.backends import image_of
 
-        camera = Camera() if camera is None else camera
-        frame = FrameBuilder(config.pixel_width, config.pixel_height).build(
-            camera, [self]
-        )
-        return Image.fromarray(draw_image(backend(renderer, config), *frame))
+        return Image.fromarray(image_of([self], camera, renderer))
 
     def show(
         self,

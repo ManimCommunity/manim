@@ -45,7 +45,7 @@ class CapabilityError(Exception):
 class CameraState:
     """A camera at one time, as plain values: what renderers draw from.
 
-    Made by :meth:`.Camera._state`; renderers never read camera objects.
+    Made by :meth:`.Camera.state`; renderers never read camera objects.
     """
 
     center: Point3D

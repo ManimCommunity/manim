@@ -2,7 +2,8 @@
 
 import numpy as np
 
-from manim import RED, CairoRenderer, Camera, config, tempconfig
+from manim import RED, Camera, config, tempconfig
+from manim.renderer.cairo import CairoRenderer
 from manim.renderer.frame import FrameBuilder
 
 

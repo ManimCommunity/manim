@@ -30,11 +30,20 @@ from manim.renderer.protocol import (
 
 if TYPE_CHECKING:
     from manim._config.utils import ManimConfig
+    from manim.camera import Camera
+    from manim.mobject.mobject import Mobject
     from manim.renderer.protocol import RenderConfig
     from manim.renderer.snapshot import RNode
     from manim.typing import RGBAPixelArray
 
-__all__ = ["Cairo", "OpenGL", "backend", "close_image_renderers", "draw_image"]
+__all__ = [
+    "Cairo",
+    "OpenGL",
+    "backend",
+    "close_image_renderers",
+    "draw_image",
+    "image_of",
+]
 
 
 @dataclass(frozen=True)
@@ -184,6 +193,26 @@ def draw_image(
     finally:
         if key is None:
             renderer.close()
+
+
+def image_of(
+    mobjects: Sequence[Mobject],
+    camera: Camera | None = None,
+    renderer: str | RendererType | RendererFactory | None = None,
+) -> RGBAPixelArray:
+    """The pixels of ``mobjects`` seen by ``camera`` (by default a new
+    :class:`.Camera`), drawn by an image renderer of ``renderer`` (as
+    :class:`.Scene` takes it; by default the one ``config.renderer`` names), at the
+    configured size. What :meth:`.Mobject.get_image` draws.
+    """
+    from manim._config import config
+    from manim.camera import Camera
+    from manim.renderer.frame import FrameBuilder
+
+    frame = FrameBuilder(config.pixel_width, config.pixel_height).build(
+        Camera() if camera is None else camera, mobjects
+    )
+    return draw_image(backend(renderer, config), *frame)
 
 
 def close_image_renderers() -> None:

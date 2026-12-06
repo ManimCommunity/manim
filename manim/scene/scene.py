@@ -271,7 +271,7 @@ class Scene:
         # The preview window shows this scene as its camera sees it and sends it
         # input.
         self._renderer: Renderer = self.backend.create(
-            PreviewRequest(self, lambda: self.camera._state())
+            PreviewRequest(self, lambda: self.camera.state())
             if self.session_spec.presentation.live_preview
             else None
         )

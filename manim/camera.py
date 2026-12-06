@@ -259,7 +259,7 @@ class Camera:
             )
         return bounds
 
-    def _state(self) -> CameraState:
+    def state(self) -> CameraState:
         """The camera's current view as plain values, for the renderers."""
         # Copies as plain floats and an array: the state stays as it is when the
         # camera's frame moves on (frame_center is a view of the frame's points).
@@ -385,7 +385,7 @@ class ThreeDCamera(Camera):
             self.zoom_tracker,
         ]
 
-    def _state(self) -> CameraState:
+    def state(self) -> CameraState:
         return CameraState(
             center=np.asarray(self.frame_center, dtype=float),
             frame_width=float(self.frame_width),
@@ -556,7 +556,7 @@ class ThreeDCamera(Camera):
         np.array
             The points after projecting.
         """
-        return project_points(self._state(), points)
+        return project_points(self.state(), points)
 
     def project_point(self, point: Point3D) -> Point3D:
         """Applies the current rotation_matrix as a projection

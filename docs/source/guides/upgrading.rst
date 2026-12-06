@@ -427,6 +427,9 @@ Selecting a renderer
 - ``config.renderer`` and ``--renderer`` stay the list of built-in names; other
   renderers are selected in code with their factory (see
   :class:`.RendererFactory`).
+- ``CairoRenderer`` is no longer exported from ``manim``: select the renderer with
+  ``renderer="cairo"``, or import the class from :mod:`manim.renderer.cairo` where
+  you need the renderer itself.
 - A renderer creates its resources when it first draws: the protocol has no
   ``open()``, and ``renderer.capabilities`` and ``renderer.cache_identity`` moved
   to the factory. ``Scene.get_image()`` and evaluation draw with a second renderer
