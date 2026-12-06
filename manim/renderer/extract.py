@@ -46,7 +46,7 @@ from manim.utils.family import extract_mobject_family_members
 from manim.utils.iterables import list_difference_update
 
 if TYPE_CHECKING:
-    from manim.typing import Point3D, Point3D_Array, Vector3D
+    from manim.typing import Point3D, Point3D_Array
 
 __all__ = ["Extractor", "extract", "placement_of", "snapshot"]
 
@@ -399,5 +399,3 @@ def _own_center(points: Point3D_Array) -> Point3D:
     if box is None:
         return np.zeros(3)
     return (box[0] + box[1]) / 2
-
-

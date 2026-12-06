@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from manim.renderer._lighting import Light, is_lit, shade
+from manim.renderer._lighting import LightData, is_lit, shade
 from manim.renderer.protocol import CapabilityError
 from manim.renderer.snapshot import RColorField, RLinearGradient, RSolidColor
 
@@ -119,7 +119,7 @@ def lit_color(
         np.broadcast_to(normal, (len(rgbas), 3)),
         np.broadcast_to(center, (len(rgbas), 3)),
         np.asarray(eye, dtype=float),
-        [Light(light.position, light.rgb, light.intensity) for light in lights],
+        [LightData(light.position, light.rgb, light.intensity) for light in lights],
         ambient,
         path.material,
     )
