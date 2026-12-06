@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from manim.scene.scene import Scene
     from manim.typing import (
         FloatRGBA,
+        MatrixMN,
         RGBAPixelArray,
     )
     from manim.utils.color.core import ParsableManimColor
@@ -1009,7 +1010,7 @@ class OpenGLRenderer(_RendererExecutionView):
 _ORTHOGRAPHIC_FOCAL_DISTANCE = 1e6
 
 
-def _eye(center: Point3D, rotation: np.ndarray, focal_distance: float) -> np.ndarray:
+def _eye(center: Point3D, rotation: MatrixMN, focal_distance: float) -> Point3D:
     """The camera position in scene coordinates: at the focal distance from the
     frame center, on the view axis.
     """
@@ -1023,7 +1024,7 @@ class _CameraView(typing.NamedTuple):
 
     center: Point3D
     #: Rotation applied to ``point - center``, as in ``ThreeDCamera.project_points``.
-    rotation: np.ndarray
+    rotation: MatrixMN
     #: Frame width and height, divided by the zoom factor.
     frame_shape: tuple[float, float]
     focal_distance: float
