@@ -784,6 +784,9 @@ def get_winding_number(points: Sequence[np.ndarray]) -> float:
 def shoelace(x_y: Point2D_Array) -> float:
     """2D implementation of the shoelace formula.
 
+    The polygon is treated as closed, i.e. the edge leading from the last
+    vertex back to the first one contributes to the area as well.
+
     Returns
     -------
     :class:`float`
@@ -791,7 +794,7 @@ def shoelace(x_y: Point2D_Array) -> float:
     """
     x = x_y[:, 0]
     y = x_y[:, 1]
-    val: float = np.trapezoid(y, x)
+    val: float = (np.dot(y, np.roll(x, -1)) - np.dot(np.roll(y, -1), x)) / 2
     return val
 
 
