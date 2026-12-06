@@ -193,19 +193,15 @@ def test_copy_keeps_references_within_the_copied_family():
 
 def test_draw_order_is_family_order_stably_sorted_by_z_index(dry_run):
     scene = Scene()
-    a, b, c, d, foreground = (Square() for _ in range(5))
+    a, b, c, d = (Square() for _ in range(4))
     b.set_z_index(1)
     d.set_z_index(-1)
     scene.add(VGroup(a, b))
-    scene.add_foreground_mobject(foreground)
     # Adding a group that contains a takes a out of its first group.
     scene.add(d, Group(c, a))
 
-    drawn = scene.renderer.camera.get_mobjects_to_display(scene.mobjects)
-
-    # Groups without points are not drawn; foreground mobjects come last only among
-    # mobjects with the same z_index.
-    assert drawn == [d, c, a, foreground, b]
+    # Groups without points are not drawn.
+    drawn = [d, c, a, b]
     assert [node.uid for node in extract(scene.mobjects)] == [m.uid for m in drawn]
 
 

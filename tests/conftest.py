@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -52,6 +53,12 @@ def pytest_addoption(parser):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "skip_end_to_end: mark test as end_to_end test")
+    # Compare every reused render snapshot with a fresh one (see
+    # manim.renderer.extract.Extractor), here and in manim subprocesses.
+    os.environ["MANIM_CHECK_SNAPSHOTS"] = "1"
+    import manim.renderer.extract
+
+    manim.renderer.extract.CHECK_SNAPSHOTS = True
 
 
 def pytest_collection_modifyitems(config, items):
@@ -75,6 +82,15 @@ def temp_media_dir(tmpdir, monkeypatch, request):
         with manim.tempconfig({"media_dir": str(tmpdir)}):
             assert manim.config.media_dir == str(tmpdir)
             yield tmpdir
+
+
+@pytest.fixture(autouse=True)
+def close_kept_image_renderers():
+    """Close the image renderers kept by draw_image, so none outlives its test."""
+    yield
+    from manim.renderer.backends import close_image_renderers
+
+    close_image_renderers()
 
 
 @pytest.fixture

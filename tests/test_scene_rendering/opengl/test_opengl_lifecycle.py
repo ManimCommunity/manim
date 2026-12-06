@@ -1,5 +1,6 @@
 """OpenGL resources open on demand, close after use, and support fresh snapshots."""
 
+import dataclasses
 from unittest.mock import Mock
 
 import moderngl
@@ -45,7 +46,7 @@ def test_scene_construction_and_cold_close_open_nothing(scene_factory, monkeypat
     scene.renderer.close()
     scene.renderer.close()
     with pytest.raises(RuntimeError, match="closed"):
-        scene.renderer.get_frame()
+        scene.renderer.open()
     create_context.assert_not_called()
     create_window.assert_not_called()
 
@@ -59,14 +60,14 @@ def test_render_opens_before_setup_and_close_retires_real_objects(
     scene.add(Square(fill_opacity=1), ImageMobject(np.full((4, 4, 4), 255, np.uint8)))
 
     def setup():
-        assert renderer._context is not None
+        # The window is shown before setup(); offscreen, the context comes with
+        # the first frame.
         assert scene.manager._file_writer is not None
 
     monkeypatch.setattr(scene, "setup", setup)
-    with scene._get_manager():
+    with scene._get_manager() as manager:
         scene.render()
-        # The final state is drawn when it is read.
-        renderer.get_frame()
+        renderer.render(*scene._get_manager()._frame())
         context = renderer.context
         frame = renderer.frame_buffer_object
         textures = renderer._snapshot_drawing._textures
@@ -107,7 +108,7 @@ def test_cold_snapshot_never_opens_preview_and_restores_previous_host(
 
     first = scene_factory()
     first.add(Square(fill_color=RED, fill_opacity=1))
-    first.renderer.update_frame(first)
+    first.renderer.render(*first._get_manager()._frame())
     target = first.renderer.frame_buffer_object
     before = target.read(components=4)
     with tempconfig({"live_preview": True}):
@@ -142,12 +143,19 @@ def test_resized_camera_views_do_not_pile_up_release_callbacks():
         scene.activate_zooming(animate=False)
         renderer = scene.renderer
         try:
-            scene.get_image()
-            renderer.update_frame(scene)
+            renderer.render(*scene._get_manager()._frame())
             callbacks = len(renderer._resources._exit_callbacks)
+            manager = scene._get_manager()
             for step in range(10):
                 scene.zoomed_display.stretch_to_fit_width(2 + 0.3 * step)
-                renderer.update_frame(scene)
+                nodes, frame_config = manager._frame()
+                # Frames of other sizes too: the frame's own buffer is replaced.
+                frame_config = dataclasses.replace(
+                    frame_config,
+                    pixel_width=320 + 16 * step,
+                    pixel_height=180 + 9 * step,
+                )
+                renderer.render(nodes, frame_config)
             assert len(renderer._resources._exit_callbacks) == callbacks
             assert len(renderer._camera_view_targets) == 1
         finally:
