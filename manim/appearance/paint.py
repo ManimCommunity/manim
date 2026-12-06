@@ -48,6 +48,7 @@ if TYPE_CHECKING:
         FloatRGBA,
         FloatRGBA_Array,
         FloatRGBALike_Array,
+        MatrixMN,
         Point3D,
         Point3D_Array,
         Point3DLike_Array,
@@ -92,8 +93,7 @@ class Paint:
     See :mod:`manim.appearance.paint`.
     """
 
-    __slots__ = ("_key", "_rgbas")
-    _rgbas: FloatRGBA_Array
+    __slots__ = ("_key",)
     _key: tuple[Any, ...]
     #: State that is not part of the paint's value (caches, process-local ids).
     _not_value: frozenset[str] = frozenset({"_key"})
@@ -161,20 +161,25 @@ class Paint:
 
     @property
     def rgbas(self) -> FloatRGBA_Array:
-        """The color stops as a read-only float array of RGBA rows (one row for a
-        :class:`SolidColor`).
+        """The paint as color stops: a read-only float array of RGBA rows (one row
+        for a :class:`SolidColor`). What the color and opacity getters of mobjects
+        (``get_fill_color``, ``get_fill_opacity``) report.
+
+        Subclasses implement it; a :class:`ColorField` gives its mean color.
         """
-        return self._rgbas
+        raise NotImplementedError(
+            f"{type(self).__name__} has no color stops: implement Paint.rgbas."
+        )
 
     @property
     def colors(self) -> list[ManimColor]:
-        """The colors of the stops."""
-        return [ManimColor(rgb) for rgb in self._rgbas[:, :3]]
+        """The colors of the stops (see :attr:`rgbas`)."""
+        return [ManimColor(rgb) for rgb in self.rgbas[:, :3]]
 
     @property
     def opacities(self) -> npt.NDArray[np.float64]:
-        """The opacities of the stops (read-only)."""
-        return self._rgbas[:, 3]
+        """The opacities of the stops (read-only, see :attr:`rgbas`)."""
+        return self.rgbas[:, 3]
 
     def with_opacity(self, opacity: float | Sequence[float | None]) -> Paint:
         """The paint with ``opacity`` (one for all stops, or one per stop; ``None``
@@ -220,9 +225,16 @@ class Paint:
 
         By default it switches to ``end`` when ``alpha`` reaches 1; subclasses
         override it to blend. Called by :func:`interpolate_paint` for ``alpha``
-        strictly between 0 and 1 and paints that are not the same object.
+        strictly between 0 and 1 and paints that are not equal.
         """
         return end if alpha >= 1 else self
+
+    def transformed(self, matrix: MatrixMN) -> Paint:
+        """The paint carried along by the linear map ``matrix`` (3x3) that moves
+        the mobject it paints (rotations, reflections, stretches, applied
+        matrices). By default the paint itself: colors without a direction stay.
+        """
+        return self
 
     @staticmethod
     def _from_rgbas(
@@ -231,8 +243,7 @@ class Paint:
         """A paint from RGBA rows: one row a :class:`SolidColor`, more a
         :class:`LinearGradient` along ``direction`` (default ``UL``).
         """
-        rgbas = _frozen_array(rgbas)
-        rgbas = rgbas.reshape(-1, 4)
+        rgbas = _frozen_array(rgbas).reshape(-1, 4)
         if len(rgbas) == 1:
             paint: Paint = object.__new__(SolidColor)
         else:
@@ -246,23 +257,41 @@ class Paint:
         return paint
 
 
+def _opacities_of(opacity: float | Sequence[float | None]) -> npt.NDArray[np.float64]:
+    """One opacity or a list of them as floats; ``None`` stands for 0."""
+    return np.array(
+        [
+            0.0 if o is None else o
+            for o in np.atleast_1d(np.asarray(opacity, dtype=object))
+        ],
+        dtype=float,
+    )
+
+
+def _rgbs_of(colors: Sequence[ParsableManimColor | None]) -> npt.NDArray[np.float64]:
+    """Colors as RGB rows; ``None`` stands for black."""
+    return np.array(
+        [ManimColor(c if c is not None else "#000000").to_rgb() for c in colors],
+        dtype=float,
+    )
+
+
 class _StopPaint(Paint):
     """A paint of color stops (:class:`SolidColor`, :class:`LinearGradient`): its
     opacities and colors change stop by stop, and more stops than it has make a
     gradient along its direction.
     """
 
-    __slots__ = ()
+    __slots__ = ("_rgbas",)
+    _rgbas: FloatRGBA_Array
+
+    @property
+    def rgbas(self) -> FloatRGBA_Array:
+        return self._rgbas
 
     def with_opacity(self, opacity: float | Sequence[float | None]) -> Paint:
         rgbas = self._rgbas.copy()
-        opacities = np.array(
-            [
-                0.0 if o is None else o
-                for o in np.atleast_1d(np.asarray(opacity, dtype=object))
-            ],
-            dtype=float,
-        )
+        opacities = _opacities_of(opacity)
         if len(opacities) != len(rgbas) and len(opacities) > 1:
             rgbas = _stretched(rgbas, max(len(rgbas), len(opacities)))
             opacities = _stretched(opacities, len(rgbas))
@@ -270,10 +299,7 @@ class _StopPaint(Paint):
         return Paint._from_rgbas(rgbas, getattr(self, "_direction", None))
 
     def with_colors(self, colors: Sequence[ParsableManimColor | None]) -> Paint:
-        rgbs = np.array(
-            [ManimColor(c if c is not None else "#000000").to_rgb() for c in colors],
-            dtype=float,
-        )
+        rgbs = _rgbs_of(colors)
         opacities = self._rgbas[:, 3]
         length = max(len(rgbs), len(opacities))
         rgbas = np.empty((length, 4))
@@ -365,6 +391,16 @@ class LinearGradient(_StopPaint):
         """The same stops along another direction."""
         return Paint._from_rgbas(self._rgbas, direction)  # type: ignore[return-value]
 
+    def transformed(self, matrix: MatrixMN) -> LinearGradient:
+        """The stops along the mapped direction, of the same length (a stretch
+        turns the direction, it does not shorten it).
+        """
+        direction = np.asarray(matrix, dtype=float) @ self._direction
+        length = float(np.linalg.norm(direction))
+        if length == 0:
+            return self
+        return self.with_direction(direction * np.linalg.norm(self._direction) / length)
+
     def resolve(self, points: Point3D_Array) -> RPaint:
         """The stops spaced between the edges of the bounding box of the path's
         anchors along :attr:`direction`.
@@ -411,7 +447,8 @@ def _gradient_ends(
 
 def interpolate_paint(start: Paint, end: Paint, alpha: float) -> Paint:
     """The paint at ``alpha`` between ``start`` and ``end``: the paints themselves
-    at 0 and 1, and whenever ``start is end``; otherwise
+    at 0 and 1, and ``end`` whenever the two are equal (so that a mobject whose
+    paint does not change keeps it, and its version); otherwise
     ``start.interpolate(end, alpha)`` (:meth:`Paint.interpolate`).
 
     Between two built-in color paints (:class:`SolidColor`, :class:`LinearGradient`)
@@ -421,14 +458,14 @@ def interpolate_paint(start: Paint, end: Paint, alpha: float) -> Paint:
     paints with the same grid and corners interpolate their opacity. Any other pair
     keeps ``start`` until ``alpha`` reaches 1, where it is ``end``.
     """
-    if start is end or alpha >= 1:
+    if alpha >= 1 or start == end:
         return end
     if alpha <= 0:
         return start
     return start.interpolate(end, alpha)
 
 
-def _blend_stops(start: Paint, end: Paint, alpha: float) -> Paint:
+def _blend_stops(start: _StopPaint, end: Paint, alpha: float) -> Paint:
     """Between two color-stop paints (:class:`SolidColor`, :class:`LinearGradient`),
     stops and directions blended (see :func:`interpolate_paint`); towards any other
     paint, ``start`` until the end.
@@ -502,11 +539,6 @@ class ColorField(Paint):
         object.__setattr__(self, "_corners", corners)
         object.__setattr__(self, "_opacity", float(opacity))
         object.__setattr__(self, "_grid_id", next(_GRID_IDS))
-        # One stop: the grid's mean color, for getters that ask for colors.
-        mean = grid.reshape(-1, 4).mean(axis=0)
-        object.__setattr__(
-            self, "_rgbas", _frozen_array(np.r_[mean[:3], mean[3] * opacity], (1, 4))
-        )
 
     @classmethod
     def from_function(
@@ -560,7 +592,16 @@ class ColorField(Paint):
 
     @property
     def opacity(self) -> float:
+        """Multiplies the grid's alpha: what :meth:`with_opacity` sets."""
         return self._opacity
+
+    @property
+    def rgbas(self) -> FloatRGBA_Array:
+        """One stop: the grid's mean color, and :attr:`opacity` (the opacity that
+        :meth:`with_opacity` sets, so that fading by a factor scales it once).
+        """
+        mean = self._grid.reshape(-1, 4).mean(axis=0)
+        return _frozen_array(np.r_[mean[:3], self._opacity], (1, 4))
 
     @property
     def grid_id(self) -> GridId:
@@ -571,34 +612,30 @@ class ColorField(Paint):
         """The same grid and placement with another ``opacity`` (of a list, the
         first; ``None`` for 0).
         """
-        first = np.atleast_1d(np.asarray(opacity, dtype=object))[0]
-        value = 0.0 if first is None else float(first)
+        value = float(_opacities_of(opacity)[0])
         field = object.__new__(ColorField)
         for name in ("_grid", "_corners", "_grid_id"):
             object.__setattr__(field, name, getattr(self, name))
         object.__setattr__(field, "_opacity", value)
-        mean = self._rgbas[0]
-        alpha = self._grid[..., 3].mean() * value
-        object.__setattr__(
-            field, "_rgbas", _frozen_array(np.r_[mean[:3], alpha], (1, 4))
-        )
         return field
 
     def with_colors(self, colors: Sequence[ParsableManimColor | None]) -> Paint:
         """Colors replace the field: a solid or a gradient with its opacity."""
-        rgbs = np.array(
-            [ManimColor(c if c is not None else "#000000").to_rgb() for c in colors],
-            dtype=float,
-        )
-        rgbas = np.column_stack([rgbs, np.full(len(rgbs), self._rgbas[0, 3])])
+        rgbs = _rgbs_of(colors)
+        rgbas = np.column_stack([rgbs, np.full(len(rgbs), self._opacity)])
         return Paint._from_rgbas(rgbas)
 
     def same_grid(self, other: object) -> bool:
-        """Whether ``other`` is a field with this grid and placement."""
+        """Whether ``other`` is a field with this grid (the same colors, in this
+        storage or another) and placement.
+        """
         return (
             isinstance(other, ColorField)
-            and other._grid_id == self._grid_id
             and np.array_equal(other._corners, self._corners)
+            and (
+                other._grid_id == self._grid_id
+                or np.array_equal(other._grid, self._grid)
+            )
         )
 
     def sample(self, points: Point3DLike_Array) -> FloatRGBA_Array:

@@ -26,6 +26,7 @@ from manim.constants import (
     ORIGIN,
 )
 from manim.mobject.mobject import Mobject
+from manim.mobject.types.vectorized_mobject import _non_negative_float
 from manim.utils.bezier import interpolate
 from manim.utils.color import WHITE, ManimColor, ParsableManimColor
 from manim.utils.versioned_fields import CoercedField, Field
@@ -41,11 +42,6 @@ __all__ = [
     "DEFAULT_LIGHT_POSITION",
     "PointLight",
 ]
-
-
-def _non_negative_float(value: float) -> float:
-    """``value`` as a float, at least 0: how intensities are stored."""
-    return max(0.0, float(value))
 
 
 class PointLight(Mobject):
