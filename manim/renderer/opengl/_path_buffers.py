@@ -6,11 +6,24 @@ vertices.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple, TypeAlias
 
 import numpy as np
 
-__all__ = ["Geometry", "concatenate", "path_colors", "vertex_colors"]
+if TYPE_CHECKING:
+    from manim.typing import (
+        Box3D,
+        FloatRGBA_Array,
+        IndexArray,
+        Point3D_Array,
+        QuadraticBezierPoints_Array,
+    )
+
+__all__ = ["Geometry", "PathColors", "concatenate", "path_colors", "vertex_colors"]
+
+#: A path's colors: its stop colors, and the start and end of the line they are
+#: spaced along (``None`` for one color), as :func:`.paint_colors` gives them.
+PathColors: TypeAlias = "tuple[FloatRGBA_Array, Point3D_Array | None]"
 
 
 class Geometry(NamedTuple):
@@ -18,19 +31,18 @@ class Geometry(NamedTuple):
 
     version: int
     tolerance: float
-    #: Quadratic control points, shape (m, 3, 3).
-    quads: np.ndarray
+    #: Quadratic control points, one row of three per piece.
+    quads: QuadraticBezierPoints_Array
     #: For each piece, the index of the first piece of its subpath.
-    subpath_start: np.ndarray
-    #: Bounding box: (low x, low y, low z, high x, high y, high z).
-    box: np.ndarray
+    subpath_start: IndexArray
+    box: Box3D
 
 
 def vertex_colors(
-    rgbas: np.ndarray,
-    gradient: np.ndarray | None,
-    points: np.ndarray,
-) -> np.ndarray:
+    rgbas: FloatRGBA_Array,
+    gradient: Point3D_Array | None,
+    points: Point3D_Array,
+) -> FloatRGBA_Array:
     """Colors at ``points`` with Cairo's semantics.
 
     One color fills everything; several are stops of a linear gradient, evenly
@@ -46,12 +58,13 @@ def vertex_colors(
     t = np.clip((points - start) @ axis / length_sq, 0, 1) * (len(rgbas) - 1)
     low = np.minimum(t.astype(int), len(rgbas) - 2)
     frac = (t - low)[:, None]
-    return rgbas[low] * (1 - frac) + rgbas[low + 1] * frac
+    blended: FloatRGBA_Array = rgbas[low] * (1 - frac) + rgbas[low + 1] * frac
+    return blended
 
 
 def concatenate(
     geometry: Sequence[Geometry],
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[QuadraticBezierPoints_Array, IndexArray, IndexArray]:
     """All pieces of several paths, pieces per path and each path's first piece."""
     counts = np.array([len(g.quads) for g in geometry])
     quads = np.concatenate([g.quads for g in geometry])
@@ -60,10 +73,10 @@ def concatenate(
 
 
 def path_colors(
-    colors: list[tuple[np.ndarray, np.ndarray | None]],
-    points: np.ndarray,
-    counts: np.ndarray,
-) -> np.ndarray:
+    colors: list[PathColors],
+    points: Point3D_Array,
+    counts: IndexArray,
+) -> FloatRGBA_Array:
     """Vertex colors of several paths; ``counts`` vertices per path."""
     first = np.array([rgbas[0] for rgbas, _ in colors])
     result = np.repeat(first, counts, axis=0)

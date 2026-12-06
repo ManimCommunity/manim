@@ -37,13 +37,33 @@ from manim.renderer.snapshot import (
     RSolidColor,
 )
 
-from ._path_buffers import Geometry, concatenate, path_colors
+from ._path_buffers import Geometry, PathColors, concatenate, path_colors
 from ._winding_fill import WindingFill
 from .shader import OVER, Shader
 
 if TYPE_CHECKING:
     from manim.renderer.cairo.camera import Camera
     from manim.renderer.snapshot import Material
+    from manim.typing import (
+        BoolArray,
+        Box3D_Array,
+        ColVector,
+        CubicBezierPath,
+        CubicBezierPoints_Array,
+        FloatArray,
+        IndexArray,
+        MatrixMN,
+        PixelArray,
+        PixelBox,
+        PixelBox_Array,
+        Point3D,
+        Point3D_Array,
+        QuadraticBezierPoints_Array,
+        Vector2D,
+        Vector3D,
+        Vector3D_Array,
+        VertexArray,
+    )
 
     from .renderer import OpenGLRenderer, _CameraView
 
@@ -76,8 +96,13 @@ _IMAGE_DTYPE = [("point", np.float32, (3,)), ("uv", np.float32, (2,))]
 _QUAD_CORNERS = [0, 1, 2, 1, 3, 2]
 _QUAD_UV = np.array([[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]], dtype=np.float32)
 
+#: Indices of the eight corners in a box (low x, low y, low z, high x, high y, high z).
+_CORNERS = np.array(np.meshgrid([0, 3], [1, 4], [2, 5], indexing="ij")).reshape(3, -1).T
 
-def cubics_to_quadratics(points: np.ndarray, tolerance: float) -> np.ndarray:
+
+def cubics_to_quadratics(
+    points: CubicBezierPath, tolerance: float
+) -> QuadraticBezierPoints_Array:
     """Approximate cubic Bézier curves by quadratic ones.
 
     Parameters
@@ -89,7 +114,7 @@ def cubics_to_quadratics(points: np.ndarray, tolerance: float) -> np.ndarray:
 
     Returns
     -------
-    np.ndarray
+    QuadraticBezierPoints_Array
         Control points of the quadratic pieces, shape ``(m, 3, 3)``, in order. Each
         cubic is split into equal parameter intervals; their number follows from the
         error bound ``sqrt(3) / 36 * |P3 - 3 P2 + 3 P1 - P0| / k**3`` for ``k`` pieces.
@@ -97,7 +122,9 @@ def cubics_to_quadratics(points: np.ndarray, tolerance: float) -> np.ndarray:
     return _convert(points, tolerance)[0]
 
 
-def _convert(points: np.ndarray, tolerance: float) -> tuple[np.ndarray, np.ndarray]:
+def _convert(
+    points: CubicBezierPath, tolerance: float
+) -> tuple[QuadraticBezierPoints_Array, IndexArray]:
     """Quadratic pieces of cubic curves, and the number of pieces per cubic."""
     cubics = points[: len(points) // 4 * 4].reshape(-1, 4, 3)
     if len(cubics) == 0:
@@ -123,7 +150,7 @@ def _convert(points: np.ndarray, tolerance: float) -> tuple[np.ndarray, np.ndarr
     return np.stack((q0, handle, q3), axis=1), pieces
 
 
-def _bezier(cubics: np.ndarray, t: np.ndarray) -> np.ndarray:
+def _bezier(cubics: CubicBezierPoints_Array, t: ColVector) -> Point3D_Array:
     s = 1 - t
     return (
         s**3 * cubics[:, 0]
@@ -133,7 +160,7 @@ def _bezier(cubics: np.ndarray, t: np.ndarray) -> np.ndarray:
     )
 
 
-def _bezier_derivative(cubics: np.ndarray, t: np.ndarray) -> np.ndarray:
+def _bezier_derivative(cubics: CubicBezierPoints_Array, t: ColVector) -> Vector3D_Array:
     s = 1 - t
     return 3 * (
         s**2 * (cubics[:, 1] - cubics[:, 0])
@@ -184,7 +211,7 @@ class _GeometryCache:
         positions: list[int],
         result: list[Geometry | None],
     ) -> None:
-        paths: list[np.ndarray] = []
+        paths: list[CubicBezierPath] = []
         for node in nodes:
             points = node.payload.points
             paths.append(points[: len(points) // 4 * 4])
@@ -213,8 +240,8 @@ class _GeometryCache:
 
 
 def _batch_subpath_starts(
-    quads: np.ndarray, piece_starts: np.ndarray, nodes: list[RNode]
-) -> np.ndarray:
+    quads: QuadraticBezierPoints_Array, piece_starts: IndexArray, nodes: list[RNode]
+) -> IndexArray:
     """For each piece of a batch, the index of the first piece of its subpath."""
     if len(quads) == 0:
         return np.zeros(0, dtype=int)
@@ -229,7 +256,7 @@ def _batch_subpath_starts(
     return np.maximum.accumulate(np.where(begins, indices, 0))
 
 
-def _batch_boxes(paths: list[np.ndarray]) -> np.ndarray:
+def _batch_boxes(paths: list[CubicBezierPath]) -> Box3D_Array:
     """The bounding box of each path: (low x, low y, low z, high x, high y, high z)."""
     boxes = np.zeros((len(paths), 6))
     lengths = np.array([len(p) for p in paths])
@@ -259,19 +286,20 @@ class _Group(NamedTuple):
     geometry: list[Geometry]
     #: Whether any member has a fill.
     filled: bool
-    #: Pixel box containing what the group draws: (low x, low y, high x, high y).
-    box: np.ndarray
+    #: Pixel box containing what the group draws.
+    box: PixelBox
 
 
 class _Screen(NamedTuple):
     """Projects scene points to pixels, as the shaders do (y up, origin bottom left)."""
 
-    center: np.ndarray
-    rotation: np.ndarray
+    center: Point3D
+    rotation: MatrixMN
     focal_distance: float
     #: Pixels per scene unit in x and y.
-    scale: np.ndarray
-    size: np.ndarray
+    scale: Vector2D
+    #: Width and height in pixels.
+    size: Vector2D
 
     @classmethod
     def of(cls, target: DrawTarget) -> _Screen:
@@ -285,7 +313,7 @@ class _Screen(NamedTuple):
             size=size,
         )
 
-    def boxes(self, corners: np.ndarray, margin: np.ndarray) -> np.ndarray:
+    def boxes(self, corners: Point3D_Array, margin: FloatArray) -> PixelBox_Array:
         """Pixel boxes of point sets, shape ``(n, k, 3)``, widened by ``margin`` pixels.
 
         A set with a point at or behind the camera covers the whole screen.
@@ -301,7 +329,7 @@ class _Screen(NamedTuple):
         boxes[behind] = (0, 0, *self.size)
         return boxes
 
-    def scissor(self, box: np.ndarray) -> tuple[int, int, int, int]:
+    def scissor(self, box: PixelBox) -> tuple[int, int, int, int]:
         """The pixel rectangle ``(x, y, width, height)`` covering ``box``."""
         x0, y0 = np.maximum(np.floor(box[:2]), 0).astype(int)
         x1, y1 = np.minimum(np.ceil(box[2:]), self.size).astype(int)
@@ -393,7 +421,7 @@ class SnapshotDrawing:
                     self._draw_quad(placed, payload.points, texture, bottom_up=True)
         self._draw_paths(frame, run, run_geometry, run_kind)
 
-    def _placement(self, frame: _Pass, node: RNode) -> tuple[str, np.ndarray | None]:
+    def _placement(self, frame: _Pass, node: RNode) -> tuple[str, Vector3D | None]:
         """How a node is placed on screen, and the shift of its points if any.
 
         Fixed-in-frame nodes are drawn as from a camera at its default frame. Under a
@@ -568,7 +596,7 @@ class SnapshotDrawing:
     def _draw_quad(
         self,
         target: DrawTarget,
-        points: np.ndarray,
+        points: Point3D_Array,
         texture: moderngl.Texture,
         bottom_up: bool = False,
     ) -> None:
@@ -587,10 +615,10 @@ class SnapshotDrawing:
         self,
         target: DrawTarget,
         shader_name: str,
-        vertices: np.ndarray,
+        vertices: VertexArray,
         layout: str,
         primitive: int,
-        indices: np.ndarray | None = None,
+        indices: IndexArray | None = None,
         depth_test: bool = False,
         **uniforms: float,
     ) -> None:
@@ -688,8 +716,8 @@ def _point_thickness(target: DrawTarget, stroke_width: float) -> float:
 def _stroke_vertices(
     geometry: list[Geometry],
     widths: list[float],
-    colors: list[tuple[np.ndarray, np.ndarray | None]],
-) -> np.ndarray:
+    colors: list[PathColors],
+) -> VertexArray:
     """Stroke shader input for the paths of one group, built in one pass."""
     quads, counts, offsets = concatenate(geometry)
     total = len(quads)
@@ -777,13 +805,16 @@ def _groups(
     return groups
 
 
-def _overlap(a: np.ndarray, b: np.ndarray) -> bool:
+def _overlap(a: PixelBox, b: PixelBox) -> bool:
     return bool(a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1])
 
 
 def _piece_boxes(
-    geometry: list[Geometry], wanted: np.ndarray, screen: _Screen, margins: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
+    geometry: list[Geometry],
+    wanted: BoolArray,
+    screen: _Screen,
+    margins: FloatArray,
+) -> tuple[PixelBox_Array, IndexArray]:
     """Pixel boxes of the pieces of the wanted paths, projected in one batch.
 
     The boxes of path ``i`` are ``boxes[offsets[i] : offsets[i + 1]]``.
@@ -807,7 +838,7 @@ class _Boxes:
         self._boxes = np.empty((16, 4))
         self._count = 0
 
-    def add(self, boxes: np.ndarray) -> None:
+    def add(self, boxes: PixelBox_Array) -> None:
         end = self._count + len(boxes)
         if end > len(self._boxes):
             grown = np.empty((max(2 * len(self._boxes), end), 4))
@@ -816,7 +847,7 @@ class _Boxes:
         self._boxes[self._count : end] = boxes
         self._count = end
 
-    def overlaps(self, box: np.ndarray) -> bool:
+    def overlaps(self, box: PixelBox) -> bool:
         current = self._boxes[: self._count]
         return bool(
             (
@@ -826,10 +857,6 @@ class _Boxes:
                 & (current[:, 3] > box[1])
             ).any()
         )
-
-
-#: Indices of the eight corners in a box (low x, low y, low z, high x, high y, high z).
-_CORNERS = np.array(np.meshgrid([0, 3], [1, 4], [2, 5], indexing="ij")).reshape(3, -1).T
 
 
 def _background_width(path: RPath) -> float:
@@ -842,13 +869,13 @@ class _NormalCache:
     """
 
     def __init__(self) -> None:
-        self._current: dict[int, tuple[int, np.ndarray]] = {}
-        self._previous: dict[int, tuple[int, np.ndarray]] = {}
+        self._current: dict[int, tuple[int, Vector3D_Array]] = {}
+        self._previous: dict[int, tuple[int, Vector3D_Array]] = {}
 
     def next_frame(self) -> None:
         self._previous, self._current = self._current, {}
 
-    def get(self, node: RNode, mesh: RMesh) -> np.ndarray:
+    def get(self, node: RNode, mesh: RMesh) -> Vector3D_Array:
         key = node.versions.get("geometry", 0)
         entry = self._current.get(node.uid) or self._previous.get(node.uid)
         if entry is None or entry[0] != key:
@@ -857,7 +884,7 @@ class _NormalCache:
         return entry[1]
 
 
-def vertex_normals(points: np.ndarray, triangles: np.ndarray) -> np.ndarray:
+def vertex_normals(points: Point3D_Array, triangles: IndexArray) -> Vector3D_Array:
     """Unit normals at the vertices: the sum of the normals of their triangles,
     weighted by area. Vertices without a direction get ``(0, 0, 1)``.
     """
@@ -887,7 +914,7 @@ class _TextureCache:
         self._previous, self._current = self._current, {}
 
     def get(
-        self, node: RNode, slot: str, pixels: np.ndarray, nearest: bool = False
+        self, node: RNode, slot: str, pixels: PixelArray, nearest: bool = False
     ) -> moderngl.Texture | None:
         """The texture of ``pixels``, the value of the node's slot ``slot``; made
         anew if the node has no key or the slot changed.
