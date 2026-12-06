@@ -13,23 +13,28 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from manim.constants import OUT
-from manim.renderer._lighting import LightData, is_lit, shade
+from manim.renderer._lighting import lighting_for, shade
 from manim.renderer.protocol import CapabilityError
 from manim.renderer.snapshot import RColorField, RLinearGradient, RSolidColor
 from manim.utils._path_points import path_anchors
 
 if TYPE_CHECKING:
-    from manim.renderer.protocol import LightState
+    from manim.renderer.protocol import CameraState, LightState
     from manim.renderer.snapshot import RNode, RPaint, RPath
     from manim.typing import (
         FloatRGBA_Array,
-        Point3D,
         Point3D_Array,
         Vector3D,
         Vector3D_Array,
     )
 
-__all__ = ["check_paint", "lit_color", "paint_colors", "shows"]
+__all__ = [
+    "check_paint",
+    "check_path_paints",
+    "lit_color",
+    "paint_colors",
+    "shows",
+]
 
 #: Relative tolerance below which a path's points count as one plane.
 _FLAT_TOLERANCE = 1e-9
@@ -48,6 +53,15 @@ def check_paint(paint: RPaint, renderer: str) -> None:
             f"The {renderer} renderer cannot draw the paint {type(paint).__name__}: "
             "it draws RSolidColor, RLinearGradient and RColorField."
         )
+
+
+def check_path_paints(path: RPath, renderer: str) -> None:
+    """:func:`check_paint` for every paint of ``path``: its fill, its stroke and
+    its background stroke, if it has one.
+    """
+    strokes = (path.stroke, path.background_stroke)
+    for paint in (path.fill, *(s.paint for s in strokes if s is not None)):
+        check_paint(paint, renderer)
 
 
 def shows(paint: RPaint) -> bool:
@@ -83,7 +97,7 @@ def paint_colors(
 
 def lit_color(
     node: RNode,
-    eye: Point3D,
+    camera: CameraState,
     lights: Sequence[LightState],
     ambient: Sequence[float],
     renderer: str,
@@ -102,7 +116,8 @@ def lit_color(
         For a material other than :class:`.PbrMaterial` and :class:`.UnlitMaterial`.
     """
     path: RPath = node.payload  # type: ignore[assignment]
-    if not is_lit(path.material, renderer) or not lights or node.is_fixed_in_frame:
+    lighting = lighting_for(node, path.material, camera, lights, renderer)
+    if lighting is None:
         return None
     points = np.asarray(path.points, dtype=float)
     if len(points) == 0 or not shows(path.fill):
@@ -120,8 +135,8 @@ def lit_color(
         rgbas[:, :3],
         np.broadcast_to(normal, (len(rgbas), 3)),
         np.broadcast_to(center, (len(rgbas), 3)),
-        np.asarray(eye, dtype=float),
-        [LightData(light.position, light.rgb, light.intensity) for light in lights],
+        lighting[1],
+        lighting[0],
         ambient,
         path.material,
     )
