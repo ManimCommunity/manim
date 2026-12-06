@@ -11,11 +11,16 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING
 
+import numpy as np
+
+from manim.appearance.light import PointLight
 from manim.camera import MultiCamera
 from manim.mobject.types.image_mobject import ImageMobjectFromCamera
+from manim.renderer._lighting import srgb_to_linear
 from manim.renderer.extract import Extractor
-from manim.renderer.protocol import CameraView, RenderConfig
+from manim.renderer.protocol import CameraView, LightState, RenderConfig
 from manim.renderer.snapshot import RCameraView
+from manim.utils.family import extract_mobject_family_members
 
 if TYPE_CHECKING:
     from manim.camera import Camera
@@ -43,12 +48,23 @@ class FrameBuilder:
         self._extractor = Extractor()
 
     def build(
-        self, camera: Camera, mobjects: Iterable[Mobject]
+        self,
+        camera: Camera,
+        mobjects: Iterable[Mobject],
+        lights: Iterable[PointLight] = (),
+        ambient_light: float = 0.0,
     ) -> tuple[list[RNode], RenderConfig]:
         """The snapshots of ``mobjects`` (with their families) in drawing order, and
         the configuration of a frame that ``camera`` shows.
+
+        The frame's lights are ``lights`` and the :class:`.PointLight` instances in
+        the families of ``mobjects``, in family order; ``ambient_light`` is the
+        intensity of the white light that reaches every surface. Camera views get
+        the same lights.
         """
         mobjects = list(mobjects)
+        light_states = self._light_states(lights, mobjects)
+        ambient = (max(0.0, float(ambient_light)),) * 3
         views: tuple[CameraView, ...] = ()
         # The view each camera's pictures come from: copies of a view show it.
         sources: dict[int, int] = {}
@@ -56,12 +72,33 @@ class FrameBuilder:
             for view in camera.image_mobjects_from_cameras:
                 sources.setdefault(id(view.camera), view.uid)
             views = tuple(
-                self._view(camera, view, mobjects, sources)
+                self._view(camera, view, mobjects, sources, light_states, ambient)
                 for view in camera.image_mobjects_from_cameras
             )
         nodes = _shown_views(self.nodes(camera, mobjects), sources, mobjects)
         return nodes, self.config(
-            camera, (self.pixel_width, self.pixel_height), camera_views=views
+            camera,
+            (self.pixel_width, self.pixel_height),
+            camera_views=views,
+            lights=light_states,
+            ambient=ambient,
+        )
+
+    @staticmethod
+    def _light_states(
+        lights: Iterable[PointLight], mobjects: Sequence[Mobject]
+    ) -> tuple[LightState, ...]:
+        found: list[PointLight] = []
+        for light in (*lights, *extract_mobject_family_members(mobjects)):
+            if isinstance(light, PointLight) and light not in found:
+                found.append(light)
+        return tuple(
+            LightState(
+                position=np.array(light.position, dtype=float),
+                rgb=tuple(float(c) for c in srgb_to_linear(light.light_color.to_rgb())),  # type: ignore[arg-type]
+                intensity=float(light.intensity),
+            )
+            for light in found
         )
 
     def nodes(
@@ -89,9 +126,12 @@ class FrameBuilder:
         camera: Camera,
         pixel_size: tuple[int, int],
         camera_views: tuple[CameraView, ...] = (),
+        lights: tuple[LightState, ...] = (),
+        ambient: tuple[float, float, float] = (0.0, 0.0, 0.0),
     ) -> RenderConfig:
-        """The configuration of a picture of ``pixel_size`` that ``camera`` shows;
-        its reference size is that of the builder's frames.
+        """The configuration of a picture of ``pixel_size`` that ``camera`` shows,
+        lit by ``lights`` and ``ambient`` (see :attr:`.RenderConfig.lights`); its
+        reference size is that of the builder's frames.
         """
         pixel_width, pixel_height = pixel_size
         return RenderConfig(
@@ -103,6 +143,8 @@ class FrameBuilder:
             reference_pixel_size=(self.pixel_width, self.pixel_height),
             background_image=camera.background_image,
             camera_views=camera_views,
+            lights=lights,
+            ambient=ambient,
         )
 
     def _view(
@@ -111,6 +153,8 @@ class FrameBuilder:
         view: ImageMobjectFromCamera,
         mobjects: Sequence[Mobject],
         sources: dict[int, int],
+        lights: tuple[LightState, ...],
+        ambient: tuple[float, float, float],
     ) -> CameraView:
         # The picture has the resolution the view has in the frame.
         pixel_width = max(1, int(self.pixel_width * view.width / camera.frame_width))
@@ -121,7 +165,12 @@ class FrameBuilder:
         nodes = self.nodes(view_camera, mobjects, excluded_mobjects=[view])
         return CameraView(
             uid=view.uid,
-            config=self.config(view_camera, (pixel_width, pixel_height)),
+            config=self.config(
+                view_camera,
+                (pixel_width, pixel_height),
+                lights=lights,
+                ambient=ambient,
+            ),
             # A view does not show itself.
             nodes=_shown_views(nodes, sources, mobjects),
         )

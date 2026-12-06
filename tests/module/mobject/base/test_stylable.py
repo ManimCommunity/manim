@@ -121,10 +121,28 @@ def test_vector_groups_hold_paths_only():
         VGroup(Square(), Dot3D())
 
 
-def test_rotating_a_group_turns_the_sheen_of_its_paths():
-    from manim import PI, UL
+def test_rotating_a_group_turns_the_gradients_of_its_paths():
+    from manim import PI
 
-    path = Square().set_sheen(0.3, UL)
+    path = Square().set_fill([RED, BLUE], opacity=1)
     group = Group(path, Sphere())
+    direction = path.fill.direction.copy()
     group.rotate(PI / 2)
-    np.testing.assert_allclose(path.sheen_direction, [-1, -1, 0], atol=1e-9)
+    np.testing.assert_allclose(
+        path.fill.direction, [-direction[1], direction[0], 0], atol=1e-9
+    )
+
+
+def test_property_setters_reach_the_family():
+    # Review of #5178 (GniLudio): fill_color reached the family, fill_opacity not.
+    for name, value in (
+        ("fill_opacity", 0.3),
+        ("stroke_opacity", 0.4),
+        ("background_stroke_opacity", 0.5),
+    ):
+        path = Square().add(Circle())
+        setattr(path, name, value)
+        assert getattr(path.submobjects[0], name) == pytest.approx(value)
+    cylinder = __import__("manim").Cylinder()
+    cylinder.fill_color = RED
+    assert {m.fill_color.to_hex() for m in cylinder.submobjects} == {RED.to_hex()}

@@ -1,21 +1,15 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
-from manim import BLUE, RED, VMobject
-from manim.renderer.extract import snapshot
-from manim.utils._path_points import end_corner, start_corner
+from manim import Circle, Square, VMobject
+from manim.utils._path_points import path_anchors
 
 
-@pytest.mark.parametrize("corner", [start_corner, end_corner])
-def test_a_path_without_points_has_no_corners(corner):
-    with pytest.raises(ValueError, match="no corners"):
-        corner(np.zeros((0, 3)))
-
-
-def test_an_empty_shaded_path_with_a_gradient_still_has_a_snapshot():
-    # Extraction asks for the corners only of paths with points.
-    path = VMobject().set_fill([RED, BLUE], opacity=1)
-    path.set_shade_in_3d(True)
-    assert snapshot(path) is not None
+def test_path_anchors_are_the_anchors_of_a_path():
+    for path in (Square(), Circle(), VMobject()):
+        np.testing.assert_array_equal(
+            path_anchors(path.points), np.array(path.get_anchors()).reshape(-1, 3)
+        )
+    one = np.array([[1.0, 2.0, 3.0]])
+    np.testing.assert_array_equal(path_anchors(one), one)
