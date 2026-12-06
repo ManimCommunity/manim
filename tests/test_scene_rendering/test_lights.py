@@ -8,9 +8,12 @@ import pytest
 from manim import (
     DEGREES,
     LEFT,
+    ORIGIN,
     RIGHT,
     UP,
+    Camera,
     FadeOut,
+    Group,
     Manager,
     PointLight,
     Scene,
@@ -20,7 +23,7 @@ from manim import (
     Transform,
     tempconfig,
 )
-from manim.appearance.light import DEFAULT_LIGHT_INTENSITY
+from manim.appearance.light import DEFAULT_AMBIENT_LIGHT, DEFAULT_LIGHT_INTENSITY
 
 RENDERERS = pytest.mark.parametrize("renderer", ["cairo", "opengl"])
 
@@ -74,14 +77,13 @@ def test_fading_out_a_light_turns_it_off():
         assert light not in scene.mobjects
 
 
-def test_the_default_light_survives_clearing_the_scene():
+def test_the_default_light_is_a_mobject_of_the_scene():
     with tempconfig({"dry_run": True}):
         scene = ThreeDScene()
+        assert scene.mobjects == [scene.light]
         scene.add(Square())
-        light = scene.light
         scene.clear()
-        assert scene.light is light
-        assert light not in scene.mobjects
+        assert scene.light not in scene.mobjects
 
 
 @RENDERERS
@@ -113,7 +115,7 @@ def test_without_lights_a_lit_mesh_shows_its_base_color(renderer):
             sphere.material = material
         scene.add(sphere)
         if not light:
-            scene.light = None
+            scene.remove(scene.light)
         try:
             return _image(scene)
         finally:
@@ -182,7 +184,7 @@ def test_cached_plays_are_not_reused_after_a_lighting_change(tmp_path, change):
         assert _cache_hits(tmp_path, change) == [False]
 
 
-def test_animating_the_scene_light_keeps_it_apart_from_the_mobjects():
+def test_animating_the_scene_light_moves_it():
     class Moves(ThreeDScene):
         def construct(self):
             self.add(Sphere(resolution=(8, 4)))
@@ -192,14 +194,11 @@ def test_animating_the_scene_light_keeps_it_apart_from_the_mobjects():
         scene = Moves()
         scene.render()
     np.testing.assert_allclose(scene.light.position, 3 * LEFT)
-    assert scene.light not in scene.mobjects
 
 
 def test_a_wait_with_an_updater_on_the_scene_light_is_not_static():
     # Review of #5178: the static-wait check looked at the mobjects only, so a
     # time-based updater on scene.light was ignored and the wait froze.
-    from manim import ORIGIN
-
     class Turns(ThreeDScene):
         def construct(self):
             self.add(Sphere(resolution=(8, 4)))
@@ -213,13 +212,39 @@ def test_a_wait_with_an_updater_on_the_scene_light_is_not_static():
     assert not np.allclose(scene.light.position, start)
 
 
-def test_the_scene_lights_come_from_one_place():
-    # Review of #5178: updating, animating, drawing and caching each asked whether
-    # scene.light is one of the mobjects. Scene._own_lights answers for all.
+@pytest.mark.parametrize("grouped", [False, True], ids=["alone", "in a group"])
+def test_the_scene_light_is_updated_once_per_frame_wherever_it_is(grouped):
+    # Review of #5178: in a group, the scene's light was updated by the group and
+    # again on its own, so it moved twice as fast.
+    class Drifts(ThreeDScene):
+        def construct(self):
+            self.light.move_to(ORIGIN)
+            self.light.add_updater(lambda m, dt: m.shift(dt * RIGHT))
+            if grouped:
+                self.remove(self.light)
+                self.add(Group(Sphere(resolution=(4, 4)), self.light))
+            self.wait(1)
+
+    with tempconfig({"dry_run": True, "frame_rate": 10, "progress_bar": "none"}):
+        scene = Drifts()
+        scene.render()
+    assert scene.light.get_center()[0] == pytest.approx(0.9)
+
+
+def test_lights_attached_to_a_light_light_the_frame():
+    # Review of #5178: lights in the family of the scene's light were left out.
+    from manim.renderer.frame import FrameBuilder
+
     with tempconfig({"dry_run": True}):
         scene = ThreeDScene()
-        assert scene._own_lights() == (scene.light,)
-        scene.add(scene.light)
-        assert scene._own_lights() == ()
-        scene.light = None
-        assert scene._own_lights() == ()
+        scene.light.add(PointLight(3 * LEFT))
+        _, frame = FrameBuilder(16, 9).build(scene.camera, scene.mobjects)
+    assert len(frame.lights) == 2
+
+
+def test_images_of_mobjects_have_the_ambient_light_of_scenes():
+    # Review of #5178: Mobject.get_image built frames without ambient light.
+    from manim.renderer.frame import FrameBuilder
+
+    _, frame = FrameBuilder(16, 9).build(Camera(), [])
+    assert frame.ambient == (DEFAULT_AMBIENT_LIGHT,) * 3

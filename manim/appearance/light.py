@@ -2,10 +2,9 @@
 
 A light is a mobject: it is added to a scene, moved, animated and given updaters
 like any other, and draws nothing. A frame without lights is not shaded at all: lit
-materials show their base color. :class:`.ThreeDScene` has one light,
-``scene.light``, which is not in ``scene.mobjects`` (so :meth:`.Scene.clear` and
-fading out every mobject leave it); lights added with :meth:`.Scene.add` are
-ordinary mobjects of the scene.
+materials show their base color. :class:`.ThreeDScene` starts with one light,
+``scene.light``, added like any mobject; the lights of a frame are the lights among
+the mobjects shown and their families.
 
 Light units follow glTF ``KHR_lights_punctual``: a point light's intensity is in
 candela and falls off with the square of the distance, and shading happens in

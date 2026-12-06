@@ -48,9 +48,11 @@ class ThreeDScene(Scene):
             raise TypeError(
                 f"Expected a ThreeDCamera, but got {type(self.camera).__name__}"
             )
-        #: The scene's light (see :attr:`.Scene.light`). Remove it
-        #: (``self.light = None``) for no shading.
+        #: The scene's light: a :class:`.PointLight` added like any mobject, so
+        #: :meth:`remove`, :meth:`clear` and fading out take it away as they take
+        #: everything else. ``self.remove(self.light)`` for no shading.
         self.light = PointLight(DEFAULT_LIGHT_POSITION)
+        self.add(self.light)
 
     def set_camera_orientation(
         self,
