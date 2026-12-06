@@ -60,6 +60,7 @@ if TYPE_CHECKING:
         Point3D,
         Point3D_Array,
         QuadraticBezierPoints_Array,
+        TriangleIndices_Array,
         Vector2D,
         Vector3D,
         Vector3D_Array,
@@ -992,7 +993,9 @@ class _NormalCache:
         return entry[1]
 
 
-def vertex_normals(points: Point3D_Array, triangles: IndexArray) -> Vector3D_Array:
+def vertex_normals(
+    points: Point3D_Array, triangles: TriangleIndices_Array
+) -> Vector3D_Array:
     """Unit normals at the vertices: the sum of the normals of their triangles,
     weighted by area. Vertices without a direction get ``(0, 0, 1)``.
     """
