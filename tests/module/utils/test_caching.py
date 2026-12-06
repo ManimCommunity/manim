@@ -134,7 +134,6 @@ def test_opengl_cache_inputs_and_per_play_policy(
             self.mobjects = [object()]
             self.camera = object()
             self.backend = OpenGL(anti_alias_width=1.5)
-            self.light = None
             self.ambient_light = 0.25
             self.skip_animations = False
             self.session_spec = Mock(
@@ -150,9 +149,6 @@ def test_opengl_cache_inputs_and_per_play_policy(
             self.compile_animation_data = Mock()
             self.begin_animations = Mock()
             self.is_current_animation_frozen_frame = Mock(return_value=False)
-
-        def _own_lights(self):
-            return ()
 
         def compile_animations(self, *args, **kwargs):
             return []
@@ -192,7 +188,7 @@ def test_opengl_cache_inputs_and_per_play_policy(
                 "wireframe": False,
                 "anti_alias_width": renderer.anti_alias_width,
             },
-            "scene": {"ambient_light": 0.25, "lights": []},
+            "scene": {"ambient_light": 0.25},
             "execution": {
                 "clock": "sample-v3",
                 "drawing": cache_module._DRAWING_VERSION,
