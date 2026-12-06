@@ -315,46 +315,122 @@ def test_a_coerced_field_stores_the_coerced_value():
     assert field_version(holder, "width") != version
 
 
-def test_every_field_of_the_mobject_classes_is_assigned_in_init():
-    # Reading a field before it is assigned returns the field itself (reads cost no
-    # more than a plain attribute: no __get__ runs). So every class assigns all its
-    # fields when it is made; this covers each class that declares fields, and
-    # subclasses that build differently.
-    import numpy as np
+def test_check_assigned_fields_names_the_unassigned_fields():
+    from manim.utils.versioned_fields import check_assigned_fields
 
-    from manim import (
-        Circle,
-        Dot,
-        ImageMobject,
-        Mobject,
-        PMobject,
-        Point,
-        Square,
-        Text,
-        VGroup,
-        VMobject,
-    )
-    from manim.utils.versioned_fields import Field
+    class Holder:
+        width: Field[float] = Field()
+        height: Field[float] = Field()
 
-    image = np.zeros((2, 2, 4), dtype=np.uint8)
-    made = [
-        Mobject(),
-        VMobject(),
-        VGroup(Square()),
-        Circle(),
-        Dot(),
-        PMobject(),
-        Point(),
-        ImageMobject(image),
-        Text("a"),
-    ]
-    for mobject in made:
-        fields = {
-            name
-            for cls in type(mobject).__mro__
-            for name, value in vars(cls).items()
-            if isinstance(value, Field)
-        }
-        assert fields
-        unassigned = sorted(n for n in fields if isinstance(getattr(mobject, n), Field))
-        assert not unassigned, f"{type(mobject).__name__}: {unassigned}"
+    holder = Holder()
+    with pytest.raises(
+        TypeError, match=r"Holder.__init__ left fields unassigned: height, width"
+    ):
+        check_assigned_fields(holder)
+    holder.width = 1.0
+    holder.height = 2.0
+    check_assigned_fields(holder)
+
+
+def test_an_init_that_leaves_a_field_unassigned_raises():
+    from manim import VMobject
+
+    class Forgetful(VMobject):
+        extra: Field[float] = Field()
+
+        def __init__(self) -> None:
+            super().__init__()
+
+    with pytest.raises(
+        TypeError, match=r"Forgetful.__init__ left fields unassigned: extra"
+    ):
+        Forgetful()
+
+
+def test_the_check_covers_fields_declared_on_base_classes():
+    from manim import VMobject
+
+    class Declares(VMobject):
+        extra: Field[float] = Field()
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.extra = 1.0
+
+    class SkipsTheBase(Declares):
+        def __init__(self) -> None:
+            VMobject.__init__(self)
+
+    with pytest.raises(TypeError, match="SkipsTheBase.__init__ left fields unassigned"):
+        SkipsTheBase()
+
+
+def test_fields_may_be_assigned_after_the_base_init():
+    from manim import VMobject
+
+    class Late(VMobject):
+        extra: Field[float] = Field()
+
+        def __init__(self) -> None:
+            super().__init__()
+            self.extra = 1.0
+
+    class LateToo(Late):
+        def __init__(self) -> None:
+            super().__init__()
+
+    class NoInitOfItsOwn(Late):
+        pass
+
+    for cls in (Late, LateToo, NoInitOfItsOwn):
+        assert cls().extra == 1.0
+
+
+def test_a_subclass_may_assign_a_field_its_base_left_unassigned():
+    from manim import VMobject
+
+    class Base(VMobject):
+        extra: Field[float] = Field()
+
+        def __init__(self) -> None:
+            super().__init__()
+
+    class Completes(Base):
+        def __init__(self) -> None:
+            super().__init__()
+            self.extra = 2.0
+
+    assert Completes().extra == 2.0
+    with pytest.raises(TypeError, match="Base.__init__ left fields unassigned"):
+        Base()
+
+
+def test_the_check_covers_classes_without_an_init_of_their_own():
+    # The outermost __init__ is then Mobject's own.
+    from manim import Mobject
+
+    class OnlyAField(Mobject):
+        extra: Field[float] = Field()
+
+    with pytest.raises(TypeError, match="OnlyAField.__init__ left fields unassigned"):
+        OnlyAField()
+
+
+def test_defaults_and_copies_keep_working_with_the_check():
+    import copy
+    import pickle
+
+    from manim import RED, Square, Text
+
+    Text.set_default(color=RED)
+    try:
+        assert Text("a").color == RED
+    finally:
+        Text.set_default()
+    square = Square()
+    for duplicate in (
+        square.copy(),
+        copy.deepcopy(square),
+        pickle.loads(pickle.dumps(square)),
+    ):
+        assert duplicate.stroke_width == square.stroke_width

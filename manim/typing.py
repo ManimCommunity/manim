@@ -64,6 +64,10 @@ __all__ = [
     "Point3DLike",
     "Point3D_Array",
     "Point3DLike_Array",
+    "UV",
+    "UVLike",
+    "UV_Array",
+    "UVLike_Array",
     "PointND",
     "PointNDLike",
     "PointND_Array",
@@ -120,6 +124,14 @@ __all__ = [
     "RGBAPixelArray",
     "StrPath",
     "StrOrBytesPath",
+    "PixelBox",
+    "PixelBox_Array",
+    "Box3D",
+    "Box3D_Array",
+    "IndexArray",
+    "BoolArray",
+    "FloatArray",
+    "VertexArray",
 ]
 
 
@@ -409,6 +421,37 @@ NumPy array.
 
 Please refer to the documentation of the function you are using for
 further type information.
+"""
+
+UV: TypeAlias = npt.NDArray[PointDType]
+"""``shape: (2,)``
+
+A NumPy array representing a point in a texture: ``[u, v]``, from ``(0, 0)`` at
+the upper left corner of the image to ``(1, 1)`` at its lower right corner.
+"""
+
+UVLike: TypeAlias = UV | tuple[float, float]
+"""``shape: (2,)``
+
+A point in a texture: ``[u, v]``.
+
+This represents anything which can be converted to a :class:`.UV` NumPy array.
+"""
+
+UV_Array: TypeAlias = npt.NDArray[PointDType]
+"""``shape: (M, 2)``
+
+A NumPy array representing a sequence of :class:`.UV` objects:
+``[[u, v], ...]``, for example one per vertex of a mesh.
+"""
+
+UVLike_Array: TypeAlias = UV_Array | Sequence[UVLike]
+"""``shape: (M, 2)``
+
+An array of :class:`.UVLike` objects: ``[[u, v], ...]``.
+
+This represents anything which can be converted to a :class:`.UV_Array` NumPy
+array.
 """
 
 PointND: TypeAlias = npt.NDArray[PointDType]
@@ -1003,4 +1046,62 @@ directory or file.
 StrOrBytesPath: TypeAlias = str | bytes | PathLike[str] | PathLike[bytes]
 """A string, bytes or :class:`.os.PathLike` object representing a path
 to a directory or file.
+"""
+
+"""
+[CATEGORY]
+Renderer types
+"""
+
+PixelBox: TypeAlias = npt.NDArray[np.float64]
+"""``shape: (4,)``
+
+A rectangle on screen in pixels: ``[low x, low y, high x, high y]``.
+"""
+
+PixelBox_Array: TypeAlias = npt.NDArray[np.float64]
+"""``shape: (M, 4)``
+
+An array of :class:`.PixelBox` objects.
+"""
+
+Box3D: TypeAlias = npt.NDArray[np.float64]
+"""``shape: (6,)``
+
+An axis-aligned box in scene space: ``[low x, low y, low z, high x, high y,
+high z]``.
+"""
+
+Box3D_Array: TypeAlias = npt.NDArray[np.float64]
+"""``shape: (M, 6)``
+
+An array of :class:`.Box3D` objects.
+"""
+
+IndexArray: TypeAlias = npt.NDArray[np.intp]
+"""``shape: (M,)``
+
+Indices or counts into another array, one per element: for example, for each
+piece of a path, the index of the first piece of its subpath.
+"""
+
+BoolArray: TypeAlias = npt.NDArray[np.bool_]
+"""``shape: (M,)``
+
+One flag per element of another array: for example, which paths of a group are
+filled.
+"""
+
+FloatArray: TypeAlias = npt.NDArray[np.float64]
+"""``shape: (M,)``
+
+One number per element of another array: for example, a margin in pixels per
+path.
+"""
+
+VertexArray: TypeAlias = npt.NDArray[np.void]
+"""``shape: (M,)``
+
+A structured NumPy array of vertices as a shader reads them: one record per
+vertex, with a field for each attribute (``point``, ``color``, ...).
 """
