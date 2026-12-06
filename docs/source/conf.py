@@ -7,12 +7,16 @@
 from __future__ import annotations
 
 import functools
+import inspect
 import os
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Any, Literal
 
 import sphinx.ext.autosummary
+from sphinx.application import Sphinx
+from sphinx.util.inspect import stringify_signature
 
 import manim
 from manim.utils.docbuild.module_parsing import parse_module_attributes
@@ -93,6 +97,44 @@ autodoc_type_aliases = {
     for alias_name in category_dict
 }
 autoclass_content = "both"
+
+
+def _class_constructor_signature(
+    app: Sphinx,
+    what: Literal["module", "class", "exception", "function", "method", "attribute"],
+    name: str,
+    obj: Any,
+    options: dict[str, bool],
+    signature: str | None,
+    return_annotation: str | None,
+) -> tuple[str | None, str | None] | None:
+    """Prefer __init__ over a pass-through user-defined __new__ signature.
+
+    Animation.__new__ implements mobject-specific overrides, and Sphinx would
+    otherwise use it for every animation class. Restrict the workaround to
+    classes with both Python-defined methods so classes whose __new__ is the
+    intended constructor keep their existing signature.
+    """
+    if (
+        what != "class"
+        or not inspect.isclass(obj)
+        or not inspect.isfunction(getattr(obj, "__new__", None))
+        or not inspect.isfunction(getattr(obj, "__init__", None))
+    ):
+        return None
+
+    try:
+        init_signature = inspect.signature(obj.__init__)
+    except (TypeError, ValueError):
+        return None
+
+    parameters = list(init_signature.parameters.values())
+    if parameters and parameters[0].name in {"self", "cls"}:
+        parameters = parameters[1:]
+
+    signature_without_self = init_signature.replace(parameters=parameters)
+    return stringify_signature(signature_without_self, show_annotation=False), None
+
 
 # controls whether functions documented by the autofunction directive
 # appear with their full module names
@@ -213,3 +255,7 @@ inheritance_edge_attrs = {
 html_js_files = ["responsiveSvg.js", "collapsibleSidebars.js"]
 
 graphviz_output_format = "svg"
+
+
+def setup(app: Sphinx) -> None:
+    app.connect("autodoc-process-signature", _class_constructor_signature)
