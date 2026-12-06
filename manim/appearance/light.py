@@ -19,11 +19,16 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from manim.constants import DEFAULT_AMBIENT_LIGHT, DEFAULT_LIGHT_INTENSITY, ORIGIN
+from manim.constants import (
+    DEFAULT_AMBIENT_LIGHT,
+    DEFAULT_LIGHT_INTENSITY,
+    DEFAULT_LIGHT_POSITION,
+    ORIGIN,
+)
 from manim.mobject.mobject import Mobject
 from manim.utils.bezier import interpolate
 from manim.utils.color import WHITE, ManimColor, ParsableManimColor
-from manim.utils.versioned_fields import Field
+from manim.utils.versioned_fields import CoercedField, Field
 
 if TYPE_CHECKING:
     from typing import Self
@@ -37,8 +42,10 @@ __all__ = [
     "PointLight",
 ]
 
-#: Where :class:`.ThreeDScene` puts its light.
-DEFAULT_LIGHT_POSITION = np.array([-7.0, -9.0, 10.0])
+
+def _non_negative_float(value: float) -> float:
+    """``value`` as a float, at least 0: how intensities are stored."""
+    return max(0.0, float(value))
 
 
 class PointLight(Mobject):
@@ -58,13 +65,13 @@ class PointLight(Mobject):
     .. code-block:: python
 
         class Lit(ThreeDScene):
-            def construct(self):
+            def construct(self) -> None:
                 self.add(Sphere())
                 self.play(self.light.animate.move_to(3 * RIGHT))
     """
 
     light_color: Field[ManimColor] = Field()
-    intensity: Field[float] = Field()
+    intensity: Field[float] = CoercedField(_non_negative_float)
 
     def __init__(
         self,
@@ -73,15 +80,15 @@ class PointLight(Mobject):
         intensity: float = DEFAULT_LIGHT_INTENSITY,
         **kwargs: Any,
     ) -> None:
-        self.light_color = ManimColor(color)
-        self.intensity = float(intensity)
         super().__init__(color=color, **kwargs)
+        self.light_color = ManimColor(color)
+        self.intensity = intensity
         self.points = np.array([position], dtype=float)
 
     @property
     def position(self) -> Point3D:
-        """Where the light is."""
-        return self.points[0]
+        """Where the light is: :meth:`get_center` (its one point)."""
+        return self.get_center()
 
     def set_color(
         self,
@@ -96,12 +103,16 @@ class PointLight(Mobject):
         return self.light_color
 
     def set_intensity(self, intensity: float) -> Self:
-        self.intensity = float(intensity)
+        self.intensity = intensity
         return self
 
     def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
-        """Dim the light: :class:`.FadeOut` turns it off."""
-        self.intensity = self.intensity * (1 - darkness)
+        """Dim the light (and, with ``family``, the lights among its submobjects):
+        :class:`.FadeOut` turns it off.
+        """
+        for mob in self.get_family() if family else [self]:
+            if isinstance(mob, PointLight):
+                mob.intensity = mob.intensity * (1 - darkness)
         return self
 
     def interpolate_color(
