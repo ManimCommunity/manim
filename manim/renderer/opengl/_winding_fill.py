@@ -23,7 +23,6 @@ from typing import TYPE_CHECKING, Any
 import moderngl
 import numpy as np
 
-from manim.renderer import _view
 from manim.renderer._paint import lit_color, paint_colors, shows
 
 from ._path_buffers import Geometry, GradientTable, PathColors, PathPaints, concatenate
@@ -196,7 +195,7 @@ class WindingFill:
             filled.append(geo)
             lit = lit_color(
                 node,
-                _view.eye(target.camera),
+                target.camera,
                 target.lights,
                 target.ambient,
                 "OpenGL",
