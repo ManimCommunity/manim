@@ -393,7 +393,7 @@ class SnapshotDrawing:
         self._textures = _TextureCache(renderer)
         self._normals = _NormalCache()
         #: Textures of color fields by grid id (premultiplied RGBA).
-        self._fields: dict[int, moderngl.Texture] = {}
+        self._fields: dict[GridId, moderngl.Texture] = {}
         self._layer: _Layer | None = None
         self._memo = PrefixMemo()
 

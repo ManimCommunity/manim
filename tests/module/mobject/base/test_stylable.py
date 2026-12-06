@@ -183,3 +183,18 @@ def test_groups_report_the_style_match_style_takes():
         target = Square()
         target.match_style(group)
         assert group.get_fill_color() == target.get_fill_color() == color
+
+
+def test_property_setters_reach_the_family():
+    # Review of #5178 (GniLudio): fill_color reached the family, fill_opacity not.
+    for name, value in (
+        ("fill_opacity", 0.3),
+        ("stroke_opacity", 0.4),
+        ("background_stroke_opacity", 0.5),
+    ):
+        path = Square().add(Circle())
+        setattr(path, name, value)
+        assert getattr(path.submobjects[0], name) == pytest.approx(value)
+    cylinder = __import__("manim").Cylinder()
+    cylinder.fill_color = RED
+    assert {m.fill_color.to_hex() for m in cylinder.submobjects} == {RED.to_hex()}

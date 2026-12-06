@@ -27,7 +27,11 @@ from manim.appearance.paint import (
 )
 from manim.constants import *
 from manim.mobject.mobject import Mobject
-from manim.utils._path_points import points_equal_2d, subpath_split_indices
+from manim.utils._path_points import (
+    path_anchors,
+    points_equal_2d,
+    subpath_split_indices,
+)
 from manim.utils.bezier import (
     bezier,
     bezier_remap,
@@ -556,7 +560,8 @@ class VMobject(Mobject):
 
     @fill_opacity.setter
     def fill_opacity(self, opacity: float) -> None:
-        self.set_fill(opacity=opacity, family=False)
+        # As fill_color: the whole family.
+        self.set_fill(opacity=opacity)
 
     def get_fill_opacity(self) -> ManimFloat:
         """
@@ -592,7 +597,7 @@ class VMobject(Mobject):
 
     @stroke_opacity.setter
     def stroke_opacity(self, opacity: float) -> None:
-        self.set_stroke(opacity=opacity, family=False)
+        self.set_stroke(opacity=opacity)
 
     @property
     def background_stroke_color(self) -> ManimColor | None:
@@ -601,7 +606,7 @@ class VMobject(Mobject):
 
     @background_stroke_color.setter
     def background_stroke_color(self, color: ParsableManimColor) -> None:
-        self.set_stroke(color, background=True, family=False)
+        self.set_stroke(color, background=True)
 
     @property
     def background_stroke_opacity(self) -> float:
@@ -610,7 +615,7 @@ class VMobject(Mobject):
 
     @background_stroke_opacity.setter
     def background_stroke_opacity(self, opacity: float) -> None:
-        self.set_stroke(opacity=opacity, background=True, family=False)
+        self.set_stroke(opacity=opacity, background=True)
 
     def get_stroke_width(self, background: bool = False) -> float:
         return self.background_stroke_width if background else self.stroke_width
@@ -1647,14 +1652,9 @@ class VMobject(Mobject):
         points = self.points
         if points.shape[0] == 1:
             return points.copy()
-        nppcc = self.n_points_per_cubic_curve
-        starts, ends = points[::nppcc], points[nppcc - 1 :: nppcc]
-        if len(starts) != len(ends):
+        if len(points) % POINTS_PER_CUBIC_CURVE:
             raise ValueError("The points do not form whole curves.")
-        anchors = np.empty((2 * len(starts), points.shape[1]))
-        anchors[0::2] = starts
-        anchors[1::2] = ends
-        return anchors
+        return path_anchors(points)
 
     def get_arc_length(self, sample_points_per_curve: int | None = None) -> float:
         """Return the approximated length of the whole curve.

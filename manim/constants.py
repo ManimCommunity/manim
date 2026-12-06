@@ -64,6 +64,7 @@ __all__ = [
     "DEFAULT_STROKE_WIDTH",
     "STROKE_WIDTH_UNIT",
     "POINTS_PER_CUBIC_CURVE",
+    "DEFAULT_LIGHT_POSITION",
     "DEFAULT_LIGHT_INTENSITY",
     "DEFAULT_AMBIENT_LIGHT",
     "DEFAULT_FONT_SIZE",
@@ -191,10 +192,12 @@ STROKE_WIDTH_UNIT = 0.01
 #: Points per cubic Bézier curve of a path: anchor, handle, handle, anchor. Paths
 #: (:attr:`.VMobject.points`, :attr:`.RPath.points`) are groups of this many points.
 POINTS_PER_CUBIC_CURVE = 4
+#: Where :class:`.ThreeDScene` puts its light.
+DEFAULT_LIGHT_POSITION = np.array([-7.0, -9.0, 10.0])
 #: Intensity of the default light (candela, as in ``KHR_lights_punctual``): it lights
-#: a white diffuse surface at the origin, facing the light at the default position
-#: (``sqrt(230)`` away), fully: ``pi * distance**2``.
-DEFAULT_LIGHT_INTENSITY = np.pi * 230.0
+#: a white diffuse surface at the origin, facing the light at the default position,
+#: fully: ``pi * distance**2``.
+DEFAULT_LIGHT_INTENSITY = np.pi * float(DEFAULT_LIGHT_POSITION @ DEFAULT_LIGHT_POSITION)
 #: The intensity of the white light that reaches every surface
 #: (:attr:`.Scene.ambient_light`).
 DEFAULT_AMBIENT_LIGHT = 0.25

@@ -176,3 +176,31 @@ def test_the_light_defaults_are_defined_once():
         constants.DEFAULT_LIGHT_INTENSITY
     )
     assert not hasattr(lighting, "AMBIENT")
+
+
+def test_a_light_fades_with_its_family_and_stores_intensities_as_floats():
+    # Review of #5178 (GniLudio): fade ignored family; intensity is a CoercedField.
+    from manim.appearance.light import PointLight
+
+    light = PointLight()
+    inner = PointLight()
+    light.add(inner)
+    light.fade(0.5)
+    assert inner.intensity == pytest.approx(DEFAULT_LIGHT_INTENSITY / 2)
+    light.fade(0.5, family=False)
+    assert inner.intensity == pytest.approx(DEFAULT_LIGHT_INTENSITY / 2)
+    assert light.intensity == pytest.approx(DEFAULT_LIGHT_INTENSITY / 4)
+    light.intensity = -3
+    assert light.intensity == 0.0
+    assert type(PointLight(intensity=2).intensity) is float
+
+
+def test_the_default_intensity_lights_the_origin_fully():
+    from manim import constants
+
+    distance_squared = float(
+        constants.DEFAULT_LIGHT_POSITION @ constants.DEFAULT_LIGHT_POSITION
+    )
+    assert (
+        pytest.approx(math.pi * distance_squared) == constants.DEFAULT_LIGHT_INTENSITY
+    )

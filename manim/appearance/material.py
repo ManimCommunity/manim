@@ -82,10 +82,12 @@ class PbrMaterial(Material):
         any other material (an unlit one, say), it switches at ``alpha`` 1, as
         :meth:`Material.interpolate` does.
         """
-        if not isinstance(end, PbrMaterial) or alpha >= 1:
+        if not isinstance(end, PbrMaterial):
             # Not super(): slotted dataclasses are new classes it does not find
             # before Python 3.14.
             return Material.interpolate(self, end, alpha)
+        if alpha >= 1:
+            return end
         if alpha <= 0:
             return self
         return PbrMaterial(
