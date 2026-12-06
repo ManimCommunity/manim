@@ -88,7 +88,7 @@ class Matrix(VMobject, metaclass=ConvertToOpenGL):
     bracket_v_buff
         Height of the brackets, by default ``MED_SMALL_BUFF``.
     add_background_rectangles_to_entries
-        ``True`` if should add backgraound rectangles to entries, by default ``False``.
+        ``True`` if should add background rectangles to entries, by default ``False``.
     include_background_rectangle
         ``True`` if should include background rectangle, by default ``False``.
     element_to_mobject
@@ -111,7 +111,7 @@ class Matrix(VMobject, metaclass=ConvertToOpenGL):
     Examples
     --------
     The first example shows a variety of uses of this module while the second example
-    exlpains the use of the options `add_background_rectangles_to_entries` and
+    explains the use of the options `add_background_rectangles_to_entries` and
     `include_background_rectangle`.
 
     .. manim:: MatrixExamples

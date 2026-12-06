@@ -1577,7 +1577,7 @@ class ManimConfig(MutableMapping):
         Some directories depend on information that is not available to
         :class:`ManimConfig`. For example, the default value of `video_dir`
         includes the name of the input file and the video quality
-        (e.g. 480p15). This informamtion has to be supplied via ``kwargs``:
+        (e.g. 480p15). This information has to be supplied via ``kwargs``:
 
         .. code-block:: pycon
 
