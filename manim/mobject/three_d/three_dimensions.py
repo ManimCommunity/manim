@@ -40,7 +40,13 @@ from manim.utils.space_ops import normalize, perpendicular_bisector, z_to_vector
 
 if TYPE_CHECKING:
     from manim.mobject.graphing.coordinate_systems import ThreeDAxes
-    from manim.typing import Point3D, Point3DLike, Vector3D, Vector3DLike
+    from manim.typing import (
+        Point3D,
+        Point3D_Array,
+        Point3DLike,
+        Vector3D,
+        Vector3DLike,
+    )
 
 
 #: Default steps of a :class:`Sphere` around its axis and from pole to pole.
@@ -169,6 +175,24 @@ class Surface(ParametricSurface):
         super().set_color(color, alpha, family)
         return self.set_stroke(color)
 
+    def _face_middles(self) -> Point3D_Array:
+        """For each face, the point halfway around its outline: where
+        :meth:`set_fill_by_value` takes its value. Subclasses may take it elsewhere.
+        """
+        corners = self.points[self.get_faces()]
+        sides = np.linalg.norm(np.roll(corners, -1, axis=1) - corners, axis=2)
+        ends = np.cumsum(sides, axis=1)
+        halfway = ends[:, -1:] / 2
+        side = np.minimum((ends < halfway).sum(axis=1), corners.shape[1] - 1)
+        rows = np.arange(len(corners))
+        start = corners[rows, side]
+        end = corners[rows, (side + 1) % corners.shape[1]]
+        before = np.where(side > 0, ends[rows, side - 1], 0)
+        t = (halfway[:, 0] - before) / np.where(
+            sides[rows, side] > 0, sides[rows, side], 1
+        )
+        return start + (end - start) * t[:, None]
+
     def make_cap(self, radius: float) -> ParametricSurface:
         """A disc of ``radius`` around the origin in the xy-plane, as a cap of this
         surface (the base of a :class:`Cone`, the ends of a :class:`Cylinder`): its
@@ -265,7 +289,7 @@ class Surface(ParametricSurface):
             assert axis_range is not None
             pivot_min, pivot_max = axis_range[:2]
             pivots = np.linspace(pivot_min, pivot_max, len(new_colors))
-        values = np.asarray(axes.point_to_coords(_halfway_around(self)))[:, axis]
+        values = np.asarray(axes.point_to_coords(self._face_middles()))[:, axis]
         rgbs = np.array([color.to_rgb() for color in new_colors])
         colors = np.stack(
             [np.interp(values, pivots, rgbs[:, channel]) for channel in range(3)],
@@ -285,21 +309,6 @@ class Surface(ParametricSurface):
         # As each face's outline took its color, too.
         self.stroke_rgbas = strokes
         return self
-
-
-def _halfway_around(surface: ParametricSurface) -> np.ndarray:
-    """For each face, the point halfway around its outline."""
-    corners = surface.points[surface.get_faces()]
-    sides = np.linalg.norm(np.roll(corners, -1, axis=1) - corners, axis=2)
-    ends = np.cumsum(sides, axis=1)
-    halfway = ends[:, -1:] / 2
-    side = np.minimum((ends < halfway).sum(axis=1), corners.shape[1] - 1)
-    rows = np.arange(len(corners))
-    start = corners[rows, side]
-    end = corners[rows, (side + 1) % corners.shape[1]]
-    before = np.where(side > 0, ends[rows, side - 1], 0)
-    t = (halfway[:, 0] - before) / np.where(sides[rows, side] > 0, sides[rows, side], 1)
-    return start + (end - start) * t[:, None]
 
 
 # Specific shapes

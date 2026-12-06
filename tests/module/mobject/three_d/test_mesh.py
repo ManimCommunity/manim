@@ -259,7 +259,6 @@ def test_parametric_surface_ranges_and_resolution_are_pairs(name):
 
 
 def test_surface_colors_faces_by_value_at_their_outlines_middle():
-    from manim.mobject.three_d.three_dimensions import _halfway_around
 
     axes = ThreeDAxes(x_range=[0, 4], y_range=[0, 4], z_range=[0, 4])
     surface = Surface(
@@ -270,14 +269,14 @@ def test_surface_colors_faces_by_value_at_their_outlines_middle():
     )
     # Halfway around a face's outline, as get_midpoint of the face as a path.
     for corners, point in zip(
-        surface.points[surface.get_faces()], _halfway_around(surface), strict=True
+        surface.points[surface.get_faces()], surface._face_middles(), strict=True
     ):
         face = VMobject().set_points_as_corners([*corners, corners[0]])
         np.testing.assert_allclose(point, face.get_midpoint(), atol=1e-9)
 
     surface.set_fill_by_value(axes, [(RED, 0), (WHITE, 4)], axis=2)
 
-    values = axes.point_to_coords(_halfway_around(surface))[:, 2] / 4
+    values = axes.point_to_coords(surface._face_middles())[:, 2] / 4
     expected = (1 - values[:, None]) * RED.to_rgb() + values[:, None] * WHITE.to_rgb()
     np.testing.assert_allclose(surface.rgbas[::4, :3], expected, atol=1e-9)
     # The outlines take the faces' colors, as the faces' strokes did.

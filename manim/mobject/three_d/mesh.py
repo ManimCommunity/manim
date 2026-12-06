@@ -55,6 +55,7 @@ if TYPE_CHECKING:
         PixelArray,
         Point3D,
         Point3D_Array,
+        Point3DLike,
         TriangleIndices_Array,
         UV_Array,
         UVLike_Array,
@@ -63,13 +64,22 @@ if TYPE_CHECKING:
 T = TypeVar("T")
 
 
-def _first(value: Any) -> Any:
-    """The first of a list of colors or an array of opacities (a style of a
-    :class:`.VMobject`), or ``value`` itself.
+def _first_color(
+    color: ParsableManimColor | Iterable[ParsableManimColor] | None,
+) -> ParsableManimColor | None:
+    """The first of a list of colors (a gradient of a :class:`.VMobject`), or
+    ``color`` itself.
     """
-    if isinstance(value, list) or (isinstance(value, np.ndarray) and value.ndim):
-        return value[0] if len(value) else None
-    return value
+    if isinstance(color, list):
+        return color[0] if color else None
+    return color
+
+
+def _first_opacity(opacity: float | Iterable[float] | None) -> float | None:
+    """The first of a list or an array of opacities, or ``opacity`` itself."""
+    if isinstance(opacity, list) or (isinstance(opacity, np.ndarray) and opacity.ndim):
+        return float(opacity[0]) if len(opacity) else None
+    return opacity  # type: ignore[return-value]
 
 
 class MeshMobject(Stylable):
@@ -151,8 +161,8 @@ class MeshMobject(Stylable):
         """One color, or one opacity, for the whole mesh; of a list of colors or
         opacities (a gradient of a :class:`.VMobject`), the first.
         """
-        first_color: ParsableManimColor | None = _first(color)
-        first_opacity: float | None = _first(opacity)
+        first_color = _first_color(color)
+        first_opacity = _first_opacity(opacity)
         if first_color is not None:
             # Without an opacity, the mesh keeps that of its most opaque vertex.
             kept = (
@@ -179,7 +189,7 @@ class MeshMobject(Stylable):
         """
         if background:
             return
-        color, opacity = _first(color), _first(opacity)
+        color, opacity = _first_color(color), _first_opacity(opacity)
         if color is not None or opacity is not None:
             rgbas = np.array(self.stroke_rgbas)
             if color is not None:
@@ -192,8 +202,9 @@ class MeshMobject(Stylable):
             self.stroke_width = width
 
     def _own_style(self, simple: bool) -> dict[str, Any]:
-        """The fill and outline, as :meth:`set_style` takes them (with or without
-        ``simple``: a mesh has one color per style).
+        """The fill and outline, as :meth:`set_style` takes them. ``simple`` makes no
+        difference: a mesh has one color and one opacity per style, which is what
+        ``simple`` asks of a path.
         """
         return {
             "fill_color": self.fill_color,
@@ -606,7 +617,7 @@ class PolygonFace(MeshMobject):
         super().__init__(points=corners_array, triangles=triangles, **kwargs)
         self.faces = np.arange(count)[None, :]
 
-    def set_corners(self, *corners: Point3D) -> Self:
+    def set_corners(self, *corners: Point3DLike) -> Self:
         """Move the corners of the polygon, keeping their number."""
         self.points = np.asarray(corners, dtype=float)
         return self
