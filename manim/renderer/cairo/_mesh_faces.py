@@ -69,10 +69,7 @@ def mesh_faces(
             face_normals(corners),
             centers,
             eye(camera),
-            [
-                LightData(light.position, light.rgb, light.intensity)
-                for light in lights
-            ],
+            [LightData(light.position, light.rgb, light.intensity) for light in lights],
             ambient,
             mesh.material,
         )

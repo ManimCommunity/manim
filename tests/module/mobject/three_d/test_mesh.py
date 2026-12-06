@@ -21,11 +21,11 @@ from manim import (
     Dot3D,
     DrawBorderThenFill,
     FadeIn,
+    Group,
     Indicate,
     Line3D,
     ManimColor,
     MeshMobject,
-    Mobject,
     ParametricSurface,
     PolygonFace,
     Prism,
@@ -305,16 +305,6 @@ def test_coloring_a_smooth_surface_by_value_keeps_where_it_was_moved():
     np.testing.assert_allclose(surface.get_center(), center)
 
 
-def test_meshes_can_be_in_vector_groups():
-    group = VGroup(Square(), Sphere(), Dot3D())
-
-    group.set_color(RED)
-
-    assert group[1].fill_color == RED
-    with pytest.raises(TypeError, match="Group instead"):
-        VGroup(Square(), Mobject())
-
-
 def test_surfaces_are_smooth_and_without_outlines_unless_asked():
     smooth = Surface(lambda u, v: [u, v, 0], resolution=4)
     checkered = Surface(
@@ -322,27 +312,30 @@ def test_surfaces_are_smooth_and_without_outlines_unless_asked():
     )
 
 
-def test_meshes_and_vmobjects_implement_the_vgroup_member_interface():
-    # Review of #5175: what a VGroup asks of its members is VGroupMember; meshes
-    # have all of it.
-    from manim.mobject.types.vectorized_mobject import VGroupMember
-
-    methods = [
-        name
-        for name in vars(VGroupMember)
-        if not name.startswith("_") and callable(getattr(VGroupMember, name))
-    ]
-    assert "match_style" in methods
-    for cls in (VMobject, MeshMobject):
-        assert cls._can_be_in_vgroup
-        assert [m for m in methods if not callable(getattr(cls, m, None))] == []
+def test_vector_groups_hold_paths_and_groups_hold_meshes():
+    # Review of #5175 (GniLudio): meshes are not VGroup members; a Group holds them
+    # and styles them, also next to paths.
+    with pytest.raises(TypeError, match="Group instead"):
+        VGroup(Square(), Sphere())
+    group = Group(Square(), Sphere(), Dot3D())
+    group.set_color(RED)
+    assert group[1].fill_color == RED
+    assert isinstance(Cube(), Group)
+    assert not isinstance(Cube(), VMobject)
 
 
-VGROUPS_WITH_MESHES = {
+def test_paths_and_meshes_are_stylable():
+    from manim.mobject.base.stylable import Stylable
+
+    assert issubclass(VMobject, Stylable)
+    assert issubclass(MeshMobject, Stylable)
+
+
+GROUPS_WITH_MESHES = {
     "cube": lambda: Cube(),
     "dodecahedron faces": lambda: Dodecahedron().faces,
-    "meshes": lambda: VGroup(Sphere(radius=0.5), Cylinder()),
-    "meshes and paths": lambda: VGroup(Square(), Sphere(radius=0.5), Circle()),
+    "meshes": lambda: Group(Sphere(radius=0.5), Cylinder()),
+    "meshes and paths": lambda: Group(Square(), Sphere(radius=0.5), Circle()),
 }
 
 
@@ -350,8 +343,8 @@ def _styled(color, opacity):
     return VGroup(Square(), Circle()).set_fill(color, opacity).set_stroke(color, 3)
 
 
-@pytest.mark.parametrize("build", VGROUPS_WITH_MESHES.values(), ids=VGROUPS_WITH_MESHES)
-def test_every_vgroup_styling_method_works_on_groups_with_meshes(build):
+@pytest.mark.parametrize("build", GROUPS_WITH_MESHES.values(), ids=GROUPS_WITH_MESHES)
+def test_every_styling_method_works_on_groups_with_meshes(build):
     # Review of #5175: Cube().match_style(...) raised (it works on main).
     group = build()
     group.match_style(_styled(RED, 0.4))
@@ -391,7 +384,7 @@ def test_a_mesh_takes_the_first_color_of_a_gradient_style():
     assert sphere.stroke_width == 2
     sphere = Sphere().set_style(**gradient.get_style())
     assert sphere.fill_color.to_hex() == RED.to_hex()
-    group = VGroup(Square(), Sphere()).set_fill([BLUE, RED]).set_stroke([RED, BLUE])
+    group = Group(Square(), Sphere()).set_fill([BLUE, RED]).set_stroke([RED, BLUE])
     assert group[1].fill_color.to_hex() == BLUE.to_hex()
     assert group[1].stroke_color.to_hex() == RED.to_hex()
 
@@ -437,7 +430,7 @@ def test_partial_surfaces_show_whole_faces_with_their_outlines():
 
 
 def test_groups_with_meshes_can_be_rotated_and_recolored():
-    group = VGroup(Square().set_fill([RED, BLUE], opacity=1), Sphere())
+    group = Group(Square().set_fill([RED, BLUE], opacity=1), Sphere())
 
     group.rotate(PI / 2).set_color(GREEN)
 

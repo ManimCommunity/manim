@@ -121,10 +121,13 @@ def test_vector_groups_hold_paths_only():
         VGroup(Square(), Dot3D())
 
 
-def test_rotating_a_group_turns_the_sheen_of_its_paths():
-    from manim import PI, UL
+def test_rotating_a_group_turns_the_gradients_of_its_paths():
+    from manim import PI
 
-    path = Square().set_sheen(0.3, UL)
+    path = Square().set_fill([RED, BLUE], opacity=1)
     group = Group(path, Sphere())
+    direction = path.fill.direction.copy()
     group.rotate(PI / 2)
-    np.testing.assert_allclose(path.sheen_direction, [-1, -1, 0], atol=1e-9)
+    np.testing.assert_allclose(
+        path.fill.direction, [-direction[1], direction[0], 0], atol=1e-9
+    )

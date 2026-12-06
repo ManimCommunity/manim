@@ -40,7 +40,6 @@ from manim.utils.bezier import (
 )
 from manim.utils.color import BLACK, WHITE, ManimColor, ParsableManimColor
 from manim.utils.iterables import (
-    make_even,
     resize_array,
     tuplify,
 )

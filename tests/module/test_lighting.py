@@ -172,7 +172,7 @@ def test_the_light_defaults_are_defined_once():
 
     assert light.DEFAULT_LIGHT_INTENSITY is constants.DEFAULT_LIGHT_INTENSITY
     assert light.DEFAULT_AMBIENT_LIGHT is constants.DEFAULT_AMBIENT_LIGHT
-    assert lighting.Light._field_defaults["intensity"] is (
+    assert lighting.LightData._field_defaults["intensity"] is (
         constants.DEFAULT_LIGHT_INTENSITY
     )
     assert not hasattr(lighting, "AMBIENT")
