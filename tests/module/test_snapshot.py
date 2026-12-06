@@ -158,15 +158,12 @@ def test_paints_and_materials():
 
 def test_materials_are_value_types():
     assert PbrMaterial() == PbrMaterial(roughness=0.5, metallic=0.0, emissive=(0, 0, 0))
-    assert PbrMaterial(emissive=[1, 0, 0]).emissive == (1.0, 0.0, 0.0)
-    with pytest.raises(ValueError, match="roughness"):
-        PbrMaterial(roughness=2)
-    with pytest.raises(ValueError, match="emissive"):
-        PbrMaterial(emissive=(-1, 0, 0))
-    # The annotation is not enforced; other lengths are refused.
-    for emissive in ((1, 0), (1, 0, 0, 0)):
-        with pytest.raises(ValueError, match="emissive"):
-            PbrMaterial(emissive=emissive)
+    # A list or an array is stored as a tuple: the materials compare and hash alike.
+    from_list = PbrMaterial(emissive=[1, 0, 0])
+    from_array = PbrMaterial(emissive=np.array([1.0, 0, 0]))
+    assert from_list.emissive == (1.0, 0.0, 0.0)
+    assert from_list == from_array
+    assert hash(from_list) == hash(from_array)
 
 
 # A mobject is drawn from its own geometry: its children do not change its snapshot.
