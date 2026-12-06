@@ -89,7 +89,7 @@ class FrameBuilder:
         lights: Iterable[PointLight], mobjects: Sequence[Mobject]
     ) -> tuple[LightState, ...]:
         found: list[PointLight] = []
-        for light in [*lights, *extract_mobject_family_members(mobjects)]:
+        for light in (*lights, *extract_mobject_family_members(mobjects)):
             if isinstance(light, PointLight) and light not in found:
                 found.append(light)
         return tuple(

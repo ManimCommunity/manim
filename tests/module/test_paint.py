@@ -433,3 +433,9 @@ def test_get_style_gives_paints_under_their_own_keys():
     rectangle = BackgroundRectangle(Square(), fill_opacity=0.9)
     rectangle.match_style(Square(fill_opacity=0.4))
     assert rectangle.get_fill_opacity() == pytest.approx(0.4)
+
+
+def test_the_colors_of_a_paint_are_those_of_its_stops():
+    gradient = LinearGradient([RED, GREEN, BLUE])
+    assert gradient.colors == [ManimColor(RED), ManimColor(GREEN), ManimColor(BLUE)]
+    assert SolidColor(RED, opacity=0.5).colors == [ManimColor(RED)]
