@@ -80,7 +80,7 @@ class Surface(ParametricSurface):
     """A parametric surface: smooth, in one color, without outlines by default.
 
     The surface is a :class:`.ParametricSurface`: lit by the scene's lights
-    (:mod:`manim.appearance.light`) through its ``material`` (``PbrMaterial()`` by
+    (:mod:`manim.mobject.light`) through its ``material`` (``PbrMaterial()`` by
     default).
     Neighbouring faces share corners, so the surface is lit smoothly and colors
     given per point (:meth:`set_fill_by_value`) blend across faces. With
