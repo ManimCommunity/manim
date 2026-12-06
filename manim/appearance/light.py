@@ -93,7 +93,7 @@ class PointLight(Mobject):
     def set_color(
         self,
         color: ParsableManimColor = WHITE,
-        alpha: Any = None,
+        alpha: float | None = None,
         family: bool = True,
     ) -> Self:
         self.light_color = ManimColor(color)
@@ -118,18 +118,13 @@ class PointLight(Mobject):
     def interpolate_color(
         self, mobject1: Mobject, mobject2: Mobject, alpha: float
     ) -> Self:
-        """Color and intensity between two lights; the end values themselves at 1."""
+        """Color and intensity between two lights."""
         start, end = mobject1, mobject2
         if not (isinstance(start, PointLight) and isinstance(end, PointLight)):
             raise TypeError(
                 "A PointLight can only be interpolated between two PointLights, not "
                 f"{type(start).__name__} and {type(end).__name__}."
             )
-        if alpha >= 1:
-            self.light_color, self.intensity = end.light_color, end.intensity
-        elif alpha <= 0:
-            self.light_color, self.intensity = start.light_color, start.intensity
-        else:
-            self.light_color = start.light_color.interpolate(end.light_color, alpha)
-            self.intensity = interpolate(start.intensity, end.intensity, alpha)
+        self.light_color = start.light_color.interpolate(end.light_color, alpha)
+        self.intensity = interpolate(start.intensity, end.intensity, alpha)
         return self

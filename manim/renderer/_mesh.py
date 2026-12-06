@@ -158,7 +158,7 @@ class NormalAccumulator:
         apart = np.abs(points[vertices] - points[representatives]).max()
         return bool(apart <= size * _WELD_TOLERANCE)
 
-    def normals(self, points: np.ndarray) -> np.ndarray:
+    def normals(self, points: Point3D_Array) -> Vector3D_Array:
         """Unit normals at the vertices of ``points`` (with the triangles it was
         made for), as :func:`vertex_normals` gives them.
         """

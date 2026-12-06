@@ -49,6 +49,7 @@ from manim.constants import STROKE_WIDTH_UNIT
 
 if TYPE_CHECKING:
     import numpy as np
+    import numpy.typing as npt
     from PIL.Image import Resampling
 
     from manim.appearance.paint import GridId
@@ -122,7 +123,7 @@ class RColorField(NamedTuple):
     only (equal ids, equal colors): one texture can serve many paints.
     """
 
-    grid: np.ndarray
+    grid: npt.NDArray[np.float64]
     corners: Point3D_Array
     opacity: float
     grid_id: GridId
