@@ -26,7 +26,7 @@ from manim.appearance.material import Material, PbrMaterial
 from manim.constants import *
 from manim.mobject.mobject import *
 from manim.mobject.three_d.mesh import ParametricSurface, PolygonFace
-from manim.mobject.types.vectorized_mobject import VectorizedPoint, VGroup, VMobject
+from manim.mobject.types.vectorized_mobject import VectorizedPoint, VMobject
 from manim.utils.color import (
     BLUE,
     BLUE_D,
@@ -473,7 +473,7 @@ class Dot3D(Sphere):
         self.set_color(color)
 
 
-class Cube(VGroup):
+class Cube(Group):
     """A three-dimensional cube.
 
     Parameters
@@ -514,12 +514,8 @@ class Cube(VGroup):
     ) -> None:
         self.side_length = side_length
         self._face_material = PbrMaterial() if material is None else material
-        super().__init__(
-            fill_color=fill_color,
-            fill_opacity=fill_opacity,
-            stroke_width=stroke_width,
-            **kwargs,
-        )
+        super().__init__(**kwargs)
+        self.set_fill(fill_color, fill_opacity).set_stroke(width=stroke_width)
 
     def generate_points(self) -> Self:
         """Creates the sides of the :class:`Cube`: square faces, lit by the
