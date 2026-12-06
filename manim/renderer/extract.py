@@ -17,7 +17,6 @@ import numpy as np
 
 from manim.appearance.material import UnlitMaterial
 from manim.appearance.paint import Paint
-from manim.constants import POINTS_PER_CUBIC_CURVE
 from manim.mobject.mobject import Mobject
 from manim.mobject.three_d.mesh import MeshMobject
 from manim.mobject.types.image_mobject import (
@@ -42,6 +41,7 @@ from manim.renderer.snapshot import (
     RSolidColor,
     RStroke,
 )
+from manim.utils._path_points import path_anchors
 from manim.utils.family import extract_mobject_family_members
 from manim.utils.iterables import list_difference_update
 
@@ -386,11 +386,7 @@ def _anchor_box(points: Point3D_Array) -> tuple[Point3D, Point3D] | None:
     """The bounding box of the anchors of a path's own points (not its family's)."""
     if len(points) == 0:
         return None
-    # As VMobject.get_anchors: the first and last point of every curve.
-    n = POINTS_PER_CUBIC_CURVE
-    anchors = (
-        np.concatenate([points[::n], points[n - 1 :: n]]) if len(points) > 1 else points
-    )
+    anchors = path_anchors(points)
     return anchors.min(axis=0), anchors.max(axis=0)
 
 

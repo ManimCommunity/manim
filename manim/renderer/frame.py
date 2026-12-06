@@ -64,7 +64,7 @@ class FrameBuilder:
         """
         mobjects = list(mobjects)
         light_states = self._light_states(lights, mobjects)
-        ambient = (float(ambient_light),) * 3
+        ambient = (max(0.0, float(ambient_light)),) * 3
         views: tuple[CameraView, ...] = ()
         # The view each camera's pictures come from: copies of a view show it.
         sources: dict[int, int] = {}

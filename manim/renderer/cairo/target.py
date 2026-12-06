@@ -17,6 +17,7 @@ from manim.utils.color import color_to_int_rgba
 from manim.utils.images import get_full_raster_image_path
 
 if TYPE_CHECKING:
+    from manim.appearance.paint import GridId
     from manim.renderer.protocol import CameraState, RenderConfig
     from manim.renderer.snapshot import RColorField
     from manim.typing import RGBAPixelArray
@@ -145,7 +146,7 @@ class _CairoRenderTarget:
         self._context: cairo.Context | None = None
         #: Patterns of color fields, by grid id and corners (with their pixels).
         self._field_patterns: dict[
-            tuple[int, bytes], tuple[cairo.SurfacePattern, np.ndarray]
+            tuple[GridId, bytes], tuple[cairo.SurfacePattern, np.ndarray]
         ] = {}
         self.path_cache = _PathCache()
         self._closed = False

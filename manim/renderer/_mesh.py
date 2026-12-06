@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import scipy.sparse
 
+from manim.constants import OUT
 from manim.utils._mesh_faces import faces_or_triangles
 from manim.utils.bezier import interpolate
 
@@ -48,6 +49,8 @@ __all__ = [
 _THIRDS = np.array([0, 1 / 3, 2 / 3, 1])
 #: Distance, relative to the size of a mesh, below which vertices are one point.
 _WELD_TOLERANCE = 1e-6
+#: Length below which a summed normal has no direction.
+_MIN_NORMAL_LENGTH = 1e-12
 
 
 def faces_of(mesh: RMesh) -> Face_Array:
@@ -197,8 +200,8 @@ def vertex_normals(
 def _unit_or_up(normals: Vector3D_Array) -> Vector3D_Array:
     """``normals`` scaled to length one; ``(0, 0, 1)`` where they have no direction."""
     lengths = np.linalg.norm(normals, axis=1)
-    flat = lengths < 1e-12
-    normals[flat] = (0, 0, 1)
+    flat = lengths < _MIN_NORMAL_LENGTH
+    normals[flat] = OUT
     lengths[flat] = 1
     return normals / lengths[:, None]
 
