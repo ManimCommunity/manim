@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from manim.appearance.material import UnlitMaterial
 from manim.appearance.paint import Paint
 from manim.mobject.mobject import Mobject
 from manim.mobject.three_d.mesh import MeshMobject
@@ -50,13 +49,10 @@ if TYPE_CHECKING:
 
 __all__ = ["Extractor", "extract", "placement_of", "snapshot"]
 
-_UNLIT = UnlitMaterial()
 #: What a path without a paint (or with a missing one) is drawn with: nothing.
 _NO_PAINT = RSolidColor(np.zeros(4))
 _FIXED_IN_FRAME = FixedInFrame()
 _IN_SCENE = InScene()
-# A path's paint when it has none of a kind.
-_NO_PAINT = RSolidColor(np.zeros(4))
 
 # The fields each slot of a path is made from. A gradient's ends come from the points.
 _PATH_SLOTS: dict[str, tuple[str, ...]] = {

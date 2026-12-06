@@ -20,7 +20,6 @@ import numpy as np
 
 from manim.appearance.material import Material, UnlitMaterial, interpolate_material
 from manim.appearance.paint import (
-    LinearGradient,
     Paint,
     SolidColor,
     interpolate_paint,
@@ -61,6 +60,7 @@ if TYPE_CHECKING:
         FloatRGBA_Array,
         ManimFloat,
         MappingFunction,
+        MatrixMN,
         Point2DLike,
         Point3D,
         Point3D_Array,
@@ -1116,13 +1116,12 @@ class VMobject(Mobject):
             self.make_smooth()
         return self
 
-    def _turn_paints(self, angle: float, axis: Vector3DLike) -> None:
-        # Gradients turn with the path; solid paints have no direction.
+    def _transform_own_paints(self, matrix: MatrixMN) -> None:
+        # Paints with a direction (gradients) turn with the path.
         for name in ("fill", "stroke", "background_stroke"):
             paint = self.__dict__.get(name)
-            if isinstance(paint, LinearGradient):
-                direction = rotate_vector(paint.direction, angle, axis)
-                setattr(self, name, paint.with_direction(direction))
+            if paint is not None:
+                setattr(self, name, paint.transformed(matrix))
 
     def scale_handle_to_anchor_distances(self, factor: float) -> Self:
         """If the distance between a given handle point H and its associated

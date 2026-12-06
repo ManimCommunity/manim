@@ -1707,18 +1707,24 @@ class Mobject:
         :class:`~.Rotating`, :class:`~.Rotate`, :attr:`~.Mobject.animate`, :meth:`apply_points_function_about_point`
 
         """
-        for mob in self.get_family():
-            mob._turn_paints(angle, axis)
         rot_matrix = rotation_matrix(angle, axis)
+        self._transform_paints(rot_matrix)
         self.apply_points_function_about_point(
             lambda points: np.dot(points, rot_matrix.T), about_point, about_edge
         )
         return self
 
-    def _turn_paints(self, angle: float, axis: Vector3DLike) -> None:
-        """Turn this mobject's own colors that have a direction (not its
-        submobjects') by a rotation, as part of :meth:`rotate`; mobjects with such
-        colors override this.
+    def _transform_paints(self, matrix: MatrixMN) -> None:
+        """Carry the colors of the family that have a direction along the linear
+        map ``matrix`` (3x3), as part of :meth:`rotate`, :meth:`stretch` and
+        :meth:`apply_matrix` (see :meth:`.Paint.transformed`).
+        """
+        for mob in self.get_family():
+            mob._transform_own_paints(matrix)
+
+    def _transform_own_paints(self, matrix: MatrixMN) -> None:
+        """Carry this mobject's own colors along ``matrix``; mobjects with paints
+        override this.
         """
 
     def flip(
@@ -1760,6 +1766,9 @@ class Mobject:
             points[:, dim] *= factor
             return points
 
+        stretching = np.identity(3)
+        stretching[dim, dim] = factor
+        self._transform_paints(stretching)
         self.apply_points_function_about_point(func, about_point, about_edge)
         return self
 
@@ -1807,6 +1816,7 @@ class Mobject:
         full_matrix = np.identity(self.dim)
         matrix = np.array(matrix)
         full_matrix[: matrix.shape[0], : matrix.shape[1]] = matrix
+        self._transform_paints(full_matrix)
         self.apply_points_function_about_point(
             lambda points: np.dot(points, full_matrix.T), about_point, about_edge
         )
