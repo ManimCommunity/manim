@@ -12,8 +12,11 @@ import os
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Any, Literal
 
 import sphinx.ext.autosummary
+from sphinx.application import Sphinx
+from sphinx.util.inspect import stringify_signature
 
 import manim
 from manim.utils.docbuild.module_parsing import parse_module_attributes
@@ -96,28 +99,41 @@ autodoc_type_aliases = {
 autoclass_content = "both"
 
 
-def _animation_class_signature(
-    app, what, name, obj, options, signature, return_annotation
-):
-    """Use __init__ signatures for Animation classes.
+def _class_constructor_signature(
+    app: Sphinx,
+    what: Literal["module", "class", "exception", "function", "method", "attribute"],
+    name: str,
+    obj: Any,
+    options: dict[str, bool],
+    signature: str | None,
+    return_annotation: str | None,
+) -> tuple[str | None, str | None] | None:
+    """Prefer __init__ over a pass-through user-defined __new__ signature.
 
-    Animation.__new__ implements mobject-specific overrides. Sphinx otherwise
-    uses that inherited __new__ signature for every animation class, hiding
-    the parameters accepted by the subclass constructor.
+    Animation.__new__ implements mobject-specific overrides, and Sphinx would
+    otherwise use it for every animation class. Restrict the workaround to
+    classes with both Python-defined methods so classes whose __new__ is the
+    intended constructor keep their existing signature.
     """
     if (
         what != "class"
         or not inspect.isclass(obj)
-        or not issubclass(obj, manim.Animation)
+        or not inspect.isfunction(getattr(obj, "__new__", None))
+        or not inspect.isfunction(getattr(obj, "__init__", None))
     ):
         return None
 
-    init_parameters = list(inspect.signature(obj.__init__).parameters.values())
-    parameters = [
-        parameter.replace(annotation=inspect.Parameter.empty)
-        for parameter in init_parameters[1:]
-    ]
-    return str(inspect.Signature(parameters=parameters)), None
+    try:
+        init_signature = inspect.signature(obj.__init__)
+    except (TypeError, ValueError):
+        return None
+
+    parameters = list(init_signature.parameters.values())
+    if parameters and parameters[0].name in {"self", "cls"}:
+        parameters = parameters[1:]
+
+    signature_without_self = init_signature.replace(parameters=parameters)
+    return stringify_signature(signature_without_self, show_annotation=False), None
 
 
 # controls whether functions documented by the autofunction directive
@@ -241,5 +257,5 @@ html_js_files = ["responsiveSvg.js", "collapsibleSidebars.js"]
 graphviz_output_format = "svg"
 
 
-def setup(app):
-    app.connect("autodoc-process-signature", _animation_class_signature)
+def setup(app: Sphinx) -> None:
+    app.connect("autodoc-process-signature", _class_constructor_signature)
