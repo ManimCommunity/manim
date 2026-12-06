@@ -14,7 +14,7 @@ import numpy as np
 from manim._config import config
 from manim.appearance.material import UnlitMaterial
 from manim.constants import CapStyleType, LineJointType
-from manim.renderer._lighting import AMBIENT, Light, shade
+from manim.renderer._lighting import AMBIENT, LightData, shade
 from manim.renderer._mesh import (
     MESH_STROKE_WIDTH_UNIT,
     face_colors,
@@ -59,7 +59,7 @@ def mesh_faces(node: RNode, camera: Camera) -> list[RNode]:
             face_normals(corners),
             centers,
             camera._eye(),
-            [Light(light)],
+            [LightData(light)],
             AMBIENT,
             mesh.material,
         )

@@ -261,7 +261,7 @@ def test_rough_meshes_have_no_holes_on_their_dark_side(using_opengl_renderer):
 
 @RENDERERS
 def test_faces_are_lit_as_the_lighting_function(renderer):
-    from manim.renderer._lighting import AMBIENT, Light, shade
+    from manim.renderer._lighting import AMBIENT, LightData, shade
 
     material = PbrMaterial(roughness=0.4, metallic=0.3)
     plane = ParametricSurface(
@@ -283,7 +283,7 @@ def test_faces_are_lit_as_the_lighting_function(renderer):
         np.array([[0.0, 0.0, 1.0]]),
         np.zeros((1, 3)),
         eye,
-        [Light(camera.light_source.get_center())],
+        [LightData(camera.light_source.get_center())],
         AMBIENT,
         material,
     )

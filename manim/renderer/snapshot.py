@@ -51,12 +51,13 @@ if TYPE_CHECKING:
 
     from manim.constants import CapStyleType, LineJointType
     from manim.typing import (
+        Face_Array,
         FloatRGBA,
         FloatRGBA_Array,
-        IndexArray,
         PixelArray,
         Point3D,
         Point3D_Array,
+        TriangleIndices_Array,
         UV_Array,
     )
 
@@ -220,7 +221,7 @@ class RMesh(NamedTuple):
 
     points: Point3D_Array
     #: Vertex indices, three per triangle.
-    triangles: IndexArray
+    triangles: TriangleIndices_Array
     #: One color for the whole mesh, or one per vertex.
     rgbas: FloatRGBA_Array
     #: Texture coordinates per vertex; empty without a texture.
@@ -232,7 +233,7 @@ class RMesh(NamedTuple):
     depth_test: bool
     #: Polygons as vertex indices, in order around each (see
     #: :attr:`.MeshMobject.faces`); empty: the triangles.
-    faces: np.ndarray
+    faces: Face_Array
     #: Outline colors of the faces: one, or one per face.
     stroke_rgbas: FloatRGBA_Array
     #: Outline width, in the units of :attr:`.VMobject.stroke_width`; 0 for none.

@@ -53,7 +53,6 @@ if TYPE_CHECKING:
         Face_Array,
         FloatRGBA_Array,
         FloatRGBALike_Array,
-        IndexArray,
         PixelArray,
         Point3D,
         Point3D_Array,
