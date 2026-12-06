@@ -66,7 +66,6 @@ if TYPE_CHECKING:
         Point3D_Array,
         Point3DGrid,
         QuadraticBezierPoints_Array,
-        TriangleIndices_Array,
         Vector2D,
         Vector3D,
         Vector3D_Array,
