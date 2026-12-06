@@ -12,14 +12,14 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 if TYPE_CHECKING:
-    import numpy.typing as npt
-
-    from manim.typing import Face_Array
+    from manim.typing import Face_Array, TriangleIndices_Array
 
 __all__ = ["faces_or_triangles"]
 
 
-def faces_or_triangles(faces: npt.ArrayLike, triangles: npt.ArrayLike) -> Face_Array:
+def faces_or_triangles(
+    faces: Face_Array, triangles: TriangleIndices_Array
+) -> Face_Array:
     """The polygons of a mesh, as vertex indices: ``faces``, or, if there are
     none, ``triangles``.
     """
