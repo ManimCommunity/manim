@@ -1,0 +1,121 @@
+"""Stylable: the styling of paths and meshes, written once, and groups that style
+their Stylable members.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from manim import (
+    BLUE,
+    GREEN,
+    RED,
+    Circle,
+    Cube,
+    Dot3D,
+    Group,
+    ImageMobject,
+    Sphere,
+    Square,
+    VGroup,
+)
+from manim.mobject.base.stylable import Stylable
+
+
+def _image():
+    return ImageMobject(np.full((4, 4, 4), 255, dtype=np.uint8))
+
+
+def test_paths_and_meshes_take_a_style_through_one_rule():
+    square, sphere = Square(), Sphere()
+    for mob in (square, sphere):
+        assert isinstance(mob, Stylable)
+        mob.set_fill(RED, 0.5).set_stroke(BLUE, 3)
+        assert mob.get_fill_color().to_hex() == RED.to_hex()
+        assert mob.get_fill_opacity() == pytest.approx(0.5)
+        assert mob.get_stroke_width() == 3
+
+
+def test_family_reaches_stylable_mobjects_through_others():
+    # A path inside a plain group inside a group is reached; the image is passed
+    # over. A path's own submobjects follow it.
+    inner = Circle()
+    labelled = Square().add(Circle())
+    group = Group(Group(inner, _image()), labelled)
+    group.set_fill(GREEN, 1)
+    assert inner.get_fill_color().to_hex() == GREEN.to_hex()
+    assert labelled.submobjects[0].get_fill_color().to_hex() == GREEN.to_hex()
+    labelled.set_fill(RED, 1, family=False)
+    assert labelled.get_fill_color().to_hex() == RED.to_hex()
+    assert labelled.submobjects[0].get_fill_color().to_hex() == GREEN.to_hex()
+
+
+def test_match_style_pairs_submobjects_also_through_plain_groups():
+    target = Group(Group(Circle(), Circle()), Sphere())
+    source = Group(
+        Group(Circle().set_fill(RED, 1), Circle().set_fill(BLUE, 1)),
+        Square().set_fill(GREEN, 1),
+    )
+    target.match_style(source)
+    first, second = target[0]
+    assert first.get_fill_color().to_hex() == RED.to_hex()
+    assert second.get_fill_color().to_hex() == BLUE.to_hex()
+    assert target[1].fill_color.to_hex() == GREEN.to_hex()
+
+
+def test_match_style_reaches_the_submobjects_of_a_path():
+    target = Square().add(Circle())
+    target.match_style(Square().set_fill(RED, 1).add(Circle().set_fill(BLUE, 1)))
+    assert target.get_fill_color().to_hex() == RED.to_hex()
+    assert target.submobjects[0].get_fill_color().to_hex() == BLUE.to_hex()
+
+
+def test_match_style_without_family_takes_only_the_own_style():
+    target = Square().add(Circle())
+    target.match_style(
+        Square().set_fill(RED, 1).add(Circle().set_fill(BLUE, 1)), family=False
+    )
+    assert target.get_fill_color().to_hex() == RED.to_hex()
+    assert target.submobjects[0].get_fill_color().to_hex() != BLUE.to_hex()
+
+
+def test_a_stylable_takes_the_style_of_a_plain_group():
+    sphere = Sphere().match_style(Group(Square().set_fill(RED, 1)), family=False)
+    assert sphere.fill_color.to_hex() == RED.to_hex()
+
+
+def test_a_mesh_keeps_its_opacity_when_recolored():
+    sphere = Sphere().set_fill(opacity=0.3)
+    sphere.set_fill(RED)
+    assert sphere.fill_opacity == pytest.approx(0.3)
+
+
+def test_groups_style_their_members_and_raise_without_any():
+    group = Group(Square(), Sphere(), _image())
+    group.set_fill(RED, 0.4)
+    assert group[0].get_fill_color().to_hex() == RED.to_hex()
+    assert group[1].fill_color.to_hex() == RED.to_hex()
+    with pytest.raises(TypeError, match="no members with a fill or an outline"):
+        Group(_image()).set_fill(RED)
+    Group().set_fill(RED)  # nothing to style, nothing wrong
+
+
+def test_groups_scale_the_outlines_of_their_members():
+    group = Group(Square().set_stroke(width=4), Sphere().set_stroke(width=2))
+    group.scale(0.5, scale_stroke=True)
+    assert group[0].get_stroke_width() == 2
+    assert group[1].stroke_width == 1
+
+
+def test_a_cube_is_a_group_of_faces_in_its_style():
+    cube = Cube(fill_color=RED, fill_opacity=0.4, stroke_width=1)
+    assert isinstance(cube, Group)
+    assert {f.fill_color.to_hex() for f in cube} == {RED.to_hex()}
+    assert {round(f.fill_opacity, 6) for f in cube} == {0.4}
+    assert {f.stroke_width for f in cube} == {1}
+
+
+def test_vector_groups_hold_paths_only():
+    with pytest.raises(TypeError, match="Group instead"):
+        VGroup(Square(), Dot3D())

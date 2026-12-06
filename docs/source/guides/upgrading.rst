@@ -211,8 +211,9 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
   :meth:`~.Surface.set_fill_by_checkerboard`, :meth:`~.Surface.set_fill_by_value`
   or :meth:`.MeshMobject.set_vertex_colors`.
 - ``set_fill``, ``set_stroke``, ``set_style``, ``set_color`` and ``set_opacity`` set
-  the colors of the faces and of their outlines; meshes can still be put into a
-  :class:`.VGroup`.
+  the colors of the faces and of their outlines. Meshes and paths share these
+  methods through :class:`.Stylable`. A :class:`.VGroup` holds paths only; put
+  surfaces in a :class:`.Group`, which styles its paths and meshes alike.
 - The arguments ``should_make_jagged``, ``surface_piece_config`` and
   ``pre_function_handle_to_anchor_scale_factor`` are gone.
 - They are lit by their ``material`` (:class:`.PbrMaterial` by default) under a
@@ -239,12 +240,15 @@ The faces of :class:`.Cube`, :class:`.Prism` and the polyhedra
 now :class:`.PolygonFace` meshes, lit by a ``material`` (:class:`.PbrMaterial` by
 default; ``Cube(material=...)`` and ``faces_config={"material": ...}`` set another):
 
-- ``cube[i]`` and ``polyhedron.faces[i]`` are still the faces, in a
-  :class:`.VGroup`, and the styling methods of groups (``set_fill``,
-  ``set_stroke``, ``set_color``, ``set_opacity``, ``match_style``, ...; see
-  :class:`.VGroupMember`) work on them as before. Methods of paths
-  (``get_vertices``, ``point_from_proportion``, ...) do not; a face's corners are
-  its ``points``.
+- ``cube[i]`` and ``polyhedron.faces[i]`` are still the faces, now in a
+  :class:`.Group`: :class:`.Cube`, :class:`.Prism`, :class:`.Polyhedron` and
+  ``polyhedron.faces`` are groups, not :class:`.VGroup` instances. The styling
+  methods of groups (``set_fill``, ``set_stroke``, ``set_color``, ``set_opacity``,
+  ``match_style``, ...) work on them as before, and so do ``Create`` and
+  ``Write``. Methods of paths (``get_vertices``, ``point_from_proportion``, ...)
+  do not; a face's corners are its ``points``.
+- :class:`.Graph` and :class:`.DiGraph` are groups too, so their vertices can be
+  meshes (polyhedra use :class:`.Dot3D`).
 - ``faces_config`` takes the styling arguments it took
   (``fill_color``, ``fill_opacity``, ``stroke_color``, ``stroke_width``,
   ``stroke_opacity``) and the other arguments of :class:`.PolygonFace`;

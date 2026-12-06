@@ -92,6 +92,7 @@ from manim.utils.color import ManimColor
 from .._config import config
 from ..animation.animation import Animation
 from ..animation.composition import Succession
+from ..mobject.base.stylable import Stylable
 from ..mobject.mobject import Group, Mobject
 from ..mobject.types.vectorized_mobject import VMobject
 from ..utils.bezier import integer_interpolate
@@ -117,8 +118,13 @@ class ShowPartial(Animation):
         mobject: VMobject | MeshMobject | None,
         **kwargs,
     ):
-        pointwise = getattr(mobject, "pointwise_become_partial", None)
-        if not callable(pointwise):
+        # Each part with points is drawn in part (a group itself has none): paths,
+        # meshes and point clouds can be. A mobject without points is checked itself.
+        parts = [] if mobject is None else mobject.family_members_with_points()
+        if not all(
+            callable(getattr(part, "pointwise_become_partial", None))
+            for part in parts or [mobject]
+        ):
             raise TypeError(f"{self.__class__.__name__} only works for VMobjects.")
         super().__init__(mobject, **kwargs)
 
@@ -243,11 +249,16 @@ class DrawBorderThenFill(Animation):
         self.outline = self.get_outline()
 
     def _typecheck_input(self, mobject: Mobject | None) -> None:
-        # The outline is drawn with VMobject styling (set_stroke, match_style): other
-        # mobjects would fail with an AttributeError in the middle of the animation.
-        if not isinstance(mobject, VMobject):
+        # The outline is drawn in part and styled (set_stroke, match_style): each part
+        # with points must be a path or a mesh. A mobject without points (an empty
+        # Text) is checked itself.
+        parts = [] if mobject is None else mobject.family_members_with_points()
+        if mobject is None or not all(
+            isinstance(part, Stylable) for part in parts or [mobject]
+        ):
             raise TypeError(
-                f"{self.__class__.__name__} only works for vectorized Mobjects"
+                f"{self.__class__.__name__} only works for vectorized Mobjects, "
+                "meshes, and groups of them"
             )
 
     def begin(self) -> None:

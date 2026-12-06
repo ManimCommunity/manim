@@ -18,9 +18,9 @@ from manim import (
     Dot3D,
     DrawBorderThenFill,
     FadeIn,
+    Group,
     Indicate,
     MeshMobject,
-    Mobject,
     ParametricSurface,
     PolygonFace,
     Prism,
@@ -300,37 +300,30 @@ def test_coloring_a_smooth_surface_by_value_keeps_where_it_was_moved():
     np.testing.assert_allclose(surface.get_center(), center)
 
 
-def test_meshes_can_be_in_vector_groups():
-    group = VGroup(Square(), Sphere(), Dot3D())
-
-    group.set_color(RED)
-
-    assert group[1].fill_color == RED
+def test_vector_groups_hold_paths_and_groups_hold_meshes():
+    # Review of #5175 (GniLudio): meshes are not VGroup members; a Group holds them
+    # and styles them, also next to paths.
     with pytest.raises(TypeError, match="Group instead"):
-        VGroup(Square(), Mobject())
+        VGroup(Square(), Sphere())
+    group = Group(Square(), Sphere(), Dot3D())
+    group.set_color(RED)
+    assert group[1].fill_color == RED
+    assert isinstance(Cube(), Group)
+    assert not isinstance(Cube(), VMobject)
 
 
-def test_meshes_and_vmobjects_implement_the_vgroup_member_interface():
-    # Review of #5175: what a VGroup asks of its members is VGroupMember; meshes
-    # have all of it.
-    from manim.mobject.types.vectorized_mobject import VGroupMember
+def test_paths_and_meshes_are_stylable():
+    from manim.mobject.base.stylable import Stylable
 
-    methods = [
-        name
-        for name in vars(VGroupMember)
-        if not name.startswith("_") and callable(getattr(VGroupMember, name))
-    ]
-    assert "match_style" in methods
-    for cls in (VMobject, MeshMobject):
-        assert cls._can_be_in_vgroup
-        assert [m for m in methods if not callable(getattr(cls, m, None))] == []
+    assert issubclass(VMobject, Stylable)
+    assert issubclass(MeshMobject, Stylable)
 
 
-VGROUPS_WITH_MESHES = {
+GROUPS_WITH_MESHES = {
     "cube": lambda: Cube(),
     "dodecahedron faces": lambda: Dodecahedron().faces,
-    "meshes": lambda: VGroup(Sphere(radius=0.5), Cylinder()),
-    "meshes and paths": lambda: VGroup(Square(), Sphere(radius=0.5), Circle()),
+    "meshes": lambda: Group(Sphere(radius=0.5), Cylinder()),
+    "meshes and paths": lambda: Group(Square(), Sphere(radius=0.5), Circle()),
 }
 
 
@@ -338,8 +331,8 @@ def _styled(color, opacity):
     return VGroup(Square(), Circle()).set_fill(color, opacity).set_stroke(color, 3)
 
 
-@pytest.mark.parametrize("build", VGROUPS_WITH_MESHES.values(), ids=VGROUPS_WITH_MESHES)
-def test_every_vgroup_styling_method_works_on_groups_with_meshes(build):
+@pytest.mark.parametrize("build", GROUPS_WITH_MESHES.values(), ids=GROUPS_WITH_MESHES)
+def test_every_styling_method_works_on_groups_with_meshes(build):
     # Review of #5175: Cube().match_style(...) raised (it works on main).
     group = build()
     group.match_style(_styled(RED, 0.4))
@@ -359,8 +352,7 @@ def test_every_vgroup_styling_method_works_on_groups_with_meshes(build):
     group.get_style(simple=True)
     group.set_style(fill_color=WHITE, stroke_width=2, background_stroke_width=1)
     group.set_fill(RED, 0.5).set_stroke(BLUE, 2, 0.5).set_color(WHITE)
-    group.set_opacity(0.3).fade(0.5).set_sheen(0.2, UP)
-    group.set_sheen_direction(UP).rotate_sheen_direction(1)
+    group.set_opacity(0.3).fade(0.5)
     group.set_background_stroke(width=2).scale(2, scale_stroke=True)
     group.get_fill_color(), group.get_stroke_color(), group.get_color()
     group.set_color_by_gradient(RED, BLUE)
@@ -369,20 +361,6 @@ def test_every_vgroup_styling_method_works_on_groups_with_meshes(build):
         played.begin()
         played.interpolate(0.5)
         played.finish()
-
-
-def test_a_mesh_takes_the_first_color_of_a_gradient_style():
-    gradient = Square().set_fill([RED, BLUE], 0.5).set_stroke([WHITE, BLUE], 2)
-    sphere = Sphere().match_style(gradient)
-    assert sphere.fill_color.to_hex() == RED.to_hex()
-    assert sphere.fill_opacity == 0.5
-    assert sphere.stroke_color.to_hex() == WHITE.to_hex()
-    assert sphere.stroke_width == 2
-    sphere = Sphere().set_style(**gradient.get_style())
-    assert sphere.fill_color.to_hex() == RED.to_hex()
-    group = VGroup(Square(), Sphere()).set_fill([BLUE, RED]).set_stroke([RED, BLUE])
-    assert group[1].fill_color.to_hex() == BLUE.to_hex()
-    assert group[1].stroke_color.to_hex() == RED.to_hex()
 
 
 def test_surfaces_without_a_checkerboard_are_smooth():
@@ -406,10 +384,11 @@ def test_partial_surfaces_show_whole_faces_with_their_outlines():
     np.testing.assert_array_equal(partial.stroke_rgbas, surface.stroke_rgbas[:8])
 
 
-def test_groups_with_meshes_can_be_rotated_and_their_sheen_set():
-    group = VGroup(Square(), Sphere())
+def test_groups_with_meshes_can_be_rotated():
+    group = Group(Square(), Sphere())
 
-    group.rotate(1.0).set_sheen_direction(UP)
+    group.rotate(1.0)
+    group[0].set_sheen_direction(UP)
 
     np.testing.assert_allclose(group[0].sheen_direction, UP)
 

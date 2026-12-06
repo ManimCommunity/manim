@@ -10,10 +10,9 @@ import numpy as np
 
 from manim._config import logger
 from manim.mobject.graph import Graph
-from manim.mobject.mobject import Mobject
+from manim.mobject.mobject import Group, Mobject
 from manim.mobject.three_d.mesh import MeshMobject, PolygonFace
 from manim.mobject.three_d.three_dimensions import Dot3D
-from manim.mobject.types.vectorized_mobject import VGroup
 from manim.utils.color import BLUE
 from manim.utils.qhull import QuickHull
 
@@ -30,7 +29,7 @@ __all__ = [
 ]
 
 
-class Polyhedron(VGroup):
+class Polyhedron(Group):
     """An abstract polyhedra class.
 
     In this implementation, polyhedra are defined with a list of vertex coordinates in space, and a list
@@ -157,12 +156,12 @@ class Polyhedron(VGroup):
     def create_faces(
         self,
         face_coords: Point3DLike_Array,
-    ) -> VGroup:
-        """Creates a VGroup of faces (:class:`.PolygonFace` meshes, lit by their
+    ) -> Group:
+        """Creates a group of faces (:class:`.PolygonFace` meshes, lit by their
         ``material``) from a list of face coordinates.
         """
         style, mesh_config = _face_style(self.faces_config)
-        faces = VGroup(
+        faces = Group(
             *(
                 PolygonFace(*corners, **mesh_config).set_style(**style)
                 for corners in face_coords
@@ -450,7 +449,7 @@ class ConvexHull3D(Polyhedron):
                         }
                     }
                 )
-                dots = VGroup(*[Dot3D(point) for point in points])
+                dots = Group(*[Dot3D(point) for point in points])
                 self.add(hull)
                 self.add(dots)
     """

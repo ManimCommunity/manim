@@ -58,6 +58,7 @@ if TYPE_CHECKING:
     import numpy.typing as npt
     from PIL import Image
 
+    from manim.mobject.base.stylable import Stylable
     from manim.mobject.types.point_cloud_mobject import Point
     from manim.typing import (
         FunctionOverride,
@@ -185,11 +186,6 @@ class Mobject:
     """
 
     points: ArrayField[Point3D_Array] = ArrayField(np.float64)
-    #: Whether instances may be submobjects of a :class:`.VGroup` (and any VMobject):
-    #: true for classes that implement :class:`.VGroupMember`, the styling methods
-    #: groups call on their members, which are VMobjects and meshes. A class flag,
-    #: as ``_accepts_submobject`` asks it for every member.
-    _can_be_in_vgroup: ClassVar[bool] = False
     z_index: Field[float] = Field()
     #: Whether the mobject is drawn as if the camera were at its default position
     #: (see :meth:`fix_in_frame`).
@@ -294,18 +290,11 @@ class Mobject:
         """
         return self._assert_valid_submobjects_internal(submobjects, Mobject)
 
-    @classmethod
-    def _accepts_submobject(cls, submobject: object) -> bool:
-        """Whether ``submobject`` may be a submobject of a mobject that holds only
-        mobjects of this class.
-        """
-        return isinstance(submobject, cls)
-
     def _assert_valid_submobjects_internal(
         self, submobjects: Iterable[Mobject], mob_class: type[Mobject]
     ) -> Self:
         for i, submob in enumerate(submobjects):
-            if not mob_class._accepts_submobject(submob):
+            if not isinstance(submob, mob_class):
                 error_message = (
                     f"Only values of type {mob_class.__name__} can be added "
                     f"as submobjects of {type(self).__name__}, but the value "
@@ -3816,6 +3805,12 @@ Mobject.__init__ = _checking_fields(Mobject, Mobject.__init__)
 class Group(Mobject):
     """Groups together multiple :class:`Mobjects <.Mobject>`.
 
+    A group has no fill, outline or material of its own. Its styling methods
+    (:meth:`set_fill`, :meth:`set_stroke`, :meth:`set_style`, :meth:`match_style`,
+    ...) apply to the members that have them (paths and meshes: :class:`.Stylable`),
+    also inside nested groups; they raise if the group has none. Its getters give the
+    value of the first such member.
+
     Notes
     -----
     When adding the same mobject more than once, repetitions are ignored.
@@ -3826,6 +3821,158 @@ class Group(Mobject):
     def __init__(self, *mobjects: Any, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.add(*mobjects)
+
+    def _stylable(self) -> list[Stylable]:
+        """The :class:`.Stylable` members of the family.
+
+        Raises
+        ------
+        TypeError
+            If the group has members and none of them is :class:`.Stylable`.
+        """
+        from manim.mobject.base.stylable import Stylable
+
+        found = [mob for mob in self.get_family() if isinstance(mob, Stylable)]
+        if not found and self.family_members_with_points():
+            raise TypeError(
+                f"{type(self).__name__} has no members with a fill or an outline "
+                "(paths or meshes) to style."
+            )
+        return found
+
+    def _outermost_stylable(self) -> list[Stylable]:
+        """The :class:`.Stylable` members not inside another :class:`.Stylable`
+        member: each styles its own family.
+        """
+        from manim.mobject.base.stylable import Stylable
+
+        found: list[Stylable] = []
+        pending = list(self.submobjects)
+        while pending:
+            mob = pending.pop(0)
+            if isinstance(mob, Stylable):
+                found.append(mob)
+            else:
+                pending[:0] = mob.submobjects
+        if not found and self.family_members_with_points():
+            raise TypeError(
+                f"{type(self).__name__} has no members with a fill or an outline "
+                "(paths or meshes) to style."
+            )
+        return found
+
+    def set_fill(
+        self,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | None = None,
+        opacity: float | Iterable[float] | None = None,
+        family: bool = True,
+    ) -> Self:
+        """Set the fill of the members that have one (see :meth:`.Stylable.set_fill`).
+        A group has no fill of its own: ``family=False`` changes nothing.
+        """
+        if family:
+            for mob in self._stylable():
+                mob.set_fill(color, opacity, family=False)
+        return self
+
+    def set_stroke(
+        self,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | None = None,
+        width: float | None = None,
+        opacity: float | Iterable[float] | None = None,
+        background: bool = False,
+        family: bool = True,
+    ) -> Self:
+        """Set the outline of the members that have one (see
+        :meth:`.Stylable.set_stroke`).
+        """
+        if family:
+            for mob in self._stylable():
+                mob.set_stroke(color, width, opacity, background, family=False)
+        return self
+
+    def set_background_stroke(self, **kwargs: Any) -> Self:
+        """Set the background outline of the members that have one (see
+        :meth:`.VMobject.set_background_stroke`).
+        """
+        return self.set_stroke(**kwargs, background=True)
+
+    def set_style(self, family: bool = True, **style: Any) -> Self:
+        """Set the style of the members that have one (see
+        :meth:`.Stylable.set_style`).
+        """
+        if family:
+            for mob in self._stylable():
+                mob.set_style(family=False, **style)
+        return self
+
+    def match_style(self, mobject: Mobject, family: bool = True) -> Self:
+        """Give the members the styles of ``mobject``'s submobjects, paired as well as
+        possible, or ``mobject``'s own style (see :meth:`.Stylable.match_style`).
+        """
+        from manim.mobject.base.stylable import _match_submobject_styles
+
+        self._stylable()  # raises if there is nothing to style
+        if family:
+            _match_submobject_styles(self.submobjects, mobject)
+        return self
+
+    def set_opacity(self, opacity: float, family: bool = True) -> Self:
+        """Set the fill and outline opacity of the members that have them."""
+        if family:
+            for mob in self._outermost_stylable():
+                mob.set_opacity(opacity, family=True)
+        return self
+
+    def get_style(self, simple: bool = False) -> dict[str, Any]:
+        """The style of the first member that has one."""
+        return self._first_stylable().get_style(simple)
+
+    def get_fill_color(self) -> ManimColor | None:
+        """The fill color of the first member that has one."""
+        return self._first_stylable().get_fill_color()
+
+    def get_fill_opacity(self) -> float:
+        """The fill opacity of the first member that has one."""
+        return self._first_stylable().get_fill_opacity()
+
+    def get_stroke_color(self) -> ManimColor | None:
+        """The outline color of the first member that has one."""
+        return self._first_stylable().get_stroke_color()
+
+    def get_stroke_width(self) -> float:
+        """The outline width of the first member that has one."""
+        return self._first_stylable().get_stroke_width()
+
+    def get_stroke_opacity(self) -> float:
+        """The outline opacity of the first member that has one."""
+        return self._first_stylable().get_stroke_opacity()
+
+    def scale(
+        self,
+        scale_factor: float,
+        scale_stroke: bool = False,
+        *,
+        about_point: Point3DLike | None = None,
+        about_edge: Vector3DLike | None = None,
+    ) -> Self:
+        """Scale the group (see :meth:`.Mobject.scale`). With ``scale_stroke``, the
+        outlines of its members scale too (see :meth:`.VMobject.scale`).
+        """
+        if scale_stroke:
+            from manim.mobject.base.stylable import _scale_strokes
+
+            _scale_strokes(self.get_family(), abs(scale_factor))
+        return super().scale(
+            scale_factor, about_point=about_point, about_edge=about_edge
+        )
+
+    def _first_stylable(self) -> Stylable:
+        found = self._stylable()
+        if not found:
+            raise TypeError(f"{type(self).__name__} has no members with a style.")
+        with_points = [mob for mob in found if mob.has_points()]
+        return (with_points or found)[0]
 
 
 class _AnimationBuilder:
