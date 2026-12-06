@@ -28,10 +28,8 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Mapping, Sequence
 
-    import numpy as np
-
     from manim.renderer.snapshot import RNode
-    from manim.typing import Point3D, RGBAPixelArray
+    from manim.typing import MatrixMN, Point3D, RGBAPixelArray
     from manim.utils.color import ManimColor
 
 
@@ -56,7 +54,7 @@ class CameraState:
     """The width of the frame in scene units."""
     frame_height: float
     """The height of the frame in scene units."""
-    rotation: np.ndarray
+    rotation: MatrixMN
     """The rotation from scene to view coordinates (3x3); the view looks along -z."""
     focal_distance: float | None
     """The distance of the eye from the frame center, for the perspective of a

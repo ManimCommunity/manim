@@ -142,7 +142,7 @@ def _shown_views(
         for member in mobject.get_family()
         if isinstance(member, ImageMobjectFromCamera)
     }
-    shown = []
+    shown: list[RNode] = []
     for node in nodes:
         payload = node.payload
         if isinstance(payload, RCameraView):

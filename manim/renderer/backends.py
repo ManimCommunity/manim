@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from manim.constants import RendererType
+from manim.renderer.opengl.window_settings import _WindowSettings
 from manim.renderer.protocol import (
     PreviewRequest,
     Renderer,
@@ -29,7 +30,6 @@ from manim.renderer.protocol import (
 
 if TYPE_CHECKING:
     from manim._config.utils import ManimConfig
-    from manim.renderer.opengl.window_settings import _WindowSettings
     from manim.renderer.protocol import RenderConfig
     from manim.renderer.snapshot import RNode
     from manim.typing import RGBAPixelArray
@@ -61,6 +61,12 @@ class Cairo:
         return CairoRenderer()
 
 
+def _window_settings_from_config() -> _WindowSettings:
+    from manim._config import config
+
+    return _WindowSettings.from_config(config)
+
+
 @dataclass(frozen=True)
 class OpenGL:
     """The OpenGL renderer, which can show frames in a preview window.
@@ -80,9 +86,7 @@ class OpenGL:
 
     wireframe: bool = False
     anti_alias_width: float = 1.5
-    window: _WindowSettings = field(
-        default_factory=lambda: _window_settings_from_config()
-    )
+    window: _WindowSettings = field(default_factory=_window_settings_from_config)
 
     @property
     def name(self) -> str:
@@ -107,13 +111,6 @@ class OpenGL:
         return renderer
 
 
-def _window_settings_from_config() -> _WindowSettings:
-    from manim._config import config
-    from manim.renderer.opengl.window_settings import _WindowSettings
-
-    return _WindowSettings.from_config(config)
-
-
 def backend(
     selection: str | RendererType | RendererFactory | None, config: ManimConfig
 ) -> RendererFactory:
@@ -135,8 +132,6 @@ def backend(
     if selection is RendererType.CAIRO:
         return Cairo()
     if selection is RendererType.OPENGL:
-        from manim.renderer.opengl.window_settings import _WindowSettings
-
         return OpenGL(
             wireframe=bool(config.enable_wireframe),
             window=_WindowSettings.from_config(config),
