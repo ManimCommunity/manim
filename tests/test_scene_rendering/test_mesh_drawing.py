@@ -341,7 +341,7 @@ def test_face_keys_follow_every_change_of_the_mesh(
     sphere = _sphere(color=BLUE, resolution=(4, 2))
 
     def keys():
-        faces = mesh_faces(snapshot(sphere), camera._state(), (WIDTH, HEIGHT))
+        faces = mesh_faces(snapshot(sphere), camera.state(), (WIDTH, HEIGHT))
         return [face.key for face in faces]
 
     before = keys()
@@ -385,7 +385,7 @@ def test_faces_are_sorted_by_their_own_middle() -> None:
     references = [
         face.payload.depth_reference
         for face in mesh_faces(
-            snapshot(mesh), ThreeDScene().camera._state(), (WIDTH, HEIGHT)
+            snapshot(mesh), ThreeDScene().camera.state(), (WIDTH, HEIGHT)
         )
     ]
     middles = corners[mesh.triangles].mean(axis=1)

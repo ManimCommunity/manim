@@ -171,7 +171,7 @@ def test_a_label_fixed_in_frame_is_drawn_over_a_later_path(renderer):
 def test_view_keys_differ_in_every_camera_state_field():
     from manim.renderer._reuse import view_key
 
-    state = Camera()._state()
+    state = Camera().state()
     base = view_key(state, (16, 9), (16, 9), None)
     changes = {
         "center": np.ones(3),
