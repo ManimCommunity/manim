@@ -24,6 +24,9 @@ if TYPE_CHECKING:
 
 __all__: list[str] = []
 
+#: Seconds between handling the window's events while a frame stays on screen.
+_POLL_INTERVAL = 1 / 60
+
 
 class _Encoder(_RunListener):
     """Write the frames of each drawn play to the file writer.
@@ -88,10 +91,6 @@ class _Encoder(_RunListener):
 
     def run_finished(self, ended_early: bool) -> None:
         self._manager.file_writer.end_scene(self._manager.time)
-
-
-#: Seconds between handling the window's events while a frame stays on screen.
-_POLL_INTERVAL = 1 / 60
 
 
 class _Preview(_RunListener):
