@@ -1192,17 +1192,9 @@ class VMobject(Stylable):
             self.make_smooth()
         return self
 
-    def rotate(
-        self,
-        angle: float,
-        axis: Vector3DLike = OUT,
-        *,
-        about_point: Point3DLike | None = None,
-        about_edge: Vector3DLike | None = None,
-    ) -> Self:
-        self.rotate_sheen_direction(angle, axis)
-        super().rotate(angle, axis, about_point=about_point, about_edge=about_edge)
-        return self
+    def _turn_paints(self, angle: float, axis: Vector3DLike) -> None:
+        # The sheen turns with the path.
+        self.sheen_direction = rotate_vector(self.sheen_direction, angle, axis)
 
     def scale_handle_to_anchor_distances(self, factor: float) -> Self:
         """If the distance between a given handle point H and its associated

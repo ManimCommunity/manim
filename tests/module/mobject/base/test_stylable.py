@@ -119,3 +119,12 @@ def test_a_cube_is_a_group_of_faces_in_its_style():
 def test_vector_groups_hold_paths_only():
     with pytest.raises(TypeError, match="Group instead"):
         VGroup(Square(), Dot3D())
+
+
+def test_rotating_a_group_turns_the_sheen_of_its_paths():
+    from manim import PI, UL
+
+    path = Square().set_sheen(0.3, UL)
+    group = Group(path, Sphere())
+    group.rotate(PI / 2)
+    np.testing.assert_allclose(path.sheen_direction, [-1, -1, 0], atol=1e-9)
