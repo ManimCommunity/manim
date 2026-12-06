@@ -449,8 +449,9 @@ class ManimColor:
         from . import _all_color_dict
 
         if tmp := _all_color_dict.get(name.upper()):
-            tmp._internal_value[3] = alpha
-            return tmp._internal_value.copy()
+            value = tmp._internal_value.copy()
+            value[3] = alpha
+            return value
         else:
             raise ValueError(f"Color {name} not found")
 
