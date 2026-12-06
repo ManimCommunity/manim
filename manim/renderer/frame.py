@@ -15,6 +15,7 @@ import numpy as np
 
 from manim.appearance.light import PointLight
 from manim.camera import MultiCamera
+from manim.constants import DEFAULT_AMBIENT_LIGHT
 from manim.mobject.types.image_mobject import ImageMobjectFromCamera
 from manim.renderer._lighting import srgb_to_linear
 from manim.renderer.extract import Extractor
@@ -51,19 +52,18 @@ class FrameBuilder:
         self,
         camera: Camera,
         mobjects: Iterable[Mobject],
-        lights: Iterable[PointLight] = (),
-        ambient_light: float = 0.0,
+        ambient_light: float = DEFAULT_AMBIENT_LIGHT,
     ) -> tuple[list[RNode], RenderConfig]:
         """The snapshots of ``mobjects`` (with their families) in drawing order, and
         the configuration of a frame that ``camera`` shows.
 
-        The frame's lights are ``lights`` and the :class:`.PointLight` instances in
-        the families of ``mobjects``, in family order; ``ambient_light`` is the
-        intensity of the white light that reaches every surface. Camera views get
-        the same lights.
+        The frame's lights are the :class:`.PointLight` instances in the families
+        of ``mobjects``, in family order; ``ambient_light`` is the intensity of the
+        white light that reaches every surface (by default a scene's,
+        :data:`~.DEFAULT_AMBIENT_LIGHT`). Camera views get the same lights.
         """
         mobjects = list(mobjects)
-        light_states = self._light_states(lights, mobjects)
+        light_states = self._light_states(mobjects)
         ambient = (max(0.0, float(ambient_light)),) * 3
         views: tuple[CameraView, ...] = ()
         # The view each camera's pictures come from: copies of a view show it.
@@ -85,11 +85,9 @@ class FrameBuilder:
         )
 
     @staticmethod
-    def _light_states(
-        lights: Iterable[PointLight], mobjects: Sequence[Mobject]
-    ) -> tuple[LightState, ...]:
+    def _light_states(mobjects: Sequence[Mobject]) -> tuple[LightState, ...]:
         found: list[PointLight] = []
-        for light in (*lights, *extract_mobject_family_members(mobjects)):
+        for light in extract_mobject_family_members(mobjects):
             if isinstance(light, PointLight) and light not in found:
                 found.append(light)
         return tuple(

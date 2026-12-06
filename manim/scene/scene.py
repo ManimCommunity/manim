@@ -56,7 +56,7 @@ from .._config.output_plan import (
 from .._config.render_session import resolve_render_session
 from .._run.frames import frame_count
 from ..animation.animation import Animation, Wait, prepare_animation
-from ..appearance.light import DEFAULT_AMBIENT_LIGHT, PointLight
+from ..appearance.light import DEFAULT_AMBIENT_LIGHT
 from ..camera import Camera, ThreeDCamera
 from ..constants import *
 from ..manager import Manager
@@ -281,11 +281,6 @@ class Scene:
         #: The intensity of the white light that reaches every surface (lit
         #: materials only; see :mod:`manim.appearance.light`).
         self.ambient_light: float = DEFAULT_AMBIENT_LIGHT
-        #: The scene's own light, kept apart from :attr:`mobjects`: clearing or
-        #: fading out every mobject leaves it. ``None`` for none (a plain
-        #: :class:`Scene`); :class:`.ThreeDScene` has one. Lights added with
-        #: :meth:`add` are ordinary mobjects.
-        self.light: PointLight | None = None
 
         random.seed(self.random_seed)
         np.random.seed(self.random_seed)  # noqa: NPY002 (only way to set seed globally)
@@ -459,19 +454,9 @@ class Scene:
         """
         return [getattr(self, key) for key in keys]
 
-    def _own_lights(self) -> tuple[PointLight, ...]:
-        """The lights of the scene itself, apart from its mobjects: :attr:`light`,
-        unless it was also added as a mobject. Everything that updates, draws,
-        animates or caches the scene's content takes them from here.
-        """
-        light = self.light
-        if light is None or light in self.mobjects:
-            return ()
-        return (light,)
-
     def update_mobjects(self, dt: float) -> None:
         """
-        Begins updating all mobjects in the Scene, and the scene's light.
+        Begins updating all mobjects in the Scene.
 
         Parameters
         ----------
@@ -480,8 +465,6 @@ class Scene:
         """
         for mobj in self.mobjects:
             mobj.update(dt)
-        for light in self._own_lights():
-            light.update(dt)
 
     def update_self(self, dt: float) -> None:
         """Run all scene updater functions.
@@ -525,10 +508,7 @@ class Scene:
                 or wait_animation.stop_condition is not None
                 or any(
                     mob.has_time_based_updater()
-                    for mob in [
-                        *self.get_mobject_family_members(),
-                        *self._own_lights(),
-                    ]
+                    for mob in self.get_mobject_family_members()
                 )
             )
             wait_animation.is_static_wait = not should_update
@@ -599,9 +579,6 @@ class Scene:
             # Anything animated that's not already in the
             # scene gets added to the scene
             mob = animation.mobject
-            # The scene's light is animated where it is, apart from the mobjects.
-            if mob is not None and mob in self._own_lights():
-                continue
             if mob is not None and mob not in curr_mobjects:
                 self.add(mob)
                 curr_mobjects += mob.get_family()

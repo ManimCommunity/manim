@@ -151,13 +151,12 @@ is a mobject that draws nothing: move it, animate it, give it updaters and add
 new ones to the scene, like any other mobject. Its intensity is in candela, and
 its light falls off with the square of the distance.
 
-A :class:`.ThreeDScene` has one light, ``self.light``, above and to the left of
-the default camera. It is not one of ``self.mobjects``, so
-:meth:`~.Scene.clear` and fading out every mobject leave it on. Set
-``self.light = None`` to turn it off. Lights you add with :meth:`~.Scene.add`
-are ordinary mobjects of the scene: fading one out turns it off.
-``self.ambient_light`` (0.25 by default) is the white light that reaches every
-surface everywhere.
+A :class:`.ThreeDScene` starts with one light, ``self.light``, above and to the
+left of the default camera, added like any mobject: :meth:`~.Scene.remove`,
+:meth:`~.Scene.clear` and fading out take it away as they take everything else.
+Lights you add with :meth:`~.Scene.add` work the same way, also inside groups or
+attached to other mobjects. ``self.ambient_light`` (0.25 by default) is the white
+light that reaches every surface everywhere.
 
 **Without lights, nothing is shaded**: lit materials show their base color. A
 plain :class:`.Scene` has no light.

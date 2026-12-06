@@ -554,10 +554,9 @@ Lights belong to the scene
 
 Lit materials (:class:`.PbrMaterial`, the default of meshes and surfaces) are shaded by
 :class:`.PointLight` mobjects (see :mod:`manim.appearance.light`). A
-:class:`.ThreeDScene` has one, ``scene.light``, at the position of the camera's former
-light; it is not in ``scene.mobjects``, so :meth:`.Scene.clear` and fading out every
-mobject leave it. Move or animate it like any mobject, or add more lights with
-:meth:`.Scene.add`. ``scene.ambient_light`` (0.25) is the white light that reaches every
+:class:`.ThreeDScene` starts with one, ``scene.light``, at the position of the camera's
+former light, added like any mobject (so :meth:`.Scene.clear` removes it). Move or
+animate it like any mobject, or add more lights with :meth:`.Scene.add`. ``scene.ambient_light`` (0.25) is the white light that reaches every
 surface. A frame without lights is not shaded: lit materials show their base color (a
 plain :class:`.Scene` has no light).
 
@@ -578,7 +577,7 @@ plain :class:`.Scene` has no light).
        ``ThreeDCamera(light_source_start_point=...)``
      - ``scene.light`` (a :class:`.PointLight`), ``scene.light.move_to(...)``
    * - ``ThreeDCamera(should_apply_shading=False)``
-     - ``scene.light = None`` (no shading)
+     - ``scene.remove(scene.light)`` (no shading)
    * - ``ThreeDCamera(shading_factor=...)``
      - none: lit materials follow :class:`.PbrMaterial`'s parameters
 

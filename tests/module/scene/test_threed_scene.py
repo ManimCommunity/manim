@@ -9,11 +9,11 @@ def test_fixed_mobjects():
     s = Square()
     c = Circle()
     scene.add_fixed_in_frame_mobjects(s, c)
-    assert set(scene.mobjects) == {s, c}
+    assert set(scene.mobjects) == {scene.light, s, c}
     assert s.is_fixed_in_frame
     assert c.is_fixed_in_frame
     scene.remove_fixed_in_frame_mobjects(s)
-    assert set(scene.mobjects) == {s, c}
+    assert set(scene.mobjects) == {scene.light, s, c}
     assert not s.is_fixed_in_frame
     assert c.is_fixed_in_frame
     s.shift(RIGHT)

@@ -46,9 +46,8 @@ def _image(renderer, mobjects, scene_class=Scene, **orientation):
             pixels = np.asarray(scene.get_image().convert("RGB"), dtype=float) / 255
             camera = scene.camera
             # Where the scene's light is (a ThreeDScene's), for the tests.
-            camera.light_position = (
-                None if scene.light is None else scene.light.position.copy()
-            )
+            light = getattr(scene, "light", None)
+            camera.light_position = None if light is None else light.position.copy()
         finally:
             scene.renderer.close()
     return pixels, camera
