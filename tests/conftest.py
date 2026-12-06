@@ -9,6 +9,9 @@ import moderngl
 import pytest
 
 import manim
+from tests.helpers.software_gl import install_if_requested
+
+install_if_requested()
 
 
 def pytest_report_header(config):

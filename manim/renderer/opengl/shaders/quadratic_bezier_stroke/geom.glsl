@@ -46,6 +46,7 @@ const float PI = 3.141592653;
 
 #include ../include/quadratic_bezier_geometry_functions.glsl
 #include ../include/get_gl_Position.glsl
+#include ../include/frame_depth.glsl
 #include ../include/get_unit_normal.glsl
 
 

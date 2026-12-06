@@ -1,6 +1,7 @@
 """The OpenGL renderer draws meshes with textures, depth testing and lighting."""
 
 import numpy as np
+import pytest
 
 from manim import (
     BLUE,
@@ -295,12 +296,35 @@ def test_meshes_meet_where_their_surfaces_do():
     assert _differing(crossing((1, 1)), crossing((32, 32))) < 0.005
 
 
-def test_a_mesh_reaching_behind_the_camera_is_clipped_where_it_passes_it():
+def _apple_software_renderer() -> bool:
+    import moderngl
+
+    context = moderngl.create_standalone_context()
+    try:
+        return "Apple Software Renderer" in context.info["GL_RENDERER"]
+    finally:
+        context.release()
+
+
+@pytest.mark.skipif(
+    _apple_software_renderer(),
+    reason=(
+        "Apple's software renderer (the macOS CI runners') drops some triangles "
+        "with a vertex off screen, even in 2D: [[0.2732, 0.4678], "
+        "[0.0913, -0.5413], [-1.958, 0.7636]] draws nothing. Which ones depends "
+        "on their exact coordinates."
+    ),
+)
+@pytest.mark.parametrize("reach", [3, 24])
+@pytest.mark.parametrize("shift", [0, 1.5])
+def test_a_mesh_reaching_behind_the_camera_is_clipped_where_it_passes_it(shift, reach):
     # Review of #5174: points behind the camera were drawn without projection, so a
     # surface passing the camera showed as a small wrong patch. It is now clipped
-    # at the camera: a large triangle reaching behind the camera shows what a fine
-    # grid of its part in front of the camera shows (which grows towards the
-    # camera, as near things do).
+    # just in front of the camera: a large triangle reaching behind the camera shows
+    # what a fine grid of its part in front of the camera shows (which grows towards
+    # the camera, as near things do). How far it reaches behind the camera does not
+    # change the image: while clip z was the depth times w (not linear along an
+    # edge), the strip was cut short, the more the further it reached.
     from manim import (
         DEGREES,
         ORANGE,
@@ -323,7 +347,7 @@ def test_a_mesh_reaching_behind_the_camera_is_clipped_where_it_passes_it():
             scene.set_camera_orientation(phi=0, theta=-90 * DEGREES, focal_distance=4)
             # From x = -3 (z = 0) rising to z = 4, the camera's plane, at x = -1.
             surface = ParametricSurface(
-                lambda u, v: np.array([u, v, 2 * (u + 3)]),
+                lambda u, v: np.array([u + shift, v, 2 * (u + 3)]),
                 u_range=(-3, u_max),
                 v_range=(-0.5, 0.5),
                 resolution=resolution,
@@ -334,7 +358,7 @@ def test_a_mesh_reaching_behind_the_camera_is_clipped_where_it_passes_it():
             finally:
                 scene.renderer.close()
 
-    clipped = strip(3, (1, 1))
-    in_front = strip(-1.02, (64, 1))
+    clipped = strip(reach, (1, 1))
+    in_front = strip(-1.02, (256, 1))
     assert clipped.sum() > 0
     assert _differing(clipped, in_front) < 0.02
