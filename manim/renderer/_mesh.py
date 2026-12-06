@@ -154,9 +154,8 @@ class NormalAccumulator:
             return True
         points = np.asarray(points, dtype=float)
         vertices, representatives = self._welded
-        size = float(np.ptp(points, axis=0).max()) or 1.0
         apart = np.abs(points[vertices] - points[representatives]).max()
-        return bool(apart <= size * _WELD_TOLERANCE)
+        return bool(apart <= _mesh_size(points) * _WELD_TOLERANCE)
 
     def normals(self, points: Point3D_Array) -> Vector3D_Array:
         """Unit normals at the vertices of ``points`` (with the triangles it was
@@ -184,17 +183,7 @@ def vertex_normals(
     without a visible seam. Meshes whose faces have corners of their own keep
     flat normals: their corners at one point belong to faces of their own.
     """
-    corners = points[triangles]
-    faces = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
-    normals = np.zeros_like(points, dtype=float)
-    for i in range(3):
-        np.add.at(normals, triangles[:, i], faces)
-    welded = _welded(points, triangles)
-    if welded is not None:
-        sums = np.zeros_like(normals)
-        np.add.at(sums, welded, normals)
-        normals = sums[welded]
-    return _unit_or_up(normals)
+    return NormalAccumulator(points, triangles).normals(points)
 
 
 def _unit_or_up(normals: Vector3D_Array) -> Vector3D_Array:
@@ -204,6 +193,13 @@ def _unit_or_up(normals: Vector3D_Array) -> Vector3D_Array:
     normals[flat] = OUT
     lengths[flat] = 1
     return normals / lengths[:, None]
+
+
+def _mesh_size(points: Point3D_Array) -> float:
+    """The largest extent of ``points`` along an axis (1 for a single point): what
+    the weld tolerance is relative to.
+    """
+    return float(np.ptp(points, axis=0).max()) or 1.0
 
 
 def _welded(
@@ -219,8 +215,7 @@ def _welded(
     """
     if len(points) == 0:
         return None
-    size = float(np.ptp(points, axis=0).max()) or 1.0
-    keys = np.round(points / (size * _WELD_TOLERANCE)).astype(np.int64)
+    keys = np.round(points / (_mesh_size(points) * _WELD_TOLERANCE)).astype(np.int64)
     _, first, inverse = np.unique(keys, axis=0, return_index=True, return_inverse=True)
     inverse = inverse.reshape(-1)
     if len(first) == len(points):
