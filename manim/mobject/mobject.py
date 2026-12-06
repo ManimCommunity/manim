@@ -3831,37 +3831,17 @@ class Group(Mobject):
         self.add(*mobjects)
 
     def _stylable(self) -> list[Stylable]:
-        """The :class:`.Stylable` members of the family.
+        """The :class:`.Stylable` members of the family (see
+        :func:`.stylable_members`).
 
         Raises
         ------
         TypeError
             If the group has members and none of them is :class:`.Stylable`.
         """
-        from manim.mobject.base.stylable import Stylable
+        from manim.mobject.base.stylable import stylable_members
 
-        found = [mob for mob in self.get_family() if isinstance(mob, Stylable)]
-        if not found and self.family_members_with_points():
-            raise TypeError(
-                f"{type(self).__name__} has no members with a fill or an outline "
-                "(paths or meshes) to style."
-            )
-        return found
-
-    def _outermost_stylable(self) -> list[Stylable]:
-        """The :class:`.Stylable` members not inside another :class:`.Stylable`
-        member: each styles its own family.
-        """
-        from manim.mobject.base.stylable import Stylable
-
-        found: list[Stylable] = []
-        pending = list(self.submobjects)
-        while pending:
-            mob = pending.pop(0)
-            if isinstance(mob, Stylable):
-                found.append(mob)
-            else:
-                pending[:0] = mob.submobjects
+        found = stylable_members(self)
         if not found and self.family_members_with_points():
             raise TypeError(
                 f"{type(self).__name__} has no members with a fill or an outline "
@@ -3926,10 +3906,13 @@ class Group(Mobject):
         return self
 
     def set_opacity(self, opacity: float, family: bool = True) -> Self:
-        """Set the fill and outline opacity of the members that have them."""
+        """Set the opacity of the members: the fill and outline of paths and meshes,
+        the pixels of images.
+        """
         if family:
-            for mob in self._outermost_stylable():
-                mob.set_opacity(opacity, family=True)
+            for mob in self.get_family()[1:]:
+                if hasattr(type(mob), "set_opacity"):
+                    mob.set_opacity(opacity, family=False)
         return self
 
     def get_style(self, simple: bool = False) -> dict[str, Any]:
@@ -3976,11 +3959,16 @@ class Group(Mobject):
         )
 
     def _first_stylable(self) -> Stylable:
-        found = self._stylable()
-        if not found:
+        """The member whose style the group reports, as :meth:`match_style` takes it:
+        the first with points, else the first.
+        """
+        from manim.mobject.base.stylable import _style_source
+
+        self._stylable()  # raises if there is nothing to style
+        found = _style_source(self)
+        if found is None:
             raise TypeError(f"{type(self).__name__} has no members with a style.")
-        with_points = [mob for mob in found if mob.has_points()]
-        return (with_points or found)[0]
+        return found
 
 
 class _AnimationBuilder:

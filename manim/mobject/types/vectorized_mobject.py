@@ -430,8 +430,13 @@ class VMobject(Stylable):
         background_image: Image | str | None = None,
         **other: Any,
     ) -> None:
-        self._set_own_fill(fill_color, fill_opacity)
-        self._set_own_stroke(stroke_color, stroke_width, stroke_opacity, False)
+        super()._set_own_style(
+            fill_color=fill_color,
+            fill_opacity=fill_opacity,
+            stroke_color=stroke_color,
+            stroke_width=stroke_width,
+            stroke_opacity=stroke_opacity,
+        )
         self._set_own_stroke(
             background_stroke_color,
             background_stroke_width,
@@ -524,16 +529,11 @@ class VMobject(Stylable):
         super().scale(scale_factor, about_point=about_point, about_edge=about_edge)
         return self
 
-    def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
-        factor = 1.0 - darkness
-        self.set_fill(opacity=factor * self.get_fill_opacity(), family=False)
-        self.set_stroke(opacity=factor * self.get_stroke_opacity(), family=False)
-        self.set_background_stroke(
-            opacity=factor * self.get_stroke_opacity(background=True),
-            family=False,
+    def _background_stroke(self) -> tuple[float, float]:
+        return (
+            self.get_stroke_width(background=True),
+            float(self.get_stroke_opacity(background=True)),
         )
-        super().fade(darkness, family)
-        return self
 
     def get_fill_rgbas(self) -> FloatRGBA_Array:
         if "fill_rgbas" not in self.__dict__:

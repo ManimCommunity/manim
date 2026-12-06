@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
     from manim.utils.color import ManimColor, ParsableManimColor
 
-__all__ = ["Stylable"]
+__all__ = ["Stylable", "stylable_members"]
 
 
 class Stylable(Mobject):
@@ -61,7 +61,7 @@ class Stylable(Mobject):
 
     def _set_own_style(self, **style: Any) -> None:
         """Set this mobject's style from what :meth:`get_style` gives; a subclass with
-        more than a fill and an outline extends it.
+        more than a fill and an outline extends it (and calls this).
         """
         self._set_own_fill(style.get("fill_color"), style.get("fill_opacity"))
         self._set_own_stroke(
@@ -71,15 +71,37 @@ class Stylable(Mobject):
             background=False,
         )
 
+    def _fade_own(self, factor: float) -> None:
+        """Scale this mobject's fill and outline opacities by ``factor``."""
+        self._set_own_fill(None, factor * self.get_fill_opacity())
+        self._set_own_stroke(
+            None, None, factor * self.get_stroke_opacity(), background=False
+        )
+        background = self._background_stroke()
+        if background is not None:
+            self._set_own_stroke(None, None, factor * background[1], background=True)
+
+    def _background_stroke(self) -> tuple[float, float] | None:
+        """The width and opacity of the outline drawn behind the fill, or ``None``
+        without one (meshes).
+        """
+        return None
+
     # The family
 
     def _styled(self, family: bool) -> list[Stylable]:
         """This mobject and, with ``family``, the :class:`Stylable` mobjects of its
-        family.
+        family (see :func:`stylable_members`).
+        """
+        return stylable_members(self) if family else [self]
+
+    def _others(self, family: bool) -> list[Mobject]:
+        """With ``family``, the mobjects of the family that are not
+        :class:`Stylable` (images, point clouds) and style themselves their own way.
         """
         if not family:
-            return [self]
-        return [mob for mob in self.get_family() if isinstance(mob, Stylable)]
+            return []
+        return [mob for mob in self.get_family()[1:] if not isinstance(mob, Stylable)]
 
     # Public styling methods
 
@@ -152,21 +174,32 @@ class Stylable(Mobject):
             mob._set_own_fill(color, alpha)
             mob._set_own_stroke(color, None, None, background=False)
         # Other mobjects of the family (images, point clouds) take the color their
-        # own way.
-        if family:
-            for submob in self.submobjects:
-                if not isinstance(submob, Stylable):
-                    submob.set_color(color, family=True)
+        # own way, each on its own: the family is walked once.
+        for other in self._others(family):
+            other.set_color(color, family=False)
         return self
 
     def set_opacity(self, opacity: float, family: bool = True) -> Self:
         """Set the fill and outline opacity (and, with ``family``, those of the
-        :class:`Stylable` mobjects of the family).
+        other mobjects of the family).
         """
         for mob in self._styled(family):
             mob._set_own_fill(None, opacity)
             mob._set_own_stroke(None, None, opacity, background=False)
             mob._set_own_stroke(None, None, opacity, background=True)
+        for other in self._others(family):
+            if hasattr(type(other), "set_opacity"):
+                other.set_opacity(opacity, family=False)
+        return self
+
+    def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
+        """Scale the fill and outline opacities by ``1 - darkness`` (and, with
+        ``family``, those of the other mobjects of the family).
+        """
+        for mob in self._styled(family):
+            mob._fade_own(1.0 - darkness)
+        for other in self._others(family):
+            other.fade(darkness, family=False)
         return self
 
     def get_fill_color(self) -> ManimColor | None:
@@ -192,16 +225,33 @@ class Stylable(Mobject):
         return float(self._own_style(simple=True)["stroke_opacity"])
 
 
+def stylable_members(mobject: Mobject, outermost: bool = False) -> list[Stylable]:
+    """The :class:`Stylable` mobjects of ``mobject``'s family, in family order
+    (``mobject`` itself first, if it is one). With ``outermost``, only those not
+    inside another :class:`Stylable` member: each of them styles its own family.
+    """
+    if not outermost:
+        return [mob for mob in mobject.get_family() if isinstance(mob, Stylable)]
+    found: list[Stylable] = []
+    pending = [mobject]
+    while pending:
+        mob = pending.pop(0)
+        if isinstance(mob, Stylable):
+            found.append(mob)
+        else:
+            pending[:0] = mob.submobjects
+    return found
+
+
 def _style_source(mobject: Mobject) -> Stylable | None:
     """The mobject whose style ``mobject`` has: itself if :class:`Stylable`, else
-    the first :class:`Stylable` of its family with points (a plain group of paths).
+    the first :class:`Stylable` of its family, preferring one with points (a plain
+    group of paths). :meth:`.Group.get_style` reads the same one.
     """
-    if isinstance(mobject, Stylable):
-        return mobject
-    for mob in mobject.family_members_with_points():
-        if isinstance(mob, Stylable):
-            return mob
-    return None
+    members = stylable_members(mobject)
+    if not members:
+        return None
+    return next((mob for mob in members if mob.has_points()), members[0])
 
 
 def _match_submobject_styles(submobjects: list[Mobject], other: Mobject) -> None:
@@ -227,7 +277,9 @@ def _scale_strokes(mobjects: Iterable[Mobject], factor: float) -> None:
     for mob in mobjects:
         if not isinstance(mob, Stylable):
             continue
-        mob._set_own_stroke(None, factor * mob.get_stroke_width(), None, False)
-        background = getattr(mob, "background_stroke_width", None)
+        mob._set_own_stroke(
+            None, factor * mob.get_stroke_width(), None, background=False
+        )
+        background = mob._background_stroke()
         if background is not None:
-            mob._set_own_stroke(None, factor * background, None, True)
+            mob._set_own_stroke(None, factor * background[0], None, background=True)

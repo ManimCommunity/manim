@@ -28,6 +28,7 @@ from manim.mobject.mobject import Mobject
 from manim.mobject.types.vectorized_mobject import (
     VGroup,
     VMobject,
+    _non_negative_float,
 )
 from manim.utils._mesh_faces import faces_or_triangles
 from manim.utils.color import (
@@ -40,7 +41,7 @@ from manim.utils.color import (
 )
 from manim.utils.images import get_full_raster_image_path
 from manim.utils.iterables import stretch_array_to_length
-from manim.utils.versioned_fields import ArrayField, Field
+from manim.utils.versioned_fields import ArrayField, CoercedField, Field
 
 if TYPE_CHECKING:
     from typing import Self
@@ -121,7 +122,7 @@ class MeshMobject(Stylable):
     depth_test: Field[bool] = Field()
     #: Outline colors of the faces: one for all, or one per face.
     stroke_rgbas: ArrayField[FloatRGBA_Array] = ArrayField(np.float64)
-    stroke_width: Field[float] = Field()
+    stroke_width: Field[float] = CoercedField(_non_negative_float)
 
     def __init__(
         self,
@@ -201,6 +202,13 @@ class MeshMobject(Stylable):
         if width is not None:
             self.stroke_width = width
 
+    def _fade_own(self, factor: float) -> None:
+        """Scale the opacity of every vertex color and outline color."""
+        for name in ("rgbas", "stroke_rgbas"):
+            rgbas = np.array(getattr(self, name))
+            rgbas[:, 3] *= factor
+            setattr(self, name, rgbas)
+
     def _own_style(self, simple: bool) -> dict[str, Any]:
         """The fill and outline, as :meth:`set_style` takes them. ``simple`` makes no
         difference: a mesh has one color and one opacity per style, which is what
@@ -252,12 +260,6 @@ class MeshMobject(Stylable):
     @stroke_opacity.setter
     def stroke_opacity(self, opacity: float) -> None:
         self.set_stroke(opacity=opacity)
-
-    def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
-        rgbas = np.array(self.rgbas)
-        rgbas[:, 3] *= 1 - darkness
-        self.rgbas = rgbas
-        return super().fade(darkness, family)
 
     def get_faces(self) -> Face_Array:
         """The polygons of the mesh: :attr:`faces`, or else the triangles (see
