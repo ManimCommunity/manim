@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterable, Iterator, MutableSet, Sequence
 from contextlib import suppress
 from functools import partialmethod, reduce
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast, overload
 
 import numpy as np
 
@@ -55,8 +55,10 @@ from ..utils.versioned_fields import (
 if TYPE_CHECKING:
     from typing import Self, TypeAlias
 
+    import numpy.typing as npt
     from PIL import Image
 
+    from manim.mobject.base.stylable import Stylable
     from manim.mobject.types.point_cloud_mobject import Point
     from manim.typing import (
         FunctionOverride,
@@ -1687,11 +1689,19 @@ class Mobject:
         :class:`~.Rotating`, :class:`~.Rotate`, :attr:`~.Mobject.animate`, :meth:`apply_points_function_about_point`
 
         """
+        for mob in self.get_family():
+            mob._turn_paints(angle, axis)
         rot_matrix = rotation_matrix(angle, axis)
         self.apply_points_function_about_point(
             lambda points: np.dot(points, rot_matrix.T), about_point, about_edge
         )
         return self
+
+    def _turn_paints(self, angle: float, axis: Vector3DLike) -> None:
+        """Turn this mobject's own colors that have a direction (not its
+        submobjects') by a rotation, as part of :meth:`rotate`; mobjects with such
+        colors override this.
+        """
 
     def flip(
         self,
@@ -2521,24 +2531,45 @@ class Mobject:
     def get_num_points(self) -> int:
         return len(self.points)
 
+    @overload
     def get_extremum_along_dim(
-        self, points: Point3DLike_Array | None = None, dim: int = 0, key: int = 0
-    ) -> float:
+        self, points: Point3DLike_Array | None = None, dim: int = 0, key: float = 0
+    ) -> float: ...
+
+    @overload
+    def get_extremum_along_dim(
+        self,
+        points: Point3DLike_Array | None,
+        dim: Sequence[int],
+        key: npt.ArrayLike,
+    ) -> npt.NDArray[np.float64]: ...
+
+    def get_extremum_along_dim(
+        self,
+        points: Point3DLike_Array | None = None,
+        dim: int | Sequence[int] = 0,
+        key: float | npt.ArrayLike = 0,
+    ) -> float | npt.NDArray[np.float64]:
+        """The lowest (``key < 0``), highest (``key > 0``) or middle (``key == 0``)
+        coordinate ``dim`` of ``points`` (by default, the points defining the
+        boundary of the mobject).
+
+        ``dim`` and ``key`` may be sequences of the same length: the extrema along
+        each of those dimensions, as an array (how :meth:`get_critical_point` asks
+        for all of them at once).
+        """
         np_points: Point3D_Array = (
             self.get_points_defining_boundary()
             if points is None
             else np.asarray(points)
         )
         values = np_points[:, dim]
-        if key < 0:
-            rv: float = np.min(values)
-            return rv
-        elif key == 0:
-            rv = (np.min(values) + np.max(values)) / 2
-            return rv
-        else:
-            rv = np.max(values)
-            return rv
+        low, high = values.min(axis=0), values.max(axis=0)
+        keys = np.asarray(key)
+        extrema = np.where(keys < 0, low, np.where(keys > 0, high, (low + high) / 2))
+        if np.ndim(dim) == 0:
+            return float(extrema)
+        return extrema
 
     def get_critical_point(self, direction: Vector3DLike) -> Point3D:
         """Picture a box bounding the :class:`~.Mobject`.  Such a box has
@@ -2555,17 +2586,12 @@ class Mobject:
             max_y_3 = sample.get_extremum_along_dim(dim=1, key=1)
 
         """
-        result = np.zeros(self.dim)
         all_points = self.get_points_defining_boundary()
         if len(all_points) == 0:
-            return result
-        for dim in range(self.dim):
-            result[dim] = self.get_extremum_along_dim(
-                all_points,
-                dim=dim,
-                key=np.array(direction[dim]),
-            )
-        return result
+            return np.zeros(self.dim)
+        return self.get_extremum_along_dim(
+            all_points, dim=range(self.dim), key=np.asarray(direction)[: self.dim]
+        )
 
     # Pseudonyms for more general get_critical_point method
 
@@ -3787,6 +3813,12 @@ Mobject.__init__ = _checking_fields(Mobject, Mobject.__init__)
 class Group(Mobject):
     """Groups together multiple :class:`Mobjects <.Mobject>`.
 
+    A group has no fill, outline or material of its own. Its styling methods
+    (:meth:`set_fill`, :meth:`set_stroke`, :meth:`set_style`, :meth:`match_style`,
+    ...) apply to the members that have them (paths and meshes: :class:`.Stylable`),
+    also inside nested groups; they raise if the group has none. Its getters give the
+    value of the first such member.
+
     Notes
     -----
     When adding the same mobject more than once, repetitions are ignored.
@@ -3797,6 +3829,158 @@ class Group(Mobject):
     def __init__(self, *mobjects: Any, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.add(*mobjects)
+
+    def _stylable(self) -> list[Stylable]:
+        """The :class:`.Stylable` members of the family.
+
+        Raises
+        ------
+        TypeError
+            If the group has members and none of them is :class:`.Stylable`.
+        """
+        from manim.mobject.base.stylable import Stylable
+
+        found = [mob for mob in self.get_family() if isinstance(mob, Stylable)]
+        if not found and self.family_members_with_points():
+            raise TypeError(
+                f"{type(self).__name__} has no members with a fill or an outline "
+                "(paths or meshes) to style."
+            )
+        return found
+
+    def _outermost_stylable(self) -> list[Stylable]:
+        """The :class:`.Stylable` members not inside another :class:`.Stylable`
+        member: each styles its own family.
+        """
+        from manim.mobject.base.stylable import Stylable
+
+        found: list[Stylable] = []
+        pending = list(self.submobjects)
+        while pending:
+            mob = pending.pop(0)
+            if isinstance(mob, Stylable):
+                found.append(mob)
+            else:
+                pending[:0] = mob.submobjects
+        if not found and self.family_members_with_points():
+            raise TypeError(
+                f"{type(self).__name__} has no members with a fill or an outline "
+                "(paths or meshes) to style."
+            )
+        return found
+
+    def set_fill(
+        self,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | None = None,
+        opacity: float | Iterable[float] | None = None,
+        family: bool = True,
+    ) -> Self:
+        """Set the fill of the members that have one (see :meth:`.Stylable.set_fill`).
+        A group has no fill of its own: ``family=False`` changes nothing.
+        """
+        if family:
+            for mob in self._stylable():
+                mob.set_fill(color, opacity, family=False)
+        return self
+
+    def set_stroke(
+        self,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | None = None,
+        width: float | None = None,
+        opacity: float | Iterable[float] | None = None,
+        background: bool = False,
+        family: bool = True,
+    ) -> Self:
+        """Set the outline of the members that have one (see
+        :meth:`.Stylable.set_stroke`).
+        """
+        if family:
+            for mob in self._stylable():
+                mob.set_stroke(color, width, opacity, background, family=False)
+        return self
+
+    def set_background_stroke(self, **kwargs: Any) -> Self:
+        """Set the background outline of the members that have one (see
+        :meth:`.VMobject.set_background_stroke`).
+        """
+        return self.set_stroke(**kwargs, background=True)
+
+    def set_style(self, family: bool = True, **style: Any) -> Self:
+        """Set the style of the members that have one (see
+        :meth:`.Stylable.set_style`).
+        """
+        if family:
+            for mob in self._stylable():
+                mob.set_style(family=False, **style)
+        return self
+
+    def match_style(self, mobject: Mobject, family: bool = True) -> Self:
+        """Give the members the styles of ``mobject``'s submobjects, paired as well as
+        possible, or ``mobject``'s own style (see :meth:`.Stylable.match_style`).
+        """
+        from manim.mobject.base.stylable import _match_submobject_styles
+
+        self._stylable()  # raises if there is nothing to style
+        if family:
+            _match_submobject_styles(self.submobjects, mobject)
+        return self
+
+    def set_opacity(self, opacity: float, family: bool = True) -> Self:
+        """Set the fill and outline opacity of the members that have them."""
+        if family:
+            for mob in self._outermost_stylable():
+                mob.set_opacity(opacity, family=True)
+        return self
+
+    def get_style(self, simple: bool = False) -> dict[str, Any]:
+        """The style of the first member that has one."""
+        return self._first_stylable().get_style(simple)
+
+    def get_fill_color(self) -> ManimColor | None:
+        """The fill color of the first member that has one."""
+        return self._first_stylable().get_fill_color()
+
+    def get_fill_opacity(self) -> float:
+        """The fill opacity of the first member that has one."""
+        return self._first_stylable().get_fill_opacity()
+
+    def get_stroke_color(self) -> ManimColor | None:
+        """The outline color of the first member that has one."""
+        return self._first_stylable().get_stroke_color()
+
+    def get_stroke_width(self) -> float:
+        """The outline width of the first member that has one."""
+        return self._first_stylable().get_stroke_width()
+
+    def get_stroke_opacity(self) -> float:
+        """The outline opacity of the first member that has one."""
+        return self._first_stylable().get_stroke_opacity()
+
+    def scale(
+        self,
+        scale_factor: float,
+        scale_stroke: bool = False,
+        *,
+        about_point: Point3DLike | None = None,
+        about_edge: Vector3DLike | None = None,
+    ) -> Self:
+        """Scale the group (see :meth:`.Mobject.scale`). With ``scale_stroke``, the
+        outlines of its members scale too (see :meth:`.VMobject.scale`).
+        """
+        if scale_stroke:
+            from manim.mobject.base.stylable import _scale_strokes
+
+            _scale_strokes(self.get_family(), abs(scale_factor))
+        return super().scale(
+            scale_factor, about_point=about_point, about_edge=about_edge
+        )
+
+    def _first_stylable(self) -> Stylable:
+        found = self._stylable()
+        if not found:
+            raise TypeError(f"{type(self).__name__} has no members with a style.")
+        with_points = [mob for mob in found if mob.has_points()]
+        return (with_points or found)[0]
 
 
 class _AnimationBuilder:
