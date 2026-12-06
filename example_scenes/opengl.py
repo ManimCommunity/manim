@@ -2,6 +2,7 @@ import string
 from pathlib import Path
 
 from manim import *
+from manim.typing import Point3D
 
 # Copied from https://3b1b.github.io/manim/getting_started/example_scenes.html#surfaceexample.
 # Lines that do not yet work with the Community Version are commented.
@@ -76,14 +77,14 @@ class SurfaceExample(ThreeDScene):
         self.add_fixed_in_frame_mobjects(surface_text)
         self.wait(0.1)
 
-        def sphere(u: float, v: float, radius: float = 3) -> np.ndarray:
+        def sphere(u: float, v: float, radius: float = 3) -> Point3D:
             return radius * np.array(
                 [np.cos(u) * np.sin(v), np.sin(u) * np.sin(v), -np.cos(v)]
             )
 
         def torus(
             u: float, v: float, major_radius: float, minor_radius: float
-        ) -> np.ndarray:
+        ) -> Point3D:
             return np.array(
                 [
                     (major_radius + minor_radius * np.cos(v)) * np.cos(u),

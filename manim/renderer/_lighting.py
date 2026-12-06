@@ -23,11 +23,18 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from manim.appearance.material import Material
+    from manim.typing import (
+        FloatRGB_Array,
+        FloatRGBLike_Array,
+        Point3D,
+        Point3D_Array,
+        Vector3D_Array,
+    )
 
 __all__ = [
     "AMBIENT",
     "DEFAULT_LIGHT_INTENSITY",
-    "Light",
+    "LightData",
     "linear_to_srgb",
     "shade",
     "srgb_to_linear",
@@ -45,34 +52,38 @@ MIN_ROUGHNESS = 0.03
 MIN_DISTANCE_SQUARED = 1e-4
 
 
-class Light(NamedTuple):
-    """A point light."""
+class LightData(NamedTuple):
+    """What shading needs of a point light (see :class:`.PointLight`)."""
 
-    position: np.ndarray
+    position: Point3D
     #: Linear RGB.
     rgb: tuple[float, float, float] = (1.0, 1.0, 1.0)
     intensity: float = DEFAULT_LIGHT_INTENSITY
 
 
-def srgb_to_linear(rgb: np.ndarray) -> np.ndarray:
-    rgb = np.asarray(rgb, dtype=float)
-    return np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+def srgb_to_linear(rgb: FloatRGBLike_Array) -> FloatRGB_Array:
+    values = np.asarray(rgb, dtype=float)
+    return np.where(
+        values <= 0.04045, values / 12.92, ((values + 0.055) / 1.055) ** 2.4
+    )
 
 
-def linear_to_srgb(rgb: np.ndarray) -> np.ndarray:
-    rgb = np.clip(np.asarray(rgb, dtype=float), 0, 1)
-    return np.where(rgb <= 0.0031308, rgb * 12.92, 1.055 * rgb ** (1 / 2.4) - 0.055)
+def linear_to_srgb(rgb: FloatRGBLike_Array) -> FloatRGB_Array:
+    values: FloatRGB_Array = np.clip(np.asarray(rgb, dtype=float), 0, 1)
+    return np.where(
+        values <= 0.0031308, values * 12.92, 1.055 * values ** (1 / 2.4) - 0.055
+    )
 
 
 def shade(
-    base_rgb: np.ndarray,
-    normals: np.ndarray,
-    points: np.ndarray,
-    eye: np.ndarray,
-    lights: Sequence[Light],
+    base_rgb: FloatRGB_Array,
+    normals: Vector3D_Array,
+    points: Point3D_Array,
+    eye: Point3D,
+    lights: Sequence[LightData],
     ambient: float,
     material: Material,
-) -> np.ndarray:
+) -> FloatRGB_Array:
     """The colors of surface elements, lit.
 
     Parameters
@@ -144,6 +155,9 @@ def shade(
     return linear_to_srgb(out)
 
 
-def _unit(vectors: np.ndarray) -> np.ndarray:
+def _unit(vectors: Vector3D_Array) -> Vector3D_Array:
     lengths = np.linalg.norm(vectors, axis=1, keepdims=True)
-    return np.divide(vectors, lengths, out=np.zeros_like(vectors), where=lengths > 0)
+    unit: Vector3D_Array = np.divide(
+        vectors, lengths, out=np.zeros_like(vectors), where=lengths > 0
+    )
+    return unit
