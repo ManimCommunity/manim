@@ -1689,11 +1689,19 @@ class Mobject:
         :class:`~.Rotating`, :class:`~.Rotate`, :attr:`~.Mobject.animate`, :meth:`apply_points_function_about_point`
 
         """
+        for mob in self.get_family():
+            mob._turn_paints(angle, axis)
         rot_matrix = rotation_matrix(angle, axis)
         self.apply_points_function_about_point(
             lambda points: np.dot(points, rot_matrix.T), about_point, about_edge
         )
         return self
+
+    def _turn_paints(self, angle: float, axis: Vector3DLike) -> None:
+        """Turn this mobject's own colors that have a direction (not its
+        submobjects') by a rotation, as part of :meth:`rotate`; mobjects with such
+        colors override this.
+        """
 
     def flip(
         self,
