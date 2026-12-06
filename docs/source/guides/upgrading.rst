@@ -6,11 +6,6 @@ This page lists what code written for Manim 0.22 needs to change.
 Mobject arrays are replaced, not changed in place
 -------------------------------------------------
 
-The arrays that mobjects are drawn from can be replaced, but not changed in place:
-``points``, the color arrays of vectorized mobjects (``fill_rgbas``,
-``stroke_rgbas``, ``background_stroke_rgbas``) and their ``sheen_direction``, and
-the ``pixel_array`` of an :class:`.ImageMobject`. Renderers keep track of which
-
 The arrays that mobjects are drawn from are read-only: ``points``, the color
 stops of paints (``mob.fill.rgbas``, see below), and the ``pixel_array`` of an
 :class:`.ImageMobject`. Renderers keep track of which
@@ -54,23 +49,6 @@ Set the value in ``__init__`` instead:
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
             self.stroke_width = 8
-
-Removed 3D shading options
---------------------------
-
-Shading of vectorized mobjects in 3D is drawn from the mobjects' own fields now. The
-options that only served the old shading code are gone, without a deprecation
-period; passing them raises ``TypeError``:
-
-.. list-table::
-   :header-rows: 1
-
-   * - Removed
-     - Use instead
-   * - ``ThreeDAxes(light_source=...)``, ``ThreeDAxes(gloss=...)``
-     - Nothing: the axes are drawn in their own colors, without a sheen
-   * - ``set_shade_in_3d(value, z_index_as_group=True)``, ``z_index_group``
-     - ``set_shade_in_3d(value)``; each path is ordered by its own points
 
 Fixed mobjects are marked on the mobjects
 -----------------------------------------
@@ -621,7 +599,7 @@ Other removed names
      - Use instead
    * - ``z_index_group`` (set by ``set_shade_in_3d(z_index_as_group=True)``)
      - ``set_sort_by_depth(True)`` orders each path by its own center
-   * - ``ThreeDAxes(light_source=...)``
+   * - ``ThreeDAxes(light_source=...)``, ``ThreeDAxes(gloss=...)``
      - none: the axes are not shaded
 
 See :doc:`colors_materials_lights` for how paints, materials and lights work
