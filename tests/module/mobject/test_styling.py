@@ -255,10 +255,56 @@ def test_groups_without_members_to_style_raise():
     Group().set_fill(RED)  # nothing to style, nothing wrong
 
 
-def test_rotating_a_group_turns_the_sheen_of_its_paths():
-    from manim import PI, UL
+def test_rotating_a_group_turns_the_gradients_of_its_paths():
+    from manim import PI
 
-    path = Square().set_sheen(0.3, UL)
+    path = Square().set_fill([RED, BLUE], opacity=1)
     group = Group(path, Sphere())
+    direction = path.fill.direction.copy()
     group.rotate(PI / 2)
-    np.testing.assert_allclose(path.sheen_direction, [-1, -1, 0], atol=1e-9)
+    np.testing.assert_allclose(
+        path.fill.direction, [-direction[1], direction[0], 0], atol=1e-9
+    )
+
+
+def test_property_setters_reach_the_family():
+    # Review of #5178 (GniLudio): fill_color reached the family, fill_opacity not.
+    for name, value in (
+        ("fill_opacity", 0.3),
+        ("stroke_opacity", 0.4),
+        ("background_stroke_opacity", 0.5),
+    ):
+        path = Square().add(Circle())
+        setattr(path, name, value)
+        assert getattr(path.submobjects[0], name) == pytest.approx(value)
+    cylinder = Cylinder()
+    cylinder.fill_color = RED
+    assert {m.fill_color.to_hex() for m in cylinder.submobjects} == {RED.to_hex()}
+
+
+def test_set_material_reaches_paths_and_meshes_of_the_family_and_of_groups():
+    # Review of #5174 (GniLudio): VMobject.set_material reached meshes, but
+    # MeshMobject.set_material skipped paths.
+    from manim.appearance import UnlitMaterial
+
+    unlit = UnlitMaterial()
+    # A path's family holds paths; a mesh's holds meshes and paths alike.
+    path, nested = Square(), Circle()
+    path.add(nested)
+    path.set_material(unlit)
+    assert path.material is nested.material is unlit
+    mesh, inner_mesh, inner_path = (
+        Sphere(resolution=(4, 4)),
+        Sphere(resolution=(4, 4)),
+        Circle(),
+    )
+    mesh.add(inner_mesh, inner_path)
+    mesh.set_material(unlit)
+    assert mesh.material is inner_mesh.material is inner_path.material is unlit
+    square, sphere, image = Square(), Sphere(resolution=(4, 4)), _image()
+    group = Group(Group(square, image), sphere)
+    group.set_material(unlit)
+    assert square.material is sphere.material is unlit
+    assert "material" not in group.__dict__
+    with pytest.raises(TypeError, match="none of the members"):
+        Group(_image()).set_material(unlit)

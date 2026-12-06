@@ -76,6 +76,7 @@ if TYPE_CHECKING:
     )
 
     from ..animation.animation import Animation
+    from ..appearance.material import Material
     from ..camera import Camera
     from ..renderer.protocol import RendererFactory
 
@@ -3982,6 +3983,12 @@ class Group(Mobject):
     def set_opacity(self, opacity: float, family: bool = True) -> Self:
         """Set the opacity of the members (see the class description)."""
         return self._call_parts("set_opacity", opacity, family=family)
+
+    def set_material(self, material: Material, family: bool = True) -> Self:
+        """Set how the members are lit (see the class description; images and
+        point clouds have no material).
+        """
+        return self._call_parts("set_material", material, family=family)
 
     def scale(
         self,

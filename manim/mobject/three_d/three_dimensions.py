@@ -325,8 +325,7 @@ class Surface(ParametricSurface):
             fills = fills_of_faces
         strokes = fills.copy()
         strokes[:, 3] = self.stroke_opacity
-        self.stroke_rgbas = strokes
-        return self
+        return self.set_outline_colors(strokes)
 
 
 # Specific shapes

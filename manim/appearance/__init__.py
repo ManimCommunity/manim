@@ -26,7 +26,10 @@ from .paint import (
     LinearGradient,
     Paint,
     SolidColor,
+    VertexColors,
     interpolate_paint,
+    painted,
+    sample_paint,
 )
 
 if TYPE_CHECKING:
@@ -70,6 +73,9 @@ __all__ = [
     "PointLight",
     "SolidColor",
     "UnlitMaterial",
+    "VertexColors",
     "interpolate_material",
     "interpolate_paint",
+    "painted",
+    "sample_paint",
 ]

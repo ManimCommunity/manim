@@ -23,6 +23,7 @@ from manim.appearance.paint import (
     Paint,
     SolidColor,
     interpolate_paint,
+    painted,
 )
 from manim.constants import *
 from manim.mobject.mobject import Mobject
@@ -42,6 +43,7 @@ from manim.utils.bezier import (
 )
 from manim.utils.color import BLACK, WHITE, ManimColor, ParsableManimColor
 from manim.utils.iterables import (
+    make_even,
     resize_array,
     tuplify,
 )
@@ -78,8 +80,6 @@ if TYPE_CHECKING:
 #   That's kind of weird.
 
 
-#: The paint of a mobject that has none yet (as the color arrays defaulted to).
-_TRANSPARENT_BLACK = SolidColor(BLACK, 0.0)
 #: The color stops of a missing paint.
 _NO_RGBAS = np.zeros((1, 4))
 _NO_RGBAS.flags.writeable = False
@@ -246,30 +246,6 @@ class VMobject(Mobject):
 
         return self
 
-    def _painted(
-        self,
-        current: Paint | None,
-        color: ParsableManimColor | Iterable[ParsableManimColor] | Paint | None,
-        opacity: float | Iterable[float] | None,
-    ) -> Paint:
-        """``current`` with ``color`` and ``opacity`` changed, as the setters do.
-
-        ``color`` may be a paint (taken as it is), one color or a list (a gradient,
-        along ``current``'s direction); ``None`` keeps the colors. ``opacity`` (one
-        or a list) changes only the opacities.
-        """
-        if isinstance(color, Paint):
-            return color if opacity is None else color.with_opacity(opacity)
-        paint = _TRANSPARENT_BLACK if current is None else current
-        # The paint itself changes (Paint.with_colors, Paint.with_opacity): a
-        # field keeps its grid when only the opacity changes, a paint of one's own
-        # stays one.
-        if color is not None:
-            paint = paint.with_colors(list(tuplify(color)))
-        if opacity is not None:
-            paint = paint.with_opacity(list(tuplify(opacity)))
-        return paint
-
     def set_fill(
         self,
         color: ParsableManimColor | None = None,
@@ -314,7 +290,7 @@ class VMobject(Mobject):
         if family:
             for submobject in self.submobjects:
                 submobject.set_fill(color, opacity, family)
-        self.fill = self._painted(self.__dict__.get("fill"), color, opacity)
+        self.fill = painted(self.__dict__.get("fill"), color, opacity)
         return self
 
     def set_stroke(
@@ -335,7 +311,7 @@ class VMobject(Mobject):
         setattr(
             self,
             paint_name,
-            self._painted(self.__dict__.get(paint_name), color, opacity),
+            painted(self.__dict__.get(paint_name), color, opacity),
         )
         if width is not None:
             setattr(self, width_name, width)

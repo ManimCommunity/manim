@@ -313,18 +313,6 @@ def test_surfaces_are_smooth_and_without_outlines_unless_asked():
         lambda u, v: [u, v, 0], resolution=4, checkerboard_colors=[RED, BLUE]
     )
 
-
-def test_vector_groups_hold_paths_and_groups_hold_meshes():
-    # Review of #5175 (GniLudio): meshes are not VGroup members; a Group holds them
-    # and styles them, also next to paths.
-    with pytest.raises(TypeError, match="Group instead"):
-        VGroup(Square(), Sphere())
-    group = Group(Square(), Sphere(), Dot3D())
-    group.set_color(RED)
-    assert group[1].fill_color == RED
-    assert isinstance(Cube(), Group)
-    assert not isinstance(Cube(), VMobject)
-
     assert not smooth.flat
     assert len(smooth.points) == 5 * 5
     assert smooth.stroke_width == 0
@@ -337,11 +325,16 @@ def test_vector_groups_hold_paths_and_groups_hold_meshes():
             assert part.stroke_width == 0
 
 
-def test_paths_and_meshes_are_stylable():
-    from manim.mobject.base.stylable import Stylable
-
-    assert issubclass(VMobject, Stylable)
-    assert issubclass(MeshMobject, Stylable)
+def test_vector_groups_hold_paths_and_groups_hold_meshes():
+    # Review of #5175 (GniLudio): meshes are not VGroup members; a Group holds them
+    # and styles them, also next to paths.
+    with pytest.raises(TypeError, match="Group instead"):
+        VGroup(Square(), Sphere())
+    group = Group(Square(), Sphere(), Dot3D())
+    group.set_color(RED)
+    assert group[1].fill_color == RED
+    assert isinstance(Cube(), Group)
+    assert not isinstance(Cube(), VMobject)
 
 
 GROUPS_WITH_MESHES = {
@@ -389,18 +382,49 @@ def test_every_styling_method_works_on_groups_with_meshes(build):
         played.finish()
 
 
-def test_a_mesh_takes_the_first_color_of_a_gradient_style():
+def test_a_mesh_takes_the_paints_of_a_style_and_colors_its_vertices_with_them():
+    # Review of #5178 (GniLudio): meshes took the first stop of a gradient and the
+    # mean of a color field. They keep the paints, as paths do, and sample them at
+    # their vertices (fill) and face middles (outlines).
     gradient = Square().set_fill([RED, BLUE], 0.5).set_stroke([WHITE, BLUE], 2)
-    sphere = Sphere().match_style(gradient)
-    assert sphere.fill_color.to_hex() == RED.to_hex()
-    assert sphere.fill_opacity == 0.5
-    assert sphere.stroke_color.to_hex() == WHITE.to_hex()
+    sphere = Sphere(resolution=(8, 4)).match_style(gradient)
+    assert sphere.fill == gradient.fill
+    assert sphere.stroke == gradient.stroke
     assert sphere.stroke_width == 2
-    sphere = Sphere().set_style(**gradient.get_style())
-    assert sphere.fill_color.to_hex() == RED.to_hex()
-    group = Group(Square(), Sphere()).set_fill([BLUE, RED]).set_stroke([RED, BLUE])
-    assert group[1].fill_color.to_hex() == BLUE.to_hex()
-    assert group[1].stroke_color.to_hex() == RED.to_hex()
+    # The colors run from near red to near blue across the vertices.
+    red, blue = (np.array(ManimColor(c).to_rgb()) for c in (RED, BLUE))
+    distances = np.linalg.norm(sphere.rgbas[:, None, :3] - [red, blue], axis=2)
+    assert distances[:, 0].min() < 0.2
+    assert distances[:, 1].min() < 0.2
+    assert distances[:, 0].max() > 0.4  # not one color: the gradient is sampled
+    np.testing.assert_allclose(sphere.rgbas[:, 3], 0.5)
+    assert len(np.unique(sphere.stroke_rgbas[:, :3].round(6), axis=0)) > 2
+    assert sphere.get_style()["fill"] == gradient.fill
+    # A color field colors each vertex with the field's color where it is.
+    from manim.appearance import ColorField
+
+    field = ColorField.from_function(
+        lambda p: (1.0, 0.0, 0.0) if p[0] < 0 else (0.0, 0.0, 1.0),
+        (-2, 2),
+        (-2, 2),
+        (2, 1),
+    )
+    sphere.set_fill(field)
+    left = sphere.points[:, 0] < -0.5
+    right = sphere.points[:, 0] > 0.5
+    # (Bilinear between the two texels: redder on the left, bluer on the right.)
+    assert (sphere.rgbas[left, 0] > sphere.rgbas[left, 2]).all()
+    assert (sphere.rgbas[right, 2] > sphere.rgbas[right, 0]).all()
+    # set_style and a group's set_fill give meshes the same paints as paths.
+    sphere = Sphere(resolution=(8, 4)).set_style(**gradient.get_style())
+    assert sphere.fill == gradient.fill
+    group = Group(Square(), Sphere(resolution=(8, 4)))
+    group.set_fill([BLUE, RED]).set_stroke([RED, BLUE])
+    # The colors are the group's; each keeps its own opacity (0 for a square).
+    for name in ("fill", "stroke"):
+        path, mesh = (getattr(mob, name) for mob in group)
+        assert type(mesh) is type(path)
+        np.testing.assert_allclose(mesh.rgbas[:, :3], path.rgbas[:, :3])
 
 
 def test_smooth_surface_colors_its_points_by_value():
