@@ -13,10 +13,9 @@ import numpy as np
 from PIL import Image
 
 from manim.constants import POINTS_PER_CUBIC_CURVE, CapStyleType, LineJointType
-from manim.renderer._paint import check_paint, lit_color, paint_colors
+from manim.renderer._paint import check_path_paints, lit_color, paint_colors
 from manim.renderer._view import (
     display_points,
-    eye,
     is_3d,
     view_transform_center,
 )
@@ -128,10 +127,7 @@ class _CairoDrawingContext:
 
     def _display_path(self, node: RNode, context: cairo.Context) -> None:
         path: RPath = node.payload  # type: ignore[assignment]
-        for paint in (path.fill, path.stroke.paint):
-            check_paint(paint, "Cairo")
-        if path.background_stroke is not None:
-            check_paint(path.background_stroke.paint, "Cairo")
+        check_path_paints(path, "Cairo")
         self._set_cairo_context_path(context, node, path)
         if path.background_stroke is not None:
             self._apply_stroke(context, node, path, path.background_stroke)
@@ -220,7 +216,7 @@ class _CairoDrawingContext:
             self._set_field_source(context, paint, node)
             return
         lit = (
-            lit_color(node, eye(self.camera), self.lights, self.ambient, "Cairo")
+            lit_color(node, self.camera, self.lights, self.ambient, "Cairo")
             if paint is path.fill
             else None
         )

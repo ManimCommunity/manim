@@ -9,13 +9,19 @@ from manim.appearance.material import PbrMaterial, UnlitMaterial
 from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
 from manim.constants import DEFAULT_LIGHT_INTENSITY
 from manim.renderer._lighting import (
-    LightData,
     linear_to_srgb,
     shade,
     srgb_to_linear,
 )
+from manim.renderer.protocol import LightState
 
-LIGHT = LightData(np.array([0.0, 0.0, 10.0]))
+
+def _light(position, rgb=(1.0, 1.0, 1.0), intensity=DEFAULT_LIGHT_INTENSITY):
+    """A light as renderers get it (a white light of the default intensity)."""
+    return LightState(np.asarray(position, dtype=float), rgb, intensity)
+
+
+LIGHT = _light(np.array([0.0, 0.0, 10.0]))
 EYE = np.array([0.0, 0.0, 20.0])
 UP_FACING = np.array([[0.0, 0.0, 1.0]])
 ORIGIN = np.zeros((1, 3))
@@ -59,7 +65,7 @@ def test_shade_follows_the_formula(material):
     base = np.array([[0.2, 0.5, 0.8]])
     normal = np.array([[0.3, -0.2, 1.0]])
     point = np.array([[1.0, 0.5, 0.0]])
-    light = LightData(np.array([4.0, 2.0, 6.0]), intensity=300)
+    light = _light(np.array([4.0, 2.0, 6.0]), intensity=300)
 
     result = shade(base, normal, point, EYE, [light], AMBIENT, material)
 
@@ -68,7 +74,7 @@ def test_shade_follows_the_formula(material):
 
 
 def test_the_default_light_fully_lights_a_white_diffuse_surface():
-    light = LightData(np.array([0.0, 0.0, math.sqrt(230)]))
+    light = _light(np.array([0.0, 0.0, math.sqrt(230)]))
     lit = shade(WHITE, UP_FACING, ORIGIN, EYE, [light], 0, PbrMaterial(roughness=1))
     assert light.intensity == DEFAULT_LIGHT_INTENSITY
     # Lambert diffuse at full intensity, plus a small highlight that is clamped away.
@@ -96,7 +102,7 @@ def test_surfaces_are_two_sided():
     ("normal", "point", "eye", "light", "roughness"),
     [
         (UP_FACING, ORIGIN, EYE, LIGHT, 0.0),
-        (UP_FACING, ORIGIN, EYE, LightData(np.zeros(3)), 0.5),
+        (UP_FACING, ORIGIN, EYE, _light(np.zeros(3)), 0.5),
         (np.zeros((1, 3)), ORIGIN, EYE, LIGHT, 0.5),
         (UP_FACING, ORIGIN, np.array([0.0, 0.0, -10.0]), LIGHT, 0.5),
     ],
@@ -125,11 +131,11 @@ def test_a_face_without_area_gets_ambient_and_emission_only():
 
 
 def test_light_and_eye_opposite_give_no_highlight():
-    # LightData behind the surface from the eye's side: the half vector is zero.
+    # A light behind the surface from the eye's side: the half vector is zero.
     material = PbrMaterial(roughness=0.1)
     base = np.array([[0.4, 0.6, 0.8]])
     eye = np.array([0.0, 0.0, 10.0])
-    light = LightData(np.array([0.0, 0.0, -10.0]))
+    light = _light(np.array([0.0, 0.0, -10.0]))
     result = shade(base, UP_FACING, ORIGIN, eye, [light], AMBIENT, material)
     ambient_only = linear_to_srgb(AMBIENT * (srgb_to_linear(base) + 0.04))
     np.testing.assert_allclose(result, ambient_only)
@@ -186,9 +192,6 @@ def test_the_light_defaults_are_defined_once():
 
     assert light.DEFAULT_LIGHT_INTENSITY is constants.DEFAULT_LIGHT_INTENSITY
     assert light.DEFAULT_AMBIENT_LIGHT is constants.DEFAULT_AMBIENT_LIGHT
-    assert lighting.LightData._field_defaults["intensity"] is (
-        constants.DEFAULT_LIGHT_INTENSITY
-    )
     assert not hasattr(lighting, "AMBIENT")
 
 

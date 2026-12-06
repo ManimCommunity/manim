@@ -12,7 +12,6 @@ fill, one draw call for their strokes.
 
 from __future__ import annotations
 
-import dataclasses
 import math
 from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple, TypeAlias, cast
@@ -21,10 +20,11 @@ import moderngl
 import numpy as np
 from PIL.Image import Resampling
 
+from manim.appearance.material import PbrMaterial
 from manim.renderer import _view
-from manim.renderer._lighting import is_lit
+from manim.renderer._lighting import is_lit, lighting_for
 from manim.renderer._mesh import NormalAccumulator, faces_of
-from manim.renderer._paint import check_paint, paint_colors, shows
+from manim.renderer._paint import check_path_paints, paint_colors, shows
 from manim.renderer._reuse import PrefixMemo, node_key, view_key
 from manim.renderer.projection import project_points
 from manim.renderer.protocol import CapabilityError
@@ -475,10 +475,7 @@ class SnapshotDrawing:
         frame = _Pass(target)
         paths = [node for node in nodes if isinstance(node.payload, RPath)]
         for node in paths:
-            path: RPath = node.payload  # type: ignore[assignment]
-            strokes = (path.stroke, path.background_stroke)
-            for paint in (path.fill, *(s.paint for s in strokes if s is not None)):
-                check_paint(paint, "OpenGL")
+            check_path_paints(node.payload, "OpenGL")  # type: ignore[arg-type]
         geometry = iter(
             self._geometry.get(paths, self._tolerance(target)) if paths else ()
         )
@@ -547,16 +544,8 @@ class SnapshotDrawing:
                 width = camera.default_frame_width
                 shape = (width, width * base.size[1] / base.size[0])
             # The placed view is the camera's space (its center at the origin, not
-            # rotated): the lights and the eye are moved into it too, so meshes
-            # drawn there are lit as the camera sees the lights.
+            # rotated). Nodes drawn there are lit there (see lighting_for).
             scene = base.view
-            lights = tuple(
-                dataclasses.replace(
-                    light,
-                    position=scene.rotation @ (light.position - scene.center),
-                )
-                for light in base.lights
-            )
             view = scene._replace(
                 center=np.zeros(3),
                 rotation=np.identity(3),
@@ -567,7 +556,6 @@ class SnapshotDrawing:
             target = base._replace(
                 view=view,
                 uniforms=self._renderer.camera_uniforms(view, base.size[1]),
-                lights=lights,
             )
             frame.placed[kind] = target
         return target
@@ -721,15 +709,15 @@ class SnapshotDrawing:
         self, target: DrawTarget, node: RNode, material: Material
     ) -> dict[str, Any]:
         """The lighting uniforms of the mesh shader (see ``include/lighting.glsl``),
-        in the space of ``target``'s view: a mesh with a fixed orientation is drawn
-        in the camera's space, and lit there (see :meth:`_placed_target`).
-
-        Meshes are lit by the frame's lights; without lights, and when fixed in
-        frame, they show their base colors.
+        for the mesh's points as drawn (see :func:`.lighting_for`).
         """
-        lights = target.lights
-        if not is_lit(material, "OpenGL") or not lights or node.is_fixed_in_frame:
+        lighting = lighting_for(
+            node, material, target.camera, target.lights, "OpenGL", shifted=True
+        )
+        if lighting is None:
             return {"lit": 0.0}
+        assert isinstance(material, PbrMaterial)  # lit (see is_lit)
+        lights, eye = lighting
         if len(lights) > MAX_LIGHTS:
             raise CapabilityError(
                 f"The OpenGL renderer draws at most {MAX_LIGHTS} lights; the frame "
@@ -753,7 +741,7 @@ class SnapshotDrawing:
             "light_intensities": tuple(
                 [float(light.intensity) for light in lights] + [0.0] * padding
             ),
-            "eye_position": tuple(target.view.eye),
+            "eye_position": tuple(map(float, eye)),
         }
 
     def _draw_image(self, target: DrawTarget, node: RNode, image: RImage) -> None:

@@ -279,3 +279,43 @@ def test_renderers_raise_for_a_material_they_do_not_draw(renderer, lights):
     for make in (build, build_mesh):
         with pytest.raises(CapabilityError, match="_Toon"):
             _image(renderer, make, scene_class)
+
+
+@pytest.mark.parametrize("theta", [-90, -30, 40])
+@pytest.mark.parametrize("kind", ["path", "mesh"])
+def test_lit_mobjects_with_a_fixed_orientation_are_lit_alike_on_both_renderers(
+    kind, theta
+):
+    # Review of #5178 (GniLudio): OpenGL lit such paths with lights in the camera's
+    # space and the eye in the scene's, and Cairo lit paths and meshes with the
+    # scene's lights on their unrotated normals. All are lit as in the camera's
+    # space now (lighting_for), as the OpenGL mesh shader did. Flat shapes: their
+    # one normal gives one color, whatever the renderer's shading resolution.
+    from manim import ParametricSurface
+
+    def image(renderer):
+        with _settings(renderer):
+            scene = ThreeDScene()
+            scene.set_camera_orientation(phi=65 * DEGREES, theta=theta * DEGREES)
+            if kind == "path":
+                shape = _lit_square()
+            else:
+                shape = ParametricSurface(
+                    lambda u, v: np.array([u, v, 0.0]),
+                    u_range=(-1.5, 1.5),
+                    v_range=(-1.5, 1.5),
+                    resolution=(1, 1),
+                    color=PURE_BLUE,
+                )
+            scene.add_fixed_orientation_mobjects(shape)
+            try:
+                return np.asarray(scene.get_image()).astype(int)[..., :3]
+            finally:
+                scene.renderer.close()
+
+    cairo, opengl = image("cairo"), image("opengl")
+    middle = (slice(25, 29), slice(46, 50))
+    assert cairo[middle].any()
+    # OpenGL shades meshes per pixel, Cairo per face: a few levels apart. Before,
+    # the renderers differed by up to 120.
+    np.testing.assert_allclose(cairo[middle], opengl[middle], atol=6)
