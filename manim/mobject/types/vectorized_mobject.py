@@ -5,7 +5,6 @@ from __future__ import annotations
 __all__ = [
     "VMobject",
     "VGroup",
-    "VGroupMember",
     "VDict",
     "VectorizedPoint",
     "CurvesAsSubmobjects",
@@ -15,12 +14,13 @@ __all__ = [
 import itertools as it
 import sys
 from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, Literal, Protocol, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 from PIL.Image import Image
 
 from manim.constants import *
+from manim.mobject.base.stylable import Stylable, _scale_strokes
 from manim.mobject.mobject import Mobject
 from manim.mobject.three_d.three_d_utils import (
     get_3d_vmob_gradient_start_and_end_points,
@@ -50,7 +50,6 @@ if TYPE_CHECKING:
 
     import numpy.typing as npt
 
-    from manim.mobject.three_d.mesh import MeshMobject
     from manim.typing import (
         CubicBezierPath,
         CubicBezierPointsLike,
@@ -82,114 +81,7 @@ def _non_negative_float(value: float) -> float:
     return max(0.0, float(value))
 
 
-class VGroupMember(Protocol):
-    """The styling methods a :class:`VMobject` calls on its submobjects: what a class
-    implements to be a member of a :class:`VGroup` (see
-    :attr:`.Mobject._can_be_in_vgroup`).
-
-    :class:`VMobject` and :class:`~.MeshMobject` implement it. Arguments that have no
-    meaning for a class (background strokes and sheen on meshes) are accepted and
-    have no effect. ``family`` is passed by keyword: classes take other arguments
-    before it.
-    """
-
-    def get_style(self, simple: bool = False) -> dict[str, Any]:
-        """The style, as :meth:`set_style` takes it."""
-
-    def set_style(
-        self,
-        fill_color: ParsableManimColor | None = None,
-        fill_opacity: float | None = None,
-        stroke_color: ParsableManimColor | None = None,
-        stroke_width: float | None = None,
-        stroke_opacity: float | None = None,
-        *,
-        family: bool = True,
-    ) -> Self:
-        """Set the fill and the outline."""
-
-    def match_style(self, mobject: VGroupMember, *, family: bool = True) -> Self:
-        """Take the style of ``mobject``."""
-
-    def set_fill(
-        self,
-        color: ParsableManimColor | None = None,
-        opacity: float | None = None,
-        *,
-        family: bool = True,
-    ) -> Self:
-        """Set the fill color and opacity."""
-
-    def set_stroke(
-        self,
-        color: ParsableManimColor | None = None,
-        width: float | None = None,
-        opacity: float | None = None,
-        background: bool = False,
-        *,
-        family: bool = True,
-    ) -> Self:
-        """Set the outline color, width and opacity."""
-
-    def set_color(self, color: ParsableManimColor, *, family: bool = True) -> Self:
-        """Set the fill and outline color."""
-
-    def set_opacity(self, opacity: float, *, family: bool = True) -> Self:
-        """Set the fill and outline opacity."""
-
-    def fade(self, darkness: float = 0.5, *, family: bool = True) -> Self:
-        """Make the mobject more transparent by ``darkness``."""
-
-    def set_sheen(
-        self,
-        factor: float,
-        direction: Vector3DLike | None = None,
-        *,
-        family: bool = True,
-    ) -> Self:
-        """Set the sheen (a gradient towards white)."""
-
-    def color_using_background_image(self, background_image: Any) -> Self:
-        """Color the mobject with an image (a path or a PIL image)."""
-
-    def get_fill_color(self) -> ManimColor | None:
-        """The fill color."""
-
-    def get_fill_opacity(self) -> float:
-        """The fill opacity."""
-
-    def get_stroke_color(self) -> ManimColor | None:
-        """The outline color."""
-
-    def get_stroke_width(self) -> float:
-        """The outline width."""
-
-    def get_stroke_opacity(self) -> float:
-        """The outline opacity."""
-
-
-def _in_vgroup_allowed(mobject: object) -> bool:
-    """Whether ``mobject`` may be a submobject of a :class:`VMobject` (see
-    :attr:`.Mobject._can_be_in_vgroup`).
-    """
-    return isinstance(mobject, Mobject) and type(mobject)._can_be_in_vgroup
-
-
-def _match_submobject_styles(
-    mobject: VGroupMember, submobjects: list[Mobject], other: Mobject
-) -> None:
-    """Match the styles of ``submobjects`` (those of ``mobject``) to those of
-    ``other``'s submobjects, or to ``other`` itself if it has none: the family part
-    of :meth:`VGroupMember.match_style`.
-    """
-    if not submobjects:
-        return
-    others = other.submobjects or [other]
-    for sm1, sm2 in zip(*make_even(submobjects, others), strict=True):
-        sm1.match_style(sm2)
-
-
-class VMobject(Mobject):
+class VMobject(Stylable):
     """A vectorized mobject.
 
     Parameters
@@ -217,7 +109,6 @@ class VMobject(Mobject):
         for options.
     """
 
-    _can_be_in_vgroup = True
     fill_rgbas: ArrayField[FloatRGBA_Array] = ArrayField(np.float64)
     stroke_rgbas: ArrayField[FloatRGBA_Array] = ArrayField(np.float64)
     background_stroke_rgbas: ArrayField[FloatRGBA_Array] = ArrayField(np.float64)
@@ -306,12 +197,8 @@ class VMobject(Mobject):
     def _assert_valid_submobjects(self, submobjects: Iterable[VMobject]) -> Self:
         return self._assert_valid_submobjects_internal(submobjects, VMobject)
 
-    @classmethod
-    def _accepts_submobject(cls, submobject: object) -> bool:
-        return _in_vgroup_allowed(submobject)
-
-    def __iter__(self) -> Iterator[VMobject | MeshMobject]:
-        return cast("Iterator[VMobject | MeshMobject]", super().__iter__())
+    def __iter__(self) -> Iterator[VMobject]:
+        return cast("Iterator[VMobject]", super().__iter__())
 
     # Alias of n_points_per_cubic_curve.
     @property
@@ -419,8 +306,8 @@ class VMobject(Mobject):
 
     def set_fill(
         self,
-        color: ParsableManimColor | None = None,
-        opacity: float | None = None,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | None = None,
+        opacity: float | Iterable[float] | None = None,
         family: bool = True,
     ) -> Self:
         """Set the fill color and fill opacity of a :class:`VMobject`.
@@ -458,26 +345,24 @@ class VMobject(Mobject):
         --------
         :meth:`~.VMobject.set_style`
         """
-        if family:
-            for submobject in self.submobjects:
-                submobject.set_fill(color, opacity, family)
+        return super().set_fill(color, opacity, family)
+
+    def _set_own_fill(
+        self,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | None,
+        opacity: float | Iterable[float] | None,
+    ) -> None:
         self.update_rgbas_array("fill_rgbas", color, opacity)
-        self.fill_rgbas: FloatRGBA_Array
         if opacity is not None:
             self.fill_opacity = opacity
-        return self
 
-    def set_stroke(
+    def _set_own_stroke(
         self,
-        color: ParsableManimColor = None,
-        width: float | None = None,
-        opacity: float | None = None,
-        background=False,
-        family: bool = True,
-    ) -> Self:
-        if family:
-            for submobject in self.submobjects:
-                submobject.set_stroke(color, width, opacity, background, family)
+        color: ParsableManimColor | Iterable[ParsableManimColor] | None,
+        width: float | None,
+        opacity: float | Iterable[float] | None,
+        background: bool,
+    ) -> None:
         if background:
             array_name = "background_stroke_rgbas"
             width_name = "background_stroke_width"
@@ -496,7 +381,6 @@ class VMobject(Mobject):
                 self.background_stroke_color = ManimColor.parse(color)
             else:
                 self.background_stroke_color = ManimColor(color)
-        return self
 
     def set_cap_style(self, cap_style: CapStyleType) -> Self:
         """
@@ -531,7 +415,7 @@ class VMobject(Mobject):
         self.set_stroke(**kwargs)
         return self
 
-    def set_style(
+    def _set_own_style(
         self,
         fill_color: ParsableManimColor | None = None,
         fill_opacity: float | None = None,
@@ -544,42 +428,26 @@ class VMobject(Mobject):
         sheen_factor: float | None = None,
         sheen_direction: Vector3DLike | None = None,
         background_image: Image | str | None = None,
-        family: bool = True,
-    ) -> Self:
-        self.set_fill(color=fill_color, opacity=fill_opacity, family=family)
-        self.set_stroke(
-            color=stroke_color,
-            width=stroke_width,
-            opacity=stroke_opacity,
-            family=family,
-        )
-        self.set_background_stroke(
-            color=background_stroke_color,
-            width=background_stroke_width,
-            opacity=background_stroke_opacity,
-            family=family,
+        **other: Any,
+    ) -> None:
+        self._set_own_fill(fill_color, fill_opacity)
+        self._set_own_stroke(stroke_color, stroke_width, stroke_opacity, False)
+        self._set_own_stroke(
+            background_stroke_color,
+            background_stroke_width,
+            background_stroke_opacity,
+            True,
         )
         if sheen_factor:
-            self.set_sheen(
-                factor=sheen_factor,
-                direction=sheen_direction,
-                family=family,
-            )
+            self.set_sheen(factor=sheen_factor, direction=sheen_direction, family=False)
         if background_image:
             self.color_using_background_image(background_image)
-        return self
 
-    def get_style(self, simple: bool = False) -> dict[str, Any]:
-        """The style, as :meth:`.VMobject.set_style` takes it: with ``simple``,
-        one color and opacity each; otherwise all colors and the other style
-        settings.
-        """
+    def _own_style(self, simple: bool) -> dict[str, Any]:
         ret = {
             "stroke_opacity": self.get_stroke_opacity(),
             "stroke_width": self.get_stroke_width(),
         }
-
-        # TODO: FIX COLORS HERE
         if simple:
             ret["fill_color"] = self.get_fill_color()
             ret["fill_opacity"] = self.get_fill_opacity()
@@ -594,30 +462,7 @@ class VMobject(Mobject):
             ret["sheen_factor"] = self.get_sheen_factor()
             ret["sheen_direction"] = self.get_sheen_direction()
             ret["background_image"] = self.get_background_image()
-
         return ret
-
-    def match_style(self, vmobject: VGroupMember, family: bool = True) -> Self:
-        """Take the style of ``vmobject``, a :class:`VMobject` or another
-        :class:`VGroupMember`; with ``family``, match up the submobjects as well as
-        possible.
-        """
-        self.set_style(**vmobject.get_style(), family=False)
-        if family:
-            assert isinstance(vmobject, Mobject)
-            _match_submobject_styles(self, self.submobjects, vmobject)
-        return self
-
-    def set_color(self, color: ParsableManimColor, family: bool = True) -> Self:
-        self.set_fill(color, family=family)
-        self.set_stroke(color, family=family)
-        return self
-
-    def set_opacity(self, opacity: float, family: bool = True) -> Self:
-        self.set_fill(opacity=opacity, family=family)
-        self.set_stroke(opacity=opacity, family=family)
-        self.set_stroke(opacity=opacity, family=family, background=True)
-        return self
 
     def scale(
         self,
@@ -678,17 +523,7 @@ class VMobject(Mobject):
 
         """
         if scale_stroke:
-            for mob in self.get_family():
-                if isinstance(mob, VMobject):
-                    mob.set_stroke(
-                        width=abs(scale_factor) * mob.get_stroke_width(),
-                        family=False,
-                    )
-                    mob.set_stroke(
-                        width=abs(scale_factor) * mob.get_stroke_width(background=True),
-                        background=True,
-                        family=False,
-                    )
+            _scale_strokes(self.get_family(), abs(scale_factor))
         super().scale(scale_factor, about_point=about_point, about_edge=about_edge)
         return self
 
@@ -744,7 +579,7 @@ class VMobject(Mobject):
     def get_stroke_color(self, background: bool = False) -> ManimColor | None:
         return self.get_stroke_colors(background)[0]
 
-    stroke_color = property(get_stroke_color, set_stroke)
+    stroke_color = property(get_stroke_color, Stylable.set_stroke)
 
     def get_stroke_width(self, background: bool = False) -> float:
         return self.background_stroke_width if background else self.stroke_width
@@ -766,7 +601,7 @@ class VMobject(Mobject):
             return self.get_stroke_color()
         return self.get_fill_color()
 
-    color: ManimColor = property(get_color, set_color)
+    color: ManimColor = property(get_color, Stylable.set_color)
 
     def nonempty_submobjects(self) -> Sequence[VMobject]:
         return [
@@ -2455,11 +2290,11 @@ class VGroup(VMobject):
         valid_vmobjects = []
 
         for i, vmobject in enumerate(vmobjects):
-            if _in_vgroup_allowed(vmobject):
+            if isinstance(vmobject, VMobject):
                 valid_vmobjects.append(vmobject)
             elif isinstance(vmobject, Iterable) and not isinstance(vmobject, Mobject):
                 for j, subvmobject in enumerate(vmobject):
-                    if not _in_vgroup_allowed(subvmobject):
+                    if not isinstance(subvmobject, VMobject):
                         raise TypeError(get_type_error_message(subvmobject, (i, j)))
                     valid_vmobjects.append(subvmobject)
             elif isinstance(vmobject, Iterable) and isinstance(vmobject, Mobject):
@@ -2510,8 +2345,8 @@ class VGroup(VMobject):
         self._assert_valid_submobjects(tuplify(value))
         self.submobjects[key] = value
 
-    def __getitem__(self, key: int | slice) -> VMobject | MeshMobject:
-        return cast("VMobject | MeshMobject", super().__getitem__(key))
+    def __getitem__(self, key: int | slice) -> VMobject:
+        return cast("VMobject", super().__getitem__(key))
 
 
 class VDict(VMobject):
