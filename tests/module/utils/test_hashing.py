@@ -265,10 +265,12 @@ def test_play_hash_includes_mobject_pixels_but_not_camera_pixels():
     mobject = ImageMobject(np.zeros((8, 8, 4), dtype=np.uint8))
 
     original = _play_hash(scene, camera, [], [mobject])
-    mobject.pixel_array[4, 4, 0] ^= 1
+    pixels = mobject.pixel_array.copy()
+    pixels[4, 4, 0] ^= 1
+    mobject.pixel_array = pixels
     assert _play_hash(scene, camera, [], [mobject]) != original
 
-    mobject.pixel_array[4, 4, 0] ^= 1
+    mobject.pixel_array = np.zeros((8, 8, 4), dtype=np.uint8)
     camera.pixel_array[0] ^= 1
     assert _play_hash(scene, camera, [], [mobject]) == original
 
@@ -545,3 +547,34 @@ def test_switching_renderers_recollects_derived_attributes():
             assert "triangulation" in hashing._derived_attribute_names(Indirect)
 
         assert "triangulation" not in hashing._derived_attribute_names(Indirect)
+
+
+def test_a_function_is_serialized_the_same_in_every_process():
+    # getclosurevars collects a function's globals in a set, whose order changes
+    # with the hash seed; the serialization must not.
+    import subprocess
+    import sys
+    import textwrap
+
+    code = textwrap.dedent(
+        """
+        from manim.utils.hashing import get_json
+        A = 1
+        B = 2
+        C = 3
+        def f():
+            return A + B + C
+        print(get_json(f))
+        """
+    )
+    outputs = {
+        subprocess.run(
+            [sys.executable, "-c", code],
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**__import__("os").environ, "PYTHONHASHSEED": str(seed)},
+        ).stdout
+        for seed in range(6)
+    }
+    assert len(outputs) == 1
