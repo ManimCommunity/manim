@@ -143,7 +143,7 @@ class ChangeSpeed(Animation):
         self.functions = []
         self.conditions = []
 
-        # Get the time taken by amimation if `run_time` is assumed to be 1
+        # Get the time taken by animation if `run_time` is assumed to be 1
         scaled_total_time = self.get_scaled_total_time()
 
         prevnode = 0

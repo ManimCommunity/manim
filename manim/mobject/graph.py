@@ -214,7 +214,7 @@ class LayoutFunction(Protocol):
                 )
                 self.add(graph)
 
-    - Sprial Layout: places vertices in a spiraling pattern
+    - Spiral Layout: places vertices in a spiraling pattern
 
     .. manim:: SpiralLayout
         :save_last_frame:
