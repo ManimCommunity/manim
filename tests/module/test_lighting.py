@@ -142,6 +142,20 @@ def test_a_point_light_interpolates_only_between_point_lights():
         PointLight().interpolate_color(PointLight(), Square(), 0.5)
 
 
+@pytest.mark.parametrize("alpha", [0, 0.25, 1])
+def test_a_point_light_takes_the_ends_at_zero_and_one(alpha):
+    from manim import BLUE, RED, PointLight
+    from manim.utils.color import interpolate_color
+
+    start = PointLight(color=RED, intensity=10)
+    end = PointLight(color=BLUE, intensity=20)
+    light = start.copy().interpolate_color(start, end, alpha)
+    assert light.light_color == interpolate_color(
+        start.light_color, end.light_color, alpha
+    )
+    assert light.intensity == 10 + 10 * alpha
+
+
 def test_interpolate_material_keeps_the_start_at_alpha_zero():
     from manim.appearance.material import interpolate_material
 
