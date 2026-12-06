@@ -261,8 +261,10 @@ class Camera:
 
     def _state(self) -> CameraState:
         """The camera's current view as plain values, for the renderers."""
+        # Copies as plain floats and an array: the state stays as it is when the
+        # camera's frame moves on (frame_center is a view of the frame's points).
         return CameraState(
-            center=np.asarray(self.frame_center, dtype=float),
+            center=np.array(self.frame_center, dtype=float),
             frame_width=float(self.frame_width),
             frame_height=float(self.frame_height),
             rotation=np.identity(3),
