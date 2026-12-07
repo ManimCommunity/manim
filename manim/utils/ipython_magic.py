@@ -9,9 +9,6 @@ from pathlib import Path
 from typing import Any
 
 from manim._config import config, logger, tempconfig
-from manim.renderer.opengl.shader import release_programs
-
-from ..constants import RendererType
 
 __all__ = ["ManimMagic"]
 
@@ -134,28 +131,18 @@ else:
             with tempconfig(local_ns.get("config", {})):
                 config.digest_args(args)
 
-                renderer = None
-                if config.renderer == RendererType.OPENGL:
-                    from manim.renderer.opengl import OpenGLRenderer
-
-                    renderer = OpenGLRenderer()
-
+                SceneClass = local_ns[config["scene_names"][0]]
+                scene = SceneClass()
                 try:
-                    SceneClass = local_ns[config["scene_names"][0]]
-                    scene = SceneClass(renderer=renderer)
                     scene.render()
                 finally:
-                    # The renderer's programs go with its context.
-                    if renderer is not None and renderer._context is not None:
-                        release_programs(renderer._context, release=False)
-
-                    # Close OpenGL window here instead of waiting for the main thread to
-                    # finish causing the window to stay open and freeze
-                    if renderer is not None and renderer.window is not None:
-                        renderer.window.close()
+                    # Close the renderer (and an OpenGL window, with its shaders)
+                    # here instead of waiting for the main thread to finish, which
+                    # leaves the window open and frozen.
+                    scene.renderer.close()
 
                 output_file = getattr(
-                    scene.renderer.file_writer,
+                    scene._get_manager().file_writer,
                     "final_file_path",
                     None,
                 )

@@ -143,14 +143,14 @@ class ZoomedScene(Scene):
             of the zoomed camera.
         """
         self.zoom_activated = True
-        self.renderer.camera.add_image_mobject_from_camera(self.zoomed_display)  # type: ignore[attr-defined]
+        self.camera.add_image_mobject_from_camera(self.zoomed_display)  # type: ignore[attr-defined]
         if animate:
             self.play(self.get_zoom_in_animation())
             self.play(self.get_zoomed_display_pop_out_animation())
-        self.add_foreground_mobjects(
-            self.zoomed_camera.frame,
-            self.zoomed_display,
-        )
+        # Drawn above the mobjects of the scene that keep the default z_index.
+        self.zoomed_camera.frame.set_z_index(1)
+        self.zoomed_display.set_z_index(1)
+        self.add(self.zoomed_camera.frame, self.zoomed_display)
 
     def get_zoom_in_animation(self, run_time: float = 2, **kwargs: Any) -> ApplyMethod:
         """Returns the animation of camera zooming in.

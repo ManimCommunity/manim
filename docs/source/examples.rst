@@ -566,7 +566,7 @@ Special Camera Settings
             zoomed_display.shift(DOWN)
 
             zd_rect = BackgroundRectangle(zoomed_display, fill_opacity=0, buff=MED_SMALL_BUFF)
-            self.add_foreground_mobject(zd_rect)
+            self.add(zd_rect.set_z_index(1))
 
             unfold_camera = UpdateFromFunc(zd_rect, lambda rect: rect.replace(zoomed_display))
 
@@ -626,7 +626,7 @@ Special Camera Settings
                 ]), v_range=[0, TAU], u_range=[-PI / 2, PI / 2],
                 checkerboard_colors=[RED_D, RED_E], resolution=(15, 32)
             )
-            self.renderer.camera.light_source.move_to(3*IN) # changes the source of the light
+            self.camera.light_source.move_to(3*IN) # changes the source of the light
             self.set_camera_orientation(phi=75 * DEGREES, theta=30 * DEGREES)
             self.add(axes, sphere)
 
