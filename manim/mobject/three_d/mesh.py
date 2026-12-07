@@ -23,8 +23,13 @@ import numpy as np
 from PIL import Image
 
 from manim.appearance.material import Material, PbrMaterial
-from manim.mobject.base.stylable import Stylable
-from manim.mobject.mobject import Mobject
+from manim.mobject.mobject import (
+    Mobject,
+    _match_submobject_styles,
+    _parts_supporting,
+    _scale_stroke_widths,
+    _supports,
+)
 from manim.mobject.types.vectorized_mobject import (
     VGroup,
     VMobject,
@@ -35,6 +40,7 @@ from manim.utils.color import (
     BLUE_D,
     BLUE_E,
     LIGHT_GREY,
+    PURE_YELLOW,
     ManimColor,
     ParsableManimColor,
     color_to_rgba,
@@ -60,6 +66,7 @@ if TYPE_CHECKING:
         TriangleIndices_Array,
         UV_Array,
         UVLike_Array,
+        Vector3DLike,
     )
 
 T = TypeVar("T")
@@ -83,7 +90,7 @@ def _first_opacity(opacity: float | Iterable[float] | None) -> float | None:
     return opacity  # type: ignore[return-value]
 
 
-class MeshMobject(Stylable):
+class MeshMobject(Mobject):
     """A mobject made of triangles.
 
     Parameters
@@ -154,18 +161,29 @@ class MeshMobject(Stylable):
 
     # Colors
 
-    def _set_own_fill(
-        self,
-        color: ParsableManimColor | Iterable[ParsableManimColor] | None,
-        opacity: float | Iterable[float] | None,
-    ) -> None:
-        """One color, or one opacity, for the whole mesh; of a list of colors or
-        opacities (a gradient of a :class:`.VMobject`), the first.
+    def _parts(self, method: str) -> list[Mobject]:
+        """The submobjects that have ``method`` (paths and meshes; a cylinder's
+        caps), looking into the submobjects of those that do not.
         """
+        return _parts_supporting(self, method)
+
+    def set_fill(
+        self,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | None = None,
+        opacity: float | Iterable[float] | None = None,
+        family: bool = True,
+    ) -> Self:
+        """Set one color, or one opacity, for the whole mesh (and, with ``family``,
+        its submobjects). Of a list of colors or opacities (a gradient of a
+        :class:`.VMobject`), the mesh takes the first. Without an opacity, the mesh
+        keeps that of its most opaque vertex.
+        """
+        if family:
+            for part in self._parts("set_fill"):
+                part.set_fill(color, opacity, family=True)
         first_color = _first_color(color)
         first_opacity = _first_opacity(opacity)
         if first_color is not None:
-            # Without an opacity, the mesh keeps that of its most opaque vertex.
             kept = (
                 float(self.rgbas[:, 3].max())
                 if first_opacity is None
@@ -177,19 +195,26 @@ class MeshMobject(Stylable):
             rgbas = np.array(self.rgbas)
             rgbas[:, 3] = first_opacity
             self.rgbas = rgbas
+        return self
 
-    def _set_own_stroke(
+    def set_stroke(
         self,
-        color: ParsableManimColor | Iterable[ParsableManimColor] | None,
-        width: float | None,
-        opacity: float | Iterable[float] | None,
-        background: bool,
-    ) -> None:
-        """The outlines of the faces; meshes have no background outline. Of a list
-        of colors or opacities (a gradient), the first.
+        color: ParsableManimColor | Iterable[ParsableManimColor] | None = None,
+        width: float | None = None,
+        opacity: float | Iterable[float] | None = None,
+        background: bool = False,
+        family: bool = True,
+    ) -> Self:
+        """Set the outlines of the faces (and, with ``family``, those of the
+        submobjects). Meshes have no outline behind their fill: with
+        ``background``, only the submobjects change. Of a list of colors or
+        opacities (a gradient), the mesh takes the first.
         """
+        if family:
+            for part in self._parts("set_stroke"):
+                part.set_stroke(color, width, opacity, background, family=True)
         if background:
-            return
+            return self
         color, opacity = _first_color(color), _first_opacity(opacity)
         if color is not None or opacity is not None:
             rgbas = np.array(self.stroke_rgbas)
@@ -201,18 +226,33 @@ class MeshMobject(Stylable):
             self.stroke_rgbas = rgbas
         if width is not None:
             self.stroke_width = width
+        return self
 
-    def _fade_own(self, factor: float) -> None:
-        """Scale the opacity of every vertex color and outline color."""
-        for name in ("rgbas", "stroke_rgbas"):
-            rgbas = np.array(getattr(self, name))
-            rgbas[:, 3] *= factor
-            setattr(self, name, rgbas)
+    def set_style(
+        self,
+        fill_color: ParsableManimColor | None = None,
+        fill_opacity: float | None = None,
+        stroke_color: ParsableManimColor | None = None,
+        stroke_width: float | None = None,
+        stroke_opacity: float | None = None,
+        family: bool = True,
+        **vmobject_style: Any,
+    ) -> Self:
+        """Set the fill and the outlines of the faces.
 
-    def _own_style(self, simple: bool) -> dict[str, Any]:
-        """The fill and outline, as :meth:`set_style` takes them. ``simple`` makes no
-        difference: a mesh has one color and one opacity per style, which is what
-        ``simple`` asks of a path.
+        Takes the style of a :class:`.VMobject` as :meth:`.VMobject.get_style`
+        gives it (see :meth:`set_fill` for gradients). The other arguments of
+        :meth:`.VMobject.set_style` (background strokes, sheen, background images)
+        have no effect on meshes.
+        """
+        self.set_fill(fill_color, fill_opacity, family=family)
+        return self.set_stroke(
+            stroke_color, stroke_width, stroke_opacity, family=family
+        )
+
+    def get_style(self, simple: bool = False) -> dict[str, Any]:
+        """The fill and outline, as :meth:`set_style` takes them. ``simple`` makes
+        no difference: a mesh has one color and one opacity per style.
         """
         return {
             "fill_color": self.fill_color,
@@ -221,6 +261,93 @@ class MeshMobject(Stylable):
             "stroke_width": self.stroke_width,
             "stroke_opacity": self.stroke_opacity,
         }
+
+    def match_style(self, mobject: Mobject, family: bool = True) -> Self:
+        """Take the fill and outline of ``mobject`` (a path, a mesh or a group of
+        them); with ``family``, match up the submobjects as well as possible.
+        """
+        self.set_style(**mobject.get_style(simple=True), family=False)
+        if family:
+            _match_submobject_styles(self.submobjects, mobject)
+        return self
+
+    def set_color(
+        self,
+        color: ParsableManimColor = PURE_YELLOW,
+        alpha: float | None = None,
+        family: bool = True,
+    ) -> Self:
+        """Set the color of the faces and their outlines (and, with ``family``,
+        of the submobjects); ``alpha`` sets the opacity of the faces.
+        """
+        self.set_fill(color, alpha, family=False)
+        self.set_stroke(color, family=False)
+        if family:
+            for submob in self.submobjects:
+                submob.set_color(color, family=True)
+                if alpha is not None and _supports(submob, "set_fill"):
+                    submob.set_fill(opacity=alpha, family=True)
+        return self
+
+    def set_opacity(self, opacity: float, family: bool = True) -> Self:
+        """Set the opacity of the faces and their outlines (and, with ``family``,
+        of the submobjects).
+        """
+        self.set_fill(opacity=opacity, family=False)
+        self.set_stroke(opacity=opacity, family=False)
+        if family:
+            for part in self._parts("set_opacity"):
+                part.set_opacity(opacity, family=True)
+        return self
+
+    def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
+        """Scale the opacity of every vertex color and outline color by
+        ``1 - darkness`` (and, with ``family``, fade the submobjects).
+        """
+        for name in ("rgbas", "stroke_rgbas"):
+            rgbas = np.array(getattr(self, name))
+            rgbas[:, 3] *= 1 - darkness
+            setattr(self, name, rgbas)
+        return super().fade(darkness, family)
+
+    def scale(
+        self,
+        scale_factor: float,
+        scale_stroke: bool = False,
+        *,
+        about_point: Point3DLike | None = None,
+        about_edge: Vector3DLike | None = None,
+    ) -> Self:
+        """Scale the size by a factor (see :meth:`.Mobject.scale`). With
+        ``scale_stroke``, the outlines scale too, as for :meth:`.VMobject.scale`.
+        """
+        if scale_stroke:
+            _scale_stroke_widths(self.get_family(), abs(scale_factor))
+        return super().scale(
+            scale_factor, about_point=about_point, about_edge=about_edge
+        )
+
+    def get_fill_color(self) -> ManimColor:
+        """The fill color (of the first vertex)."""
+        return self.fill_color
+
+    def get_fill_opacity(self) -> float:
+        """The fill opacity (the highest of the vertices)."""
+        return self.fill_opacity
+
+    def get_stroke_color(self) -> ManimColor:
+        """The outline color (of the first face)."""
+        return self.stroke_color
+
+    def get_stroke_width(self, background: bool = False) -> float:
+        """The outline width; 0 with ``background``: meshes have no outline behind
+        their fill.
+        """
+        return 0.0 if background else float(self.stroke_width)
+
+    def get_stroke_opacity(self) -> float:
+        """The outline opacity (the highest of the faces)."""
+        return self.stroke_opacity
 
     @property
     def fill_color(self) -> ManimColor:

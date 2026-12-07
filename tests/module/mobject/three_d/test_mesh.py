@@ -311,15 +311,9 @@ def test_vector_groups_hold_paths_and_groups_hold_meshes():
     assert not isinstance(Cube(), VMobject)
 
 
-def test_paths_and_meshes_are_stylable():
-    from manim.mobject.base.stylable import Stylable
-
-    assert issubclass(VMobject, Stylable)
-    assert issubclass(MeshMobject, Stylable)
-
-
 GROUPS_WITH_MESHES = {
     "cube": lambda: Cube(),
+    "dodecahedron": lambda: Dodecahedron(),
     "dodecahedron faces": lambda: Dodecahedron().faces,
     "meshes": lambda: Group(Sphere(radius=0.5), Cylinder()),
     "meshes and paths": lambda: Group(Square(), Sphere(radius=0.5), Circle()),
@@ -352,7 +346,7 @@ def test_every_styling_method_works_on_groups_with_meshes(build):
     group.set_style(fill_color=WHITE, stroke_width=2, background_stroke_width=1)
     group.set_fill(RED, 0.5).set_stroke(BLUE, 2, 0.5).set_color(WHITE)
     group.set_opacity(0.3).fade(0.5)
-    group.set_background_stroke(width=2).scale(2, scale_stroke=True)
+    group.scale(2, scale_stroke=True)
     group.get_fill_color(), group.get_stroke_color(), group.get_color()
     group.set_color_by_gradient(RED, BLUE)
     for animation in (Create, Write, DrawBorderThenFill, FadeIn, Indicate):

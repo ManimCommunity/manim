@@ -38,6 +38,7 @@ from ..utils.color import (
 from ..utils.exceptions import MultiAnimationOverrideException
 from ..utils.iterables import (
     list_difference_update,
+    make_even,
     remove_list_redundancies,
 )
 from ..utils.paths import straight_path
@@ -58,7 +59,6 @@ if TYPE_CHECKING:
     import numpy.typing as npt
     from PIL import Image
 
-    from manim.mobject.base.stylable import Stylable
     from manim.mobject.types.point_cloud_mobject import Point
     from manim.typing import (
         FunctionOverride,
@@ -3810,14 +3810,65 @@ class Mobject:
 Mobject.__init__ = _checking_fields(Mobject, Mobject.__init__)
 
 
+def _supports(mobject: Mobject, method: str) -> bool:
+    """Whether the class of ``mobject`` defines ``method``. The ``get_*`` and
+    ``set_*`` methods :meth:`Mobject.__getattr__` makes up do not count.
+    """
+    return callable(getattr(type(mobject), method, None))
+
+
+def _parts_supporting(mobject: Mobject, method: str) -> list[Mobject]:
+    """The submobjects of ``mobject`` that support ``method``, looking into the
+    submobjects of those that do not (a nested group of plain mobjects).
+    """
+    found: list[Mobject] = []
+    for submob in mobject.submobjects:
+        if _supports(submob, method):
+            found.append(submob)
+        else:
+            found.extend(_parts_supporting(submob, method))
+    return found
+
+
+def _match_submobject_styles(submobjects: list[Mobject], other: Mobject) -> None:
+    """Give ``submobjects`` the styles of ``other``'s submobjects, paired as well as
+    possible, or the style of ``other`` if it has none. Submobjects without
+    ``match_style`` (images) are left as they are.
+    """
+    if not submobjects:
+        return
+    others = other.submobjects or [other]
+    for sm1, sm2 in zip(*make_even(submobjects, others), strict=True):
+        if _supports(sm1, "match_style"):
+            sm1.match_style(sm2)
+
+
+def _scale_stroke_widths(mobjects: Iterable[Mobject], factor: float) -> None:
+    """Scale the outline widths (also those behind the fill) of the mobjects that
+    have outlines by ``factor``: what ``scale(..., scale_stroke=True)`` does.
+    """
+    for mob in mobjects:
+        # A group has no outline of its own; its members are among ``mobjects``.
+        if isinstance(mob, Group) or not _supports(mob, "get_stroke_width"):
+            continue
+        width = mob.get_stroke_width()
+        background = mob.get_stroke_width(background=True)
+        mob.set_stroke(width=factor * width, family=False)
+        mob.set_stroke(width=factor * background, background=True, family=False)
+
+
 class Group(Mobject):
     """Groups together multiple :class:`Mobjects <.Mobject>`.
 
-    A group has no fill, outline or material of its own. Its styling methods
-    (:meth:`set_fill`, :meth:`set_stroke`, :meth:`set_style`, :meth:`match_style`,
-    ...) apply to the members that have them (paths and meshes: :class:`.Stylable`),
-    also inside nested groups; they raise if the group has none. Its getters give the
-    value of the first such member.
+    The styling methods of a group (:meth:`set_fill`, :meth:`set_stroke`,
+    :meth:`set_style`, :meth:`match_style`, :meth:`set_opacity`, and
+    :meth:`~.Mobject.set_color` and :meth:`~.Mobject.fade`) apply to its members.
+    :meth:`set_fill` and its siblings reach the members whose class has the method,
+    and the members of nested mobjects that do not; other members (an image has no
+    outline) are left as they are. A group with points but no member to style
+    raises a :class:`TypeError`. The getters (:meth:`get_fill_color` and its
+    siblings) give the value of the first member with the method, preferring one
+    with points.
 
     Notes
     -----
@@ -3830,24 +3881,31 @@ class Group(Mobject):
         super().__init__(**kwargs)
         self.add(*mobjects)
 
-    def _stylable(self) -> list[Stylable]:
-        """The :class:`.Stylable` members of the family (see
-        :func:`.stylable_members`).
-
-        Raises
-        ------
-        TypeError
-            If the group has members and none of them is :class:`.Stylable`.
+    def _call_parts(self, method: str, *args: Any, **kwargs: Any) -> Self:
+        """Call ``method`` on the members that support it (see the class
+        description). Raises if members with points have none.
         """
-        from manim.mobject.base.stylable import stylable_members
-
-        found = stylable_members(self)
-        if not found and self.family_members_with_points():
+        parts = _parts_supporting(self, method)
+        if not parts and self.family_members_with_points():
             raise TypeError(
-                f"{type(self).__name__} has no members with a fill or an outline "
-                "(paths or meshes) to style."
+                f"{type(self).__name__}.{method}: none of the members of this group "
+                f"have {method}."
             )
-        return found
+        for part in parts:
+            getattr(part, method)(*args, **kwargs)
+        return self
+
+    def _first_part(self, method: str) -> Mobject:
+        """The first member that supports ``method``, preferring one with points."""
+        parts = _parts_supporting(self, method)
+        if not parts:
+            raise TypeError(
+                f"{type(self).__name__}.{method}: none of the members of this group "
+                f"have {method}."
+            )
+        return next(
+            (part for part in parts if part.family_members_with_points()), parts[0]
+        )
 
     def set_fill(
         self,
@@ -3855,13 +3913,10 @@ class Group(Mobject):
         opacity: float | Iterable[float] | None = None,
         family: bool = True,
     ) -> Self:
-        """Set the fill of the members that have one (see :meth:`.Stylable.set_fill`).
-        A group has no fill of its own: ``family=False`` changes nothing.
+        """Set the fill color and opacity of the members (see the class
+        description). ``family`` is passed on to them.
         """
-        if family:
-            for mob in self._stylable():
-                mob.set_fill(color, opacity, family=False)
-        return self
+        return self._call_parts("set_fill", color, opacity, family=family)
 
     def set_stroke(
         self,
@@ -3871,73 +3926,38 @@ class Group(Mobject):
         background: bool = False,
         family: bool = True,
     ) -> Self:
-        """Set the outline of the members that have one (see
-        :meth:`.Stylable.set_stroke`).
+        """Set the outline color, width and opacity of the members (see the class
+        description). ``family`` is passed on to them.
         """
-        if family:
-            for mob in self._stylable():
-                mob.set_stroke(color, width, opacity, background, family=False)
-        return self
-
-    def set_background_stroke(self, **kwargs: Any) -> Self:
-        """Set the background outline of the members that have one (see
-        :meth:`.VMobject.set_background_stroke`).
-        """
-        return self.set_stroke(**kwargs, background=True)
+        return self._call_parts(
+            "set_stroke", color, width, opacity, background=background, family=family
+        )
 
     def set_style(self, family: bool = True, **style: Any) -> Self:
-        """Set the style of the members that have one (see
-        :meth:`.Stylable.set_style`).
+        """Set the fill and outline of the members, as :meth:`get_style` gives them
+        (see the class description).
         """
-        if family:
-            for mob in self._stylable():
-                mob.set_style(family=False, **style)
-        return self
+        return self._call_parts("set_style", family=family, **style)
+
+    def get_style(self, simple: bool = False) -> dict[str, Any]:
+        """The style of the first member that takes one (has :meth:`set_style`), as
+        :meth:`set_style` takes it.
+        """
+        style: dict[str, Any] = self._first_part("set_style").get_style(simple)
+        return style
 
     def match_style(self, mobject: Mobject, family: bool = True) -> Self:
-        """Give the members the styles of ``mobject``'s submobjects, paired as well as
-        possible, or ``mobject``'s own style (see :meth:`.Stylable.match_style`).
+        """Give the members the styles of ``mobject``'s submobjects, paired as well
+        as possible, or the style of ``mobject`` if it has no submobjects. A group
+        has no style of its own: without ``family``, nothing changes.
         """
-        from manim.mobject.base.stylable import _match_submobject_styles
-
-        self._stylable()  # raises if there is nothing to style
         if family:
             _match_submobject_styles(self.submobjects, mobject)
         return self
 
     def set_opacity(self, opacity: float, family: bool = True) -> Self:
-        """Set the opacity of the members: the fill and outline of paths and meshes,
-        the pixels of images.
-        """
-        if family:
-            for mob in self.get_family()[1:]:
-                if hasattr(type(mob), "set_opacity"):
-                    mob.set_opacity(opacity, family=False)
-        return self
-
-    def get_style(self, simple: bool = False) -> dict[str, Any]:
-        """The style of the first member that has one."""
-        return self._first_stylable().get_style(simple)
-
-    def get_fill_color(self) -> ManimColor | None:
-        """The fill color of the first member that has one."""
-        return self._first_stylable().get_fill_color()
-
-    def get_fill_opacity(self) -> float:
-        """The fill opacity of the first member that has one."""
-        return self._first_stylable().get_fill_opacity()
-
-    def get_stroke_color(self) -> ManimColor | None:
-        """The outline color of the first member that has one."""
-        return self._first_stylable().get_stroke_color()
-
-    def get_stroke_width(self) -> float:
-        """The outline width of the first member that has one."""
-        return self._first_stylable().get_stroke_width()
-
-    def get_stroke_opacity(self) -> float:
-        """The outline opacity of the first member that has one."""
-        return self._first_stylable().get_stroke_opacity()
+        """Set the opacity of the members (see the class description)."""
+        return self._call_parts("set_opacity", opacity, family=family)
 
     def scale(
         self,
@@ -3947,28 +3967,34 @@ class Group(Mobject):
         about_point: Point3DLike | None = None,
         about_edge: Vector3DLike | None = None,
     ) -> Self:
-        """Scale the group (see :meth:`.Mobject.scale`). With ``scale_stroke``, the
-        outlines of its members scale too (see :meth:`.VMobject.scale`).
+        """Scale the size by a factor (see :meth:`.Mobject.scale`). With
+        ``scale_stroke``, the outlines of the members scale too, as for
+        :meth:`.VMobject.scale`.
         """
         if scale_stroke:
-            from manim.mobject.base.stylable import _scale_strokes
-
-            _scale_strokes(self.get_family(), abs(scale_factor))
+            _scale_stroke_widths(self.get_family(), abs(scale_factor))
         return super().scale(
             scale_factor, about_point=about_point, about_edge=about_edge
         )
 
-    def _first_stylable(self) -> Stylable:
-        """The member whose style the group reports, as :meth:`match_style` takes it:
-        the first with points, else the first.
-        """
-        from manim.mobject.base.stylable import _style_source
+    def get_fill_color(self) -> ManimColor | None:
+        color: ManimColor | None = self._first_part("get_fill_color").get_fill_color()
+        return color
 
-        self._stylable()  # raises if there is nothing to style
-        found = _style_source(self)
-        if found is None:
-            raise TypeError(f"{type(self).__name__} has no members with a style.")
-        return found
+    def get_fill_opacity(self) -> float:
+        return float(self._first_part("get_fill_opacity").get_fill_opacity())
+
+    def get_stroke_color(self) -> ManimColor | None:
+        color: ManimColor | None = self._first_part(
+            "get_stroke_color"
+        ).get_stroke_color()
+        return color
+
+    def get_stroke_width(self) -> float:
+        return float(self._first_part("get_stroke_width").get_stroke_width())
+
+    def get_stroke_opacity(self) -> float:
+        return float(self._first_part("get_stroke_opacity").get_stroke_opacity())
 
 
 class _AnimationBuilder:

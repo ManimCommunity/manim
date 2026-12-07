@@ -20,7 +20,6 @@ import numpy as np
 from PIL.Image import Image
 
 from manim.constants import *
-from manim.mobject.base.stylable import Stylable, _scale_strokes
 from manim.mobject.mobject import Mobject
 from manim.mobject.three_d.three_d_utils import (
     get_3d_vmob_gradient_start_and_end_points,
@@ -81,7 +80,7 @@ def _non_negative_float(value: float) -> float:
     return max(0.0, float(value))
 
 
-class VMobject(Stylable):
+class VMobject(Mobject):
     """A vectorized mobject.
 
     Parameters
@@ -306,8 +305,8 @@ class VMobject(Stylable):
 
     def set_fill(
         self,
-        color: ParsableManimColor | Iterable[ParsableManimColor] | None = None,
-        opacity: float | Iterable[float] | None = None,
+        color: ParsableManimColor | None = None,
+        opacity: float | None = None,
         family: bool = True,
     ) -> Self:
         """Set the fill color and fill opacity of a :class:`VMobject`.
@@ -345,24 +344,25 @@ class VMobject(Stylable):
         --------
         :meth:`~.VMobject.set_style`
         """
-        return super().set_fill(color, opacity, family)
-
-    def _set_own_fill(
-        self,
-        color: ParsableManimColor | Iterable[ParsableManimColor] | None,
-        opacity: float | Iterable[float] | None,
-    ) -> None:
+        if family:
+            for submobject in self.submobjects:
+                submobject.set_fill(color, opacity, family)
         self.update_rgbas_array("fill_rgbas", color, opacity)
         if opacity is not None:
             self.fill_opacity = opacity
+        return self
 
-    def _set_own_stroke(
+    def set_stroke(
         self,
-        color: ParsableManimColor | Iterable[ParsableManimColor] | None,
-        width: float | None,
-        opacity: float | Iterable[float] | None,
-        background: bool,
-    ) -> None:
+        color: ParsableManimColor = None,
+        width: float | None = None,
+        opacity: float | None = None,
+        background=False,
+        family: bool = True,
+    ) -> Self:
+        if family:
+            for submobject in self.submobjects:
+                submobject.set_stroke(color, width, opacity, background, family)
         if background:
             array_name = "background_stroke_rgbas"
             width_name = "background_stroke_width"
@@ -381,6 +381,7 @@ class VMobject(Stylable):
                 self.background_stroke_color = ManimColor.parse(color)
             else:
                 self.background_stroke_color = ManimColor(color)
+        return self
 
     def set_cap_style(self, cap_style: CapStyleType) -> Self:
         """
@@ -415,7 +416,7 @@ class VMobject(Stylable):
         self.set_stroke(**kwargs)
         return self
 
-    def _set_own_style(
+    def set_style(
         self,
         fill_color: ParsableManimColor | None = None,
         fill_opacity: float | None = None,
@@ -428,31 +429,38 @@ class VMobject(Stylable):
         sheen_factor: float | None = None,
         sheen_direction: Vector3DLike | None = None,
         background_image: Image | str | None = None,
-        **other: Any,
-    ) -> None:
-        super()._set_own_style(
-            fill_color=fill_color,
-            fill_opacity=fill_opacity,
-            stroke_color=stroke_color,
-            stroke_width=stroke_width,
-            stroke_opacity=stroke_opacity,
+        family: bool = True,
+    ) -> Self:
+        self.set_fill(color=fill_color, opacity=fill_opacity, family=family)
+        self.set_stroke(
+            color=stroke_color,
+            width=stroke_width,
+            opacity=stroke_opacity,
+            family=family,
         )
-        self._set_own_stroke(
-            background_stroke_color,
-            background_stroke_width,
-            background_stroke_opacity,
-            True,
+        self.set_background_stroke(
+            color=background_stroke_color,
+            width=background_stroke_width,
+            opacity=background_stroke_opacity,
+            family=family,
         )
         if sheen_factor:
-            self.set_sheen(factor=sheen_factor, direction=sheen_direction, family=False)
+            self.set_sheen(
+                factor=sheen_factor,
+                direction=sheen_direction,
+                family=family,
+            )
         if background_image:
             self.color_using_background_image(background_image)
+        return self
 
-    def _own_style(self, simple: bool) -> dict[str, Any]:
+    def get_style(self, simple: bool = False) -> dict:
         ret = {
             "stroke_opacity": self.get_stroke_opacity(),
             "stroke_width": self.get_stroke_width(),
         }
+
+        # TODO: FIX COLORS HERE
         if simple:
             ret["fill_color"] = self.get_fill_color()
             ret["fill_opacity"] = self.get_fill_opacity()
@@ -467,7 +475,34 @@ class VMobject(Stylable):
             ret["sheen_factor"] = self.get_sheen_factor()
             ret["sheen_direction"] = self.get_sheen_direction()
             ret["background_image"] = self.get_background_image()
+
         return ret
+
+    def match_style(self, vmobject: VMobject, family: bool = True) -> Self:
+        self.set_style(**vmobject.get_style(), family=False)
+
+        if family:
+            # Does its best to match up submobject lists, and
+            # match styles accordingly
+            submobs1, submobs2 = self.submobjects, vmobject.submobjects
+            if len(submobs1) == 0:
+                return self
+            elif len(submobs2) == 0:
+                submobs2 = [vmobject]
+            for sm1, sm2 in zip(*make_even(submobs1, submobs2), strict=True):
+                sm1.match_style(sm2)
+        return self
+
+    def set_color(self, color: ParsableManimColor, family: bool = True) -> Self:
+        self.set_fill(color, family=family)
+        self.set_stroke(color, family=family)
+        return self
+
+    def set_opacity(self, opacity: float, family: bool = True) -> Self:
+        self.set_fill(opacity=opacity, family=family)
+        self.set_stroke(opacity=opacity, family=family)
+        self.set_stroke(opacity=opacity, family=family, background=True)
+        return self
 
     def scale(
         self,
@@ -525,15 +560,30 @@ class VMobject(Stylable):
 
         """
         if scale_stroke:
-            _scale_strokes(self.get_family(), abs(scale_factor))
+            for mob in self.get_family():
+                if isinstance(mob, VMobject):
+                    mob.set_stroke(
+                        width=abs(scale_factor) * mob.get_stroke_width(),
+                        family=False,
+                    )
+                    mob.set_stroke(
+                        width=abs(scale_factor) * mob.get_stroke_width(background=True),
+                        background=True,
+                        family=False,
+                    )
         super().scale(scale_factor, about_point=about_point, about_edge=about_edge)
         return self
 
-    def _background_stroke(self) -> tuple[float, float]:
-        return (
-            self.get_stroke_width(background=True),
-            float(self.get_stroke_opacity(background=True)),
+    def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
+        factor = 1.0 - darkness
+        self.set_fill(opacity=factor * self.get_fill_opacity(), family=False)
+        self.set_stroke(opacity=factor * self.get_stroke_opacity(), family=False)
+        self.set_background_stroke(
+            opacity=factor * self.get_stroke_opacity(background=True),
+            family=False,
         )
+        super().fade(darkness, family)
+        return self
 
     def get_fill_rgbas(self) -> FloatRGBA_Array:
         if "fill_rgbas" not in self.__dict__:
@@ -576,7 +626,7 @@ class VMobject(Stylable):
     def get_stroke_color(self, background: bool = False) -> ManimColor | None:
         return self.get_stroke_colors(background)[0]
 
-    stroke_color = property(get_stroke_color, Stylable.set_stroke)
+    stroke_color = property(get_stroke_color, set_stroke)
 
     def get_stroke_width(self, background: bool = False) -> float:
         return self.background_stroke_width if background else self.stroke_width
@@ -598,7 +648,7 @@ class VMobject(Stylable):
             return self.get_stroke_color()
         return self.get_fill_color()
 
-    color: ManimColor = property(get_color, Stylable.set_color)
+    color: ManimColor = property(get_color, set_color)
 
     def nonempty_submobjects(self) -> Sequence[VMobject]:
         return [

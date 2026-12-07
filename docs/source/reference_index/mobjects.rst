@@ -7,7 +7,6 @@ Mobjects
    :toctree: ../reference
 
    ~appearance
-   ~mobject.base
    ~mobject.frame
    ~mobject.geometry
    ~mobject.graph

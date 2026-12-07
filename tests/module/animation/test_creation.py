@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from manim import (
+    RED,
     AddTextLetterByLetter,
     Circle,
     Cube,
@@ -62,6 +63,12 @@ def test_draw_border_then_fill_takes_groups_of_paths_and_meshes():
         animation.begin()
         animation.interpolate(0.5)
         animation.finish()
+
+
+def test_the_outline_of_a_group_has_no_fill():
+    group = Group(Square().set_fill(RED, 1), Sphere().set_fill(RED, 1))
+    outline = DrawBorderThenFill(group).outline
+    assert [m.get_fill_opacity() for m in outline] == [0, 0]
 
 
 def test_draw_border_then_fill_takes_vectorized_groups():
