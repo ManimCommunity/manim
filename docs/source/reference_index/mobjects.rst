@@ -11,6 +11,7 @@ Mobjects
    ~mobject.geometry
    ~mobject.graph
    ~mobject.graphing
+   ~mobject.light
    ~mobject.logo
    ~mobject.matrix
    ~mobject.mobject

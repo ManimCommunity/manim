@@ -14,7 +14,8 @@ from manim.mobject.value_tracker import ValueTracker
 
 from ..animation.animation import Animation
 from ..camera import ThreeDCamera
-from ..constants import DEGREES
+from ..constants import DEFAULT_LIGHT_POSITION, DEGREES
+from ..mobject.light import PointLight
 from ..mobject.mobject import Mobject
 from ..scene.scene import Scene
 
@@ -47,6 +48,11 @@ class ThreeDScene(Scene):
             raise TypeError(
                 f"Expected a ThreeDCamera, but got {type(self.camera).__name__}"
             )
+        #: The scene's light: a :class:`.PointLight` added like any mobject, so
+        #: :meth:`remove`, :meth:`clear` and fading out take it away as they take
+        #: everything else. ``self.remove(self.light)`` for no shading.
+        self.light = PointLight(DEFAULT_LIGHT_POSITION)
+        self.add(self.light)
 
     def set_camera_orientation(
         self,

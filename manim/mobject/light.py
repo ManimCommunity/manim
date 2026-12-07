@@ -1,0 +1,118 @@
+"""Lights: what lit materials (:class:`~.PbrMaterial`) are shaded by.
+
+A light is a mobject: it is added to a scene, moved, animated and given updaters
+like any other, and draws nothing. A frame without lights is not shaded at all: lit
+materials show their base color. :class:`.ThreeDScene` starts with one light,
+``scene.light``, added like any mobject; the lights of a frame are the lights among
+the mobjects shown and their families.
+
+Light units follow glTF ``KHR_lights_punctual``: a point light's intensity is in
+candela and falls off with the square of the distance, and shading happens in
+linear RGB. A white surface facing a light of intensity ``pi * d**2`` at distance
+``d`` is fully lit.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+
+from manim.constants import (
+    DEFAULT_LIGHT_INTENSITY,
+    ORIGIN,
+)
+from manim.mobject.mobject import Mobject
+from manim.mobject.types.vectorized_mobject import _non_negative_float
+from manim.utils.bezier import interpolate
+from manim.utils.color import WHITE, ManimColor, ParsableManimColor
+from manim.utils.versioned_fields import CoercedField, Field
+
+if TYPE_CHECKING:
+    from typing import Self
+
+    from manim.typing import Point3D, Point3DLike
+
+__all__ = ["PointLight"]
+
+
+class PointLight(Mobject):
+    """A light at a point, shining equally in all directions.
+
+    Parameters
+    ----------
+    position
+        Where the light is.
+    color
+        Its color.
+    intensity
+        Its intensity in candela (see :mod:`manim.mobject.light`).
+
+    Examples
+    --------
+    .. code-block:: python
+
+        class Lit(ThreeDScene):
+            def construct(self) -> None:
+                self.add(Sphere())
+                self.play(self.light.animate.move_to(3 * RIGHT))
+    """
+
+    light_color: Field[ManimColor] = Field()
+    intensity: Field[float] = CoercedField(_non_negative_float)
+
+    def __init__(
+        self,
+        position: Point3DLike = ORIGIN,
+        color: ParsableManimColor = WHITE,
+        intensity: float = DEFAULT_LIGHT_INTENSITY,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(color=color, **kwargs)
+        self.light_color = ManimColor(color)
+        self.intensity = intensity
+        self.points = np.array([position], dtype=float)
+
+    @property
+    def position(self) -> Point3D:
+        """Where the light is: :meth:`get_center` (its one point)."""
+        return self.get_center()
+
+    def set_color(
+        self,
+        color: ParsableManimColor = WHITE,
+        alpha: float | None = None,
+        family: bool = True,
+    ) -> Self:
+        self.light_color = ManimColor(color)
+        return super().set_color(color, alpha, family)
+
+    def get_color(self) -> ManimColor:
+        return self.light_color
+
+    def set_intensity(self, intensity: float) -> Self:
+        self.intensity = intensity
+        return self
+
+    def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
+        """Dim the light (and, with ``family``, the lights among its submobjects):
+        :class:`.FadeOut` turns it off.
+        """
+        for mob in self.get_family() if family else [self]:
+            if isinstance(mob, PointLight):
+                mob.intensity = mob.intensity * (1 - darkness)
+        return self
+
+    def interpolate_color(
+        self, mobject1: Mobject, mobject2: Mobject, alpha: float
+    ) -> Self:
+        """Color and intensity between two lights."""
+        start, end = mobject1, mobject2
+        if not (isinstance(start, PointLight) and isinstance(end, PointLight)):
+            raise TypeError(
+                "A PointLight can only be interpolated between two PointLights, not "
+                f"{type(start).__name__} and {type(end).__name__}."
+            )
+        self.light_color = start.light_color.interpolate(end.light_color, alpha)
+        self.intensity = interpolate(start.intensity, end.intensity, alpha)
+        return self
