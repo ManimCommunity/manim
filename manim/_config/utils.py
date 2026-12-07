@@ -378,6 +378,8 @@ class ManimConfig(MutableMapping):
             self._d.update(obj._d)
             if renderer is not None:
                 self.renderer = renderer
+            # The logger's level follows the verbosity through its setter.
+            self.verbosity = obj.verbosity
             if obj.tex_template:
                 self.tex_template = obj.tex_template
 
