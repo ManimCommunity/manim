@@ -211,9 +211,9 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
   :meth:`~.Surface.set_fill_by_checkerboard`, :meth:`~.Surface.set_fill_by_value`
   or :meth:`.MeshMobject.set_vertex_colors`.
 - ``set_fill``, ``set_stroke``, ``set_style``, ``set_color`` and ``set_opacity`` set
-  the colors of the faces and of their outlines. Meshes and paths share these
-  methods through :class:`.Stylable`. A :class:`.VGroup` holds paths only; put
-  surfaces in a :class:`.Group`, which styles its paths and meshes alike.
+  the colors of the faces and of their outlines, as they do for paths. A
+  :class:`.VGroup` holds paths only; put surfaces in a :class:`.Group`, whose
+  styling methods reach the paths and surfaces in it.
 - The arguments ``should_make_jagged``, ``surface_piece_config`` and
   ``pre_function_handle_to_anchor_scale_factor`` are gone.
 - They are lit by their ``material`` (:class:`.PbrMaterial` by default) under a
