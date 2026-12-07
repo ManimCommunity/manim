@@ -255,7 +255,14 @@ class Table(VGroup):
         self._organize_mob_table(mob_table)
         self.elements = VGroup(*it.chain(*mob_table))
 
-        if len(self.elements[0].get_all_points()) == 0:
+        # With row and column labels but no top_left_entry, _add_labels puts an
+        # empty placeholder in the top left corner. It is not an entry, so it is
+        # removed. An empty entry like "" must be kept, or positions shift.
+        if (
+            self.row_labels is not None
+            and self.col_labels is not None
+            and self.top_left_entry is None
+        ):
             self.elements.remove(self.elements[0])
 
         self.add(self.elements)
