@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from manim import (
+    BLACK,
     BLUE,
     DOWN,
     GREEN,
@@ -443,8 +444,18 @@ def test_get_style_gives_paints_under_their_own_keys():
     from manim import BackgroundRectangle
 
     rectangle = BackgroundRectangle(Square(), fill_opacity=0.9)
-    rectangle.match_style(Square(fill_opacity=0.4))
+    rectangle.match_style(Square(fill_opacity=0.4).set_stroke(RED, 5))
     assert rectangle.get_fill_opacity() == pytest.approx(0.4)
+    # Only the opacity: the rectangle stays black, without an outline.
+    assert rectangle.get_fill_color().to_hex() == "#000000"
+    assert rectangle.get_stroke_width() == 0
+    rectangle.set_fill(RED).set_stroke(RED, 2).set_style(fill_opacity=0.5)
+    assert rectangle.get_fill_color().to_hex() == "#000000"
+    assert rectangle.stroke.colors == [ManimColor(BLACK)]
+    background = SolidColor(BLUE, 0.7)
+    source = Square().set_stroke(GREEN, 3, background=True)
+    source.background_stroke = background
+    assert Square().set_style(**source.get_style()).background_stroke == background
 
 
 def test_the_colors_of_a_paint_are_those_of_its_stops():
