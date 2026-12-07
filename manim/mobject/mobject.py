@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterable, Iterator, MutableSet, Sequence
 from contextlib import suppress
 from functools import partialmethod, reduce
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast, overload
 
 import numpy as np
 
@@ -38,6 +38,7 @@ from ..utils.color import (
 from ..utils.exceptions import MultiAnimationOverrideException
 from ..utils.iterables import (
     list_difference_update,
+    make_even,
     remove_list_redundancies,
 )
 from ..utils.paths import straight_path
@@ -55,6 +56,7 @@ from ..utils.versioned_fields import (
 if TYPE_CHECKING:
     from typing import Self, TypeAlias
 
+    import numpy.typing as npt
     from PIL import Image
 
     from manim.mobject.types.point_cloud_mobject import Point
@@ -1687,11 +1689,19 @@ class Mobject:
         :class:`~.Rotating`, :class:`~.Rotate`, :attr:`~.Mobject.animate`, :meth:`apply_points_function_about_point`
 
         """
+        for mob in self.get_family():
+            mob._turn_paints(angle, axis)
         rot_matrix = rotation_matrix(angle, axis)
         self.apply_points_function_about_point(
             lambda points: np.dot(points, rot_matrix.T), about_point, about_edge
         )
         return self
+
+    def _turn_paints(self, angle: float, axis: Vector3DLike) -> None:
+        """Turn this mobject's own colors that have a direction (not its
+        submobjects') by a rotation, as part of :meth:`rotate`; mobjects with such
+        colors override this.
+        """
 
     def flip(
         self,
@@ -2521,24 +2531,45 @@ class Mobject:
     def get_num_points(self) -> int:
         return len(self.points)
 
+    @overload
     def get_extremum_along_dim(
-        self, points: Point3DLike_Array | None = None, dim: int = 0, key: int = 0
-    ) -> float:
+        self, points: Point3DLike_Array | None = None, dim: int = 0, key: float = 0
+    ) -> float: ...
+
+    @overload
+    def get_extremum_along_dim(
+        self,
+        points: Point3DLike_Array | None,
+        dim: Sequence[int],
+        key: npt.ArrayLike,
+    ) -> npt.NDArray[np.float64]: ...
+
+    def get_extremum_along_dim(
+        self,
+        points: Point3DLike_Array | None = None,
+        dim: int | Sequence[int] = 0,
+        key: float | npt.ArrayLike = 0,
+    ) -> float | npt.NDArray[np.float64]:
+        """The lowest (``key < 0``), highest (``key > 0``) or middle (``key == 0``)
+        coordinate ``dim`` of ``points`` (by default, the points defining the
+        boundary of the mobject).
+
+        ``dim`` and ``key`` may be sequences of the same length: the extrema along
+        each of those dimensions, as an array (how :meth:`get_critical_point` asks
+        for all of them at once).
+        """
         np_points: Point3D_Array = (
             self.get_points_defining_boundary()
             if points is None
             else np.asarray(points)
         )
         values = np_points[:, dim]
-        if key < 0:
-            rv: float = np.min(values)
-            return rv
-        elif key == 0:
-            rv = (np.min(values) + np.max(values)) / 2
-            return rv
-        else:
-            rv = np.max(values)
-            return rv
+        low, high = values.min(axis=0), values.max(axis=0)
+        keys = np.asarray(key)
+        extrema = np.where(keys < 0, low, np.where(keys > 0, high, (low + high) / 2))
+        if np.ndim(dim) == 0:
+            return float(extrema)
+        return extrema
 
     def get_critical_point(self, direction: Vector3DLike) -> Point3D:
         """Picture a box bounding the :class:`~.Mobject`.  Such a box has
@@ -2555,17 +2586,12 @@ class Mobject:
             max_y_3 = sample.get_extremum_along_dim(dim=1, key=1)
 
         """
-        result = np.zeros(self.dim)
         all_points = self.get_points_defining_boundary()
         if len(all_points) == 0:
-            return result
-        for dim in range(self.dim):
-            result[dim] = self.get_extremum_along_dim(
-                all_points,
-                dim=dim,
-                key=np.array(direction[dim]),
-            )
-        return result
+            return np.zeros(self.dim)
+        return self.get_extremum_along_dim(
+            all_points, dim=range(self.dim), key=np.asarray(direction)[: self.dim]
+        )
 
     # Pseudonyms for more general get_critical_point method
 
@@ -3784,8 +3810,65 @@ class Mobject:
 Mobject.__init__ = _checking_fields(Mobject, Mobject.__init__)
 
 
+def _supports(mobject: Mobject, method: str) -> bool:
+    """Whether the class of ``mobject`` defines ``method``. The ``get_*`` and
+    ``set_*`` methods :meth:`Mobject.__getattr__` makes up do not count.
+    """
+    return callable(getattr(type(mobject), method, None))
+
+
+def _parts_supporting(mobject: Mobject, method: str) -> list[Mobject]:
+    """The submobjects of ``mobject`` that support ``method``, looking into the
+    submobjects of those that do not (a nested group of plain mobjects).
+    """
+    found: list[Mobject] = []
+    for submob in mobject.submobjects:
+        if _supports(submob, method):
+            found.append(submob)
+        else:
+            found.extend(_parts_supporting(submob, method))
+    return found
+
+
+def _match_submobject_styles(submobjects: list[Mobject], other: Mobject) -> None:
+    """Give ``submobjects`` the styles of ``other``'s submobjects, paired as well as
+    possible, or the style of ``other`` if it has none. Submobjects without
+    ``match_style`` (images) are left as they are.
+    """
+    if not submobjects:
+        return
+    others = other.submobjects or [other]
+    for sm1, sm2 in zip(*make_even(submobjects, others), strict=True):
+        if _supports(sm1, "match_style"):
+            sm1.match_style(sm2)
+
+
+def _scale_stroke_widths(mobjects: Iterable[Mobject], factor: float) -> None:
+    """Scale the outline widths (also those behind the fill) of the mobjects that
+    have outlines by ``factor``: what ``scale(..., scale_stroke=True)`` does.
+    """
+    for mob in mobjects:
+        # A group has no outline of its own; its members are among ``mobjects``.
+        if isinstance(mob, Group) or not _supports(mob, "get_stroke_width"):
+            continue
+        width = mob.get_stroke_width()
+        background = mob.get_stroke_width(background=True)
+        mob.set_stroke(width=factor * width, family=False)
+        mob.set_stroke(width=factor * background, background=True, family=False)
+
+
 class Group(Mobject):
     """Groups together multiple :class:`Mobjects <.Mobject>`.
+
+    The styling methods of a group (:meth:`set_fill`, :meth:`set_stroke`,
+    :meth:`set_style`, :meth:`match_style`, :meth:`set_opacity`, and
+    :meth:`~.Mobject.set_color` and :meth:`~.Mobject.fade`) apply to its members.
+    :meth:`set_fill` and its siblings reach the members whose class has the method,
+    and the members of nested mobjects that do not; other members (an image has no
+    outline) are left as they are. A group with points but no member to style
+    raises a :class:`TypeError`. The getters (:meth:`get_fill_color` and its
+    siblings) give the value of the first member with the method, preferring one
+    with points.
 
     Notes
     -----
@@ -3797,6 +3880,121 @@ class Group(Mobject):
     def __init__(self, *mobjects: Any, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.add(*mobjects)
+
+    def _call_parts(self, method: str, *args: Any, **kwargs: Any) -> Self:
+        """Call ``method`` on the members that support it (see the class
+        description). Raises if members with points have none.
+        """
+        parts = _parts_supporting(self, method)
+        if not parts and self.family_members_with_points():
+            raise TypeError(
+                f"{type(self).__name__}.{method}: none of the members of this group "
+                f"have {method}."
+            )
+        for part in parts:
+            getattr(part, method)(*args, **kwargs)
+        return self
+
+    def _first_part(self, method: str) -> Mobject:
+        """The first member that supports ``method``, preferring one with points."""
+        parts = _parts_supporting(self, method)
+        if not parts:
+            raise TypeError(
+                f"{type(self).__name__}.{method}: none of the members of this group "
+                f"have {method}."
+            )
+        return next(
+            (part for part in parts if part.family_members_with_points()), parts[0]
+        )
+
+    def set_fill(
+        self,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | None = None,
+        opacity: float | Iterable[float] | None = None,
+        family: bool = True,
+    ) -> Self:
+        """Set the fill color and opacity of the members (see the class
+        description). ``family`` is passed on to them.
+        """
+        return self._call_parts("set_fill", color, opacity, family=family)
+
+    def set_stroke(
+        self,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | None = None,
+        width: float | None = None,
+        opacity: float | Iterable[float] | None = None,
+        background: bool = False,
+        family: bool = True,
+    ) -> Self:
+        """Set the outline color, width and opacity of the members (see the class
+        description). ``family`` is passed on to them.
+        """
+        return self._call_parts(
+            "set_stroke", color, width, opacity, background=background, family=family
+        )
+
+    def set_style(self, family: bool = True, **style: Any) -> Self:
+        """Set the fill and outline of the members, as :meth:`get_style` gives them
+        (see the class description).
+        """
+        return self._call_parts("set_style", family=family, **style)
+
+    def get_style(self, simple: bool = False) -> dict[str, Any]:
+        """The style of the first member that takes one (has :meth:`set_style`), as
+        :meth:`set_style` takes it.
+        """
+        style: dict[str, Any] = self._first_part("set_style").get_style(simple)
+        return style
+
+    def match_style(self, mobject: Mobject, family: bool = True) -> Self:
+        """Give the members the styles of ``mobject``'s submobjects, paired as well
+        as possible, or the style of ``mobject`` if it has no submobjects. A group
+        has no style of its own: without ``family``, nothing changes.
+        """
+        if family:
+            _match_submobject_styles(self.submobjects, mobject)
+        return self
+
+    def set_opacity(self, opacity: float, family: bool = True) -> Self:
+        """Set the opacity of the members (see the class description)."""
+        return self._call_parts("set_opacity", opacity, family=family)
+
+    def scale(
+        self,
+        scale_factor: float,
+        scale_stroke: bool = False,
+        *,
+        about_point: Point3DLike | None = None,
+        about_edge: Vector3DLike | None = None,
+    ) -> Self:
+        """Scale the size by a factor (see :meth:`.Mobject.scale`). With
+        ``scale_stroke``, the outlines of the members scale too, as for
+        :meth:`.VMobject.scale`.
+        """
+        if scale_stroke:
+            _scale_stroke_widths(self.get_family(), abs(scale_factor))
+        return super().scale(
+            scale_factor, about_point=about_point, about_edge=about_edge
+        )
+
+    def get_fill_color(self) -> ManimColor | None:
+        color: ManimColor | None = self._first_part("get_fill_color").get_fill_color()
+        return color
+
+    def get_fill_opacity(self) -> float:
+        return float(self._first_part("get_fill_opacity").get_fill_opacity())
+
+    def get_stroke_color(self) -> ManimColor | None:
+        color: ManimColor | None = self._first_part(
+            "get_stroke_color"
+        ).get_stroke_color()
+        return color
+
+    def get_stroke_width(self) -> float:
+        return float(self._first_part("get_stroke_width").get_stroke_width())
+
+    def get_stroke_opacity(self) -> float:
+        return float(self._first_part("get_stroke_opacity").get_stroke_opacity())
 
 
 class _AnimationBuilder:

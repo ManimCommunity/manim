@@ -51,12 +51,13 @@ if TYPE_CHECKING:
 
     from manim.constants import CapStyleType, LineJointType
     from manim.typing import (
+        Face_Array,
         FloatRGBA,
         FloatRGBA_Array,
-        IndexArray,
         PixelArray,
         Point3D,
         Point3D_Array,
+        TriangleIndices_Array,
         UV_Array,
     )
 
@@ -213,13 +214,14 @@ class RCameraView(NamedTuple):
 class RMesh(NamedTuple):
     """A triangle mesh (:class:`~.MeshMobject`).
 
-    Slots: ``"geometry"`` (``points``, ``triangles``), ``"rgbas"``, ``"uvs"``,
-    ``"texture"``, ``"material"``.
+    Slots: ``"geometry"`` (``points``, ``triangles``, ``faces``), ``"rgbas"``,
+    ``"uvs"``, ``"texture"``, ``"material"``, ``"depth_test"``, ``"stroke"``
+    (``stroke_rgbas``, ``stroke_width``).
     """
 
     points: Point3D_Array
     #: Vertex indices, three per triangle.
-    triangles: IndexArray
+    triangles: TriangleIndices_Array
     #: One color for the whole mesh, or one per vertex.
     rgbas: FloatRGBA_Array
     #: Texture coordinates per vertex; empty without a texture.
@@ -229,6 +231,13 @@ class RMesh(NamedTuple):
     material: Material
     #: Whether the mesh's fragments hide each other and what is behind them.
     depth_test: bool
+    #: Polygons as vertex indices, in order around each (see
+    #: :attr:`.MeshMobject.faces`); empty: the triangles.
+    faces: Face_Array
+    #: Outline colors of the faces: one, or one per face.
+    stroke_rgbas: FloatRGBA_Array
+    #: Outline width, in the units of :attr:`.VMobject.stroke_width`; 0 for none.
+    stroke_width: float
 
 
 Payload = RPath | RPoints | RImage | RCameraView | RMesh

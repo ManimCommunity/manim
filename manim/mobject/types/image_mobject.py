@@ -246,7 +246,7 @@ class ImageMobject(AbstractImageMobject):
         self.color = ManimColor(color)
         return self
 
-    def set_opacity(self, alpha: float) -> Self:
+    def set_opacity(self, alpha: float, family: bool = True) -> Self:
         """Sets the image's opacity.
 
         Parameters
@@ -254,11 +254,17 @@ class ImageMobject(AbstractImageMobject):
         alpha
             The alpha value of the object, 1 being opaque and 0 being
             transparent.
+        family
+            Whether images among the submobjects take it too.
         """
         pixels = self.pixel_array.copy()
         pixels[:, :, 3] = self.orig_alpha_pixel_array * alpha
         self.pixel_array = pixels
         self.stroke_opacity = alpha
+        if family:
+            for mob in self.get_family()[1:]:
+                if hasattr(type(mob), "set_opacity"):
+                    mob.set_opacity(alpha, family=False)
         return self
 
     def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
@@ -272,7 +278,7 @@ class ImageMobject(AbstractImageMobject):
         family
             Whether the submobjects of the ImageMobject should be affected.
         """
-        self.set_opacity(1 - darkness)
+        self.set_opacity(1 - darkness, family=False)
         super().fade(darkness, family)
         return self
 

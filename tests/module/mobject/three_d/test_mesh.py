@@ -3,16 +3,38 @@ import pytest
 
 from manim import (
     BLUE,
+    ORIGIN,
     RED,
+    RIGHT,
+    UP,
     WHITE,
+    Arrow3D,
+    Circle,
+    Cone,
+    Create,
+    Cube,
+    Cylinder,
+    Dodecahedron,
+    Dot3D,
+    DrawBorderThenFill,
+    FadeIn,
+    Group,
+    Indicate,
+    MeshMobject,
     ParametricSurface,
-    Scene,
+    PolygonFace,
+    Prism,
+    Sphere,
     Square,
+    Surface,
+    Tetrahedron,
+    ThreeDAxes,
     Transform,
-    tempconfig,
+    VGroup,
+    VMobject,
+    Write,
 )
 from manim.appearance.material import PbrMaterial, UnlitMaterial
-from manim.renderer.protocol import CapabilityError
 from manim.utils.color import ManimColor
 from manim.utils.versioned_fields import field_version
 
@@ -159,12 +181,19 @@ def test_interpolating_equal_colors_keeps_their_version():
     assert field_version(mesh, "rgbas") == version
 
 
-def test_cairo_cannot_draw_meshes_yet():
-    with tempconfig({"dry_run": True}):
-        scene = Scene()
-        scene.add(Square(), _saddle())
-        with pytest.raises(CapabilityError, match="opengl"):
-            scene.renderer.update_frame(scene)
+def test_interpolating_equal_outlines_keeps_their_versions():
+    start = _saddle(stroke_width=3.7)
+    end = start.copy().shift([1, 0, 0])
+    mesh = start.copy()
+    mesh.interpolate(start, end, 0.2)
+    versions = [field_version(mesh, name) for name in ("stroke_rgbas", "stroke_width")]
+
+    mesh.interpolate(start, end, 0.6)
+
+    assert mesh.stroke_width == 3.7
+    assert versions == [
+        field_version(mesh, name) for name in ("stroke_rgbas", "stroke_width")
+    ]
 
 
 def _saddles(start_material, end_material):
@@ -229,6 +258,241 @@ def test_parametric_surface_ranges_and_resolution_are_pairs(name):
     assert surface.resolution == (3, 4)
 
 
+def test_surface_colors_faces_by_value_at_their_outlines_middle():
+
+    axes = ThreeDAxes(x_range=[0, 4], y_range=[0, 4], z_range=[0, 4])
+    surface = Surface(
+        lambda u, v: axes.c2p(u, v, u * v / 4),
+        u_range=[0, 4],
+        v_range=[0, 4],
+        resolution=4,
+    )
+    # Halfway around a face's outline, as get_midpoint of the face as a path.
+    for corners, point in zip(
+        surface.points[surface.get_faces()], surface._face_middles(), strict=True
+    ):
+        face = VMobject().set_points_as_corners([*corners, corners[0]])
+        np.testing.assert_allclose(point, face.get_midpoint(), atol=1e-9)
+
+    surface.set_fill_by_value(axes, [(RED, 0), (WHITE, 4)], axis=2)
+
+    values = axes.point_to_coords(surface._face_middles())[:, 2] / 4
+    expected = (1 - values[:, None]) * RED.to_rgb() + values[:, None] * WHITE.to_rgb()
+    np.testing.assert_allclose(surface.rgbas[::4, :3], expected, atol=1e-9)
+    # The outlines take the faces' colors, as the faces' strokes did.
+    np.testing.assert_allclose(surface.stroke_rgbas[:, :3], expected, atol=1e-9)
+
+
+def test_coloring_a_smooth_surface_by_value_keeps_where_it_was_moved():
+    axes = ThreeDAxes(x_range=[0, 4], y_range=[0, 4], z_range=[0, 4])
+    surface = Surface(
+        lambda u, v: axes.c2p(u, v, u * v / 4),
+        u_range=[0, 4],
+        v_range=[0, 4],
+        resolution=4,
+        checkerboard_colors=False,
+    ).shift(2 * UP)
+    center = surface.get_center()
+
+    surface.set_fill_by_value(axes, [(RED, 0), (WHITE, 4)], axis=2)
+
+    np.testing.assert_allclose(surface.get_center(), center)
+
+
+def test_vector_groups_hold_paths_and_groups_hold_meshes():
+    # Review of #5175 (GniLudio): meshes are not VGroup members; a Group holds them
+    # and styles them, also next to paths.
+    with pytest.raises(TypeError, match="Group instead"):
+        VGroup(Square(), Sphere())
+    group = Group(Square(), Sphere(), Dot3D())
+    group.set_color(RED)
+    assert group[1].fill_color == RED
+    assert isinstance(Cube(), Group)
+    assert not isinstance(Cube(), VMobject)
+
+
+GROUPS_WITH_MESHES = {
+    "cube": lambda: Cube(),
+    "dodecahedron": lambda: Dodecahedron(),
+    "dodecahedron faces": lambda: Dodecahedron().faces,
+    "meshes": lambda: Group(Sphere(radius=0.5), Cylinder()),
+    "meshes and paths": lambda: Group(Square(), Sphere(radius=0.5), Circle()),
+}
+
+
+def _styled(color, opacity):
+    return VGroup(Square(), Circle()).set_fill(color, opacity).set_stroke(color, 3)
+
+
+@pytest.mark.parametrize("build", GROUPS_WITH_MESHES.values(), ids=GROUPS_WITH_MESHES)
+def test_every_styling_method_works_on_groups_with_meshes(build):
+    # Review of #5175: Cube().match_style(...) raised (it works on main).
+    group = build()
+    group.match_style(_styled(RED, 0.4))
+    assert {
+        (
+            m.get_fill_color().to_hex(),
+            round(float(m.get_fill_opacity()), 6),
+            m.get_stroke_width(),
+        )
+        for m in group
+    } == {(RED.to_hex(), 0.4, 3)}
+    other = build().set_fill(BLUE, 0.7)
+    group.match_style(other)
+    assert {round(float(m.get_fill_opacity()), 6) for m in group} == {0.7}
+    VGroup(Square(), Circle()).match_style(group)
+    group.get_style()
+    group.get_style(simple=True)
+    group.set_style(fill_color=WHITE, stroke_width=2, background_stroke_width=1)
+    group.set_fill(RED, 0.5).set_stroke(BLUE, 2, 0.5).set_color(WHITE)
+    group.set_opacity(0.3).fade(0.5)
+    group.scale(2, scale_stroke=True)
+    group.get_fill_color(), group.get_stroke_color(), group.get_color()
+    group.set_color_by_gradient(RED, BLUE)
+    for animation in (Create, Write, DrawBorderThenFill, FadeIn, Indicate):
+        played = animation(build())
+        played.begin()
+        played.interpolate(0.5)
+        played.finish()
+
+
+def test_surfaces_without_a_checkerboard_are_smooth():
+    smooth = Surface(lambda u, v: [u, v, 0], resolution=4, checkerboard_colors=False)
+    checkered = Surface(lambda u, v: [u, v, 0], resolution=4)
+
+    assert not smooth.flat
+    assert len(smooth.points) == 5 * 5
+    assert checkered.flat
+    assert len(checkered.points) == 4 * 4 * 4
+
+
+def test_partial_surfaces_show_whole_faces_with_their_outlines():
+    surface = Surface(lambda u, v: [u, v, 0], resolution=4)
+    surface.set_fill_by_value(
+        ThreeDAxes(x_range=[0, 1], y_range=[0, 1], z_range=[0, 1]), [RED, WHITE], axis=0
+    )
+    partial = surface.copy().pointwise_become_partial(surface, 0, 0.5)
+
+    assert len(partial.get_faces()) == 8
+    np.testing.assert_array_equal(partial.stroke_rgbas, surface.stroke_rgbas[:8])
+
+
+def test_groups_with_meshes_can_be_rotated():
+    group = Group(Square(), Sphere())
+
+    group.rotate(1.0)
+    group[0].set_sheen_direction(UP)
+
+    np.testing.assert_allclose(group[0].sheen_direction, UP)
+
+
+SOLIDS_WITH_PARTS = {
+    "cone with base": lambda: Cone(show_base=True),
+    "cylinder": lambda: Cylinder(),
+    "arrow": lambda: Arrow3D(ORIGIN, RIGHT),
+}
+
+
+def _meshes(mob):
+    return [m for m in mob.get_family() if isinstance(m, MeshMobject)]
+
+
+@pytest.mark.parametrize("build", SOLIDS_WITH_PARTS.values(), ids=SOLIDS_WITH_PARTS)
+def test_color_and_opacity_reach_every_part_of_a_solid(build):
+    solid = build()
+    assert len(_meshes(solid)) > 1
+    solid.set_color(RED)
+    assert {m.fill_color.to_hex() for m in _meshes(solid)} == {RED.to_hex()}
+    solid.set_opacity(0.3)
+    assert {round(m.fill_opacity, 6) for m in _meshes(solid)} == {0.3}
+    solid.set_fill(BLUE, opacity=0.5)
+    assert {
+        (m.fill_color.to_hex(), round(m.fill_opacity, 6)) for m in _meshes(solid)
+    } == {(BLUE.to_hex(), 0.5)}
+    solid.set_stroke(WHITE, width=2)
+    assert {m.stroke_width for m in _meshes(solid)} == {2}
+    solid.fade(0.5)
+    assert {round(m.fill_opacity, 6) for m in _meshes(solid)} == {0.25}
+
+
+def test_family_false_changes_only_the_mesh_itself():
+    cone = Cone(show_base=True, fill_color=BLUE)
+    base = cone.base_circle
+    cone.set_color(RED, family=False)
+    cone.set_opacity(0.2, family=False)
+    cone.set_stroke(WHITE, width=3, family=False)
+    assert cone.fill_color.to_hex() == RED.to_hex()
+    assert base.fill_color.to_hex() == BLUE.to_hex()
+    assert base.fill_opacity == 1
+    assert base.stroke_width == 0
+    cone.set_fill(WHITE, opacity=0.7, family=False)
+    assert base.fill_color.to_hex() == BLUE.to_hex()
+    assert base.fill_opacity == 1
+
+
+def test_cube_faces_are_lit_meshes_in_a_group():
+    cube = Cube(side_length=2, fill_color=RED)
+
+    assert len(cube) == 6
+    assert all(isinstance(face, PolygonFace) for face in cube)
+    assert all(face.material == PbrMaterial() for face in cube)
+    np.testing.assert_allclose(cube.get_center(), 0, atol=1e-12)
+    assert cube.width == pytest.approx(2)
+    cube.set_color(BLUE)
+    assert cube[3].fill_color == BLUE
+
+
+def test_prisms_are_stretched_cubes():
+    prism = Prism(dimensions=[1, 2, 3])
+
+    assert (prism.width, prism.height, prism.depth) == pytest.approx((1, 2, 3))
+
+
+def test_polyhedron_faces_follow_their_vertices_and_keep_their_style():
+    tetrahedron = Tetrahedron(faces_config={"fill_color": RED, "fill_opacity": 0.3})
+    face = tetrahedron.faces[0]
+
+    assert isinstance(face, PolygonFace)
+    assert face.fill_color == RED
+    assert face.fill_opacity == pytest.approx(0.3)
+    # Outlined in the face's color, as the Polygon faces were.
+    assert face.stroke_color == RED
+    assert face.stroke_width == 4
+
+    tetrahedron.graph[0].shift(UP)
+    tetrahedron.update()
+    first_corner = tetrahedron.faces_list[0].index(0)
+    np.testing.assert_allclose(
+        face.points[first_corner], tetrahedron.graph[0].get_center()
+    )
+
+
+def test_set_color_with_an_alpha_reaches_the_caps_of_a_cylinder():
+    cylinder = Cylinder().set_color(RED, 0.3)
+    for cap in (cylinder.base_top, cylinder.base_bottom):
+        assert cap.fill_color == RED
+        assert cap.fill_opacity == pytest.approx(0.3)
+
+
+def test_polyhedron_subclasses_can_change_the_default_faces_config():
+    class OpaqueTetrahedron(Tetrahedron):
+        default_faces_config = {"fill_opacity": 1.0, "stroke_width": 0}
+
+    face = OpaqueTetrahedron().faces[0]
+    assert face.fill_opacity == 1.0
+    assert face.stroke_width == 0
+    assert Tetrahedron().faces[0].fill_opacity == 0.5
+
+
+def test_surface_subclasses_can_make_their_own_caps():
+    class SquareCapped(Cylinder):
+        def make_cap(self, radius):
+            return Square(2 * radius)
+
+    capped = SquareCapped()
+    assert isinstance(capped.base_top, Square)
+
+
 def test_a_colorscale_matches_interpolate_color_per_value():
     # Review of #5174: the colors are computed on arrays, as interpolate_color
     # gives them value by value.
@@ -268,3 +532,85 @@ def test_a_colorscale_of_one_color_gives_that_color():
 
     rgbas = _colorscale(np.array([0.0, 5.0]), [BLUE], 0.0, 1.0, 1.0)
     np.testing.assert_allclose(rgbas[:, :3], [ManimColor(BLUE).to_rgb()] * 2)
+
+
+def test_the_mobject_and_the_renderers_take_the_same_faces():
+    # Review of #5175: "empty faces mean the triangles" was written twice.
+    from manim.renderer._mesh import faces_of
+    from manim.renderer.extract import snapshot
+
+    for mesh in (
+        _saddle(),
+        MeshMobject(points=np.eye(3), triangles=np.array([[0, 1, 2]])),
+        Cube()[0],
+    ):
+        np.testing.assert_array_equal(
+            faces_of(snapshot(mesh).payload), mesh.get_faces()
+        )
+        assert len(mesh.get_faces())
+
+
+def test_face_colors_follow_the_faces_whatever_their_corners():
+    # Review of #5175: colors per face were repeated 4 times, as if every face had
+    # four corners of its own in order.
+    corners = np.array(
+        [[0, 0, 0], [1, 0, 0], [0, 1, 0], [2, 0, 0], [3, 0, 0], [2, 1, 0]], dtype=float
+    )
+    mesh = MeshMobject(points=corners, triangles=np.array([[3, 4, 5], [0, 1, 2]]))
+    mesh.set_face_colors([[1, 0, 0, 1], [0, 0, 1, 0.5]])
+    np.testing.assert_array_equal(mesh.rgbas[[3, 4, 5]], [[1, 0, 0, 1]] * 3)
+    np.testing.assert_array_equal(mesh.rgbas[[0, 1, 2]], [[0, 0, 1, 0.5]] * 3)
+    with pytest.raises(ValueError, match="one RGBA color per face"):
+        mesh.set_face_colors([[1, 0, 0, 1]])
+    smooth = _saddle()
+    with pytest.raises(ValueError, match="share corners"):
+        smooth.set_face_colors(np.ones((len(smooth.get_faces()), 4)))
+
+
+def test_surfaces_color_each_face_by_value_and_by_checkerboard():
+    surface = Surface(lambda u, v: [u, v, u], u_range=[0, 1], v_range=[0, 1])
+    axes = ThreeDAxes(x_range=[0, 1], y_range=[0, 1], z_range=[0, 1])
+    surface.set_fill_by_value(axes, [RED, WHITE], axis=0)
+    faces = surface.get_faces()
+    per_face = surface.rgbas[faces]
+    # One color per face, growing with x from red to white.
+    np.testing.assert_allclose(per_face, per_face[:, :1].repeat(faces.shape[1], 1))
+    middle_x = surface.points[faces][:, :, 0].mean(axis=1)
+    order = np.argsort(middle_x)
+    assert (np.diff(per_face[order, 0, 1]) >= -1e-12).all()
+    surface.set_fill_by_checkerboard(RED, BLUE)
+    nu, nv = surface.resolution
+    expected = [
+        (ManimColor(RED) if (i + j) % 2 == 0 else ManimColor(BLUE)).to_hex()
+        for i in range(nu)
+        for j in range(nv)
+    ]
+    assert [
+        ManimColor(surface.rgbas[face[0], :3]).to_hex() for face in faces
+    ] == expected
+
+
+def test_the_defaults_of_polyhedron_faces_are_in_default_faces_config():
+    # Review of #5175: outlines 4 wide in the fill color were added by a helper,
+    # out of reach of default_faces_config.
+    assert Tetrahedron.default_faces_config["stroke_width"] == 4
+
+    class Plain(Tetrahedron):
+        default_faces_config = {"fill_opacity": 0.5}
+
+    face = Plain().faces[0]
+    assert face.stroke_width == 0
+    assert face.stroke_color.to_hex() == face.fill_color.to_hex()
+    face = Tetrahedron(faces_config={"color": RED}).faces[0]
+    assert face.fill_color.to_hex() == RED.to_hex()
+    assert face.stroke_color.to_hex() == RED.to_hex()
+    assert face.stroke_width == 4
+    face = Tetrahedron(faces_config={"fill_color": RED}).faces[0]
+    assert face.stroke_color.to_hex() == RED.to_hex()
+
+
+def test_unknown_face_options_raise_and_shade_in_3d_warns(manim_caplog):
+    with pytest.raises(TypeError, match="unknown face option.*'bogus'"):
+        Tetrahedron(faces_config={"bogus": 1})
+    Tetrahedron(faces_config={"shade_in_3d": False})
+    assert "shade_in_3d has no effect" in manim_caplog.text
