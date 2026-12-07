@@ -419,3 +419,27 @@ def test_vgroup_str_pluralization(using_opengl_renderer):
         expected = f"of {i} {'submobject' if i == 1 else 'submobjects'}"
         actual = str(group)
         assert actual.endswith(expected), f"'{actual}'.endswith('{expected}')"
+
+
+def test_opengl_pointwise_become_partial_refreshes_triangulation(
+    using_opengl_renderer,
+):
+    """Test that pointwise_become_partial invalidates cached fill triangulation."""
+    circle = Circle(fill_opacity=0.5)
+    partial = circle.copy()
+
+    partial.pointwise_become_partial(circle, 0, 0)
+    tri_start = partial.get_triangulation().copy()
+    assert not partial.needs_new_triangulation
+
+    partial.pointwise_become_partial(circle, 0, 0.5)
+    assert partial.needs_new_triangulation
+    tri_mid = partial.get_triangulation().copy()
+    assert not partial.needs_new_triangulation
+    assert len(tri_mid) > len(tri_start)
+    assert not np.array_equal(tri_mid, tri_start)
+
+    empty = OpenGLVMobject()
+    partial.pointwise_become_partial(empty, 0, 0.5)
+    assert partial.needs_new_triangulation
+    assert len(partial.get_triangulation()) == 0
