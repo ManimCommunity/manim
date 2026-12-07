@@ -17,7 +17,7 @@ from manim.mobject.types.vectorized_mobject import VMobject
 from manim.mobject.value_tracker import ValueTracker
 from manim.typing import Vector3DLike
 
-string_to_mob_map: dict[str, SingleStringMathTex] = {}
+string_to_mob_map: dict[tuple[str, str], SingleStringMathTex] = {}
 
 
 class DecimalNumber(VMobject, metaclass=ConvertToOpenGL):
@@ -223,9 +223,11 @@ class DecimalNumber(VMobject, metaclass=ConvertToOpenGL):
         if mob_class is None:
             mob_class = self.mob_class
 
-        if string not in string_to_mob_map:
-            string_to_mob_map[string] = mob_class(string, **kwargs)
-        mob = string_to_mob_map[string].copy()
+        # Mobjects made for one renderer have the classes of that renderer.
+        key = (string, str(config.renderer))
+        if key not in string_to_mob_map:
+            string_to_mob_map[key] = mob_class(string, **kwargs)
+        mob = string_to_mob_map[key].copy()
         mob.font_size = self._font_size
         return mob
 
