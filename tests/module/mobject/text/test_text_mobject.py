@@ -84,3 +84,13 @@ def test_text_color_does_not_break_t2c():
     text = Text("ab", t2c={"a": RED})
     assert text.get_color() == WHITE
     assert [c.get_color() for c in text.chars] == [RED, WHITE]
+
+
+def test_text_z_index_propagates_to_submobjects():
+    """``z_index`` passed to ``Text``/``MarkupText`` should apply to all submobjects."""
+    for mob in (
+        Text("hi", z_index=2),
+        Text("fl ligature", disable_ligatures=True, z_index=2),
+        MarkupText("<b>hi</b>", z_index=2),
+    ):
+        assert all(m.z_index == 2 for m in mob.get_family())

@@ -156,6 +156,8 @@ class SVGMobject(VMobject, metaclass=ConvertToOpenGL):
             stroke_opacity=stroke_opacity,
             stroke_width=stroke_width,
         )
+        if hasattr(self, "set_z_index"):
+            self.set_z_index(self.z_index)
         self.move_into_position()
 
     def init_svg_mobject(self, use_svg_cache: bool) -> Self:
