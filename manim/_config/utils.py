@@ -382,6 +382,8 @@ class ManimConfig(MutableMapping):
                 # Apply the renderer through its setter so that the
                 # ConvertToOpenGL class bases stay in sync with the config value.
                 self.renderer = renderer
+            # The logger's level follows the verbosity through its setter.
+            self.verbosity = obj.verbosity
             if obj.tex_template:
                 self.tex_template = obj.tex_template
 
