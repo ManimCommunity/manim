@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import tempfile
 from pathlib import Path
 
@@ -655,3 +656,12 @@ def test_from_to_animations_only_first_animation(config):
     scene.render()
 
     assert scene.after_first_animation is False
+
+
+def test_update_from_a_config_restores_the_logger_level(config):
+    from manim import logger
+
+    saved = config.copy()
+    config.verbosity = "ERROR"
+    config.update(saved)
+    assert logger.getEffectiveLevel() == logging.getLevelName(saved.verbosity)
