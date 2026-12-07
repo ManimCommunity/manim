@@ -5,7 +5,7 @@ from io import StringIO
 
 import pytest
 
-from manim import RED, WHITE
+from manim import BLUE, RED, WHITE
 from manim.mobject.text.text_mobject import MarkupText, Text
 
 
@@ -84,3 +84,21 @@ def test_text_color_does_not_break_t2c():
     text = Text("ab", t2c={"a": RED})
     assert text.get_color() == WHITE
     assert [c.get_color() for c in text.chars] == [RED, WHITE]
+
+
+def test_t2g_slice_spans_selected_characters():
+    """A slice key in ``t2g`` spreads the gradient over the characters it selects.
+
+    Regression test for #4061: the gradient length was taken from the key
+    itself (``len("[1:-1]") == 6``), so longer slices raised an ``IndexError``
+    and shorter ones only got the start of the gradient.
+    """
+    text = Text("abcdefghij", t2g={"[1:-1]": (RED, BLUE)})
+    colors = [c.get_color() for c in text.chars]
+    assert [colors[0], colors[1], colors[8], colors[9]] == [WHITE, RED, BLUE, WHITE]
+
+    text = Text("klmnopqrst", t2g={"[0:2]": (RED, BLUE)})
+    assert [c.get_color() for c in text.chars][:3] == [RED, BLUE, WHITE]
+
+    # A reversed slice selects no characters and must not raise.
+    Text("uvwxyz", t2g={"[3:1]": (RED, BLUE)})
