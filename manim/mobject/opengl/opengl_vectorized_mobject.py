@@ -1370,6 +1370,7 @@ class OpenGLVMobject(OpenGLMobject):
         upper_index, upper_residue = integer_interpolate(0, num_quadratics, b)
         self.clear_points()
         if num_quadratics == 0:
+            self.refresh_triangulation()
             return self
         if lower_index == upper_index:
             self.append_points(
@@ -1394,6 +1395,7 @@ class OpenGLVMobject(OpenGLMobject):
             self.append_points(
                 partial_bezier_points(bezier_triplets[upper_index], 0, upper_residue),
             )
+        self.refresh_triangulation()
         return self
 
     def get_subcurve(self, a: float, b: float) -> OpenGLVMobject:
