@@ -130,13 +130,13 @@ class BackgroundRectangle(SurroundingRectangle):
         self.set_fill(opacity=b * self.original_fill_opacity)
         return self
 
-    def _set_own_style(  # type: ignore[override]
+    def set_style(  # type: ignore[override]
         self,
         fill_opacity: float | None = None,
         *,
         fill: Paint | None = None,
         **kwargs: Any,
-    ) -> None:
+    ) -> Self:
         """Set the opacity of the rectangle; its colors stay black.
 
         Without ``fill_opacity``, the opacity of a ``fill`` paint is taken, as
@@ -145,7 +145,7 @@ class BackgroundRectangle(SurroundingRectangle):
         """
         if fill_opacity is None and fill is not None:
             fill_opacity = float(fill.opacities[0])
-        super()._set_own_style(
+        super().set_style(
             stroke_color=BLACK,
             stroke_width=0,
             fill_color=BLACK,
@@ -156,6 +156,7 @@ class BackgroundRectangle(SurroundingRectangle):
                 "Argument %s is ignored in BackgroundRectangle.set_style.",
                 kwargs,
             )
+        return self
 
 
 class Cross(VGroup):
