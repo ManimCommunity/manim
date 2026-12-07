@@ -758,8 +758,10 @@ class Text(SVGMobject):
                 settings.append(TextSetting(i, i + 1, **args))
 
         for word, gradient in self.t2g.items():
-            colors = color_gradient(gradient, len(word))
             for start, end in self._find_indexes(word, self.text):
+                # For slice keys like "[1:-1]", len(word) is not the number of
+                # selected characters, so use the span that was found instead.
+                colors = color_gradient(gradient, max(end - start, 0))
                 for i in range(start, end):
                     args["color"] = colors[i - start].to_hex()
                     settings.append(TextSetting(i, i + 1, **args))
