@@ -248,3 +248,33 @@ def test_close_command_closes_last_move_not_the_starting_one():
         ),
         decimal=5,
     )
+
+
+def test_svg_mobject_z_index_propagates_to_submobjects(tmp_path: Path):
+    svg_path = tmp_path / "square.svg"
+    svg_path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        '<rect x="0" y="0" width="100" height="100" fill="#ff0000"/>'
+        "</svg>",
+        encoding="utf-8",
+    )
+
+    svg_front = SVGMobject(svg_path, z_index=2)
+    svg_default = SVGMobject(svg_path)
+    svg_neg = SVGMobject(svg_path, z_index=-1)
+
+    assert all(mob.z_index == 2 for mob in svg_front.get_family())
+    assert all(mob.z_index == 0 for mob in svg_default.get_family())
+    assert all(mob.z_index == -1 for mob in svg_neg.get_family())
+
+    with tempconfig({"pixel_width": 64, "pixel_height": 64}):
+        renderer = CairoRenderer()
+        try:
+            bg = Rectangle(width=10, height=10, color=BLUE, fill_opacity=1, z_index=1)
+            renderer.render_mobjects([bg, svg_front])
+            pixel_array = renderer.get_frame()
+        finally:
+            renderer.close()
+    cy, cx = pixel_array.shape[0] // 2, pixel_array.shape[1] // 2
+    assert pixel_array[cy, cx, 0] > 200
+    assert pixel_array[cy, cx, 2] < 50
