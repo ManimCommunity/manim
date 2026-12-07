@@ -28,6 +28,7 @@ number (see :attr:`.RNode.key`); with a counter per field, it would need all of 
 from __future__ import annotations
 
 import enum
+import functools
 import itertools as it
 from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar, overload
 
@@ -43,6 +44,7 @@ __all__ = [
     "ArrayField",
     "CoercedField",
     "Field",
+    "check_assigned_fields",
     "check_overridden_fields",
     "copy_versions",
     "field_version",
@@ -127,7 +129,8 @@ class Field(Generic[T]):
     The descriptor only intercepts assignments; reads find the value in the instance
     ``__dict__`` directly and cost no more than for a plain attribute. A field must
     therefore be assigned before it is read (usually in ``__init__``): until then,
-    reading it returns the descriptor itself.
+    reading it returns the descriptor itself. :class:`~.Mobject` checks that its
+    ``__init__`` assigned every field (see :func:`check_assigned_fields`).
 
     Values of a plain :class:`Field` are stored as given and must not be modified in
     place (numbers, enums, flags). Use :class:`ArrayField` for arrays.
@@ -268,3 +271,31 @@ def check_overridden_fields(cls: type) -> None:
                         "instead of in the class body."
                     )
                 break
+
+
+def check_assigned_fields(obj: object) -> None:
+    """Raise if ``obj`` has a field (of its class or a base class) that was never
+    assigned. :class:`~.Mobject` runs this when an object's ``__init__`` returns.
+
+    Raises
+    ------
+    TypeError
+        Naming the fields ``obj`` left unassigned.
+    """
+    cls: type = type(obj)
+    missing = [name for name in _field_names(cls) if name not in vars(obj)]
+    if missing:
+        raise TypeError(
+            f"{cls.__qualname__}.__init__ left fields unassigned: "
+            f"{', '.join(missing)}. Assign them in __init__."
+        )
+
+
+@functools.cache
+def _field_names(cls: type) -> tuple[str, ...]:
+    """The names of the fields of ``cls`` and its bases, sorted."""
+    return tuple(
+        sorted(
+            {n for k in cls.__mro__ for n, v in vars(k).items() if isinstance(v, Field)}
+        )
+    )

@@ -55,6 +55,13 @@ To run the doctests embedded in Manim's source code, use:
 
    uv run pytest --doctest-modules manim
 
+The macOS CI runners have no GPU: their OpenGL is Apple's software renderer, which
+can draw differently from a GPU. To run the tests with it on a Mac, use:
+
+.. code-block:: bash
+
+   MANIM_TEST_SOFTWARE_GL=1 uv run pytest
+
 Types of Tests
 --------------
 

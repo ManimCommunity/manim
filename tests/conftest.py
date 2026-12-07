@@ -9,6 +9,9 @@ import moderngl
 import pytest
 
 import manim
+from tests.helpers.software_gl import install_if_requested
+
+install_if_requested()
 
 
 def pytest_report_header(config):
@@ -122,6 +125,4 @@ def using_opengl_renderer(config):
     """Standard fixture for running with opengl that makes tests use a standard_config.cfg with a temp dir."""
     config.renderer = "opengl"
     yield
-    # as a special case needed to manually revert back to cairo
-    # due to side effects of setting the renderer
     config.renderer = "cairo"

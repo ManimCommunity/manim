@@ -53,9 +53,11 @@ if TYPE_CHECKING:
     from manim.typing import (
         FloatRGBA,
         FloatRGBA_Array,
+        IndexArray,
         PixelArray,
         Point3D,
         Point3D_Array,
+        UV_Array,
     )
 
 __all__ = [
@@ -71,6 +73,7 @@ __all__ = [
     "RCameraView",
     "RImage",
     "RLinearGradient",
+    "RMesh",
     "RNode",
     "RPaint",
     "RPath",
@@ -207,7 +210,28 @@ class RCameraView(NamedTuple):
     camera_id: CameraId
 
 
-Payload = RPath | RPoints | RImage | RCameraView
+class RMesh(NamedTuple):
+    """A triangle mesh (:class:`~.MeshMobject`).
+
+    Slots: ``"geometry"`` (``points``, ``triangles``), ``"rgbas"``, ``"uvs"``,
+    ``"texture"``, ``"material"``.
+    """
+
+    points: Point3D_Array
+    #: Vertex indices, three per triangle.
+    triangles: IndexArray
+    #: One color for the whole mesh, or one per vertex.
+    rgbas: FloatRGBA_Array
+    #: Texture coordinates per vertex; empty without a texture.
+    uvs: UV_Array
+    #: RGBA pixels; empty without a texture.
+    texture: PixelArray
+    material: Material
+    #: Whether the mesh's fragments hide each other and what is behind them.
+    depth_test: bool
+
+
+Payload = RPath | RPoints | RImage | RCameraView | RMesh
 
 
 # Placements: how a node is placed in the view.
