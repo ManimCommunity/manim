@@ -73,9 +73,15 @@ class PMobject(Mobject, metaclass=ConvertToOpenGL):
 
     """
 
-    def __init__(self, stroke_width: int = DEFAULT_STROKE_WIDTH, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        stroke_width: int = DEFAULT_STROKE_WIDTH,
+        color: ParsableManimColor = PURE_YELLOW,
+        **kwargs: Any,
+    ) -> None:
         self.stroke_width = stroke_width
-        super().__init__(**kwargs)
+        self.color = ManimColor.parse(color)
+        super().__init__(color=color, **kwargs)
 
     def reset_points(self) -> Self:
         self.rgbas: FloatRGBA_Array = np.zeros((0, 4))
