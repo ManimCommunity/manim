@@ -1081,10 +1081,13 @@ class Angle(VMobject, metaclass=ConvertToOpenGL):
                 else:
                     self.dot_radius = dot_radius
                 right_dot = Dot(ORIGIN, radius=dot_radius, color=dot_color)
+                # The arc's midpoint, not its bounding-box center, which lies in the
+                # opposite sector for a reflex angle
+                arc_middle = angle_mobject.point_from_proportion(0.5)
                 dot_anchor = (
                     inter
-                    + (angle_mobject.get_center() - inter)
-                    / np.linalg.norm(angle_mobject.get_center() - inter)
+                    + (arc_middle - inter)
+                    / np.linalg.norm(arc_middle - inter)
                     * radius
                     * dot_distance
                 )
