@@ -183,10 +183,9 @@ class OpenGLSurface(OpenGLMobject):
         )
         return normalize_along_axis(normals, 1)
 
-    def pointwise_become_partial(self, smobject, a, b, axis=None) -> Self:
+    def pointwise_become_partial(self, smobject, a, b) -> Self:
         assert isinstance(smobject, OpenGLSurface)
-        if axis is None:
-            axis = self.prefered_creation_axis
+        axis = self.prefered_creation_axis
         if a <= 0 and b >= 1:
             self.match_points(smobject)
             return self
@@ -455,14 +454,16 @@ class OpenGLTexturedSurface(OpenGLSurface):
             mob.opacity = np.array([[o] for o in listify(opacity)])
         return self
 
-    def pointwise_become_partial(self, tsmobject, a, b, axis=1) -> Self:
-        super().pointwise_become_partial(tsmobject, a, b, axis)
+    def pointwise_become_partial(self, tsmobject, a, b) -> Self:
+        super().pointwise_become_partial(tsmobject, a, b)
         im_coords = self.im_coords
         im_coords[:] = tsmobject.im_coords
         if a <= 0 and b >= 1:
             return self
         nu, nv = tsmobject.resolution
-        im_coords[:] = self.get_partial_points_array(im_coords, a, b, (nu, nv, 2), axis)
+        im_coords[:] = self.get_partial_points_array(
+            im_coords, a, b, (nu, nv, 2), self.prefered_creation_axis
+        )
         return self
 
     def fill_in_shader_color_info(self, shader_data):

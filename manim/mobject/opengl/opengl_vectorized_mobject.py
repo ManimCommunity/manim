@@ -1335,7 +1335,7 @@ class OpenGLVMobject(OpenGLMobject):
         return self
 
     def pointwise_become_partial(
-        self, vmobject: OpenGLVMobject, a: float, b: float, remap: bool = True
+        self, vmobject: OpenGLVMobject, a: float, b: float
     ) -> Self:
         """Given two bounds a and b, transforms the points of the self vmobject into the points of the vmobject
         passed as parameter with respect to the bounds. Points here stand for control points of the bezier curves (anchors and handles)
@@ -1348,9 +1348,6 @@ class OpenGLVMobject(OpenGLMobject):
             upper-bound.
         b
             lower-bound
-        remap
-            if the point amount should be kept the same (True)
-            This option should be manually set to False if keeping the number of points is not needed
         """
         assert isinstance(vmobject, OpenGLVMobject)
         # Partial curve includes three portions:
@@ -1385,11 +1382,7 @@ class OpenGLVMobject(OpenGLMobject):
             )
             inner_points = bezier_triplets[lower_index + 1 : upper_index]
             if len(inner_points) > 0:
-                if remap:
-                    new_triplets = bezier_remap(inner_points, num_quadratics - 2)
-                else:
-                    new_triplets = bezier_triplets
-
+                new_triplets = bezier_remap(inner_points, num_quadratics - 2)
                 self.append_points(np.asarray(new_triplets).reshape(-1, 3))
             self.append_points(
                 partial_bezier_points(bezier_triplets[upper_index], 0, upper_residue),
