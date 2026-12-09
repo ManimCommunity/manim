@@ -17,6 +17,8 @@ from manim import (
     ArcBetweenPoints,
     BackgroundRectangle,
     Circle,
+    LabeledArrow,
+    LabeledLine,
     Line,
     Polygon,
     Polygram,
@@ -24,6 +26,7 @@ from manim import (
     Square,
     SurroundingRectangle,
     TangentialArc,
+    Text,
 )
 
 logger = logging.getLogger(__name__)
@@ -356,3 +359,13 @@ def test_round_corners_collinear_points_stays_finite():
         # The rounded corner is bounded by half the shorter adjacent edge, so
         # no coordinate should blow up beyond the original extent.
         assert np.max(np.abs(poly.points)) <= 1.0
+
+
+@pytest.mark.parametrize("labeled_class", [LabeledLine, LabeledArrow])
+def test_labeled_line_places_label_on_curved_line(labeled_class):
+    line = labeled_class(
+        Text("x"), start=LEFT, end=RIGHT, path_arc=np.pi / 2, label_position=0.25
+    )
+    np.testing.assert_allclose(
+        line.label.get_center(), line.point_from_proportion(0.25), atol=1e-8
+    )
