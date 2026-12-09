@@ -248,3 +248,13 @@ def test_close_command_closes_last_move_not_the_starting_one():
         ),
         decimal=5,
     )
+
+
+def test_svg_mobject_handles_path_without_d(tmp_path):
+    svg_file = tmp_path / "missing_d.svg"
+    svg_file.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"><path /><path d="M 0 0 L 1 1" /></svg>',
+        encoding="utf-8",
+    )
+    svg = SVGMobject(svg_file)
+    assert len(svg.submobjects) >= 1

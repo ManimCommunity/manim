@@ -237,6 +237,12 @@ class SVGMobject(VMobject, metaclass=ConvertToOpenGL):
             "style",
         )
         root = element_tree.getroot()
+        for el in root.iter():  # type: ignore[union-attr]
+            local_tag = el.tag.split("}")[-1] if isinstance(el.tag, str) else ""
+            if local_tag in ("path", "glyph", "missing-glyph") and (
+                "d" not in el.attrib or el.attrib["d"] is None
+            ):
+                el.attrib["d"] = ""
         root_style_dict = {k: v for k, v in root.attrib.items() if k in style_keys}  # type: ignore[union-attr]
 
         new_root = ET.Element("svg", {})
