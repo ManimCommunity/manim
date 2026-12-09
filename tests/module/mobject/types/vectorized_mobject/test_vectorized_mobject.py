@@ -823,3 +823,55 @@ def test_setting_size_gives_that_size(dim):
     curve.shift(OUT)
     setattr(curve, dim, 4)
     assert getattr(curve, dim) == pytest.approx(4)
+
+
+def test_no_extrema_solved_when_handles_stay_inside_endpoint_range():
+    # Straight segments: handles lie on the segment, so the curve cannot
+    # leave the endpoint range and no extremum solve is needed.
+    line = Line([0, 0, 0], [2, 1, 0])
+    assert len(line._get_curve_extrema()) == 0
+
+
+def _extrema_solving_every_curve(curve):
+    """Reference extremum solve without the convex-hull fast path."""
+    curves = np.asarray(curve.get_cubic_bezier_tuples())
+    p0, p1, p2, p3 = (curves[:, i] for i in range(4))
+    a = -p0 + 3 * p1 - 3 * p2 + p3
+    b = 2 * (p0 - 2 * p1 + p2)
+    c = p1 - p0
+    with np.errstate(divide="ignore", invalid="ignore"):
+        root = np.sqrt(b**2 - 4 * a * c)
+        quadratic = ~np.isclose(a, 0, atol=1e-12 * np.abs(curves).max())
+        t_linear = -c / b
+        t_plus = (-b + root) / (2 * a)
+        t_minus = (-b - root) / (2 * a)
+    ts = np.concatenate(
+        [
+            np.where(quadratic, t_plus, t_linear),
+            np.where(quadratic, t_minus, np.nan),
+        ]
+    )
+    curve_index = np.tile(np.arange(len(curves))[:, None], (2, 3))
+    valid = (ts > 0) & (ts < 1)
+    t = ts[valid][:, None]
+    c0, c1, c2, c3 = (curves[curve_index[valid], i] for i in range(4))
+    return (
+        (1 - t) ** 3 * c0
+        + 3 * (1 - t) ** 2 * t * c1
+        + 3 * (1 - t) * t**2 * c2
+        + t**3 * c3
+    )
+
+
+def test_fast_path_matches_solving_every_curve():
+    # For random curves, skipping the curves whose handles stay inside the
+    # endpoint range must give the same extrema as solving every curve.
+    rng = np.random.default_rng(0)
+    points = rng.normal(scale=5, size=(12, 4, 3)).reshape(-1)
+    curve = VMobject().set_points(points)
+    fast = curve._get_curve_extrema()
+    reference = _extrema_solving_every_curve(curve)
+    assert len(fast) == len(reference)
+    np.testing.assert_allclose(
+        np.sort(fast, axis=0), np.sort(reference, axis=0), atol=1e-10
+    )
