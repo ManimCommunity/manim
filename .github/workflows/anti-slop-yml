@@ -56,7 +56,7 @@ jobs:
           blocked-commit-authors: ""
           allowed-file-extensions: ""
           allowed-paths: ""
-          blocked-paths: "" # TODO
+          blocked-paths: ""
           require-final-newline: false
           max-added-comments: 0
           detect-spam-usernames: false
@@ -121,7 +121,7 @@ jobs:
           blocked-commit-authors: ""
           allowed-file-extensions: ""
           allowed-paths: ""
-          blocked-paths: "" # TODO
+          blocked-paths: ""
           require-final-newline: false
           max-added-comments: 0
           detect-spam-usernames: false
