@@ -666,7 +666,7 @@ class Scene:
         else:
             assert config.renderer == RendererType.CAIRO
             for list_name in "mobjects", "foreground_mobjects":
-                self.restructure_mobjects(mobjects, list_name, False)
+                self.restructure_mobjects(mobjects, list_name, True)
             return self
 
     def replace(self, old_mobject: Mobject, new_mobject: Mobject) -> None:

@@ -190,3 +190,17 @@ def test_random_color_reproducibility_with_seed(dry_run):
 
         # The interrupted colors should be different (seeded with 999)
         assert colors_interrupted != colors_first_run[:3]
+
+
+def test_fadeout_vgroup_with_previously_created_mobject():
+    from manim import Create, FadeOut, Line, LEFT, RIGHT, UP, VGroup
+
+    g = VGroup(Line(start=LEFT, end=RIGHT))
+    extra_line = Line(start=LEFT + UP, end=RIGHT + UP)
+    scene = Scene()
+    scene.play(Create(g))
+    scene.play(Create(extra_line))
+    g.add(extra_line)
+    scene.play(FadeOut(g))
+    assert g not in scene.mobjects
+    assert extra_line not in scene.mobjects
