@@ -356,3 +356,15 @@ def test_round_corners_collinear_points_stays_finite():
         # The rounded corner is bounded by half the shorter adjacent edge, so
         # no coordinate should blow up beyond the original extent.
         assert np.max(np.abs(poly.points)) <= 1.0
+
+
+@pytest.mark.parametrize("other_angle", [False, True])
+def test_angle_dot_lies_on_the_bisector_of_the_drawn_angle(other_angle):
+    angle = Angle(
+        Line(LEFT, RIGHT), Line(DOWN, UP), radius=1, other_angle=other_angle, dot=True
+    )
+    dot = angle.submobjects[0]
+    # 90 degrees between RIGHT and UP, or the 270 degree reflex angle on the other side
+    direction = np.array([1, 1, 0]) if not other_angle else np.array([-1, -1, 0])
+    expected = direction / np.linalg.norm(direction) * 0.55
+    np.testing.assert_allclose(dot.get_center(), expected, atol=1e-8)
