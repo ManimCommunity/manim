@@ -1791,13 +1791,26 @@ class VMobject(Mobject):
         if len(curves) == 0:
             return np.empty((0, 3))
         p0, p1, p2, p3 = (curves[:, i] for i in range(4))
+        # A cubic Bezier curve lies inside the convex hull of its control
+        # points, so along each axis it can only leave the range of its
+        # endpoints when one of its handles does. Curves whose handles stay
+        # inside the endpoint range need no extremum solve at all, which is
+        # the common case (straight segments and gently curved ones).
+        lo = np.minimum(p0, p3)
+        hi = np.maximum(p0, p3)
+        may_overshoot = (p1 < lo) | (p1 > hi) | (p2 < lo) | (p2 > hi)
+        if not may_overshoot.any():
+            return np.empty((0, 3))
         # The derivative is a * t**2 + b * t + c, per axis.
         a = -p0 + 3 * p1 - 3 * p2 + p3
         b = 2 * (p0 - 2 * p1 + p2)
         c = p1 - p0
+        # Whether the derivative is actually quadratic, with a tolerance
+        # scaled to the magnitude of the coordinates.
+        atol = 1e-12 * np.abs(curves).max()
         with np.errstate(divide="ignore", invalid="ignore"):
             root = np.sqrt(b**2 - 4 * a * c)
-            quadratic = ~np.isclose(a, 0)
+            quadratic = ~np.isclose(a, 0, atol=atol)
             t_linear = -c / b
             t_plus = (-b + root) / (2 * a)
             t_minus = (-b - root) / (2 * a)
@@ -1808,7 +1821,7 @@ class VMobject(Mobject):
             ]
         )
         curve_index = np.tile(np.arange(len(curves))[:, None], (2, 3))
-        valid = (ts > 0) & (ts < 1)
+        valid = np.concatenate([may_overshoot, may_overshoot]) & (ts > 0) & (ts < 1)
         t = ts[valid][:, None]
         c0, c1, c2, c3 = (curves[curve_index[valid], i] for i in range(4))
         return (
