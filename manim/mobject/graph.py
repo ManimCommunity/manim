@@ -1799,6 +1799,10 @@ class DiGraph(GenericGraph):
 
         for (u, v), edge in self.edges.items():
             edge.add_tip(**self._tip_config[(u, v)])
+            edge._last_vertex_centers = (
+                self[u].get_center().copy(),
+                self[v].get_center().copy(),
+            )
 
     def update_edges(self, graph) -> Self:
         """Updates the edges to stick at their corresponding vertices.
@@ -1807,7 +1811,20 @@ class DiGraph(GenericGraph):
         deformed.
         """
         for (u, v), edge in graph.edges.items():
-            tip = edge.pop_tips()[0]
+            u_center = graph[u].get_center()
+            v_center = graph[v].get_center()
+            last_centers = getattr(edge, "_last_vertex_centers", None)
+            if (
+                last_centers is not None
+                and np.allclose(last_centers[0], u_center)
+                and np.allclose(last_centers[1], v_center)
+            ):
+                continue
+
+            tips = edge.pop_tips()
+            if not tips:
+                continue
+            tip = tips[0]
             # Passing the Mobject instead of the vertex makes the tip
             # stop on the bounding box of the vertex.
             edge.set_points_by_ends(
@@ -1817,6 +1834,7 @@ class DiGraph(GenericGraph):
                 path_arc=self._edge_config.get("path_arc", 0),
             )
             edge.add_tip(tip)
+            edge._last_vertex_centers = (u_center.copy(), v_center.copy())
         return self
 
     def __repr__(self: DiGraph) -> str:

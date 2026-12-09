@@ -224,3 +224,13 @@ def test_tree_layout_not_tree_error():
     with pytest.raises(ValueError) as excinfo:
         G = Graph([1, 2, 3], [(1, 2), (2, 3), (3, 1)], layout="tree", root_vertex=1)
     assert str(excinfo.value) == "The tree layout must be used with trees"
+
+
+def test_digraph_replacement_transform_different_edge_counts():
+    from manim import DiGraph, ReplacementTransform, Scene
+
+    g1 = DiGraph([1, 2], [(1, 2)])
+    g2 = DiGraph([1, 2, 3], [(1, 2), (2, 3)])
+    scene = Scene()
+    scene.play(ReplacementTransform(g1, g2))
+    assert g2 in scene.mobjects
