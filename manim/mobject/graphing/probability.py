@@ -469,7 +469,7 @@ class BarChart(Axes):
                     self.add(chart, c_bar_lbls)
         """
         bar_labels = VGroup()
-        for bar, value in zip(self.bars, self.values, strict=False):
+        for bar, value in zip(self.bars, self.values, strict=True):
             bar_lbl: MathTex = label_constructor(str(value))
 
             if color is None:
@@ -517,7 +517,7 @@ class BarChart(Axes):
                     chart.change_bar_values(list(reversed(values)))
                     self.add(chart.get_bar_labels(font_size=24))
         """
-        for i, (bar, value) in enumerate(zip(self.bars, values, strict=False)):
+        for i, (bar, value) in enumerate(zip(self.bars, values, strict=True)):
             chart_val = self.values[i]
 
             if chart_val > 0:
