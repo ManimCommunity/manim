@@ -154,7 +154,7 @@ class OpenGLMobject:
         self,
         color: ParsableManimColor | Sequence[ParsableManimColor] = WHITE,
         opacity: float = 1,
-        dim: int = 3,  # TODO, get rid of this
+        dim: int | None = None,
         # Lighting parameters
         # Positive gloss up to 1 makes it reflect the light.
         gloss: float = 0.0,
@@ -183,7 +183,13 @@ class OpenGLMobject:
         )
 
         self.opacity: float | Iterable[float] = opacity
-        self.dim: int = dim  # TODO, get rid of this
+        if dim is not None:
+            warnings.warn(
+                "The 'dim' parameter on OpenGLMobject is deprecated and will be removed in a future release.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+        self.dim: int = 3 if dim is None else dim
         # Lighting parameters
         # Positive gloss up to 1 makes it reflect the light.
         self.gloss = gloss

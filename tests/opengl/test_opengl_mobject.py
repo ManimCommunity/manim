@@ -216,3 +216,19 @@ def test_replace_submobject_with_existing_submobject(using_opengl_renderer):
     parent.replace_submobject(0, submobs[2])
 
     assert parent.submobjects == [submobs[2], submobs[1]]
+
+
+def test_opengl_mobject_dim_deprecated():
+    import warnings
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        mob = OpenGLMobject()
+    assert mob.dim == 3
+    assert not any(isinstance(w.message, DeprecationWarning) for w in recorded)
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        mob_dim = OpenGLMobject(dim=3)
+    assert mob_dim.dim == 3
+    assert any(isinstance(w.message, DeprecationWarning) for w in recorded)
