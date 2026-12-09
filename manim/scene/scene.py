@@ -16,6 +16,7 @@ import platform
 import random
 import threading
 import time
+import warnings
 import weakref
 from dataclasses import dataclass
 from pathlib import Path
@@ -872,6 +873,11 @@ class Scene:
         Scene
             The Scene, with the foreground mobjects added.
         """
+        warnings.warn(
+            "add_foreground_mobjects is deprecated; use Mobject.set_z_index() instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self.foreground_mobjects = list_update(self.foreground_mobjects, mobjects)
         self.add(*mobjects)
         return self
@@ -908,6 +914,11 @@ class Scene:
         Scene
             The Scene, with the foreground mobjects removed.
         """
+        warnings.warn(
+            "remove_foreground_mobjects is deprecated; use Mobject.set_z_index() instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self.restructure_mobjects(to_remove, "foreground_mobjects")
         return self
 

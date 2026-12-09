@@ -190,3 +190,22 @@ def test_random_color_reproducibility_with_seed(dry_run):
 
         # The interrupted colors should be different (seeded with 999)
         assert colors_interrupted != colors_first_run[:3]
+
+
+def test_foreground_mobjects_deprecated():
+    import warnings
+
+    scene = Scene()
+    dot = Dot()
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        scene.add_foreground_mobjects(dot)
+    assert dot in scene.foreground_mobjects
+    assert any(isinstance(w.message, DeprecationWarning) for w in recorded)
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        scene.remove_foreground_mobjects(dot)
+    assert dot not in scene.foreground_mobjects
+    assert any(isinstance(w.message, DeprecationWarning) for w in recorded)
