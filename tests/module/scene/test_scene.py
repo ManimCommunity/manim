@@ -193,7 +193,7 @@ def test_random_color_reproducibility_with_seed(dry_run):
 
 
 def test_fadeout_vgroup_with_previously_created_mobject():
-    from manim import Create, FadeOut, Line, LEFT, RIGHT, UP, VGroup
+    from manim import LEFT, RIGHT, UP, Create, FadeOut, Line, VGroup
 
     g = VGroup(Line(start=LEFT, end=RIGHT))
     extra_line = Line(start=LEFT + UP, end=RIGHT + UP)
