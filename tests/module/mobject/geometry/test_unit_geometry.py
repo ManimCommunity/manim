@@ -15,6 +15,7 @@ from manim import (
     UP,
     Angle,
     ArcBetweenPoints,
+    Arrow,
     BackgroundRectangle,
     Circle,
     Line,
@@ -356,3 +357,15 @@ def test_round_corners_collinear_points_stays_finite():
         # The rounded corner is bounded by half the shorter adjacent edge, so
         # no coordinate should blow up beyond the original extent.
         assert np.max(np.abs(poly.points)) <= 1.0
+
+
+def test_arrow_with_only_a_start_tip_can_be_scaled():
+    arrow = Arrow(LEFT, RIGHT, buff=0)
+    arrow.pop_tips()
+    arrow.add_tip(at_start=True)
+
+    arrow.scale(2)
+
+    assert not arrow.has_tip()
+    assert arrow.has_start_tip()
+    np.testing.assert_allclose(arrow.start_tip.tip_point, 2 * LEFT, atol=1e-8)
