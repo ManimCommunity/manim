@@ -2306,6 +2306,9 @@ class Mobject:
         self.become(self.saved_state)
         return self
 
+    def _get_own_boundary_points(self) -> Point3D_Array:
+        return self.points
+
     def reduce_across_dimension(
         self, reduce_func: Callable[[Iterable[float]], float], dim: int
     ) -> float | None:
@@ -2340,7 +2343,7 @@ class Mobject:
             rv = None
         else:
             # Otherwise, be sure to include our own points
-            rv = reduce_func(self.points[:, dim])
+            rv = reduce_func(self._get_own_boundary_points()[:, dim])
         # Recursively ask submobjects (if any) for the biggest/
         # smallest dimension they have and compare it to the return value.
         for mobj in self.submobjects:
