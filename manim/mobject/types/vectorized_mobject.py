@@ -1785,10 +1785,55 @@ class VMobject(Mobject):
         e = self.get_end_anchors()
         return list(it.chain.from_iterable(zip(s, e, strict=True)))
 
+    def _get_curve_extrema(self) -> Point3D_Array:
+        """Points strictly inside a curve where it reaches an extremum along an axis."""
+        curves = np.asarray(self.get_cubic_bezier_tuples())
+        if len(curves) == 0:
+            return np.empty((0, 3))
+        p0, p1, p2, p3 = (curves[:, i] for i in range(4))
+        # The derivative is a * t**2 + b * t + c, per axis.
+        a = -p0 + 3 * p1 - 3 * p2 + p3
+        b = 2 * (p0 - 2 * p1 + p2)
+        c = p1 - p0
+        with np.errstate(divide="ignore", invalid="ignore"):
+            root = np.sqrt(b**2 - 4 * a * c)
+            quadratic = ~np.isclose(a, 0)
+            t_linear = -c / b
+            t_plus = (-b + root) / (2 * a)
+            t_minus = (-b - root) / (2 * a)
+        ts = np.concatenate(
+            [
+                np.where(quadratic, t_plus, t_linear),
+                np.where(quadratic, t_minus, np.nan),
+            ]
+        )
+        curve_index = np.tile(np.arange(len(curves))[:, None], (2, 3))
+        valid = (ts > 0) & (ts < 1)
+        t = ts[valid][:, None]
+        c0, c1, c2, c3 = (curves[curve_index[valid], i] for i in range(4))
+        return (
+            (1 - t) ** 3 * c0
+            + 3 * (1 - t) ** 2 * t * c1
+            + 3 * (1 - t) * t**2 * c2
+            + t**3 * c3
+        )
+
+    def _get_own_boundary_points(self) -> Point3D_Array:
+        if len(self.points) == 0:
+            return self.points
+        return np.concatenate([self.get_anchors(), self._get_curve_extrema()])
+
     def get_points_defining_boundary(self) -> Point3D_Array:
-        # Probably returns all anchors, but this is weird regarding  the name of the method.
+        # Anchors plus the interior extrema of each curve.
         return np.array(
-            tuple(it.chain(*(sm.get_anchors() for sm in self.get_family())))
+            tuple(
+                it.chain(
+                    *(
+                        (*sm.get_anchors(), *sm._get_curve_extrema())
+                        for sm in self.get_family()
+                    )
+                )
+            )
         )
 
     def get_arc_length(self, sample_points_per_curve: int | None = None) -> float:
