@@ -4,6 +4,9 @@ import numpy as np
 import pytest
 
 from manim import (
+    OUT,
+    RIGHT,
+    UL,
     Circle,
     CurvesAsSubmobjects,
     Line,
@@ -774,3 +777,49 @@ def test_pointwise_become_partial_where_vmobject_is_self():
         ]
     )
     np.testing.assert_allclose(sq.points, expected_points)
+
+
+def _bulging_curve(axis):
+    """Cubic from the origin whose handles push the curve out along ``axis``."""
+    end = np.ones(3) - axis
+    handle = 2 * axis
+    return VMobject().set_points([np.zeros(3), handle, end + handle, end]), end
+
+
+@pytest.mark.parametrize("axis_index", [0, 1, 2])
+def test_bounding_box_uses_curve_not_control_points(axis_index):
+    axis = np.eye(3)[axis_index]
+    curve, _ = _bulging_curve(axis)
+    # x(t) = 6t(1-t)^2 + 6t^2(1-t) peaks at 1.5 for handles at 2.
+    expected = [1.0, 1.0, 1.0]
+    expected[axis_index] = 1.5
+    size = [curve.width, curve.height, curve.depth]
+    np.testing.assert_allclose(size, expected)
+    top = curve.get_critical_point(axis)
+    assert top[axis_index] == pytest.approx(1.5)
+
+
+def test_bounding_box_includes_interior_extrema_of_all_curves():
+    curve = VMobject().set_points(
+        [[0, 0, 0], [1, 3, 0], [2, 3, 0], [3, 0, 0]]
+        + [[3, 0, 0], [4, -3, 0], [5, -3, 0], [6, 0, 0]]
+    )
+    assert curve.get_top()[1] == pytest.approx(2.25)
+    assert curve.get_bottom()[1] == pytest.approx(-2.25)
+    assert curve.height == pytest.approx(4.5)
+    assert curve.width == pytest.approx(6)
+
+
+def test_bounding_box_of_family_and_straight_lines_is_unchanged():
+    group = VGroup(Line([0, 0, 0], [2, 1, 0]), Square(side_length=2).shift(3 * RIGHT))
+    np.testing.assert_allclose(group.get_corner(UL + OUT), [0, 1, 0], atol=1e-8)
+    assert group.width == pytest.approx(4)
+    assert group.height == pytest.approx(2)
+
+
+@pytest.mark.parametrize("dim", ["width", "height", "depth"])
+def test_setting_size_gives_that_size(dim):
+    curve, _ = _bulging_curve(np.array([1.0, 0, 0]))
+    curve.shift(OUT)
+    setattr(curve, dim, 4)
+    assert getattr(curve, dim) == pytest.approx(4)
