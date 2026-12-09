@@ -220,6 +220,13 @@ class Transform(Animation):
         super().clean_up_from_scene(scene)
         if self.replace_mobject_with_target_in_scene:
             scene.replace(self.mobject, self.target_mobject)
+        else:
+            if hasattr(self.mobject, "text") and hasattr(self.target_mobject, "text"):
+                self.mobject.text = self.target_mobject.text
+            if hasattr(self.mobject, "tex_string") and hasattr(
+                self.target_mobject, "tex_string"
+            ):
+                self.mobject.tex_string = self.target_mobject.tex_string
 
     def get_all_mobjects(self) -> Sequence[Mobject]:
         return [

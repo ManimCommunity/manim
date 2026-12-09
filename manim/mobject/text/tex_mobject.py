@@ -109,6 +109,23 @@ class SingleStringMathTex(SVGMobject):
     def __repr__(self) -> str:
         return f"{type(self).__name__}({repr(self.tex_string)})"
 
+    def become(self, mobject: Mobject, **kwargs: Any) -> Self:
+        if isinstance(mobject, (SingleStringMathTex, MathTexPart)):
+            self.tex_string = mobject.tex_string
+        return super().become(mobject, **kwargs)
+
+    def interpolate(
+        self,
+        mobject1: Mobject,
+        mobject2: Mobject,
+        alpha: float,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Self:
+        if alpha >= 1 and isinstance(mobject2, (SingleStringMathTex, MathTexPart)):
+            self.tex_string = mobject2.tex_string
+        return super().interpolate(mobject1, mobject2, alpha, *args, **kwargs)
+
     @property
     def font_size(self) -> float:
         """The font size of the tex mobject."""
@@ -609,6 +626,23 @@ class MathTexPart(VMobject, metaclass=ConvertToOpenGL):
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({repr(self.tex_string)})"
+
+    def become(self, mobject: Mobject, **kwargs: Any) -> Self:
+        if isinstance(mobject, (SingleStringMathTex, MathTexPart)):
+            self.tex_string = mobject.tex_string
+        return super().become(mobject, **kwargs)
+
+    def interpolate(
+        self,
+        mobject1: Mobject,
+        mobject2: Mobject,
+        alpha: float,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Self:
+        if alpha >= 1 and isinstance(mobject2, (SingleStringMathTex, MathTexPart)):
+            self.tex_string = mobject2.tex_string
+        return super().interpolate(mobject1, mobject2, alpha, *args, **kwargs)
 
 
 class Tex(MathTex):

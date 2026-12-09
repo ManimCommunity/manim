@@ -618,7 +618,24 @@ class Text(SVGMobject):
         self.initial_height = self.height
 
     def __repr__(self) -> str:
-        return f"Text({repr(self.original_text)})"
+        return f"Text({repr(self.text)})"
+
+    def become(self, mobject: Mobject, **kwargs: Any) -> Self:
+        if isinstance(mobject, Text):
+            self.text = mobject.text
+        return super().become(mobject, **kwargs)
+
+    def interpolate(
+        self,
+        mobject1: Mobject,
+        mobject2: Mobject,
+        alpha: float,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Self:
+        if alpha >= 1 and isinstance(mobject2, Text):
+            self.text = mobject2.text
+        return super().interpolate(mobject1, mobject2, alpha, *args, **kwargs)
 
     @property
     def font_size(self) -> float:

@@ -84,3 +84,15 @@ def test_text_color_does_not_break_t2c():
     text = Text("ab", t2c={"a": RED})
     assert text.get_color() == WHITE
     assert [c.get_color() for c in text.chars] == [RED, WHITE]
+
+
+def test_text_repr_updates_after_transform():
+    from manim import Scene, Transform
+
+    t1 = Text("before")
+    t2 = Text("after")
+    assert repr(t1) == "Text('before')"
+
+    scene = Scene()
+    scene.play(Transform(t1, t2))
+    assert repr(t1) == "Text('after')"
