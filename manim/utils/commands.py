@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from pathlib import Path
 from subprocess import run
 from typing import TypedDict
@@ -21,14 +21,32 @@ def capture(
     command: str | list[str],
     cwd: StrOrBytesPath | None = None,
     command_input: str | None = None,
+    *,
+    encoding: str = "utf-8",
+    env: Mapping[str, str] | None = None,
 ) -> tuple[str, str, int]:
+    # When stdout is a pipe, Python on Windows encodes it with the ANSI code
+    # page (e.g. cp1252) instead of UTF-8, so a subprocess printing a path
+    # with non-ASCII characters can fail with a UnicodeEncodeError. Force the
+    # same encoding on the subprocess streams that is used to decode them.
+    # surrogateescape keeps undecodable bytes (e.g. POSIX paths held as lone
+    # surrogates) lossless on the round trip instead of raising.
+    # Python 3.15+ defaults to UTF-8, so this workaround can be removed once
+    # manim requires Python 3.15 or newer.
+    # See https://github.com/ManimCommunity/manim/issues/5109.
+    env = {
+        **(os.environ if env is None else env),
+        "PYTHONIOENCODING": f"{encoding}:surrogateescape",
+    }
     p = run(
         command,
         cwd=cwd,
         input=command_input,
         capture_output=True,
         text=True,
-        encoding="utf-8",
+        encoding=encoding,
+        errors="surrogateescape",
+        env=env,
     )
     out, err = p.stdout, p.stderr
     return out, err, p.returncode
