@@ -92,7 +92,7 @@ jobs:
         with:
           max-failures: 1
           require-pr-template: true
-          optional-pr-template-sections: "Overview: What does this pull request change?, Motivation and Explanation: Why and how do your changes improve the library?, ## Links to added or changed documentation pages, ## Further Information and Comments"
+          optional-pr-template-sections: "Overview: What does this pull request change?, Motivation and Explanation: Why and how do your changes improve the library?, Links to added or changed documentation pages, Further Information and Comments"
           failure-pr-message: "You seem to be mass-forking repositories.\nTo prevent spam, you are disallowed to contribute for today."
 
           github-token: ${{ github.token }}
