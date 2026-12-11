@@ -21,24 +21,23 @@ class ConvertToOpenGL(ABCMeta):
     """
 
     _converted_classes: list[type] = []
+    _cairo_bases: dict[type, tuple[type, ...]] = {}
+    # Must check class names to prevent cyclic importing.
+    _base_names_to_opengl: dict[str, type] = {
+        "Mobject": OpenGLMobject,
+        "VMobject": OpenGLVMobject,
+        "PMobject": OpenGLPMobject,
+        "Mobject1D": OpenGLPMobject,
+        "Mobject2D": OpenGLPMobject,
+        "Surface": OpenGLSurface,
+    }
 
     def __new__(
         mcls, name: str, bases: tuple[type, ...], namespace: dict[str, Any]
     ) -> type:
         if config.renderer == RendererType.OPENGL:
-            # Must check class names to prevent
-            # cyclic importing.
-            base_names_to_opengl: dict[str, type] = {
-                "Mobject": OpenGLMobject,
-                "VMobject": OpenGLVMobject,
-                "PMobject": OpenGLPMobject,
-                "Mobject1D": OpenGLPMobject,
-                "Mobject2D": OpenGLPMobject,
-                "Surface": OpenGLSurface,
-            }
-
             bases = tuple(
-                base_names_to_opengl.get(base.__name__, base) for base in bases
+                mcls._base_names_to_opengl.get(base.__name__, base) for base in bases
             )
 
         return super().__new__(mcls, name, bases, namespace)
@@ -46,3 +45,4 @@ class ConvertToOpenGL(ABCMeta):
     def __init__(cls, name: str, bases: tuple[type, ...], namespace: dict[str, Any]):
         super().__init__(name, bases, namespace)
         cls._converted_classes.append(cls)
+        cls._cairo_bases[cls] = bases

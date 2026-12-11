@@ -1394,27 +1394,19 @@ class ManimConfig(MutableMapping):
         renderer = RendererType(value)
         try:
             from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
-            from manim.mobject.opengl.opengl_mobject import OpenGLMobject
-            from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
-
-            from ..mobject.mobject import Mobject
-            from ..mobject.types.vectorized_mobject import VMobject
 
             for cls in ConvertToOpenGL._converted_classes:
+                cairo_bases = ConvertToOpenGL._cairo_bases.get(cls, cls.__bases__)
                 if renderer == RendererType.OPENGL:
-                    conversion_dict = {
-                        Mobject: OpenGLMobject,
-                        VMobject: OpenGLVMobject,
-                    }
+                    new_bases = tuple(
+                        ConvertToOpenGL._base_names_to_opengl.get(base.__name__, base)
+                        for base in cairo_bases
+                    )
                 else:
-                    conversion_dict = {
-                        OpenGLMobject: Mobject,
-                        OpenGLVMobject: VMobject,
-                    }
+                    new_bases = cairo_bases
 
-                cls.__bases__ = tuple(
-                    conversion_dict.get(base, base) for base in cls.__bases__
-                )
+                if new_bases != cls.__bases__:
+                    cls.__bases__ = new_bases
 
             from ..utils.hashing import invalidate_derived_attribute_names
 
