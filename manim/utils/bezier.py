@@ -934,7 +934,9 @@ def subdivide_bezier(points: BezierPointsLike, n_divisions: int) -> Spline:
         curr = beziers[curve_num]
         prev = beziers[curve_num - 1]
         prev[0] = curr[0]
-        a = (n_divisions - curve_num) / (n_divisions - curve_num + 1)
+        # curr spans t in [0, (curve_num + 1) / n_divisions] of the original
+        # curve; split it at t = curve_num / n_divisions.
+        a = curve_num / (curve_num + 1)
         # Current state for an example cubic Bézier curve:
         # prev = [P0 .. .. ..]
         # curr = [P0 P1 P2 P3]

@@ -8,6 +8,7 @@ from _subdivision_matrices import SUBDIVISION_MATRICES
 from manim.typing import ManimFloat
 from manim.utils.bezier import (
     _get_subdivision_matrix,
+    bezier,
     get_quadratic_approximation_of_cubic,
     get_smooth_cubic_bezier_handle_points,
     interpolate,
@@ -99,6 +100,26 @@ def test_subdivide_bezier() -> None:
             nt.assert_allclose(
                 subdivide_bezier(points, n_divisions),
                 subdivision_matrix @ points,
+            )
+
+
+def test_subdivide_bezier_fallback_matches_curve() -> None:
+    """Test that the fallback algorithm of :func:`subdivide_bezier` (degree 4
+    and above) splits the curve at :math:`t = i/n` for every ``n_divisions``,
+    not only for ``n_divisions = 2``.
+    """
+    curve = bezier(QUARTIC_BEZIER)
+    n_points = len(QUARTIC_BEZIER)
+    samples = np.linspace(0, 1, 5)
+    for n_divisions in range(2, 6):
+        subcurves = subdivide_bezier(QUARTIC_BEZIER, n_divisions).reshape(
+            n_divisions, n_points, 3
+        )
+        for i, subcurve in enumerate(subcurves):
+            nt.assert_allclose(
+                bezier(subcurve)(samples[:, None]),
+                curve(((i + samples) / n_divisions)[:, None]),
+                atol=1e-12,
             )
 
 
