@@ -16,6 +16,7 @@ from manim.utils.bezier import (
     split_bezier,
     subdivide_bezier,
 )
+from manim.utils.versioned_fields import ArrayField
 
 QUARTIC_BEZIER = np.array(
     [
@@ -252,8 +253,6 @@ def test_is_closed_in_negative_space() -> None:
 
 
 def test_interpolate_returns_an_immutable_end_itself_when_both_ends_are_it():
-    from manim.utils.versioned_fields import ArrayField
-
     class Holder:
         points = ArrayField(np.float64)
 
