@@ -549,7 +549,7 @@ def test_switching_renderers_recollects_derived_attributes():
         assert "triangulation" not in hashing._derived_attribute_names(Indirect)
 
 
-def test_a_function_is_serialized_the_same_in_every_process():
+def test_a_function_is_serialized_the_same_in_every_process() -> None:
     # getclosurevars collects a function's globals in a set, whose order changes
     # with the hash seed; the serialization must not.
     import subprocess

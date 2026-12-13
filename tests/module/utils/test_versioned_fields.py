@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import numpy as np
 import pytest
@@ -19,8 +20,15 @@ from manim import (
 from manim.utils.hashing import get_json
 from manim.utils.versioned_fields import ArrayField, Field, field_version
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
-def test_version_changes_on_assignment_only():
+    from manim.typing import Point3D_Array
+
+T = TypeVar("T")
+
+
+def test_version_changes_on_assignment_only() -> None:
     square = Square()
     version = field_version(square, "points")
 
@@ -32,7 +40,7 @@ def test_version_changes_on_assignment_only():
     assert field_version(square, "points") != version
 
 
-def test_points_are_stored_as_a_float_copy():
+def test_points_are_stored_as_a_float_copy() -> None:
     square = Square()
     corners = np.array([[0.0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]])
 
@@ -56,7 +64,9 @@ def test_points_are_stored_as_a_float_copy():
     ],
     ids=["item", "in-place add", "slice", "transpose", "reshape", "writeable flag"],
 )
-def test_points_cannot_be_written_in_place(modify):
+def test_points_cannot_be_written_in_place(
+    modify: Callable[[Point3D_Array], Any],
+) -> None:
     square = Square()
     with pytest.raises(ValueError):
         modify(square.points)
@@ -71,7 +81,9 @@ def test_points_cannot_be_written_in_place(modify):
     ],
     ids=["array", "slice", "view"],
 )
-def test_writing_to_an_assigned_array_does_not_change_the_field(alias):
+def test_writing_to_an_assigned_array_does_not_change_the_field(
+    alias: Callable[[Point3D_Array], Any],
+) -> None:
     square = Square()
     assigned, writable = alias(np.zeros((4, 3)))
 
@@ -83,7 +95,7 @@ def test_writing_to_an_assigned_array_does_not_change_the_field(alias):
     assert field_version(square, "points") == version
 
 
-def test_a_read_only_view_of_a_writable_array_is_copied():
+def test_a_read_only_view_of_a_writable_array_is_copied() -> None:
     square = Square()
     data = np.zeros((4, 3))
     view = data.view()
@@ -95,7 +107,7 @@ def test_a_read_only_view_of_a_writable_array_is_copied():
     np.testing.assert_array_equal(square.points, np.zeros((4, 3)))
 
 
-def test_field_arrays_are_shared_without_a_copy():
+def test_field_arrays_are_shared_without_a_copy() -> None:
     square, other = Square(), Square()
 
     other.points = square.points
@@ -103,7 +115,7 @@ def test_field_arrays_are_shared_without_a_copy():
     assert square.copy().points is square.points
 
 
-def test_versions_do_not_change_play_cache_keys():
+def test_versions_do_not_change_play_cache_keys() -> None:
     square, reassigned = Square(), Square()
     reassigned.points = reassigned.points + 0
 
@@ -111,7 +123,7 @@ def test_versions_do_not_change_play_cache_keys():
     assert get_json(reassigned) == get_json(square)
 
 
-def test_plain_field_has_version_zero_until_assigned():
+def test_plain_field_has_version_zero_until_assigned() -> None:
     class Holder:
         width = Field()
 
@@ -123,7 +135,7 @@ def test_plain_field_has_version_zero_until_assigned():
     assert field_version(holder, "width") != 0
 
 
-def test_the_newest_assignment_has_the_largest_version():
+def test_the_newest_assignment_has_the_largest_version() -> None:
     class Holder:
         width = Field()
         height = Field()
@@ -139,7 +151,7 @@ def test_the_newest_assignment_has_the_largest_version():
     assert field_version(holder, "width") > field_version(other, "width")
 
 
-def test_an_assignment_takes_one_version(monkeypatch):
+def test_an_assignment_takes_one_version(monkeypatch: pytest.MonkeyPatch) -> None:
     import manim.utils.versioned_fields as versioned_fields
 
     taken = []
@@ -157,7 +169,7 @@ def test_an_assignment_takes_one_version(monkeypatch):
     assert len(taken) == 2
 
 
-def test_a_shallow_copy_has_its_own_versions():
+def test_a_shallow_copy_has_its_own_versions() -> None:
     square = Square()
     shallow = copy.copy(square)
     version = field_version(square, "points")
@@ -169,13 +181,13 @@ def test_a_shallow_copy_has_its_own_versions():
 
 
 @pytest.mark.parametrize("copy_function", [copy.copy, copy.deepcopy])
-def test_copies_get_a_new_uid(copy_function):
+def test_copies_get_a_new_uid(copy_function: Callable[[T], T]) -> None:
     square = Square()
     assert copy_function(square).uid != square.uid
     assert Square().uid != square.uid
 
 
-def test_style_and_pixel_arrays_are_read_only():
+def test_style_and_pixel_arrays_are_read_only() -> None:
     square = Square().set_fill(opacity=1)
     image = ImageMobject(np.zeros((2, 2, 4), dtype=np.uint8))
 
@@ -184,28 +196,28 @@ def test_style_and_pixel_arrays_are_read_only():
             array[0] = 1
 
 
-def test_replacing_a_field_by_a_class_attribute_raises():
+def test_replacing_a_field_by_a_class_attribute_raises() -> None:
     with pytest.raises(TypeError, match=r"Shifted\.points replaces the field"):
 
         class Shifted(Mobject):
             points = np.zeros((1, 3))
 
 
-def test_redefining_a_field_in_a_subclass_is_allowed():
+def test_redefining_a_field_in_a_subclass_is_allowed() -> None:
     class Precise(Mobject):
         points: ArrayField[np.ndarray] = ArrayField(np.float64)
 
     assert Precise().points.dtype == np.float64
 
 
-def test_replacing_a_style_field_by_a_class_attribute_raises():
+def test_replacing_a_style_field_by_a_class_attribute_raises() -> None:
     with pytest.raises(TypeError, match=r"Thick\.stroke_width replaces the field"):
 
         class Thick(Square):
             stroke_width = 20
 
 
-def test_copies_share_only_values_that_cannot_change():
+def test_copies_share_only_values_that_cannot_change() -> None:
     square = Square()
     square.label = "corner"
     square.tags = ["a"]
@@ -216,7 +228,7 @@ def test_copies_share_only_values_that_cannot_change():
     assert copied.tags is not square.tags
 
 
-def test_svg_paths_share_their_parsed_path():
+def test_svg_paths_share_their_parsed_path() -> None:
     import svgelements as se
 
     from manim.mobject.svg.svg_mobject import VMobjectFromSVGPath
@@ -225,7 +237,7 @@ def test_svg_paths_share_their_parsed_path():
     assert path.copy().path_obj is path.path_obj
 
 
-def test_animation_steps_that_change_nothing_keep_versions():
+def test_animation_steps_that_change_nothing_keep_versions() -> None:
     # A transform to a moved copy: the colors are the same arrays at both ends,
     # and keep their version over the whole animation.
     start = Square().set_color(RED)
@@ -251,7 +263,7 @@ def test_animation_steps_that_change_nothing_keep_versions():
 
 
 @pytest.mark.parametrize("alpha", [0, 1])
-def test_animation_steps_call_a_path_that_does_not_meet_its_ends(alpha):
+def test_animation_steps_call_a_path_that_does_not_meet_its_ends(alpha: float) -> None:
     # Only the straight path is taken to give its ends exactly; any other path
     # decides what is shown at the first and last frame (review of #5173).
     start, end = Square(), Circle()
@@ -267,7 +279,7 @@ def test_animation_steps_call_a_path_that_does_not_meet_its_ends(alpha):
     np.testing.assert_allclose(moving.points, path(start.points, end.points, alpha))
 
 
-def test_an_interpolated_value_cannot_be_written_through():
+def test_an_interpolated_value_cannot_be_written_through() -> None:
     start, end = Square(), Circle()
     start.align_data(end)
     moving = start.copy()
@@ -286,7 +298,9 @@ def test_an_interpolated_value_cannot_be_written_through():
     ],
     ids=["moved", "recolored"],
 )
-def test_a_transform_gives_new_versions_only_to_the_fields_it_changes(change, changed):
+def test_a_transform_gives_new_versions_only_to_the_fields_it_changes(
+    change: Callable[[Mobject], Any], changed: set[str]
+) -> None:
     start = Square().set_fill(RED, 0.5)
     end = change(start.copy())
     animation = Transform(start, end)
@@ -298,7 +312,7 @@ def test_a_transform_gives_new_versions_only_to_the_fields_it_changes(change, ch
     assert {name for name in after if after[name] != before.get(name)} == changed
 
 
-def test_a_coerced_field_stores_the_coerced_value():
+def test_a_coerced_field_stores_the_coerced_value() -> None:
     from manim.utils.versioned_fields import CoercedField
 
     class Holder:
@@ -315,7 +329,7 @@ def test_a_coerced_field_stores_the_coerced_value():
     assert field_version(holder, "width") != version
 
 
-def test_every_field_of_the_mobject_classes_is_assigned_in_init():
+def test_every_field_of_the_mobject_classes_is_assigned_in_init() -> None:
     # Reading a field before it is assigned returns the field itself (reads cost no
     # more than a plain attribute: no __get__ runs). So every class assigns all its
     # fields when it is made; this covers each class that declares fields, and

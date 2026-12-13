@@ -104,7 +104,7 @@ def _covered(module: str, documented: set[str]) -> bool:
     return any(".".join(parts[:i]) in documented for i in range(2, len(parts) + 1))
 
 
-def test_every_public_module_has_a_reference_page():
+def test_every_public_module_has_a_reference_page() -> None:
     documented = _documented_modules()
     missing = {
         module
@@ -117,6 +117,6 @@ def test_every_public_module_has_a_reference_page():
     )
 
 
-def test_unlisted_modules_are_still_unlisted():
+def test_unlisted_modules_are_still_unlisted() -> None:
     stale = UNLISTED & (_documented_modules() | (UNLISTED - _public_modules()))
     assert not stale, f"Remove these from UNLISTED: {sorted(stale)}"

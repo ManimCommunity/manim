@@ -33,7 +33,7 @@ from manim.utils.color import color_to_rgba
 # Geometry
 
 
-def test_critical_points_use_anchors_and_sizes_use_all_control_points():
+def test_critical_points_use_anchors_and_sizes_use_all_control_points() -> None:
     # A half circle drawn as one cubic: anchors at y = 0, handles at y = 4/3.
     arc = Arc(angle=PI, num_components=2)
     assert len(arc.points) == 4
@@ -41,13 +41,13 @@ def test_critical_points_use_anchors_and_sizes_use_all_control_points():
     np.testing.assert_allclose(arc.height, 4 / 3)
 
 
-def test_stroke_width_does_not_change_bounds():
+def test_stroke_width_does_not_change_bounds() -> None:
     thick, thin = Circle(stroke_width=50), Circle(stroke_width=0)
     assert thick.width == thin.width == 2
     np.testing.assert_array_equal(thick.get_corner(UR), thin.get_corner(UR))
 
 
-def test_bounds_follow_point_changes_in_children():
+def test_bounds_follow_point_changes_in_children() -> None:
     child = Square(side_length=2)
     parent = VGroup(child)
     assert parent.width == 2
@@ -60,7 +60,7 @@ def test_bounds_follow_point_changes_in_children():
 # Alignment (Transform)
 
 
-def test_align_points_equalizes_counts_and_keeps_both_shapes():
+def test_align_points_equalizes_counts_and_keeps_both_shapes() -> None:
     square, circle = Square(), Circle()
     square_corners = square.get_vertices().copy()
     circle_points = circle.points.copy()
@@ -76,7 +76,7 @@ def test_align_points_equalizes_counts_and_keeps_both_shapes():
     np.testing.assert_array_equal(circle.points, circle_points)
 
 
-def test_align_points_keeps_the_subpaths_of_the_richer_shape():
+def test_align_points_keeps_the_subpaths_of_the_richer_shape() -> None:
     two_parts = VMobject()
     two_parts.set_points_as_corners([[-1, 0, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0]])
     two_parts.add_subpath(Square(side_length=0.2).points)
@@ -89,7 +89,7 @@ def test_align_points_keeps_the_subpaths_of_the_richer_shape():
     np.testing.assert_allclose([circle.width, circle.height], [2, 2])
 
 
-def test_align_submobjects_keeps_originals_and_pads_with_copies():
+def test_align_submobjects_keeps_originals_and_pads_with_copies() -> None:
     first, second = Square(), Square().shift(RIGHT)
     smaller = VGroup(first, second)
     larger = VGroup(*(Circle() for _ in range(3)))
@@ -107,7 +107,7 @@ def test_align_submobjects_keeps_originals_and_pads_with_copies():
 # Partial curves (Create)
 
 
-def test_partial_curve_at_zero_full_and_half_length():
+def test_partial_curve_at_zero_full_and_half_length() -> None:
     circle = Circle()  # 8 cubic curves
     partial = VMobject()
 
@@ -124,7 +124,7 @@ def test_partial_curve_at_zero_full_and_half_length():
     np.testing.assert_allclose(partial.points[16:], [circle.points[15]] * 4)
 
 
-def test_partial_curve_inside_one_curve_is_a_piece_of_that_curve():
+def test_partial_curve_inside_one_curve_is_a_piece_of_that_curve() -> None:
     circle = Circle()
     partial = VMobject()
 
@@ -139,7 +139,7 @@ def test_partial_curve_inside_one_curve_is_a_piece_of_that_curve():
 # Interpolation
 
 
-def test_interpolate_is_linear_in_points_colors_and_width():
+def test_interpolate_is_linear_in_points_colors_and_width() -> None:
     start = Square(fill_opacity=1).set_color(RED).set_stroke(width=2)
     end = Square(fill_opacity=0).set_color([BLUE, GREEN]).set_stroke(width=6)
     end.shift(2 * RIGHT)
@@ -162,7 +162,7 @@ def test_interpolate_is_linear_in_points_colors_and_width():
 # Copies
 
 
-def test_copy_has_independent_points_and_colors():
+def test_copy_has_independent_points_and_colors() -> None:
     original = Square().set_color(RED)
     points, rgbas = original.points.copy(), original.stroke_rgbas.copy()
 
@@ -173,7 +173,7 @@ def test_copy_has_independent_points_and_colors():
     np.testing.assert_array_equal(original.stroke_rgbas, rgbas)
 
 
-def test_copy_keeps_references_within_the_copied_family():
+def test_copy_keeps_references_within_the_copied_family() -> None:
     shared, other = Circle(), Square()
     parent = VGroup(VGroup(shared, other), VGroup(shared))
     parent.highlighted = other
@@ -191,7 +191,7 @@ def test_copy_keeps_references_within_the_copied_family():
 # Draw order
 
 
-def test_draw_order_is_family_order_stably_sorted_by_z_index(dry_run):
+def test_draw_order_is_family_order_stably_sorted_by_z_index(dry_run: bool) -> None:
     scene = Scene()
     a, b, c, d, foreground = (Square() for _ in range(5))
     b.set_z_index(1)
@@ -212,7 +212,7 @@ def test_draw_order_is_family_order_stably_sorted_by_z_index(dry_run):
 # Point clouds and images
 
 
-def test_point_cloud_set_color_colors_every_point():
+def test_point_cloud_set_color_colors_every_point() -> None:
     cloud = PMobject()
     cloud.add_points([[0, 0, 0], [1, 0, 0], [2, 0, 0]])
 
@@ -221,7 +221,7 @@ def test_point_cloud_set_color_colors_every_point():
     np.testing.assert_allclose(cloud.rgbas, [color_to_rgba(RED)] * 3)
 
 
-def test_image_opacity_is_relative_to_the_original_alpha():
+def test_image_opacity_is_relative_to_the_original_alpha() -> None:
     image = ImageMobject(np.full((2, 2, 4), 200, dtype=np.uint8))
 
     image.set_opacity(0.5)
