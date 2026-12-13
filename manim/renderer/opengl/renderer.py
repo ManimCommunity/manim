@@ -47,6 +47,7 @@ if TYPE_CHECKING:
     )
     from manim.utils.color.core import ParsableManimColor
 
+    from .depth_peeling import DepthPeeler
     from .window import Window
 
 from .camera import OpenGLCamera
@@ -104,6 +105,9 @@ class OpenGLRenderer(_RendererExecutionView):
         self,
         file_writer_class: type[SceneFileWriter] = SceneFileWriter,
         skip_animations: bool = False,
+        depth_peeling: bool = False,
+        depth_peeling_layers: int = 32,
+        depth_peeling_scale: int = 2,
     ) -> None:
         """Initializes the OpenGLRenderer.
 
@@ -115,6 +119,14 @@ class OpenGLRenderer(_RendererExecutionView):
             Whether to skip animations during rendering, by default False.
         """
         # Measured in pixel widths, used for vector graphics
+        if depth_peeling_layers < 1 or depth_peeling_scale not in (1, 2, 4):
+            raise ValueError("Depth peeling needs positive layers and scale 1, 2 or 4")
+        self.depth_peeling = depth_peeling
+        self.depth_peeling_layers = depth_peeling_layers
+        self.depth_peeling_scale = depth_peeling_scale
+        self._depth_peeler: DepthPeeler | None = None
+        self._peeling_pass = False
+        self._peeling_previous = False
         self.anti_alias_width = 1.5
         self._file_writer_class = file_writer_class
 
@@ -187,7 +199,11 @@ class OpenGLRenderer(_RendererExecutionView):
         """An offscreen renderer drawing images of ``of``'s scene as ``of`` would:
         same camera, background and settings, but no window.
         """
-        renderer = cls()
+        renderer = cls(
+            depth_peeling=of.depth_peeling,
+            depth_peeling_layers=of.depth_peeling_layers,
+            depth_peeling_scale=of.depth_peeling_scale,
+        )
         renderer.camera = of.camera
         renderer.background_color = of.background_color
         renderer._bind(of.scene, dataclasses.replace(of._settings, window=None))
@@ -520,6 +536,11 @@ class OpenGLRenderer(_RendererExecutionView):
             for name, value in it.chain(
                 shader_wrapper.uniforms.items(),
                 self.perspective_uniforms.items(),
+                {
+                    "depth_peeling": self._peeling_pass,
+                    "peel_previous": self._peeling_previous,
+                    "previous_depth": 0,
+                }.items(),
             ):
                 with contextlib.suppress(KeyError):
                     shader.set_uniform(name, value)
@@ -548,6 +569,8 @@ class OpenGLRenderer(_RendererExecutionView):
                 primitive=mobject.render_primitive,
             )
             mesh.set_uniforms(self)
+            if self._peeling_pass:
+                mesh.use_depth_test = True
             mesh.render()
 
     def get_texture_id(self, path: str | Path | Image.Image) -> int:
@@ -747,6 +770,14 @@ class OpenGLRenderer(_RendererExecutionView):
 
     def _draw_scene(self, scene: Scene) -> None:
         """Draw current objects and meshes without updating animation timing."""
+        if self.depth_peeling:
+            from .depth_peeling import DepthPeeler
+
+            if self._depth_peeler is None:
+                self._depth_peeler = DepthPeeler(self)
+                self._resources.callback(self._depth_peeler.close)
+            self._depth_peeler.draw(scene)
+            return
         self.frame_buffer_object.clear(*self.background_color)
 
         # TODO: make the type of 'camera' generic in the 'Scene' class
