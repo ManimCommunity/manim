@@ -44,13 +44,14 @@ Start by creating a new folder::
 
 The ``my-project`` folder is the root folder for your project. It contains all the files that Manim needs to function,
 as well as any output that your project produces.
+When prompted for a template, press Enter to select ``Default``.
 
 
 Animating a circle
 ******************
 
 1. Open a text editor, such as Notepad. Open the file ``main.py`` in the ``my-project`` folder.
-   It should look something like this:
+   Replace its contents with the following code:
 
    .. code-block:: python
 
@@ -146,7 +147,7 @@ Transforming a square into a circle
 
 With our circle animation complete, let's move on to something a little more complicated.
 
-1. Open ``scene.py``, and add the following code snippet below the ``CreateCircle`` class:
+1. Open ``main.py``, and add the following code snippet below the ``CreateCircle`` class:
 
 .. code-block:: python
 
@@ -166,7 +167,7 @@ With our circle animation complete, let's move on to something a little more com
 
 .. code-block:: bash
 
-   manim -pql scene.py SquareToCircle
+   manim -pql main.py SquareToCircle
 
 The following animation will render:
 
@@ -195,7 +196,7 @@ Positioning ``Mobject``\s
 
 Next, let's go over some basic techniques for positioning ``Mobject``\s.
 
-1. Open ``scene.py``, and add the following code snippet below the ``SquareToCircle`` class:
+1. Open ``main.py``, and add the following code snippet below the ``SquareToCircle`` class:
 
 .. code-block:: python
 
@@ -214,7 +215,7 @@ Next, let's go over some basic techniques for positioning ``Mobject``\s.
 
 .. code-block:: bash
 
-   manim -pql scene.py SquareAndCircle
+   manim -pql main.py SquareAndCircle
 
 The following animation will render:
 
@@ -260,7 +261,7 @@ can be played using ``self.play``. Let's return to ``SquareToCircle`` to see the
 differences between using methods when creating a ``Mobject``,
 and animating those method calls with ``.animate``.
 
-1. Open ``scene.py``, and add the following code snippet below the ``SquareAndCircle`` class:
+1. Open ``main.py``, and add the following code snippet below the ``SquareAndCircle`` class:
 
 .. code-block:: python
 
@@ -280,7 +281,7 @@ and animating those method calls with ``.animate``.
 
 .. code-block:: bash
 
-   manim -pql scene.py AnimatedSquareToCircle
+   manim -pql main.py AnimatedSquareToCircle
 
 The following animation will render:
 
@@ -305,7 +306,7 @@ with the changes already applied.
 
 Try other methods, like ``flip`` or ``shift``, and see what happens.
 
-3. Open ``scene.py``, and add the following code snippet below the ``AnimatedSquareToCircle`` class:
+3. Open ``main.py``, and add the following code snippet below the ``AnimatedSquareToCircle`` class:
 
 .. code-block:: python
 
@@ -322,7 +323,7 @@ Try other methods, like ``flip`` or ``shift``, and see what happens.
 
 .. code-block:: bash
 
-   manim -pql scene.py DifferentRotations
+   manim -pql main.py DifferentRotations
 
 The following animation will render:
 
