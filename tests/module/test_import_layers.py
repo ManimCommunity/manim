@@ -12,6 +12,7 @@ exceptions are listed below with their reason, and are not to grow.
 from __future__ import annotations
 
 import ast
+import functools
 from pathlib import Path
 
 import pytest
@@ -75,6 +76,36 @@ def _modules() -> dict[str, Path]:
     return modules
 
 
+def _defining_module(name: str) -> str:
+    """The module that defines what ``manim`` exports as ``name`` (``from manim
+    import X`` imports that module), or ``manim`` for names it does not export.
+    """
+    value = getattr(manim, name, None)
+    defined_in = getattr(value, "__module__", None)
+    if isinstance(value, type(manim)):
+        defined_in = value.__name__
+    if isinstance(defined_in, str) and defined_in.startswith("manim."):
+        return defined_in
+    return "manim"
+
+
+@functools.cache
+def _package_imports() -> tuple[str, ...]:
+    """The manim modules manim/__init__.py imports: what ``import manim`` and
+    ``from manim import *`` load.
+    """
+    return tuple(name for name, _ in _imports("manim", PACKAGE / "__init__.py"))
+
+
+def _type_checking_only(test: ast.expr) -> bool:
+    """Whether an ``if`` with this test runs only for type checkers
+    (``if TYPE_CHECKING:``, also as ``typing.TYPE_CHECKING``).
+    """
+    return (isinstance(test, ast.Name) and test.id == "TYPE_CHECKING") or (
+        isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"
+    )
+
+
 def _imports(module: str, path: Path) -> list[tuple[str, int]]:
     """The manim modules ``module`` imports, with the line of each import, at module
     level and inside functions; imports for type checking are left out.
@@ -83,7 +114,14 @@ def _imports(module: str, path: Path) -> list[tuple[str, int]]:
 
     def resolve(node: ast.Import | ast.ImportFrom) -> list[str]:
         if isinstance(node, ast.Import):
-            return [alias.name for alias in node.names]
+            # ``import manim`` runs manim/__init__.py.
+            return [
+                name
+                for alias in node.names
+                for name in (
+                    _package_imports() if alias.name == "manim" else [alias.name]
+                )
+            ]
         base = node.module or ""
         if node.level:
             package = module.split(".")
@@ -91,23 +129,36 @@ def _imports(module: str, path: Path) -> list[tuple[str, int]]:
                 package.pop()
             package = package[: len(package) - node.level + 1]
             base = ".".join([*package, *([node.module] if node.module else [])])
+        if base == "manim":
+            # ``from manim import X``: the module that defines X; ``import *``
+            # runs manim/__init__.py, so it imports what that file imports.
+            return [
+                name
+                for alias in node.names
+                for name in (
+                    _package_imports()
+                    if alias.name == "*"
+                    else [_defining_module(alias.name)]
+                )
+            ]
         # ``from package import submodule`` imports the submodule.
         return [base, *(f"{base}.{alias.name}" for alias in node.names)]
 
-    def visit(node: ast.AST) -> None:
-        for child in ast.iter_child_nodes(node):
-            if isinstance(child, ast.If) and "TYPE_CHECKING" in ast.unparse(child.test):
-                continue
-            if isinstance(child, (ast.Import, ast.ImportFrom)):
+    def visit(statements: list[ast.stmt] | list[ast.AST]) -> None:
+        for child in statements:
+            if isinstance(child, ast.If) and _type_checking_only(child.test):
+                # The body is for type checkers; ``else:`` runs.
+                visit(child.orelse)
+            elif isinstance(child, (ast.Import, ast.ImportFrom)):
                 found.extend(
                     (name, child.lineno)
                     for name in resolve(child)
                     if name == "manim" or name.startswith("manim.")
                 )
             else:
-                visit(child)
+                visit(list(ast.iter_child_nodes(child)))
 
-    visit(ast.parse(path.read_text(encoding="utf-8")))
+    visit(ast.parse(path.read_text(encoding="utf-8")).body)
     return found
 
 
@@ -181,3 +232,35 @@ def test_a_rule_finds_imports_that_break_it(importer, imported, rule, monkeypatc
 
     monkeypatch.setattr(f"{__name__}._imports", with_extra)
     assert any(imported in problem for problem in _violations([rule], {}))
+
+
+@pytest.mark.parametrize(
+    ("source", "found", "not_found"),
+    [
+        # ``else:`` of ``if TYPE_CHECKING:`` runs; its body does not.
+        (
+            "if TYPE_CHECKING:\n"
+            "    from manim.scene.scene import Scene\n"
+            "else:\n"
+            "    from manim.mobject.mobject import Mobject\n",
+            "manim.mobject.mobject",
+            "manim.scene",
+        ),
+        ("if not TYPE_CHECKING:\n    import manim.camera\n", "manim.camera", None),
+        # ``from manim import X`` imports the module that defines X.
+        (
+            "from manim import Square\n",
+            "manim.mobject.geometry.polygram",
+            None,
+        ),
+        # ``import manim`` and ``from manim import *`` run manim/__init__.py.
+        ("from manim import *\n", "manim.mobject.mobject", None),
+        ("import manim\n", "manim.mobject.mobject", None),
+    ],
+)
+def test_imports_are_found_where_they_run(source, found, not_found, tmp_path):
+    path = tmp_path / "module.py"
+    path.write_text(source, encoding="utf-8")
+    names = [name for name, _ in _imports("manim.renderer.snapshot", path)]
+    assert found in names
+    assert not_found is None or not any(_within(n, not_found) for n in names)
