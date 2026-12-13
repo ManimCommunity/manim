@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["ManimBanner"]
 
-from typing import Self
+from typing import Self, TypedDict, Unpack
 
 import svgelements as se
 
@@ -13,7 +13,7 @@ from manim.animation.updaters.update import UpdateFromAlphaFunc
 from manim.mobject.geometry.arc import Circle
 from manim.mobject.geometry.polygram import Square, Triangle
 from manim.mobject.mobject import Mobject
-from manim.typing import Vector3D
+from manim.typing import Point3DLike, Vector3D, Vector3DLike
 
 from ..animation.animation import override_animation
 from ..animation.composition import AnimationGroup, Succession
@@ -104,6 +104,11 @@ MANIM_SVG_PATHS: list[se.Path] = [
 ]
 
 
+class _ScaleKwargs(TypedDict, total=False):
+    about_point: Point3DLike | None
+    about_edge: Vector3DLike | None
+
+
 class ManimBanner(VGroup):
     r"""Convenience class representing Manim's banner.
 
@@ -184,7 +189,12 @@ class ManimBanner(VGroup):
         # and thus not yet added to the submobjects of self.
         self.anim = anim
 
-    def scale(self, scale_factor: float, scale_stroke: bool = False, **kwargs) -> Self:
+    def scale(
+        self,
+        scale_factor: float,
+        scale_stroke: bool = False,
+        **kwargs: Unpack[_ScaleKwargs],
+    ) -> Self:
         """Scale the banner by the specified scale factor.
 
         Parameters
