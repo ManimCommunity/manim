@@ -665,3 +665,13 @@ def test_update_from_a_config_restores_the_logger_level(config):
     config.verbosity = "ERROR"
     config.update(saved)
     assert logger.getEffectiveLevel() == logging.getLevelName(saved.verbosity)
+
+
+def test_update_from_a_config_takes_its_values_none_included(config):
+    other = config.copy()
+    other.seed = None
+    other.frame_rate = 12
+    config.seed = 5
+    config.update(other)
+    assert config.seed is None
+    assert config.frame_rate == 12
