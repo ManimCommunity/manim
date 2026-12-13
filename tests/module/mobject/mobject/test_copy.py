@@ -16,6 +16,8 @@ from manim import (
     Square,
     VGroup,
 )
+from manim.renderer.extract import placement_of
+from manim.renderer.snapshot import FacingCamera
 
 
 def test_mobject_copy():
@@ -64,9 +66,10 @@ def test_bracelabel_copy(tmp_path, config):
 
 
 def _anchor(mobject: Mobject) -> np.ndarray:
-    from manim.renderer.extract import placement_of
-
-    return placement_of(mobject).center
+    """The point ``mobject`` faces the camera from."""
+    placement = placement_of(mobject)
+    assert isinstance(placement, FacingCamera)
+    return placement.center
 
 
 def test_a_member_of_a_group_with_a_fixed_orientation_copied_alone_follows_itself():
@@ -79,7 +82,8 @@ def test_a_member_of_a_group_with_a_fixed_orientation_copied_alone_follows_itsel
 
     assert member.is_fixed_orientation
     np.testing.assert_allclose(_anchor(member), member.get_center())
-    assert member._fixed_orientation.center_of is member
+    member.shift(UP)
+    np.testing.assert_allclose(_anchor(member), member.get_center())
 
 
 def test_a_copied_group_with_a_fixed_orientation_follows_its_copy():
@@ -89,7 +93,10 @@ def test_a_copied_group_with_a_fixed_orientation_follows_its_copy():
     copied = group.copy().shift(2 * UP)
 
     for mob in copied.get_family():
-        assert mob._fixed_orientation.center_of is copied
+        np.testing.assert_allclose(_anchor(mob), copied.get_center())
+    # Moving one member moves the copied group's center, which all follow.
+    copied[1].shift(2 * RIGHT)
+    for mob in copied.get_family():
         np.testing.assert_allclose(_anchor(mob), copied.get_center())
     np.testing.assert_allclose(_anchor(group[0]), group.get_center())
 

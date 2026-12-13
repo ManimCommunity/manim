@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+from typing import NamedTuple
 from unittest.mock import Mock, patch
 
 import pytest
 
 from manim import *
+from manim.renderer.cairo import rendering
+from manim.renderer.extract import extract
+from manim.renderer.protocol import CapabilityError
 
 from ..assert_utils import assert_file_exists
 from .simple_scenes import *
@@ -212,15 +216,7 @@ def test_frames_added_between_plays_advance_time_independently_of_the_cache(
     assert warm == cold
 
 
-def test_cairo_raises_a_capability_error_for_a_payload_it_cannot_draw(
-    using_temp_config,
-):
-    from typing import NamedTuple
-
-    from manim.renderer.cairo import rendering
-    from manim.renderer.extract import extract
-    from manim.renderer.protocol import CapabilityError
-
+def test_cairo_raises_a_capability_error_for_a_payload_it_cannot_draw():
     class RSomethingNew(NamedTuple):
         points: object
 
