@@ -19,6 +19,9 @@ in float angle_to_next;
 in float bezier_degree;
 
 out vec4 frag_color;
+uniform bool depth_peeling;
+uniform bool peel_previous;
+uniform sampler2D previous_depth;
 
 
 float cross2d(vec2 v, vec2 w){
@@ -83,11 +86,19 @@ float modify_distance_for_endpoints(vec2 p, float dist, float t){
 
 
 void main() {
+    if (depth_peeling) {
+        if (color.a <= 0.0) discard;
+        if (peel_previous && gl_FragCoord.z <= texelFetch(previous_depth, ivec2(gl_FragCoord.xy), 0).r + 0.0000001) discard;
+    }
     if (uv_stroke_width == 0) discard;
     float dist_to_curve = min_dist_to_curve(uv_coords, uv_b2, bezier_degree);
     // An sdf for the region around the curve we wish to color.
     float signed_dist = abs(dist_to_curve) - 0.5 * uv_stroke_width;
 
     frag_color = color;
-    frag_color.a *= smoothstep(0.5, -0.5, signed_dist / uv_anti_alias_width);
+    if (depth_peeling) {
+        if (signed_dist > 0.0) discard;
+    } else {
+        frag_color.a *= smoothstep(0.5, -0.5, signed_dist / uv_anti_alias_width);
+    }
 }
