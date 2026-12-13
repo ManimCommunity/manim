@@ -376,12 +376,13 @@ class ManimConfig(MutableMapping):
 
         """
         if isinstance(obj, ManimConfig):
-            renderer = obj.renderer
+            # Take the values as they are (None included), then pass each one
+            # through its setter, which validates it and applies its side effects
+            # (the renderer's class bases, the logger's level, ...).
             self._d.update(obj._d)
-            if renderer is not None:
-                # Apply the renderer through its setter so that the
-                # ConvertToOpenGL class bases stay in sync with the config value.
-                self.renderer = renderer
+            for key, value in obj._d.items():
+                if value is not None:
+                    self[key] = value
             if obj.tex_template:
                 self.tex_template = obj.tex_template
 
