@@ -315,7 +315,20 @@ def test_a_material_change_redraws_on_cairo():
             fresh.close()
 
 
-def test_face_keys_follow_every_change_of_the_mesh():
+FACE_CHANGES = {
+    "shift": lambda mesh: mesh.shift(RIGHT),
+    "vertex colors": lambda mesh: mesh.set_vertex_colors(
+        np.tile([1.0, 0.0, 0.0, 1.0], (len(mesh.points), 1))
+    ),
+    "opacity": lambda mesh: mesh.set_opacity(0.5),
+    "material": lambda mesh: setattr(
+        mesh, "material", PbrMaterial(roughness=1, metallic=1)
+    ),
+}
+
+
+@pytest.mark.parametrize("change", FACE_CHANGES.values(), ids=FACE_CHANGES)
+def test_face_keys_follow_every_change_of_the_mesh(change):
     from manim.renderer.cairo._mesh_faces import mesh_faces
     from manim.renderer.extract import snapshot
 
@@ -327,9 +340,33 @@ def test_face_keys_follow_every_change_of_the_mesh():
 
     before = keys()
     assert keys() == before
-    sphere.material = PbrMaterial(roughness=1, metallic=1)
+    change(sphere)
     after = keys()
     assert not set(after) & set(before)
+
+
+def test_faces_are_drawn_anew_when_the_camera_turns():
+    # Face keys do not follow the camera: a 3D camera projects points itself, so
+    # Cairo keeps no paths under it, and faces are lit and sorted every frame.
+    from manim.renderer.cairo import CairoRenderer
+
+    with tempconfig({"pixel_width": 64, "pixel_height": 36}):
+        scene = ThreeDScene()
+        camera = scene.camera
+        sphere = _sphere(color=BLUE, resolution=(8, 4))
+        renderer = CairoRenderer(camera=camera)
+        fresh = CairoRenderer(camera=camera)
+        try:
+            camera.set_phi(60 * DEGREES)
+            renderer.render_mobjects([sphere])
+            renderer.render_mobjects([sphere])
+            camera.set_theta(30 * DEGREES)
+            renderer.render_mobjects([sphere])
+            fresh.render_mobjects([sphere])
+            np.testing.assert_array_equal(renderer.get_frame(), fresh.get_frame())
+        finally:
+            renderer.close()
+            fresh.close()
 
 
 def test_faces_are_sorted_by_their_own_middle():
@@ -346,7 +383,10 @@ def test_faces_are_sorted_by_their_own_middle():
         face.payload.depth_reference
         for face in mesh_faces(snapshot(mesh), ThreeDScene().camera)
     ]
-    assert len({tuple(np.round(r, 6)) for r in references}) == 4
+    middles = corners[mesh.triangles].mean(axis=1)
+    assert sorted(map(tuple, np.round(references, 9))) == sorted(
+        map(tuple, np.round(middles, 9))
+    )
 
 
 def test_face_outlines_look_alike_on_both_renderers(using_opengl_renderer):
