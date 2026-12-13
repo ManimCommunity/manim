@@ -500,7 +500,7 @@ def normalize(
         return np.zeros(len(vect)) if fall_back is None else fall_back
 
 
-def normalize_along_axis(array: np.ndarray, axis: np.ndarray) -> np.ndarray:
+def normalize_along_axis(array: np.ndarray, axis: int) -> np.ndarray:
     """Normalizes an array with the provided axis.
 
     Parameters
@@ -515,10 +515,9 @@ def normalize_along_axis(array: np.ndarray, axis: np.ndarray) -> np.ndarray:
     np.ndarray
         Array which has been normalized according to the axis.
     """
-    norms = np.sqrt((array * array).sum(axis))
+    norms = np.sqrt((array * array).sum(axis, keepdims=True))
     norms[norms == 0] = 1
-    buffed_norms = np.repeat(norms, array.shape[axis]).reshape(array.shape)
-    array /= buffed_norms
+    array /= norms
     return array
 
 
