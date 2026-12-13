@@ -155,8 +155,8 @@ class DepthPeeler:
                 ctx.disable(moderngl.BLEND)
                 r.refresh_perspective_uniforms(cast(OpenGLCamera, scene.camera))
                 with ctx.query(samples=True) as query:
-                    for mobject in world:
-                        r.render_mobject(mobject)
+                    for drawable in world:
+                        r.render_mobject(drawable)
                 if query.samples == 0:
                     self.last_layers = i
                     break
@@ -187,5 +187,5 @@ class DepthPeeler:
             ctx.enable(moderngl.BLEND)
             ctx.blend_func = old_blend
         r.refresh_perspective_uniforms(cast(OpenGLCamera, scene.camera))
-        for mobject in overlays:
-            r.render_mobject(mobject)
+        for overlay in overlays:
+            r.render_mobject(overlay)
