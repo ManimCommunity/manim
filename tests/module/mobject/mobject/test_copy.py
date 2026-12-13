@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -19,8 +20,12 @@ from manim import (
 from manim.renderer.extract import placement_of
 from manim.renderer.snapshot import FacingCamera
 
+if TYPE_CHECKING:
+    from manim._config.utils import ManimConfig
+    from manim.typing import Point3D
 
-def test_mobject_copy():
+
+def test_mobject_copy() -> None:
     """Test that a copy is a deepcopy."""
     orig = Mobject()
     orig.add(*(Mobject() for _ in range(10)))
@@ -33,7 +38,7 @@ def test_mobject_copy():
         assert orig.submobjects[i] is not copy.submobjects[i]
 
 
-def test_bracelabel_copy(tmp_path, config):
+def test_bracelabel_copy(tmp_path: Path, config: ManimConfig) -> None:
     """Test that a copy is a deepcopy."""
     # For this test to work, we need to tweak some folders temporarily
     original_text_dir = config["text_dir"]
@@ -65,14 +70,14 @@ def test_bracelabel_copy(tmp_path, config):
     config["tex_dir"] = original_tex_dir
 
 
-def _anchor(mobject: Mobject) -> np.ndarray:
+def _anchor(mobject: Mobject) -> Point3D:
     """The point ``mobject`` faces the camera from."""
     placement = placement_of(mobject)
     assert isinstance(placement, FacingCamera)
     return placement.center
 
 
-def test_a_member_of_a_group_with_a_fixed_orientation_copied_alone_follows_itself():
+def test_a_member_copied_alone_faces_the_camera_from_its_own_center() -> None:
     # A copy behaves as the copied object (review of #5173): the member's copy is
     # not in the group, so it follows its own center. The group is not copied.
     group = VGroup(Square(), Circle().shift(3 * RIGHT))
@@ -86,7 +91,7 @@ def test_a_member_of_a_group_with_a_fixed_orientation_copied_alone_follows_itsel
     np.testing.assert_allclose(_anchor(member), member.get_center())
 
 
-def test_a_copied_group_with_a_fixed_orientation_follows_its_copy():
+def test_a_copied_group_with_a_fixed_orientation_follows_its_copy() -> None:
     group = VGroup(Square(), Circle().shift(3 * RIGHT))
     group.fix_orientation()
 
@@ -101,7 +106,7 @@ def test_a_copied_group_with_a_fixed_orientation_follows_its_copy():
     np.testing.assert_allclose(_anchor(group[0]), group.get_center())
 
 
-def test_a_static_or_given_center_is_kept_when_copied():
+def test_a_static_or_given_center_is_kept_when_copied() -> None:
     anchor = Dot().shift(LEFT)
     label = Square().fix_orientation(anchor.get_center)
     still = Square().shift(UP).fix_orientation(use_static_center_func=True)
@@ -112,7 +117,7 @@ def test_a_static_or_given_center_is_kept_when_copied():
     np.testing.assert_allclose(_anchor(label.copy()), LEFT + DOWN)
 
 
-def test_changing_a_color_in_place_does_not_change_a_copy():
+def test_changing_a_color_in_place_does_not_change_a_copy() -> None:
     # HSV colors have setters: copies do not share colors (review of #5173).
     from manim.utils.color import HSV
 

@@ -1,5 +1,6 @@
 """Real segment reuse must preserve the engine time visible to user code."""
 
+from pathlib import Path
 from unittest.mock import Mock
 
 import av
@@ -238,7 +239,7 @@ def test_plays_at_the_same_time_reuse_segments_whatever_came_before(tmp_path):
 
 
 def test_plays_cached_under_another_drawing_version_are_not_reused(
-    tmp_path, monkeypatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     """Raising the drawing version makes earlier movies stale."""
     import manim._run.cache as cache_module

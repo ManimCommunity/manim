@@ -252,7 +252,7 @@ def test_is_closed_in_negative_space() -> None:
     )
 
 
-def test_interpolate_returns_an_immutable_end_itself_when_both_ends_are_it():
+def test_interpolate_returns_an_immutable_end_itself_when_both_ends_are_it() -> None:
     class Holder:
         points = ArrayField(np.float64)
 
@@ -263,7 +263,7 @@ def test_interpolate_returns_an_immutable_end_itself_when_both_ends_are_it():
     assert interpolate(2.5, 2.5, 0.3) == 2.5
 
 
-def test_interpolate_gives_a_new_array_for_a_writable_end():
+def test_interpolate_gives_a_new_array_for_a_writable_end() -> None:
     # A caller may change the result: it must not be the array it passed in.
     points = np.random.default_rng(0).random((8, 3))
     result = interpolate(points, points, 0.3)
@@ -276,7 +276,7 @@ def test_interpolate_gives_a_new_array_for_a_writable_end():
     assert interpolate(read_only, read_only, 0.3) is not read_only
 
 
-def test_interpolate_with_a_column_of_alphas_keeps_its_shape_for_equal_ends():
+def test_interpolate_with_a_column_of_alphas_keeps_its_shape_for_equal_ends() -> None:
     point = np.array([1.0, 2.0, 3.0])
     result = interpolate(point, point, np.array([[0.25], [0.75]]))
     assert result.shape == (2, 3)

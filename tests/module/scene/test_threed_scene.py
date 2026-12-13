@@ -4,7 +4,7 @@ import pytest
 from manim import DEGREES, RIGHT, Camera, Circle, Square, ThreeDScene, tempconfig
 
 
-def test_fixed_mobjects():
+def test_fixed_mobjects() -> None:
     scene = ThreeDScene()
     s = Square()
     c = Circle()
@@ -25,7 +25,7 @@ def test_fixed_mobjects():
     assert not s.is_fixed_orientation
 
 
-def test_set_to_default_angled_camera_orientation():
+def test_set_to_default_angled_camera_orientation() -> None:
     scene = ThreeDScene()
 
     scene.set_to_default_angled_camera_orientation(phi=45 * DEGREES)
@@ -34,13 +34,13 @@ def test_set_to_default_angled_camera_orientation():
     assert scene.camera.get_theta() == -135 * DEGREES
 
 
-def test_3d_scenes_need_a_camera_with_an_orientation():
+def test_3d_scenes_need_a_camera_with_an_orientation() -> None:
     with pytest.raises(TypeError, match="Expected a ThreeDCamera"):
         ThreeDScene(camera_class=Camera)
 
 
 @pytest.mark.parametrize("shown", [False, True])
-def test_move_camera_keeps_the_frame_only_if_it_was_shown(shown):
+def test_move_camera_keeps_the_frame_only_if_it_was_shown(shown: bool) -> None:
     with tempconfig({"dry_run": True}):
         scene = ThreeDScene()
         if shown:

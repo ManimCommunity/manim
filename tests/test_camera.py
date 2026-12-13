@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
@@ -34,6 +35,10 @@ from manim import (
 )
 from manim.renderer.cairo import CairoRenderer
 from manim.utils.color import color_to_int_rgba
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from typing import Any
 
 
 def test_camera_auto_zoom():
@@ -498,7 +503,7 @@ def test_a_cairo_renderer_closes_at_the_end_of_a_with_block():
         renderer.render_mobjects([Square()])
 
 
-def test_mobjects_fixed_in_frame_stay_put_when_the_camera_moves():
+def test_mobjects_fixed_in_frame_stay_put_when_the_camera_moves() -> None:
     with tempconfig({"pixel_width": 64, "pixel_height": 36}):
         renderer = CairoRenderer(camera=MovingCamera())
         hud = Square(1, fill_opacity=1, stroke_width=0).to_corner(UR).fix_in_frame()
@@ -512,7 +517,7 @@ def test_mobjects_fixed_in_frame_stay_put_when_the_camera_moves():
             renderer.close()
 
 
-def test_a_masked_stroke_keeps_its_opacity():
+def test_a_masked_stroke_keeps_its_opacity() -> None:
     def frame_of(opacity):
         line = Line(LEFT, RIGHT).set_stroke(RED, width=40, opacity=opacity)
         line.color_using_background_image(Image.new("RGBA", (64, 36), "white"))
@@ -544,7 +549,7 @@ def _frame_of(mobjects, renderer):
     ],
     ids=["points", "tolerance", "fixed in frame"],
 )
-def test_redrawn_frames_follow_changes(change):
+def test_redrawn_frames_follow_changes(change: Callable[[Mobject], Any]) -> None:
     with tempconfig({"pixel_width": 64, "pixel_height": 36}):
         square = Square(fill_opacity=1)
         renderer = CairoRenderer(camera=MovingCamera())
@@ -563,7 +568,7 @@ def test_redrawn_frames_follow_changes(change):
             fresh.close()
 
 
-def test_paths_of_mobjects_without_a_key_are_not_reused():
+def test_paths_of_mobjects_without_a_key_are_not_reused() -> None:
     class Wobbly(VMobject):
         _drawn_from_fields = False
 
