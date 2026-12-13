@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 from contextlib import ExitStack
+from typing import TYPE_CHECKING, Protocol, TypeVar, cast
+
+if TYPE_CHECKING:
+    from manim.renderer.opengl.renderer import OpenGLRenderer
+    from manim.scene.scene import Scene
 
 import moderngl
 
 from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
+from manim.renderer.opengl.camera import OpenGLCamera
 
 _VERTEX = """#version 330
 void main() {
@@ -44,25 +50,32 @@ void main() {
 """
 
 
+class _Releasable(Protocol):
+    def release(self) -> None: ...
+
+
+_Resource = TypeVar("_Resource", bound=_Releasable)
+
+
 class DepthPeeler:
-    def __init__(self, renderer):
+    def __init__(self, renderer: OpenGLRenderer) -> None:
         self.renderer = renderer
         self.resources = ExitStack()
-        self.size = None
+        self.size: tuple[int, int] | None = None
         self.last_layers = 0
 
-    def close(self):
+    def close(self) -> None:
         self.resources.close()
         self.size = None
 
-    def _allocate(self, size):
+    def _allocate(self, size: tuple[int, int]) -> None:
         if self.size == size:
             return
         self.close()
         ctx = self.renderer.context
         try:
 
-            def own(resource):
+            def own(resource: _Resource) -> _Resource:
                 self.resources.callback(resource.release)
                 return resource
 
@@ -89,13 +102,14 @@ class DepthPeeler:
             self.close()
             raise
 
-    def draw(self, scene):
+    def draw(self, scene: Scene) -> None:
         r = self.renderer
         if scene.meshes:
             raise ValueError(
                 "Depth peeling currently supports vector mobjects, not meshes"
             )
-        world, overlays = [], []
+        world: list[OpenGLVMobject] = []
+        overlays: list[OpenGLVMobject] = []
         for root in scene.mobjects:
             if not root.should_render:
                 continue
@@ -107,7 +121,9 @@ class DepthPeeler:
                 (overlays if fixed[0] else world).append(root)
             else:
                 for mobject in family:
-                    (overlays if mobject.is_fixed_in_frame else world).append(mobject)
+                    (overlays if mobject.is_fixed_in_frame else world).append(
+                        cast(OpenGLVMobject, mobject)
+                    )
         target = r.frame_buffer_object
         scale = r.depth_peeling_scale
         self._allocate(tuple(v * scale for v in target.size))
@@ -137,7 +153,7 @@ class DepthPeeler:
                 frame.use()
                 frame.clear(0, 0, 0, 0, depth=1)
                 ctx.disable(moderngl.BLEND)
-                r.refresh_perspective_uniforms(scene.camera)
+                r.refresh_perspective_uniforms(cast(OpenGLCamera, scene.camera))
                 with ctx.query(samples=True) as query:
                     for mobject in world:
                         r.render_mobject(mobject)
@@ -170,6 +186,6 @@ class DepthPeeler:
             ctx.depth_func = "<"
             ctx.enable(moderngl.BLEND)
             ctx.blend_func = old_blend
-        r.refresh_perspective_uniforms(scene.camera)
+        r.refresh_perspective_uniforms(cast(OpenGLCamera, scene.camera))
         for mobject in overlays:
             r.render_mobject(mobject)
