@@ -543,6 +543,14 @@ class Cube(VGroup):
     stroke_width
         The width of the stroke surrounding each face of the :class:`Cube`.
 
+    Notes
+    -----
+    With the OpenGL renderer, cubes constructed with fully opaque fills and
+    strokes enable depth testing by default. Pass ``depth_test=False`` to opt
+    out. This also applies to :class:`Prism`. Changing opacity later does not
+    change the depth-test setting. Transparent sorting and antialiased edge
+    blending are not handled by this default.
+
     Examples
     --------
 
@@ -566,6 +574,13 @@ class Cube(VGroup):
         stroke_width: float = 0,
         **kwargs: Any,
     ) -> None:
+        if config.renderer == RendererType.OPENGL:
+            # Keep transparent fills/strokes on the existing rendering path.
+            kwargs.setdefault(
+                "depth_test",
+                fill_opacity == 1
+                and (stroke_width == 0 or kwargs.get("stroke_opacity", 1) == 1),
+            )
         self.side_length = side_length
         super().__init__(
             fill_color=fill_color,
