@@ -13,6 +13,9 @@ in vec2 uv_b2;
 in float bezier_degree;
 
 out vec4 frag_color;
+uniform bool depth_peeling;
+uniform bool peel_previous;
+uniform sampler2D previous_depth;
 
 // Needed for quadratic_bezier_distance insertion below
 float modify_distance_for_endpoints(vec2 p, float dist, float t){
@@ -59,8 +62,16 @@ float sdf(){
 
 
 void main() {
+    if (depth_peeling) {
+        if (color.a <= 0.0) discard;
+        if (peel_previous && gl_FragCoord.z <= texelFetch(previous_depth, ivec2(gl_FragCoord.xy), 0).r + 0.0000001) discard;
+    }
     if (color.a == 0) discard;
     frag_color = color;
     if (fill_all == 1.0) return;
-    frag_color.a *= smoothstep(1, 0, sdf() / uv_anti_alias_width);
+    if (depth_peeling) {
+        if (sdf() > 0.000001) discard;
+    } else {
+        frag_color.a *= smoothstep(1, 0, sdf() / uv_anti_alias_width);
+    }
 }
