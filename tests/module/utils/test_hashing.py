@@ -545,3 +545,15 @@ def test_switching_renderers_recollects_derived_attributes():
             assert "triangulation" in hashing._derived_attribute_names(Indirect)
 
         assert "triangulation" not in hashing._derived_attribute_names(Indirect)
+
+
+def test_JSON_with_cython_method():
+    # NumPy's random methods are Cython functions, which
+    # inspect.getclosurevars rejects with a TypeError.
+    rng = np.random.RandomState(0)
+    serialized = json.loads(hashing.get_json({"sample": rng.beta, "other": rng.normal}))
+    assert serialized["sample"]["code"].endswith("RandomState.beta")
+    assert serialized["other"]["code"].endswith("RandomState.normal")
+    assert serialized["sample"]["nonlocals"] == {}
+    # No memory address in the output, so the hash is stable across runs.
+    assert hashing.get_json(np.random.RandomState(1).beta) == hashing.get_json(rng.beta)
