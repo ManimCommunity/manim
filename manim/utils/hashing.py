@@ -319,7 +319,15 @@ class _CustomEncoder(json.JSONEncoder):
             obj,
             (MethodType, FunctionType),
         ):
-            cvars = inspect.getclosurevars(obj)
+            try:
+                cvars = inspect.getclosurevars(obj)
+            except TypeError:
+                # Functions compiled with Cython (such as the methods of
+                # numpy.random.RandomState) are not Python functions, so neither
+                # their closure nor their source can be inspected. Identify them
+                # by their qualified name instead.
+                name = f"{getattr(obj, '__module__', None)}.{getattr(obj, '__qualname__', type(obj).__qualname__)}"
+                return self._cleaned_iterable({"code": name, "nonlocals": {}})
             cvardict = {**copy.copy(cvars.globals), **copy.copy(cvars.nonlocals)}
             for i in list(cvardict):
                 # NOTE : All module types objects are removed, because otherwise it
