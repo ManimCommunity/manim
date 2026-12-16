@@ -921,7 +921,8 @@ class Line3D(Cylinder):
     thickness
         The thickness of the line.
     color
-        The color of the line; white, as for :class:`.Line`.
+        The color of the line; white, as for :class:`.Line`, unless ``fill_color``
+        or ``checkerboard_colors`` is given.
     resolution
         The resolution of the line.
         By default this value is the number of points the line will sampled at.
@@ -945,10 +946,17 @@ class Line3D(Cylinder):
         start: Point3DLike = LEFT,
         end: Point3DLike = RIGHT,
         thickness: float = 0.02,
-        color: ParsableManimColor = WHITE,
+        color: ParsableManimColor | None = None,
         resolution: int | tuple[int, int] = 24,
         **kwargs: Any,
     ):
+        # White, as Line, unless a fill color or a checkerboard is given.
+        if (
+            color is None
+            and "fill_color" not in kwargs
+            and not kwargs.get("checkerboard_colors")
+        ):
+            color = WHITE
         self.thickness = thickness
         self.resolution: tuple[int, int] = (
             (2, resolution) if isinstance(resolution, int) else resolution
@@ -958,7 +966,8 @@ class Line3D(Cylinder):
         end = np.array(end, dtype=np.float64)
 
         self.set_start_and_end_attrs(start, end, **kwargs)
-        self.set_color(color)
+        if color is not None:
+            self.set_color(color)
 
     def set_start_and_end_attrs(
         self, start: Point3DLike, end: Point3DLike, **kwargs: Any
