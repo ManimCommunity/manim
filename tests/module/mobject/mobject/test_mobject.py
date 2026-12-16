@@ -516,11 +516,11 @@ def test_fixing_reaches_the_family_if_asked(family: bool) -> None:
     assert not group.is_fixed_in_frame
     assert not child.is_fixed_in_frame
     group.fix_orientation(family=family)
-    assert group.is_fixed_orientation
-    assert child.is_fixed_orientation is family
+    assert group.has_fixed_orientation
+    assert child.has_fixed_orientation is family
     group.unfix_orientation()
-    assert not group.is_fixed_orientation
-    assert not child.is_fixed_orientation
+    assert not group.has_fixed_orientation
+    assert not child.has_fixed_orientation
 
 
 def test_family_setters_stop_at_cycles() -> None:
