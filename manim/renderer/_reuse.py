@@ -12,8 +12,8 @@ another: it ends the reusable prefix.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Hashable, Sequence
-from typing import TYPE_CHECKING, Any, TypeAlias
+from collections.abc import Callable, Hashable, Iterator, Sequence
+from typing import TYPE_CHECKING, Any, Generic, TypeAlias, TypeVar
 
 from manim.renderer.protocol import CameraState
 
@@ -148,3 +148,53 @@ class PrefixMemo:
     def clear(self) -> None:
         self.forget_saved()
         self._previous_keys, self._previous_view = [], None
+
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class Generations(Generic[K, V]):
+    """Values kept while they are used in consecutive frames.
+
+    :meth:`next_frame` starts a frame: what was not used in the frame before is
+    dropped (``drop`` is called on it, to free GPU objects). :meth:`get` finds a
+    value made in this or the previous frame, :meth:`put` adds one.
+    """
+
+    def __init__(self, drop: Callable[[V], None] | None = None) -> None:
+        self._drop = drop
+        self._current: dict[K, V] = {}
+        self._previous: dict[K, V] = {}
+
+    def next_frame(self) -> None:
+        if self._drop is not None:
+            for value in self._previous.values():
+                self._drop(value)
+        self._previous, self._current = self._current, {}
+
+    def get(self, key: K) -> V | None:
+        value = self._current.get(key)
+        if value is None:
+            value = self._previous.pop(key, None)
+            if value is not None:
+                self._current[key] = value
+        return value
+
+    def put(self, key: K, value: V) -> None:
+        self._current[key] = value
+
+    def values(self) -> Iterator[V]:
+        yield from self._current.values()
+        yield from self._previous.values()
+
+    def clear(self) -> None:
+        """Drop everything (when the target closes)."""
+        if self._drop is not None:
+            for value in self.values():
+                self._drop(value)
+        self._current.clear()
+        self._previous.clear()
+
+    def __len__(self) -> int:
+        return len(self._current) + len(self._previous)
