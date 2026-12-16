@@ -124,7 +124,7 @@ def test_a_preview_shows_only_the_last_frame_of_its_renderer(monkeypatch):
         with pytest.raises(RuntimeError, match="another frame"):
             manager.preview.present(first)
         manager.preview.present(second)
-        window.show.assert_called_once_with(renderer._frame_buffer_object)
+        window.present.assert_called_once_with(renderer._frame_buffer_object)
         renderer._frame_buffer_object = None
 
 

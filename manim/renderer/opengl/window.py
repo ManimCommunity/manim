@@ -16,6 +16,8 @@ from .window_settings import _WindowSettings
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    import moderngl
+
     from manim.renderer.protocol import PreviewInput
     from manim.typing import Point3D
 
@@ -147,9 +149,9 @@ class Window(PygletWindow):
     def _activate_context(self) -> None:
         _activate_pyglet_context(self._window.context)
 
-    def show(self, framebuffer: Any) -> None:
+    def present(self, framebuffer: moderngl.Framebuffer) -> None:
         """Copy the picture of ``framebuffer`` into the window, scaled to fill it,
-        and show it.
+        and show it. (Not moderngl_window's ``show``, which shows the window.)
         """
         size = self.fbo.size
         if size == framebuffer.size:

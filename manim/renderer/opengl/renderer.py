@@ -579,7 +579,7 @@ class _WindowPreview:
         window = renderer.window
         assert window is not None
         assert renderer._frame_buffer_object is not None
-        window.show(renderer._frame_buffer_object)
+        window.present(renderer._frame_buffer_object)
 
     def poll(self) -> None:
         window = self._renderer.window
