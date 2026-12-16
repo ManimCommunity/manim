@@ -229,7 +229,9 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
   slightly curved).
 - A surface can only be transformed into a mesh with the same triangles: a surface
   of the same resolution and the same kind (smooth, or with a checkerboard). A
-  surface and a path cannot be transformed into each other.
+  surface and a path cannot be transformed into each other. In contrast,
+  :meth:`.Mobject.become` replaces a surface's geometry, including its triangles,
+  so it also works between surfaces of different resolutions.
 
 The faces of solids are meshes
 ------------------------------

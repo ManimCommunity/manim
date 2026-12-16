@@ -3905,6 +3905,13 @@ class Group(Mobject):
         super().__init__(**kwargs)
         self.add(*mobjects)
 
+    def interpolate_color(
+        self, mobject1: Mobject, mobject2: Mobject, alpha: float
+    ) -> Self:
+        # A group has no appearance of its own. Each member of its family
+        # takes care of its own colors, also in become() and restore().
+        return self
+
     def _call_parts(self, method: str, *args: Any, **kwargs: Any) -> Self:
         """Call ``method`` on the members that support it (see the class
         description). Raises if members with points have none.
