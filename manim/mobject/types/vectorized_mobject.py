@@ -2227,7 +2227,9 @@ class VGroup(VMobject):
 
     """
 
-    def __init__(self, *vmobjects: Mobject | Iterable[Mobject], **kwargs: Any) -> None:
+    def __init__(
+        self, *vmobjects: VMobject | Iterable[VMobject], **kwargs: Any
+    ) -> None:
         super().__init__(**kwargs)
         self.add(*vmobjects)
 

@@ -39,7 +39,7 @@ from manim.utils.color import (
 from manim.utils.space_ops import normalize, perpendicular_bisector, z_to_vector
 
 if TYPE_CHECKING:
-    from manim.mobject.graphing.coordinate_systems import ThreeDAxes
+    from manim.mobject.graphing.coordinate_systems import CoordinateSystem
     from manim.typing import (
         Point3D,
         Point3D_Array,
@@ -210,9 +210,9 @@ class Surface(ParametricSurface):
             stroke_width=0,
         )
 
-    def set_fill_by_value(  # type: ignore[override]
+    def set_fill_by_value(
         self,
-        axes: ThreeDAxes,
+        axes: CoordinateSystem,
         colorscale: Iterable[ParsableManimColor]
         | Iterable[tuple[ParsableManimColor, float]]
         | None = None,
@@ -285,7 +285,7 @@ class Surface(ParametricSurface):
             pivots = np.array([pivot for _, pivot in pairs], dtype=float)
         else:
             new_colors = [ManimColor(i) for i in colorscale_list]
-            axis_range = [axes.x_range, axes.y_range, axes.z_range][axis]
+            axis_range = getattr(axes, ("x_range", "y_range", "z_range")[axis])
             assert axis_range is not None
             pivot_min, pivot_max = axis_range[:2]
             pivots = np.linspace(pivot_min, pivot_max, len(new_colors))

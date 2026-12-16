@@ -22,8 +22,9 @@ from PIL.Image import Resampling
 
 from manim._config import config
 from manim.appearance.material import PbrMaterial
+from manim.constants import STROKE_WIDTH_UNIT
 from manim.renderer._lighting import AMBIENT, DEFAULT_LIGHT_INTENSITY
-from manim.renderer._mesh import MESH_STROKE_WIDTH_UNIT, faces_of
+from manim.renderer._mesh import faces_of
 from manim.renderer._paint import paint_colors, shows
 from manim.renderer.cairo.camera import ThreeDCamera
 from manim.renderer.snapshot import (
@@ -43,6 +44,8 @@ from ._winding_fill import WindingFill
 from .shader import OVER, Shader
 
 if TYPE_CHECKING:
+    import numpy.typing as npt
+
     from manim.renderer.cairo.camera import Camera
     from manim.renderer.snapshot import Material
     from manim.typing import (
@@ -574,7 +577,7 @@ class SnapshotDrawing:
             image=0,
             # The shader measures from the edge to each side: half the width.
             edge_width=0.5
-            * MESH_STROKE_WIDTH_UNIT
+            * STROKE_WIDTH_UNIT
             * float(mesh.stroke_width)
             * pixels_per_unit,
             **self._lighting(target, node, mesh.material),
@@ -582,7 +585,7 @@ class SnapshotDrawing:
 
     def _faceted(
         self, node: RNode, mesh: RMesh, textured: bool
-    ) -> tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[VertexArray, npt.NDArray[np.int32]]:
         """Vertices of each triangle of its own, so that the shader can outline the
         faces (polygons as fans of triangles), and the indices of the triangles.
 
@@ -692,7 +695,7 @@ class SnapshotDrawing:
         vertices: VertexArray,
         layout: str,
         primitive: int,
-        indices: IndexArray | None = None,
+        indices: npt.NDArray[np.int32] | None = None,
         depth_test: bool = False,
         **uniforms: float | tuple[float, ...] | tuple[tuple[float, ...], ...],
     ) -> None:
@@ -858,7 +861,7 @@ def _groups(
         if joins and is_filled:
             same_color = single is not None and single == color
             joins = same_color or not (
-                groups[-1].meets(x0, y0, x1, y1) and regions.overlaps(boxes[index])
+                groups[-1].overlaps(x0, y0, x1, y1) and regions.overlaps(boxes[index])
             )
         if is_filled or len(geo.quads) == 0:
             region = boxes[index : index + 1]
@@ -945,7 +948,7 @@ class _GroupBox:
         self.y1 = max(self.y1, y1)
         self.filled = self.filled or filled
 
-    def meets(self, x0: float, y0: float, x1: float, y1: float) -> bool:
+    def overlaps(self, x0: float, y0: float, x1: float, y1: float) -> bool:
         """Whether the box ``(x0, y0, x1, y1)`` overlaps the group's box."""
         return self.x0 < x1 and self.x1 > x0 and self.y0 < y1 and self.y1 > y0
 

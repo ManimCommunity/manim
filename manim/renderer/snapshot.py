@@ -47,8 +47,6 @@ from typing import TYPE_CHECKING, NamedTuple, TypeAlias
 from manim.appearance.material import PbrMaterial, UnlitMaterial
 
 if TYPE_CHECKING:
-    import numpy as np
-    import numpy.typing as npt
     from PIL.Image import Image, Resampling
 
     from manim.constants import CapStyleType, LineJointType
@@ -60,6 +58,7 @@ if TYPE_CHECKING:
         Point3D,
         Point3D_Array,
         RGBAPixelArray,
+        TriangleIndices_Array,
         UV_Array,
     )
 

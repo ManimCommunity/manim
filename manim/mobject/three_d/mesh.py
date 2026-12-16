@@ -13,7 +13,7 @@ A mesh has a :mod:`material <manim.appearance.material>`: :class:`.PbrMaterial`
 from __future__ import annotations
 
 import itertools as it
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
@@ -50,12 +50,10 @@ from manim.utils.versioned_fields import ArrayField, CoercedField, Field
 if TYPE_CHECKING:
     from typing import Self
 
-    import numpy.typing as npt
-
     from manim.mobject.graphing.coordinate_systems import CoordinateSystem
     from manim.typing import (
-        FloatArray,
         Face_Array,
+        FloatArray,
         FloatRGBA_Array,
         FloatRGBALike_Array,
         PixelArray,
@@ -68,7 +66,7 @@ if TYPE_CHECKING:
         Vector3DLike,
     )
 
-__all__ = ["MeshMobject", "ParametricSurface"]
+__all__ = ["MeshMobject", "ParametricSurface", "PolygonFace"]
 
 T = TypeVar("T")
 
@@ -76,19 +74,27 @@ T = TypeVar("T")
 def _first_color(
     color: ParsableManimColor | Iterable[ParsableManimColor] | None,
 ) -> ParsableManimColor | None:
-    """The first of a list of colors (a gradient of a :class:`.VMobject`), or
-    ``color`` itself.
-    """
-    if isinstance(color, list):
-        return color[0] if color else None
-    return color
+    """One color, or the first stop of a gradient."""
+    if color is None or isinstance(color, (str, ManimColor, int)):
+        return color
+    if (
+        isinstance(color, (tuple, list, np.ndarray))
+        and len(color) in (3, 4)
+        and all(isinstance(c, (int, float, np.number)) for c in color)
+    ):
+        return color
+    return next(iter(color), None)
 
 
 def _first_opacity(opacity: float | Iterable[float] | None) -> float | None:
-    """The first of a list or an array of opacities, or ``opacity`` itself."""
-    if isinstance(opacity, list) or (isinstance(opacity, np.ndarray) and opacity.ndim):
-        return float(opacity[0]) if len(opacity) else None
-    return opacity  # type: ignore[return-value]
+    """One opacity, or the first stop of a gradient."""
+    if opacity is None:
+        return None
+    if isinstance(opacity, np.ndarray) and opacity.ndim == 0:
+        return float(opacity)
+    if isinstance(opacity, Iterable):
+        return next(iter(opacity), None)
+    return float(opacity)
 
 
 class MeshMobject(Mobject):
@@ -179,6 +185,10 @@ class MeshMobject(Mobject):
         :class:`.VMobject`), the mesh takes the first. Without an opacity, the mesh
         keeps that of its most opaque vertex.
         """
+        if isinstance(color, Iterator):
+            color = list(color)
+        if isinstance(opacity, Iterator):
+            opacity = list(opacity)
         if family:
             for part in self._parts("set_fill"):
                 part.set_fill(color, opacity, family=True)
@@ -211,6 +221,10 @@ class MeshMobject(Mobject):
         ``background``, only the submobjects change. Of a list of colors or
         opacities (a gradient), the mesh takes the first.
         """
+        if isinstance(color, Iterator):
+            color = list(color)
+        if isinstance(opacity, Iterator):
+            opacity = list(opacity)
         if family:
             for part in self._parts("set_stroke"):
                 part.set_stroke(color, width, opacity, background, family=True)
@@ -767,7 +781,7 @@ class PolygonFace(MeshMobject):
         or ``material``.
     """
 
-    def __init__(self, *corners: Point3D, **kwargs: Any) -> None:
+    def __init__(self, *corners: Point3DLike, **kwargs: Any) -> None:
         corners_array = np.asarray(corners, dtype=float)
         count = len(corners_array)
         # A fan of triangles from the first corner (the polygon is convex).
