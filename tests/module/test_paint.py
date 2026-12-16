@@ -43,6 +43,25 @@ def test_paints_cannot_be_changed() -> None:
         gradient.direction[0] = 1
 
 
+@pytest.mark.parametrize("protocol", [4, 5])
+def test_unpickled_paints_keep_arrays_read_only(protocol: int) -> None:
+    import pickle
+
+    from manim.appearance.paint import VertexColors
+
+    for paint in (
+        SolidColor(RED),
+        LinearGradient([RED, BLUE]),
+        VertexColors([[1, 0, 0, 1]]),
+    ):
+        restored = pickle.loads(pickle.dumps(paint, protocol=protocol))
+        assert restored == paint
+        with pytest.raises(ValueError, match="read-only"):
+            restored.rgbas[0, 0] = 0
+        if isinstance(restored, LinearGradient):
+            assert not restored.direction.flags.writeable
+
+
 def test_a_paint_copies_what_it_is_given() -> None:
     opacities = np.array([0.2, 0.8])
     direction = np.array([1.0, 0.0, 0.0])
