@@ -43,9 +43,11 @@ def test_lock_in_faded_grid_keeps_a_faded_plane(dry_run):
     from manim import NumberPlane, VectorScene
 
     scene = VectorScene()
-    scene.add(Vector(RIGHT))
+    vector = Vector(RIGHT)
+    scene.add(vector)
     plane = scene.lock_in_faded_grid()
     assert isinstance(plane, NumberPlane)
     drawn = scene.get_mobject_family_members()
     assert plane.background_lines in drawn
-    assert not any(isinstance(m, Vector) for m in drawn)
+    # Review of #5177 (GniLudio): what the scene showed stays, under the grid.
+    assert drawn.index(vector) < drawn.index(plane.background_lines)

@@ -119,8 +119,8 @@ class VectorScene(Scene):
         self, dimness: float = 0.7, axes_dimness: float = 0.5
     ) -> NumberPlane:
         """
-        Replace the scene's mobjects by a faded NumberPlane and Axes, kept in the
-        background, and return the plane.
+        Add a faded NumberPlane and Axes over what the scene shows, and return the
+        plane. Mobjects added afterwards are drawn over them.
 
         Parameters
         ----------
@@ -130,7 +130,6 @@ class VectorScene(Scene):
         axes_dimness
             The required dimness of the Axes.
         """
-        self.clear()
         plane = self.add_plane()
         axes = plane.get_axes()
         plane.fade(dimness)
