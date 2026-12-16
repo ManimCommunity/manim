@@ -242,3 +242,45 @@ def test_an_image_of_a_field_scene_stays_valid_after_another(renderer):
         finally:
             scene.renderer.close()
     np.testing.assert_array_equal(np.asarray(kept), first)
+
+
+@RENDERERS
+def test_fields_no_longer_drawn_are_dropped(renderer):
+    # Review of #5178 (GniLudio): field patterns (Cairo) and textures (OpenGL)
+    # were kept for every field ever drawn.
+    from manim.renderer.backends import Cairo, OpenGL
+    from manim.renderer.frame import FrameBuilder
+
+    def kept(drawing):
+        if renderer == "cairo":
+            return len(drawing._target.field_patterns)
+        return len(drawing._snapshot_drawing._fields)
+
+    with _settings(renderer, 64, 36):
+        camera = Scene().camera
+        line = Line(3 * LEFT, 3 * RIGHT, stroke_width=30)
+        frames = FrameBuilder(64, 36)
+        drawing = (Cairo() if renderer == "cairo" else OpenGL()).create()
+        try:
+            released = []
+            for _ in range(5):
+                line.set_stroke(_band_field())  # a new field each frame
+                drawing.render(*frames.build(camera, [line]))
+                if renderer == "opengl":
+                    released.extend(drawing._snapshot_drawing._fields.values())
+            # This frame's field and the last frame's, not all five.
+            assert kept(drawing) <= 2
+            if renderer == "opengl":
+                # The dropped textures are released on the GPU.
+                import moderngl
+
+                fields = drawing._snapshot_drawing._fields
+                fields.next_frame()
+                fields.next_frame()
+                assert len(fields) == 0
+                assert all(
+                    isinstance(texture.mglo, moderngl.InvalidObject)
+                    for texture in released
+                )
+        finally:
+            drawing.close()

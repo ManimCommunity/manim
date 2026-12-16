@@ -100,6 +100,7 @@ class _CairoDrawingContext:
         # Paths can be cached only where points are drawn where they are: a flat
         # view (a perspective view projects them anew in each frame).
         self._path_cache = None if is_3d(self.camera) else self.target.path_cache
+        self.target.field_patterns.next_frame()
         if self._path_cache is not None:
             self._path_cache.next_generation()
 

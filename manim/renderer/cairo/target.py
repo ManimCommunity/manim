@@ -11,6 +11,7 @@ import cairo
 import numpy as np
 from PIL import Image
 
+from manim.renderer._reuse import Generations
 from manim.renderer._view import view_transform_center
 from manim.renderer.protocol import CapabilityError
 from manim.utils.color import color_to_int_rgba
@@ -144,10 +145,11 @@ class _CairoRenderTarget:
         self._background = np.zeros_like(self._pixels)
         self._context_key: tuple[float, ...] | None = None
         self._context: cairo.Context | None = None
-        #: Patterns of color fields, by grid id and corners (with their pixels).
-        self._field_patterns: dict[
+        #: Patterns of color fields, by grid id and corners (with their pixels),
+        #: kept while they are drawn in consecutive frames.
+        self.field_patterns: Generations[
             tuple[GridId, bytes], tuple[cairo.SurfacePattern, np.ndarray]
-        ] = {}
+        ] = Generations()
         self.path_cache = _PathCache()
         self._closed = False
 
@@ -245,7 +247,7 @@ class _CairoRenderTarget:
         """
         corners = np.asarray(field.corners, dtype=float)
         key = (field.grid_id, corners.tobytes())
-        entry = self._field_patterns.get(key)
+        entry = self.field_patterns.get(key)
         if entry is not None:
             return entry[0]
         upper_left, upper_right, lower_left = corners
@@ -276,7 +278,7 @@ class _CairoRenderTarget:
         )
         placement.invert()
         pattern.set_matrix(placement)
-        self._field_patterns[key] = (pattern, data)
+        self.field_patterns.put(key, (pattern, data))
         return pattern
 
     def read_pixels(self) -> RGBAPixelArray:
@@ -288,7 +290,7 @@ class _CairoRenderTarget:
         self._closed = True
         self._context = None
         self._context_key = None
-        self._field_patterns.clear()
+        self.field_patterns.clear()
         self.path_cache.clear()
         self._current_background = None
         self._pixels = np.empty((0, 0, 4), dtype=np.uint8)

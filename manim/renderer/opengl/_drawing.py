@@ -25,7 +25,7 @@ from manim.renderer import _view
 from manim.renderer._lighting import is_lit, lighting_for
 from manim.renderer._mesh import NormalAccumulator, faces_of
 from manim.renderer._paint import check_path_paints, paint_colors, shows
-from manim.renderer._reuse import PrefixMemo, node_key, view_key
+from manim.renderer._reuse import Generations, PrefixMemo, node_key, view_key
 from manim.renderer.projection import project_points
 from manim.renderer.protocol import CapabilityError
 from manim.renderer.snapshot import (
@@ -393,17 +393,17 @@ class SnapshotDrawing:
         self._fill = WindingFill(renderer)
         self._textures = _TextureCache(renderer)
         self._normals = _NormalCache()
-        #: Textures of color fields by grid id (premultiplied RGBA).
-        self._fields: dict[GridId, moderngl.Texture] = {}
+        #: Textures of color fields by grid id (premultiplied RGBA), kept while
+        #: they are drawn in consecutive frames.
+        self._fields: Generations[GridId, moderngl.Texture] = Generations(
+            _release_texture
+        )
         self._layer: _Layer | None = None
         self._memo = PrefixMemo()
 
     def release(self) -> None:
         self._fill.release()
         self._textures.release()
-        for texture in self._fields.values():
-            if not isinstance(texture.mglo, moderngl.InvalidObject):
-                texture.release()
         self._fields.clear()
         if self._layer is not None:
             self._layer.release()
@@ -429,6 +429,7 @@ class SnapshotDrawing:
         """
         self._geometry.next_frame()
         self._textures.next_frame()
+        self._fields.next_frame()
         self._normals.next_frame()
         nodes = list(nodes)
         keys = [node_key(node) for node in nodes]
@@ -870,8 +871,7 @@ class SnapshotDrawing:
             texture = self._renderer.context.texture((columns, rows), 4, data.tobytes())
             texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
             texture.repeat_x = texture.repeat_y = False
-            self._fields[paint.grid_id] = texture
-            self._renderer._resources.callback(_release_texture, texture)
+            self._fields.put(paint.grid_id, texture)
         texture.use(_FIELD_TEXTURE_UNIT)
         view = target.view
         width, height = target.size
