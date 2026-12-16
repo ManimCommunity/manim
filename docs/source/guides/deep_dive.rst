@@ -882,7 +882,8 @@ the scene time, so the same inputs at another time can give other frames. A
 change that moves later plays in time, such as an inserted wait, therefore renders
 them again; another render of the same scene can still reuse its segments. Waits with a stop condition are always rendered again: when such a wait
 stops can depend on state that the key does not include, so a cached movie file
-could have the wrong length.
+could have the wrong length. Plays with scene updaters also render again: these
+can read attributes of the scene itself that the key leaves out.
 
 .. note::
 
