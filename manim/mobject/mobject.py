@@ -49,6 +49,7 @@ from ..utils.versioned_fields import (
     check_overridden_fields,
     copy_versions,
     is_immutable,
+    restore_fields,
 )
 
 if TYPE_CHECKING:
@@ -585,6 +586,18 @@ class Mobject:
         result.original_id = str(id(self))
         result.uid = next(_UIDS)
         return result
+
+    def __setstate__(
+        self, state: dict[str, Any] | tuple[dict[str, Any], dict[str, Any]]
+    ) -> None:
+        # Pickle includes a second dictionary for subclasses with slots.
+        if isinstance(state, tuple):
+            state, slots = state
+            for name, value in slots.items():
+                setattr(self, name, value)
+        vars(self).update(state)
+        self.uid = next(_UIDS)
+        restore_fields(self)
 
     def __copy__(self) -> Self:
         cls = self.__class__

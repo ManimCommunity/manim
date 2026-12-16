@@ -47,6 +47,7 @@ __all__ = [
     "field_version",
     "is_frozen",
     "is_immutable",
+    "restore_fields",
 ]
 
 
@@ -243,6 +244,21 @@ def copy_versions(source: object, target: object) -> None:
     versions: dict[str, int] | None = source.__dict__.get("_field_versions")
     if versions is not None:
         target.__dict__["_field_versions"] = versions.copy()
+
+
+def restore_fields(obj: object) -> None:
+    """Restore array ownership and assign local versions after unpickling.
+
+    Pickle bypasses the descriptors and can restore writable arrays. The
+    original versions may be ahead of the receiving process's counter.
+    """
+    attributes = vars(obj)
+    versions = attributes["_field_versions"]
+    for name in versions:
+        field = getattr(type(obj), name, None)
+        if isinstance(field, ArrayField):
+            attributes[name] = _freeze(attributes[name], field.dtype)
+        versions[name] = next(_VERSIONS)
 
 
 def check_overridden_fields(cls: type) -> None:
