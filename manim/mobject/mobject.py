@@ -125,6 +125,20 @@ class _FixedOrientation:
         assert self.func is not None
         return self.func()
 
+    def _hash_state(self) -> dict[str, Any]:
+        """What the play cache keys this placement by (see
+        :mod:`manim.utils.hashing`): the point, the function, and whether the owner
+        follows its own center or another mobject's (that mobject is hashed with
+        the scene).
+        """
+        return {
+            "point": self.point,
+            "func": self.func,
+            "follows": None
+            if self.center_of is None
+            else ("itself" if self.center_of is self.owner else "group"),
+        }
+
     def __deepcopy__(self, clone_from_id: dict[int, Any]) -> _FixedOrientation:
         # Mobject.__deepcopy__ registers the copy before copying attributes.
         owner_copy = clone_from_id.get(id(self.owner), self.owner)
