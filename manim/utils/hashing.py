@@ -360,6 +360,9 @@ class _CustomEncoder(json.JSONEncoder):
             return self._cleaned_iterable(temp)
         elif isinstance(obj, np.uint8):
             return int(obj)
+        elif hasattr(obj, "_hash_state"):
+            # Objects without a __dict__ (slots) that say what they are keyed by.
+            return self._cleaned_iterable(obj._hash_state())
         # Serialize it with only the type of the object. You can change this to whatever string when debugging the serialization process.
         return str(type(obj))
 

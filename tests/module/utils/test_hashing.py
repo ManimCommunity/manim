@@ -578,3 +578,31 @@ def test_a_function_is_serialized_the_same_in_every_process() -> None:
         for seed in range(6)
     }
     assert len(outputs) == 1
+
+
+def test_the_key_of_a_fixed_orientation_follows_its_center() -> None:
+    # Review of #5173 (GniLudio): the placement has no __dict__, so every fixed
+    # orientation was keyed alike and a changed center reused the old play.
+    from manim import ORIGIN, UP, Square
+
+    def key(mobject):
+        return hashing.get_json(mobject)
+
+    def at_origin():
+        return ORIGIN
+
+    def above():
+        return UP
+
+    assert key(Square().fix_orientation(center_func=at_origin)) != key(
+        Square().fix_orientation(center_func=above)
+    )
+    assert key(Square().fix_orientation(use_static_center_func=True)) != key(
+        Square().shift(UP).fix_orientation(use_static_center_func=True)
+    )
+    assert key(Square().fix_orientation()) != key(
+        Square().fix_orientation(use_static_center_func=True)
+    )
+    assert key(Square().fix_orientation(center_func=at_origin)) == key(
+        Square().fix_orientation(center_func=at_origin)
+    )
