@@ -11,7 +11,9 @@ values: compare them with ``==``, and assign a new one to change a mobject's mat
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import TypeAlias
 
 __all__ = [
     "Material",
@@ -25,7 +27,7 @@ class UnlitMaterial:
     """Not lit: drawn in its own color, whatever lights there are."""
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, init=False)
 class PbrMaterial:
     """Lit as a physically based surface (glTF 2.0 metallic-roughness).
 
@@ -41,15 +43,23 @@ class PbrMaterial:
         negative; black by default.
     """
 
-    roughness: float = 0.5
-    metallic: float = 0.0
-    emissive: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    roughness: float
+    metallic: float
+    emissive: tuple[float, float, float]
 
-    def __post_init__(self) -> None:
-        # Stored as a tuple of floats, so that materials compare and hash by value
-        # also when emissive is given as a list or an array (``color.to_rgb()``).
-        red, green, blue = (float(c) for c in self.emissive)
+    def __init__(
+        self,
+        roughness: float = 0.5,
+        metallic: float = 0.0,
+        emissive: Iterable[float] = (0.0, 0.0, 0.0),
+    ) -> None:
+        # emissive is stored as a tuple of floats, so that materials compare and
+        # hash by value also when it is given as a list or an array
+        # (``color.to_rgb()``).
+        red, green, blue = (float(c) for c in emissive)
+        object.__setattr__(self, "roughness", roughness)
+        object.__setattr__(self, "metallic", metallic)
         object.__setattr__(self, "emissive", (red, green, blue))
 
 
-Material = UnlitMaterial | PbrMaterial
+Material: TypeAlias = UnlitMaterial | PbrMaterial
