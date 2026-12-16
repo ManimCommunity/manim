@@ -55,10 +55,17 @@ Animations interpolate paints: a gradient fades into another one stop by stop,
 and paints with different numbers of stops are aligned first
 (:func:`.interpolate_paint`).
 
+A :class:`.MeshMobject` samples its fill at the vertices and its stroke at the
+centers of the faces when you assign a paint. Even a gradient or a color field
+then moves with the mesh. Fading or changing the opacity keeps the colors on
+the same vertices. To sample again after moving the mesh, assign the paint
+again. You can also assign RGBA rows directly to ``rgbas`` or ``stroke_rgbas``;
+this replaces the corresponding paint with :class:`.VertexColors`.
+
 Color fields
 ~~~~~~~~~~~~~
 
-A :class:`.ColorField` is a grid of colors placed in the scene. A mobject
+A :class:`.ColorField` is a grid of colors placed in the scene. A path
 painted with a field shows the field's color wherever the mobject is drawn.
 Moving, trimming or transforming the mobject shows other colors, and a moving
 camera keeps the colors where they are in the scene.

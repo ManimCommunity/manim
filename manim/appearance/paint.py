@@ -199,6 +199,12 @@ class Paint:
             "Paint.with_opacity."
         )
 
+    def faded(self, darkness: float) -> Paint:
+        """Scale each opacity by ``1 - darkness``, preserving the colors."""
+        if darkness == 0:
+            return self
+        return self.with_opacity((self.opacities * (1 - darkness)).tolist())
+
     def with_colors(self, colors: Sequence[ParsableManimColor | None]) -> Paint:
         """The paint with other ``colors`` (a list of more than one makes a
         gradient; ``None`` stands for black), as :meth:`.VMobject.set_fill` and
@@ -511,6 +517,13 @@ class VertexColors(Paint):
     def rgbas(self) -> FloatRGBA_Array:
         """The colors, one row per vertex (read-only)."""
         return self._rgbas
+
+    def faded(self, darkness: float) -> VertexColors:
+        if darkness == 0:
+            return self
+        rgbas = self._rgbas.copy()
+        rgbas[:, 3] *= 1 - darkness
+        return VertexColors(rgbas)
 
     def with_opacity(self, opacity: float | Sequence[float | None]) -> VertexColors:
         """The same colors with one opacity (of a list, the first)."""

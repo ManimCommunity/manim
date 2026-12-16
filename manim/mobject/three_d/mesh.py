@@ -15,7 +15,7 @@ from __future__ import annotations
 import itertools as it
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
 
 import numpy as np
 from PIL import Image
@@ -79,6 +79,56 @@ __all__ = ["MeshMobject", "ParametricSurface", "PolygonFace"]
 T = TypeVar("T")
 
 
+class _MeshPaint(NamedTuple):
+    """The paint given to a mesh and the colors attached to it at that time.
+
+    Both travel together through copies, replacement and interpolation.
+    Moving the mesh does not move its colors to other vertices.
+    """
+
+    paint: Paint
+    samples: Paint
+    # For opacity stops on a gradient or a field, keep the original sampling
+    # locations, not the positions after a move. Solids need no locations.
+    locations: Point3D_Array | None = None
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> _MeshPaint:
+        return self
+
+    @classmethod
+    def sample(cls, paint: Paint, points: Point3D_Array) -> _MeshPaint:
+        if isinstance(paint, SolidColor) or not len(points):
+            return cls(paint, paint)
+        if isinstance(paint, VertexColors) and len(paint.rgbas) == len(points):
+            return cls(paint, paint)
+        points.flags.writeable = False
+        return cls(paint, VertexColors(sample_paint(paint, points)), points)
+
+    def with_opacity(self, opacity: float | Iterable[float] | None) -> _MeshPaint:
+        paint = painted(self.paint, None, opacity)
+        if self.locations is not None:
+            return self.sample(paint, self.locations)
+        if self.samples is self.paint:
+            return _MeshPaint(paint, paint)
+        return _MeshPaint(paint, self.samples.with_opacity(paint.opacities.tolist()))
+
+    def faded(self, darkness: float) -> _MeshPaint:
+        if darkness == 0:
+            return self
+        paint = self.paint.faded(darkness)
+        samples = paint if self.paint is self.samples else self.samples.faded(darkness)
+        return _MeshPaint(paint, samples, self.locations)
+
+    def interpolate(self, end: _MeshPaint, alpha: float) -> _MeshPaint:
+        if alpha == 0 or (self.paint is end.paint and self.samples is end.samples):
+            return self
+        if alpha == 1:
+            return end
+        paint = interpolate_paint(self.paint, end.paint, alpha)
+        colors = _mixed_rgbas(self.samples.rgbas, end.samples.rgbas, alpha)
+        return _MeshPaint(paint, VertexColors(colors))
+
+
 class MeshMobject(Mobject):
     """A mobject made of triangles.
 
@@ -109,23 +159,14 @@ class MeshMobject(Mobject):
     #: Polygons, as vertex indices in order around each, that the mesh is made of
     #: (quads for parametric surfaces). Empty means the triangles.
     faces: ArrayField[Face_Array] = ArrayField(np.int32)
-    #: Colors: one row for the whole mesh, or one per vertex.
-    rgbas: ArrayField[FloatRGBA_Array] = ArrayField(np.float64)
+    _fill: Field[_MeshPaint] = Field()
     uvs: ArrayField[UV_Array] = ArrayField(np.float64)
     #: RGBA pixels, one byte per channel; empty without a texture.
     texture: ArrayField[PixelArray] = ArrayField(np.uint8)
     material: Field[Material] = Field()
     depth_test: Field[bool] = Field()
-    #: Outline colors of the faces: one for all, or one per face.
-    stroke_rgbas: ArrayField[FloatRGBA_Array] = ArrayField(np.float64)
+    _stroke: Field[_MeshPaint] = Field()
     stroke_width: Field[float] = CoercedField(_non_negative_float)
-    #: The fill as a paint (see :mod:`manim.appearance.paint`): what
-    #: :meth:`get_style` gives and :meth:`set_style` takes, as for paths. It is
-    #: sampled at the vertices when it is set (:attr:`rgbas`): a gradient or a
-    #: color field colors the vertices where they are then.
-    fill: Field[Paint] = Field()
-    #: The outline paint, sampled at the middles of the faces (:attr:`stroke_rgbas`).
-    stroke: Field[Paint] = Field()
 
     def __init__(
         self,
@@ -145,8 +186,8 @@ class MeshMobject(Mobject):
         self.triangles = np.zeros((0, 3)) if triangles is None else triangles
         self.faces = np.zeros((0, 3))
         self.stroke_width = stroke_width
-        self._paint_stroke(SolidColor(stroke_color, stroke_opacity))
-        self._paint_fill(SolidColor(color, opacity))
+        self.stroke = SolidColor(stroke_color, stroke_opacity)
+        self.fill = SolidColor(color, opacity)
         # Paints are sampled at the vertices when set (see fill): they stay on the
         # vertices as the mesh moves.
         self.uvs = np.zeros((0, 2)) if uvs is None else np.asarray(uvs)
@@ -170,20 +211,48 @@ class MeshMobject(Mobject):
         points: Point3D_Array | None = self.__dict__.get("points")
         return np.zeros((0, 3)) if points is None else points
 
-    def _paint_fill(self, paint: Paint) -> None:
-        """Set :attr:`fill` and the vertex colors it gives."""
-        self.fill = paint
-        self.rgbas = _resolved(paint, self._own_points())
+    @property
+    def fill(self) -> Paint:
+        """The fill paint. Assignment samples it at the current vertices."""
+        return self._fill.paint
 
-    def _paint_stroke(self, paint: Paint) -> None:
-        """Set :attr:`stroke` and the outline colors it gives, one per face (or one
-        for all).
-        """
-        self.stroke = paint
+    @fill.setter
+    def fill(self, paint: Paint) -> None:
+        self._fill = _MeshPaint.sample(paint, self._own_points())
+        if len(self.rgbas):
+            self.color = ManimColor(self.rgbas[0, :3])
+
+    @property
+    def stroke(self) -> Paint:
+        """The outline paint. Assignment samples it at the face centers."""
+        return self._stroke.paint
+
+    @stroke.setter
+    def stroke(self, paint: Paint) -> None:
         points = self._own_points()
-        faces = self.get_faces() if len(points) else np.zeros((0, 3), int)
-        middles = points[faces].mean(axis=1) if len(faces) else points
-        self.stroke_rgbas = _resolved(paint, middles)
+        if len(points) and not isinstance(paint, SolidColor):
+            faces = self.get_faces()
+            if len(faces):
+                points = points[faces].mean(axis=1)
+        self._stroke = _MeshPaint.sample(paint, points)
+
+    @property
+    def rgbas(self) -> FloatRGBA_Array:
+        """The fill colors: one row for the whole mesh or one per vertex."""
+        return self._fill.samples.rgbas
+
+    @rgbas.setter
+    def rgbas(self, colors: FloatRGBALike_Array) -> None:
+        self.set_vertex_colors(colors)
+
+    @property
+    def stroke_rgbas(self) -> FloatRGBA_Array:
+        """The outline colors: one row for the whole mesh or one per face."""
+        return self._stroke.samples.rgbas
+
+    @stroke_rgbas.setter
+    def stroke_rgbas(self, colors: FloatRGBALike_Array) -> None:
+        self.set_outline_colors(colors)
 
     def set_fill(
         self,
@@ -204,9 +273,12 @@ class MeshMobject(Mobject):
                 part.set_fill(color, opacity, family=True)
         if color is None and opacity is None:
             return self
-        self._paint_fill(painted(self.fill, color, opacity))
-        if color is not None:
-            self.color = ManimColor(self.rgbas[0, :3])
+        # A list of opacities can turn a solid into a gradient, which
+        # needs its first sampling. Existing gradients keep their locations.
+        if color is None and not isinstance(self.fill, SolidColor):
+            self._fill = self._fill.with_opacity(opacity)
+        else:
+            self.fill = painted(self.fill, color, opacity)
         return self
 
     def set_stroke(
@@ -231,8 +303,12 @@ class MeshMobject(Mobject):
                 part.set_stroke(color, width, opacity, background, family=True)
         if background:
             return self
-        if color is not None or opacity is not None:
-            self._paint_stroke(painted(self.stroke, color, opacity))
+        if color is not None or (
+            opacity is not None and isinstance(self.stroke, SolidColor)
+        ):
+            self.stroke = painted(self.stroke, color, opacity)
+        elif opacity is not None:
+            self._stroke = self._stroke.with_opacity(opacity)
         if width is not None:
             self.stroke_width = width
         return self
@@ -328,8 +404,8 @@ class MeshMobject(Mobject):
         """Scale the opacity of every vertex color and outline color by
         ``1 - darkness`` (and, with ``family``, fade the submobjects).
         """
-        self._paint_fill(_faded(self.fill, 1 - darkness))
-        self._paint_stroke(_faded(self.stroke, 1 - darkness))
+        self._fill = self._fill.faded(darkness)
+        self._stroke = self._stroke.faded(darkness)
         return super().fade(darkness, family)
 
     def _scale_own_stroke(self, factor: float) -> None:
@@ -456,15 +532,15 @@ class MeshMobject(Mobject):
         """Give every face's outline its own color, as an ``(m, 4)`` array of RGBA
         values, one row per face (the stroke becomes :class:`.VertexColors`).
         """
-        self.stroke = VertexColors(rgbas)
-        self.stroke_rgbas = self.stroke.rgbas
+        colors = VertexColors(rgbas)
+        self._stroke = _MeshPaint(colors, colors)
         return self
 
     def set_vertex_colors(self, rgbas: FloatRGBALike_Array) -> Self:
         """Give every vertex its own color, as an ``(n, 4)`` array of RGBA values
         (the fill becomes :class:`.VertexColors`).
         """
-        self._paint_fill(VertexColors(rgbas))
+        self.fill = VertexColors(rgbas)
         return self
 
     def set_color_by_xyz_func(
@@ -501,12 +577,12 @@ class MeshMobject(Mobject):
             self.triangles = mobject.triangles
             self.faces = mobject.faces
             self.stroke_width = mobject.stroke_width
-            self.stroke_rgbas = mobject.stroke_rgbas
+            self._stroke = mobject._stroke
             self.uvs = mobject.uvs
             self.texture = mobject.texture
             self.depth_test = mobject.depth_test
             self.material = mobject.material
-            self.rgbas = mobject.rgbas
+            self._fill = mobject._fill
             self.color = ManimColor(mobject.color)
         self.points = mobject.points
 
@@ -526,12 +602,8 @@ class MeshMobject(Mobject):
     ) -> Self:
         assert isinstance(mobject1, MeshMobject)
         assert isinstance(mobject2, MeshMobject)
-        self.fill = interpolate_paint(mobject1.fill, mobject2.fill, alpha)
-        self.stroke = interpolate_paint(mobject1.stroke, mobject2.stroke, alpha)
-        self.rgbas = _mixed_rgbas(mobject1.rgbas, mobject2.rgbas, alpha)
-        self.stroke_rgbas = _mixed_rgbas(
-            mobject1.stroke_rgbas, mobject2.stroke_rgbas, alpha
-        )
+        self._fill = mobject1._fill.interpolate(mobject2._fill, alpha)
+        self._stroke = mobject1._stroke.interpolate(mobject2._stroke, alpha)
         start_width, end_width = mobject1.stroke_width, mobject2.stroke_width
         # Equal widths stay the value they are: mixing them can round it.
         self.stroke_width = (
@@ -558,8 +630,7 @@ class MeshMobject(Mobject):
             shown = slice(low // per_face, -(-high // per_face))
             self.faces = faces[shown]
             if len(mobject.stroke_rgbas) == len(faces) > 1:
-                self.stroke = VertexColors(mobject.stroke_rgbas[shown])
-                self.stroke_rgbas = mobject.stroke_rgbas[shown]
+                self.set_outline_colors(mobject.stroke_rgbas[shown])
         return self
 
     # Shape
@@ -832,30 +903,10 @@ def _pair(values: Sequence[T], name: str) -> tuple[T, T]:
     return values[0], values[1]
 
 
-def _resolved(paint: Paint, points: Point3D_Array) -> FloatRGBA_Array:
-    """The colors ``paint`` gives at ``points``: one row for a solid color (or
-    without points), else one per point (see :func:`.sample_paint`).
-    """
-    if isinstance(paint, SolidColor) or not len(points):
-        return np.asarray(paint.rgbas[:1])
-    return sample_paint(paint, points)
-
-
-def _faded(paint: Paint, factor: float) -> Paint:
-    """``paint`` with every opacity scaled by ``factor``."""
-    if isinstance(paint, VertexColors):
-        rgbas = np.array(paint.rgbas)
-        rgbas[:, 3] *= factor
-        return VertexColors(rgbas)
-    return paint.with_opacity(list(np.asarray(paint.opacities) * factor))
-
-
 def _mixed_rgbas(
     start: FloatRGBA_Array, end: FloatRGBA_Array, alpha: float
 ) -> FloatRGBA_Array:
-    """The colors at progress ``alpha`` from ``start`` to ``end``; the value itself
-    where both are the same array, so assigning it keeps a field's version.
-    """
+    """Blend vertex colors, expanding a single color to the other mesh's count."""
     if start is end:
         return end
     if len(start) != len(end):
