@@ -10,8 +10,6 @@ A mesh has a :mod:`material <manim.appearance.material>`: :class:`.PbrMaterial`
 
 from __future__ import annotations
 
-__all__ = ["MeshMobject", "ParametricSurface"]
-
 import itertools as it
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
@@ -42,15 +40,18 @@ if TYPE_CHECKING:
 
     from manim.mobject.graphing.coordinate_systems import CoordinateSystem
     from manim.typing import (
+        FloatArray,
         FloatRGBA_Array,
         FloatRGBALike_Array,
-        IndexArray,
         PixelArray,
-        Point3D,
         Point3D_Array,
+        Point3DGrid,
+        Point3DLike,
         UV_Array,
         UVLike_Array,
     )
+
+__all__ = ["MeshMobject", "ParametricSurface"]
 
 T = TypeVar("T")
 
@@ -79,7 +80,7 @@ class MeshMobject(Mobject):
     """
 
     #: Vertex indices, three per triangle (int32, as renderers upload them).
-    triangles: ArrayField[IndexArray] = ArrayField(np.int32)
+    triangles: ArrayField[npt.NDArray[np.int32]] = ArrayField(np.int32)
     #: Colors: one row for the whole mesh, or one per vertex.
     rgbas: ArrayField[FloatRGBA_Array] = ArrayField(np.float64)
     uvs: ArrayField[UV_Array] = ArrayField(np.float64)
@@ -91,7 +92,7 @@ class MeshMobject(Mobject):
     def __init__(
         self,
         points: Point3D_Array | None = None,
-        triangles: np.ndarray | None = None,
+        triangles: npt.NDArray[np.int32] | None = None,
         color: ParsableManimColor = BLUE_D,
         opacity: float = 1.0,
         material: Material | None = None,
@@ -142,7 +143,7 @@ class MeshMobject(Mobject):
 
     def set_color_by_xyz_func(
         self,
-        func: Callable[[Point3D_Array], npt.NDArray[np.float64]],
+        func: Callable[[Point3D_Array], FloatArray],
         colorscale: Sequence[ParsableManimColor],
         min_value: float = 0.0,
         max_value: float = 1.0,
@@ -244,7 +245,7 @@ class ParametricSurface(MeshMobject):
 
     def __init__(
         self,
-        func: Callable[[float, float], Point3D],
+        func: Callable[[float, float], Point3DLike],
         u_range: Sequence[float] = (0, 1),
         v_range: Sequence[float] = (0, 1),
         resolution: int | Sequence[int] = 32,
@@ -269,7 +270,7 @@ class ParametricSurface(MeshMobject):
         grid = np.array([[self.func(u, v) for v in vs] for u in us], dtype=float)
         return self._build(grid)
 
-    def _build(self, grid: Point3D_Array) -> Self:
+    def _build(self, grid: Point3DGrid) -> Self:
         """Make the mesh through ``grid``, the points at the corners of the parameter
         grid (shape ``(nu + 1, nv + 1, 3)``): smooth, or with :attr:`flat` quads.
         """
@@ -362,7 +363,8 @@ class ParametricSurface(MeshMobject):
         Points outside are moved onto the edge of the shown part, so the triangles stay
         the same and the partial surface can be animated like the whole one.
         """
-        assert isinstance(mobject, ParametricSurface)
+        if not isinstance(mobject, ParametricSurface):
+            raise TypeError("A partial surface requires a ParametricSurface.")
         if mobject.flat:
             return super().pointwise_become_partial(mobject, a, b)
         nu, nv = mobject.resolution
@@ -392,7 +394,7 @@ class ParametricSurface(MeshMobject):
             lines.add(VMobject().set_points_as_corners(line))
         return lines.set_stroke(color, stroke_width)
 
-    def _grid(self) -> npt.NDArray[np.float64]:
+    def _grid(self) -> Point3DGrid:
         """The surface's current points at the corners of its parameter grid, shape
         ``(nu + 1, nv + 1, 3)``.
 
@@ -479,7 +481,7 @@ def _load_texture(texture: str | Path | PixelArray | None) -> PixelArray:
 
 
 def _colorscale(
-    values: np.ndarray,
+    values: FloatArray,
     colorscale: Iterable[ParsableManimColor],
     low: float,
     high: float,

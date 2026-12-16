@@ -16,7 +16,7 @@ def _samples(controls: np.ndarray, count: int) -> np.ndarray:
     return sum(w * c for w, c in zip(weights, controls, strict=True))
 
 
-def test_quadratic_pieces_stay_within_tolerance():
+def test_quadratic_pieces_stay_within_tolerance() -> None:
     cubics = Ellipse(6, 1).points
     for tolerance in (0.01, 0.001):
         quads = cubics_to_quadratics(cubics, tolerance)
@@ -31,7 +31,7 @@ def test_quadratic_pieces_stay_within_tolerance():
     )
 
 
-def test_cached_geometry_follows_the_point_tolerance():
+def test_cached_geometry_follows_the_point_tolerance() -> None:
     from manim import VMobject
     from manim.renderer.extract import snapshot
     from manim.renderer.opengl._drawing import _GeometryCache
@@ -55,7 +55,7 @@ def test_cached_geometry_follows_the_point_tolerance():
     assert subpath_starts(cache) == subpath_starts(_GeometryCache()) == [0]
 
 
-def test_the_path_passes_share_their_buffers_through_a_module_of_their_own():
+def test_the_path_passes_share_their_buffers_through_a_module_of_their_own() -> None:
     # Review of #5174: the fill pass imported private helpers of the stroke module
     # inside a function (an import cycle). Both import _path_buffers at the top.
     import ast

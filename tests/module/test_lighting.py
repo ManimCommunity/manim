@@ -55,7 +55,7 @@ def _by_hand(base, n, point, eye, light, ambient, material):
     ],
     ids=["default", "metal", "rough-emissive"],
 )
-def test_shade_follows_the_formula(material):
+def test_shade_follows_the_formula(material: PbrMaterial) -> None:
     base = np.array([[0.2, 0.5, 0.8]])
     normal = np.array([[0.3, -0.2, 1.0]])
     point = np.array([[1.0, 0.5, 0.0]])
@@ -67,7 +67,7 @@ def test_shade_follows_the_formula(material):
     np.testing.assert_allclose(result[0], expected, atol=1e-12)
 
 
-def test_the_default_light_fully_lights_a_white_diffuse_surface():
+def test_the_default_light_fully_lights_a_white_diffuse_surface() -> None:
     light = LightData(np.array([0.0, 0.0, math.sqrt(230)]))
     lit = shade(WHITE, UP_FACING, ORIGIN, EYE, [light], 0, PbrMaterial(roughness=1))
     assert light.intensity == DEFAULT_LIGHT_INTENSITY
@@ -75,7 +75,7 @@ def test_the_default_light_fully_lights_a_white_diffuse_surface():
     np.testing.assert_allclose(lit, [[1, 1, 1]])
 
 
-def test_without_lights_or_material_nothing_is_shaded():
+def test_without_lights_or_material_nothing_is_shaded() -> None:
     base = np.array([[0.2, 0.5, 0.8]])
     np.testing.assert_array_equal(
         shade(base, UP_FACING, ORIGIN, EYE, [], AMBIENT, PbrMaterial()), base
@@ -85,7 +85,7 @@ def test_without_lights_or_material_nothing_is_shaded():
     )
 
 
-def test_surfaces_are_two_sided():
+def test_surfaces_are_two_sided() -> None:
     base = np.array([[0.5, 0.5, 0.5]])
     front = shade(base, UP_FACING, ORIGIN, EYE, [LIGHT], AMBIENT, PbrMaterial())
     back = shade(base, -UP_FACING, ORIGIN, EYE, [LIGHT], AMBIENT, PbrMaterial())
@@ -102,7 +102,13 @@ def test_surfaces_are_two_sided():
     ],
     ids=["roughness 0", "light on the surface", "zero-area face", "zero half vector"],
 )
-def test_shade_is_finite_at_the_edges(normal, point, eye, light, roughness):
+def test_shade_is_finite_at_the_edges(
+    normal: np.ndarray,
+    point: np.ndarray,
+    eye: np.ndarray,
+    light: LightData,
+    roughness: float,
+) -> None:
     result = shade(
         np.array([[0.4, 0.6, 0.8]]),
         normal,
@@ -116,7 +122,7 @@ def test_shade_is_finite_at_the_edges(normal, point, eye, light, roughness):
     assert ((result >= 0) & (result <= 1)).all()
 
 
-def test_a_face_without_area_gets_ambient_and_emission_only():
+def test_a_face_without_area_gets_ambient_and_emission_only() -> None:
     material = PbrMaterial(emissive=(0.05, 0.0, 0.0))
     base = np.array([[0.4, 0.6, 0.8]])
     result = shade(base, np.zeros((1, 3)), ORIGIN, EYE, [LIGHT], AMBIENT, material)
@@ -124,7 +130,7 @@ def test_a_face_without_area_gets_ambient_and_emission_only():
     np.testing.assert_allclose(result, linear_to_srgb(linear + [0.05, 0, 0]))
 
 
-def test_light_and_eye_opposite_give_no_highlight():
+def test_light_and_eye_opposite_give_no_highlight() -> None:
     # LightData behind the surface from the eye's side: the half vector is zero.
     material = PbrMaterial(roughness=0.1)
     base = np.array([[0.4, 0.6, 0.8]])

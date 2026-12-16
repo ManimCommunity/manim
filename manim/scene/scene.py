@@ -193,6 +193,7 @@ class Scene:
         skip_animations: bool = False,
     ) -> None:
         self.camera_class = camera_class
+        self._camera_state: tuple[Mobject, list[float]] | None = None
         self.always_update_mobjects = always_update_mobjects
         self.random_seed = random_seed if random_seed is not None else config.seed
         self.skip_animations = skip_animations
@@ -1843,7 +1844,7 @@ class Scene:
         self._camera_state = (camera.frame.copy(), trackers)
 
     def _restore_camera_state(self) -> None:
-        state = getattr(self, "_camera_state", None)
+        state = self._camera_state
         if state is None:
             return
         frame, values = state

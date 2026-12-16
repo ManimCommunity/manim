@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
 from xml.etree import ElementTree as ET
 
 import numpy as np
@@ -21,13 +21,16 @@ from ..geometry.line import Line
 from ..geometry.polygram import Polygon, Rectangle, RoundedRectangle
 from ..types.vectorized_mobject import VGroup, VMobject
 
+if TYPE_CHECKING:
+    from manim.typing import Point3D
+
 __all__ = ["SVGMobject", "VMobjectFromSVGPath"]
 
 
 SVG_HASH_TO_MOB_MAP: dict[int, SVGMobject] = {}
 
 
-def _convert_point_to_3d(x: float, y: float) -> np.ndarray:
+def _convert_point_to_3d(x: float, y: float) -> Point3D:
     return np.array([x, y, 0.0])
 
 
@@ -528,12 +531,12 @@ class VMobjectFromSVGPath(VMobject):
         return self
 
     def handle_commands(self) -> Self:
-        all_points: list[np.ndarray] = []
-        last_move: np.ndarray = None
+        all_points: list[Point3D] = []
+        last_move: Point3D | None = None
         curve_start = None
-        last_true_move = None
+        last_true_move: Point3D | None = None
 
-        def move_pen(pt: np.ndarray, *, true_move: bool = False) -> None:
+        def move_pen(pt: Point3D, *, true_move: bool = False) -> None:
             nonlocal last_move, curve_start, last_true_move
             last_move = pt
             if curve_start is None:
@@ -541,19 +544,17 @@ class VMobjectFromSVGPath(VMobject):
             if true_move:
                 last_true_move = last_move
 
-        def add_cubic(
-            start: np.ndarray, cp1: np.ndarray, cp2: np.ndarray, end: np.ndarray
-        ) -> None:
+        def add_cubic(start: Point3D, cp1: Point3D, cp2: Point3D, end: Point3D) -> None:
             nonlocal all_points
             assert len(all_points) % 4 == 0, len(all_points)
             all_points += [start, cp1, cp2, end]
             move_pen(end)
 
-        def add_quad(start: np.ndarray, cp: np.ndarray, end: np.ndarray) -> None:
+        def add_quad(start: Point3D, cp: Point3D, end: Point3D) -> None:
             add_cubic(start, (start + cp + cp) / 3, (cp + cp + end) / 3, end)
             move_pen(end)
 
-        def add_line(start: np.ndarray, end: np.ndarray) -> None:
+        def add_line(start: Point3D, end: Point3D) -> None:
             add_cubic(start, (start + start + end) / 3, (start + end + end) / 3, end)
             move_pen(end)
 
@@ -561,7 +562,9 @@ class VMobjectFromSVGPath(VMobject):
             segment_class = segment.__class__
             if segment_class == se.Move:
                 move_pen(_convert_point_to_3d(*segment.end), true_move=True)
-            elif segment_class == se.Line:
+                continue
+            assert last_move is not None
+            if segment_class == se.Line:
                 add_line(last_move, _convert_point_to_3d(*segment.end))
             elif segment_class == se.QuadraticBezier:
                 add_quad(
@@ -577,6 +580,7 @@ class VMobjectFromSVGPath(VMobject):
                     _convert_point_to_3d(*segment.end),
                 )
             elif segment_class == se.Close:
+                assert last_true_move is not None
                 # If the SVG path naturally ends at the beginning of the curve,
                 # we do *not* need to draw a closing line. To account for floating
                 # point precision, we use a small value to compare the two points.

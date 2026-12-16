@@ -49,7 +49,7 @@ def test_move_camera_keeps_the_frame_only_if_it_was_shown(shown: bool) -> None:
         assert (scene.camera.frame in scene.mobjects) == shown
 
 
-def test_set_camera_orientation_sets_each_setting():
+def test_set_camera_orientation_sets_each_setting() -> None:
     # The settings the OpenGL-only test checked, on the camera both renderers use.
     scene = ThreeDScene()
     scene.set_camera_orientation(
@@ -69,14 +69,16 @@ def test_set_camera_orientation_sets_each_setting():
     np.testing.assert_allclose(camera.frame_center, [1, 2, 0])
 
 
-def test_set_camera_orientation_zoom_is_absolute():
+def test_set_camera_orientation_zoom_is_absolute() -> None:
     scene = ThreeDScene()
     scene.set_camera_orientation(zoom=2)
     scene.set_camera_orientation(zoom=2)
     assert scene.camera.get_zoom() == pytest.approx(2)
 
 
-def test_move_camera_interpolates_and_keeps_omitted_settings(monkeypatch):
+def test_move_camera_interpolates_and_keeps_omitted_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from unittest.mock import Mock
 
     from manim import AnimationGroup, linear

@@ -1,5 +1,7 @@
 """Both renderers draw what the same camera sees."""
 
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 
@@ -48,7 +50,9 @@ def _covered(renderer, scene_class, build):
     [(ThreeDScene, _three_d), (Scene, _moving_camera)],
     ids=["three_d", "moving_camera"],
 )
-def test_renderers_place_content_where_the_camera_sees_it(scene_class, build):
+def test_renderers_place_content_where_the_camera_sees_it(
+    scene_class: type[Scene], build: Callable[[Scene], None]
+) -> None:
     cairo = _bounds(_covered("cairo", scene_class, build))
     opengl = _bounds(_covered("opengl", scene_class, build))
 

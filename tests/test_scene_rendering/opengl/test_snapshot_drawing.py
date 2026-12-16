@@ -1,5 +1,7 @@
 """The OpenGL renderer draws the common mobject classes like the Cairo renderer."""
 
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 
@@ -28,6 +30,7 @@ from manim import (
     ImageMobject,
     Line,
     MathTex,
+    Mobject,
     ParametricSurface,
     PMobject,
     Scene,
@@ -143,7 +146,9 @@ def _image(renderer, build, scene_class=Scene):
     ],
     ids=lambda build: build.__name__.strip("_"),
 )
-def test_drawing_matches_cairo(using_opengl_renderer, build):
+def test_drawing_matches_cairo(
+    using_opengl_renderer: None, build: Callable[[], list[Mobject]]
+) -> None:
     cairo = _image("cairo", build)
     opengl = _image("opengl", build)
 
@@ -195,7 +200,11 @@ def _fixed_in_moved_frame(scene):
     ],
     ids=["camera_view", "fixed_in_3d", "fixed_in_moved_frame"],
 )
-def test_scenes_match_cairo(using_opengl_renderer, scene_class, build):
+def test_scenes_match_cairo(
+    using_opengl_renderer: None,
+    scene_class: type[Scene],
+    build: Callable[[Scene], list[Mobject]],
+) -> None:
     cairo = _image("cairo", build, scene_class)
     opengl = _image("opengl", build, scene_class)
 
@@ -203,7 +212,9 @@ def test_scenes_match_cairo(using_opengl_renderer, scene_class, build):
     assert np.abs(opengl - cairo).mean() < 0.01
 
 
-def test_images_that_compute_their_pixels_are_redrawn(using_opengl_renderer):
+def test_images_that_compute_their_pixels_are_redrawn(
+    using_opengl_renderer: None,
+) -> None:
     from manim.mobject.types.image_mobject import AbstractImageMobject
 
     class Flashing(AbstractImageMobject):
@@ -237,7 +248,7 @@ def test_images_that_compute_their_pixels_are_redrawn(using_opengl_renderer):
 
 
 @pytest.mark.parametrize("gap", [1.1, 2.2, 2.3, 3.0])
-def test_fills_that_share_a_group_are_all_drawn(gap):
+def test_fills_that_share_a_group_are_all_drawn(gap: float) -> None:
     # Two squares that do not overlap are filled together, inside one rectangle of
     # pixels. Apple's software renderer (macOS without a GPU) lost one or both for
     # these distances when that rectangle was set with the scissor test.
@@ -263,7 +274,9 @@ def test_fills_that_share_a_group_are_all_drawn(gap):
     assert covered[:, 240:].sum() == pytest.approx(67.5**2, rel=0.03)
 
 
-def test_everything_is_blended_with_one_over_function(monkeypatch):
+def test_everything_is_blended_with_one_over_function(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # Review of #5174: passes set the two-factor (SRC_ALPHA, ONE_MINUS_SRC_ALPHA),
     # which also blends alpha: a 0.5 fill over a transparent frame left alpha 0.25
     # (Cairo: 0.5). Every pass now sets OVER, which blends alpha as Cairo does.
@@ -290,7 +303,7 @@ def test_everything_is_blended_with_one_over_function(monkeypatch):
     assert {value for value in seen if value != additive} == {OVER}
 
 
-def test_a_lit_mesh_with_a_fixed_orientation_is_lit_like_one_in_the_scene():
+def test_a_lit_mesh_with_a_fixed_orientation_is_lit_like_one_in_the_scene() -> None:
     # Review of #5174: the mesh was drawn in the camera's space but lit with the
     # scene's eye and light, so its highlight was on the wrong side. A sphere facing
     # the camera has its highlight where the same sphere in the scene has it.
@@ -349,7 +362,7 @@ def _flat_mesh(color, z, offset):
     ).set_material(UnlitMaterial())
 
 
-def test_camera_views_hide_meshes_behind_others():
+def test_camera_views_hide_meshes_behind_others() -> None:
     # Review of #5174: camera-view targets had no depth buffer, so a mesh behind
     # another one, drawn later, covered it in a zoomed view (not in the frame).
     def build(scene):
@@ -381,7 +394,7 @@ def _paths_in_perspective(scene):
     ]
 
 
-def test_paths_in_perspective_match_cairo(using_opengl_renderer):
+def test_paths_in_perspective_match_cairo(using_opengl_renderer: None) -> None:
     cairo = _image("cairo", _paths_in_perspective, ThreeDScene)
     opengl = _image("opengl", _paths_in_perspective, ThreeDScene)
 

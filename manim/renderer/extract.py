@@ -85,7 +85,7 @@ _PATH_SLOTS: Mapping[str, tuple[str, ...]] = {
     "mask": ("background_image",),
 }
 
-_MESH_SLOTS: dict[str, tuple[str, ...]] = {
+_MESH_SLOTS: Mapping[str, tuple[str, ...]] = {
     "geometry": ("points", "triangles"),
     "rgbas": ("rgbas",),
     "uvs": ("uvs",),
