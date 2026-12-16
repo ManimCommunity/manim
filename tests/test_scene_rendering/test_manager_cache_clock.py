@@ -238,6 +238,42 @@ def test_plays_at_the_same_time_reuse_segments_whatever_came_before(tmp_path):
     assert first.renderer.animations_hashes[-1] == second.renderer.animations_hashes[-1]
 
 
+def test_a_scene_updater_can_change_the_movie(tmp_path: Path) -> None:
+    class MovingSquare(Scene):
+        direction = 1
+
+        def construct(self) -> None:
+            square = Square(fill_opacity=1)
+            self.add(square)
+            self.add_updater(lambda dt: square.shift(self.direction * 3 * dt * RIGHT))
+            self.wait(1)
+
+    def render(direction: int) -> np.ndarray:
+        scene = MovingSquare()
+        scene.direction = direction
+        scene.render()
+        return decoded_frames(scene._get_manager().file_writer.final_file_path)[-1]
+
+    with tempconfig(
+        {
+            "renderer": "cairo",
+            "format": "mp4",
+            "media_dir": str(tmp_path),
+            "frame_rate": 4,
+            "pixel_width": 64,
+            "pixel_height": 32,
+            "disable_caching": False,
+            "progress_bar": "none",
+        }
+    ):
+        right = render(1)
+        left = render(-1)
+        with tempconfig({"disable_caching": True}):
+            reference = render(-1)
+    assert not np.array_equal(right, reference)
+    np.testing.assert_array_equal(left, reference)
+
+
 def test_plays_cached_under_another_drawing_version_are_not_reused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):

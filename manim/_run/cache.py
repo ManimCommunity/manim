@@ -19,7 +19,7 @@ _CLOCK_VERSION = "sample-v3"
 """Part of every cache key. Change it when a play could give different frames
 from the same scene state, so that older cached movies are not reused."""
 
-_DRAWING_VERSION = 1
+_DRAWING_VERSION = 2
 """Part of every cache key. Increase it when unchanged scenes are drawn differently,
 so that the cache from before does not get reused."""
 
@@ -37,15 +37,18 @@ class _SegmentCache:
     def look_up(self, play: _Play) -> _Play:
         """Return ``play`` with its cache key, and whether its file is cached."""
         manager = self._manager
+        if not play.in_output:
+            logger.debug(f"Skipping animation {play.index}")
+            return play
+        # Both stop conditions and scene updaters can read arbitrary state
+        # on the scene itself, deliberately excluded from the play key.
+        scene = manager.scene
+        if config.disable_caching or scene.updaters or scene.stop_condition is not None:
+            logger.debug(f"Not caching animation {play.index}")
+            return replace(play, cache_key=f"uncached_{play.index:05}")
+
         key = self._key(play)
-        # When a wait with a stop condition stops can depend on state that the
-        # cache key does not include, so such waits are always rendered again.
-        cached = (
-            key is not None
-            and not config.disable_caching
-            and manager.scene.stop_condition is None
-            and manager.file_writer.is_already_cached(key)
-        )
+        cached = manager.file_writer.is_already_cached(key)
         if cached:
             logger.info(
                 f"Animation {play.index} : Using cached data (hash : %(key)s)",
@@ -53,14 +56,8 @@ class _SegmentCache:
             )
         return replace(play, cache_key=key, cached=cached)
 
-    def _key(self, play: _Play) -> str | None:
+    def _key(self, play: _Play) -> str:
         manager = self._manager
-        if not play.in_output:
-            logger.debug(f"Skipping animation {play.index}")
-            return None
-        if config.disable_caching:
-            logger.info("Caching disabled.")
-            return f"uncached_{play.index:05}"
         scene = manager.scene
         backend, drawing_state = manager.renderer._animation_cache_identity(scene)
         return get_hash_from_play_call(
