@@ -3732,7 +3732,7 @@ class Mobject:
         return self
 
     @property
-    def is_fixed_orientation(self) -> bool:
+    def has_fixed_orientation(self) -> bool:
         """Whether the mobject keeps facing the camera (see :meth:`fix_orientation`)."""
         return self._fixed_orientation is not None
 

@@ -85,7 +85,7 @@ def test_a_member_copied_alone_faces_the_camera_from_its_own_center() -> None:
 
     member = group[0].copy().shift(3 * RIGHT)
 
-    assert member.is_fixed_orientation
+    assert member.has_fixed_orientation
     np.testing.assert_allclose(_anchor(member), member.get_center())
     member.shift(UP)
     np.testing.assert_allclose(_anchor(member), member.get_center())

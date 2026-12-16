@@ -19,10 +19,10 @@ def test_fixed_mobjects() -> None:
     s.shift(RIGHT)
     scene.add_fixed_orientation_mobjects(s, use_static_center_func=True)
     s.shift(RIGHT)
-    assert s.is_fixed_orientation
+    assert s.has_fixed_orientation
     assert np.allclose(s._fixed_orientation.anchor(), RIGHT)
     scene.remove_fixed_orientation_mobjects(s)
-    assert not s.is_fixed_orientation
+    assert not s.has_fixed_orientation
 
 
 def test_set_to_default_angled_camera_orientation() -> None:
