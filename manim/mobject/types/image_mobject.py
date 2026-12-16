@@ -30,7 +30,7 @@ from ...utils.versioned_fields import ArrayField, Field
 __all__ = ["ImageMobject", "ImageMobjectFromCamera"]
 
 if TYPE_CHECKING:
-    from typing import Self
+    from typing import ClassVar, Self
 
     import numpy.typing as npt
 
@@ -64,7 +64,7 @@ class AbstractImageMobject(Mobject):
 
     resampling_algorithm: Field[Resampling] = Field()
     # Subclasses compute their pixels in get_pixel_array().
-    _drawn_from_fields = False
+    _drawn_from_fields: ClassVar[bool] = False
     _snapshot_methods = ("get_pixel_array",)
 
     def __init__(
@@ -113,8 +113,6 @@ class AbstractImageMobject(Mobject):
             * 'lanczos' or 'antialias'
         """
         _validate_resampling_algorithm(resampling_algorithm)
-        # Stored as the enum, which renderers expect (``0`` and
-        # ``Resampling.NEAREST`` are equal).
         self.resampling_algorithm = Resampling(resampling_algorithm)
         return self
 
@@ -193,7 +191,7 @@ class ImageMobject(AbstractImageMobject):
     """
 
     pixel_array: ArrayField[PixelArray] = ArrayField()
-    _drawn_from_fields = True
+    _drawn_from_fields: ClassVar[bool] = True
 
     def __init__(
         self,
@@ -378,8 +376,6 @@ class ImageMobjectFromCamera(Mobject):
     def set_resampling_algorithm(self, resampling_algorithm: Resampling | int) -> Self:
         """Set the Pillow sampling algorithm used when compositing the view."""
         _validate_resampling_algorithm(resampling_algorithm)
-        # Stored as the enum, which renderers expect (``0`` and
-        # ``Resampling.NEAREST`` are equal).
         self.resampling_algorithm = Resampling(resampling_algorithm)
         return self
 

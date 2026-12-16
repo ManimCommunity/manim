@@ -53,9 +53,9 @@ if TYPE_CHECKING:
     from manim.typing import (
         FloatRGBA,
         FloatRGBA_Array,
-        PixelArray,
         Point3D,
         Point3D_Array,
+        RGBAPixelArray,
     )
 
 __all__ = [
@@ -108,7 +108,7 @@ class RLinearGradient(NamedTuple):
     rgbas: FloatRGBA_Array
 
 
-RPaint = RSolidColor | RLinearGradient
+RPaint: TypeAlias = RSolidColor | RLinearGradient
 
 
 class LegacyShaded(NamedTuple):
@@ -121,7 +121,7 @@ class LegacyShaded(NamedTuple):
     """
 
 
-Material = UnlitMaterial | PbrMaterial | LegacyShaded
+Material: TypeAlias = UnlitMaterial | PbrMaterial | LegacyShaded
 
 
 class RStroke(NamedTuple):
@@ -188,7 +188,7 @@ class RImage(NamedTuple):
     ``resampling_algorithm``).
     """
 
-    pixel_array: PixelArray
+    pixel_array: RGBAPixelArray
     points: Point3D_Array
     resampling_algorithm: Resampling
 
@@ -207,7 +207,7 @@ class RCameraView(NamedTuple):
     camera_id: CameraId
 
 
-Payload = RPath | RPoints | RImage | RCameraView
+Payload: TypeAlias = RPath | RPoints | RImage | RCameraView
 
 
 # Placements: how a node is placed in the view.
@@ -231,7 +231,7 @@ class FacingCamera(NamedTuple):
     center: Point3D
 
 
-Placement = InScene | FixedInFrame | FacingCamera
+Placement: TypeAlias = InScene | FixedInFrame | FacingCamera
 
 
 class RNode(NamedTuple):

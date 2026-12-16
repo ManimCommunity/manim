@@ -118,5 +118,7 @@ def test_every_public_module_has_a_reference_page() -> None:
 
 
 def test_unlisted_modules_are_still_unlisted() -> None:
-    stale = UNLISTED & (_documented_modules() | (UNLISTED - _public_modules()))
+    documented = _documented_modules()
+    stale = UNLISTED - _public_modules()
+    stale.update(module for module in UNLISTED if _covered(module, documented))
     assert not stale, f"Remove these from UNLISTED: {sorted(stale)}"

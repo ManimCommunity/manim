@@ -154,11 +154,8 @@ def test_the_newest_assignment_has_the_largest_version() -> None:
 def test_an_assignment_takes_one_version(monkeypatch: pytest.MonkeyPatch) -> None:
     import manim.utils.versioned_fields as versioned_fields
 
-    taken = []
-    next_version = versioned_fields._NEXT_VERSION
-    monkeypatch.setattr(
-        versioned_fields, "_NEXT_VERSION", lambda: taken.append(1) or next_version()
-    )
+    versions = iter((1, 2, 3))
+    monkeypatch.setattr(versioned_fields, "_VERSIONS", versions)
 
     class Holder:
         width = Field()
@@ -166,7 +163,7 @@ def test_an_assignment_takes_one_version(monkeypatch: pytest.MonkeyPatch) -> Non
     holder = Holder()
     holder.width = 1.0
     holder.width = 2.0
-    assert len(taken) == 2
+    assert next(versions) == 3
 
 
 def test_a_shallow_copy_has_its_own_versions() -> None:

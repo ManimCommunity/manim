@@ -16,4 +16,8 @@ from __future__ import annotations
 
 from .material import Material, PbrMaterial, UnlitMaterial
 
-__all__ = ["Material", "PbrMaterial", "UnlitMaterial"]
+__all__ = [
+    "Material",
+    "PbrMaterial",
+    "UnlitMaterial",
+]

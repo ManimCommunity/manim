@@ -8,7 +8,7 @@ reference come from the bounding box of the mobject's own anchors.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Hashable, Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -57,7 +57,7 @@ _NO_COLOR = np.zeros((1, 4))
 _NO_COLOR.flags.writeable = False
 
 # The fields each slot of a path is made from. A gradient's ends come from the points.
-_PATH_SLOTS: dict[str, tuple[str, ...]] = {
+_PATH_SLOTS: Mapping[str, tuple[str, ...]] = {
     "geometry": ("points", "tolerance_for_point_equality"),
     "fill": ("fill_rgbas", "sheen_direction", "points", "shade_in_3d"),
     "stroke": (
@@ -160,7 +160,7 @@ def placement_of(mobject: Mobject) -> Placement:
 
 
 def _slot_versions(
-    versions: dict[str, int], slots: dict[str, tuple[str, ...]]
+    versions: dict[str, int], slots: Mapping[str, tuple[str, ...]]
 ) -> dict[str, int]:
     """The version of each slot: the largest version of the fields it is made of."""
     get = versions.get
@@ -180,7 +180,7 @@ def _key(
     payload: Payload,
     versions: dict[str, int],
     placement: Placement,
-) -> Any:
+) -> Hashable | None:
     """The node's key (see :attr:`.RNode.key`): its uid, the largest version of its
     fields, and the point a fixed orientation follows (not a field value); ``None``
     for mobjects that can change without a field changing.
@@ -207,8 +207,12 @@ def _key(
     return (mobject.uid, max(versions.values(), default=0), center)
 
 
-def _payload(mobject: Mobject) -> tuple[Payload | None, dict[str, tuple[str, ...]]]:
+def _payload(mobject: Mobject) -> tuple[Payload | None, Mapping[str, tuple[str, ...]]]:
     """The payload of ``mobject`` and the fields each of its slots is made from."""
+    if not isinstance(mobject, Mobject):
+        raise TypeError(
+            f"Displaying an object of class {type(mobject).__name__} is not supported"
+        )
     if isinstance(mobject, VMobject):
         return _path(mobject), _PATH_SLOTS
     if isinstance(mobject, PMobject):
@@ -227,11 +231,7 @@ def _payload(mobject: Mobject) -> tuple[Payload | None, dict[str, tuple[str, ...
         return RCameraView(
             mobject.points, mobject.resampling_algorithm, id(mobject.camera)
         ), {"geometry": ("points",)}
-    if isinstance(mobject, Mobject):
-        return None, {}
-    raise TypeError(
-        f"Displaying an object of class {type(mobject).__name__} is not supported"
-    )
+    return None, {}
 
 
 def _path(vmobject: VMobject) -> RPath:
