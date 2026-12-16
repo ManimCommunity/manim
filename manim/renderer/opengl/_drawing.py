@@ -58,6 +58,7 @@ if TYPE_CHECKING:
         PixelBox_Array,
         Point3D,
         Point3D_Array,
+        Point3DGrid,
         QuadraticBezierPoints_Array,
         Vector2D,
         Vector3D,
@@ -313,7 +314,7 @@ class _Screen(NamedTuple):
             size=size,
         )
 
-    def boxes(self, corners: Point3D_Array, margin: FloatArray) -> PixelBox_Array:
+    def boxes(self, corners: Point3DGrid, margin: FloatArray) -> PixelBox_Array:
         """Pixel boxes of point sets, shape ``(n, k, 3)``, widened by ``margin`` pixels.
 
         A set with a point at or behind the camera covers the whole screen.
@@ -620,7 +621,7 @@ class SnapshotDrawing:
         primitive: int,
         indices: IndexArray | None = None,
         depth_test: bool = False,
-        **uniforms: float,
+        **uniforms: float | tuple[float, ...] | tuple[tuple[float, ...], ...],
     ) -> None:
         """Draw ``vertices`` with a shader into ``target``, blending over it.
 
@@ -683,7 +684,9 @@ class SnapshotDrawing:
         self, target: DrawTarget, group: _Group, background: bool
     ) -> None:
         camera = target.camera
-        geometry, widths, colors = [], [], []
+        geometry: list[Geometry] = []
+        widths: list[float] = []
+        colors: list[PathColors] = []
         for node, geo in zip(group.nodes, group.geometry, strict=True):
             path: RPath = node.payload  # type: ignore[assignment]
             stroke = path.background_stroke if background else path.stroke

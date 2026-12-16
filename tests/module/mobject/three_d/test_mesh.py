@@ -37,7 +37,7 @@ def _uv_area(surface):
 
 
 @pytest.mark.parametrize("flat", [False, True])
-def test_surface_triangles_tile_the_parameter_domain(flat):
+def test_surface_triangles_tile_the_parameter_domain(flat: bool) -> None:
     surface = _saddle(flat=flat)
 
     np.testing.assert_allclose(
@@ -49,7 +49,7 @@ def test_surface_triangles_tile_the_parameter_domain(flat):
     assert len(surface.triangles) == 2 * 4 * 3
 
 
-def test_checkerboard_alternates_between_neighbouring_quads():
+def test_checkerboard_alternates_between_neighbouring_quads() -> None:
     surface = _saddle().set_fill_by_checkerboard(RED, BLUE)
 
     # Four vertices per quad, quads in (u, v) order; all of a quad's are its color.
@@ -59,7 +59,7 @@ def test_checkerboard_alternates_between_neighbouring_quads():
     np.testing.assert_array_equal(is_red, np.add.outer(range(4), range(3)) % 2 == 0)
 
 
-def test_color_by_xyz_func_maps_values_onto_the_colorscale():
+def test_color_by_xyz_func_maps_values_onto_the_colorscale() -> None:
     surface = _saddle().set_color_by_xyz_func(lambda p: p[:, 2], [BLUE, WHITE], 0, 3)
 
     weights = np.clip(surface.points[:, 2] / 3, 0, 1)[:, None]
@@ -67,7 +67,7 @@ def test_color_by_xyz_func_maps_values_onto_the_colorscale():
     np.testing.assert_allclose(surface.rgbas[:, :3], expected, atol=1e-6)
 
 
-def test_partial_surface_keeps_triangles_and_stops_at_the_given_proportion():
+def test_partial_surface_keeps_triangles_and_stops_at_the_given_proportion() -> None:
     surface = _saddle()
     partial = surface.copy().pointwise_become_partial(surface, 0, 0.5)
 
@@ -76,12 +76,17 @@ def test_partial_surface_keeps_triangles_and_stops_at_the_given_proportion():
     assert partial.points[:, 1].min() == pytest.approx(0)
 
 
-def test_surfaces_of_different_resolution_cannot_be_aligned():
+def test_partial_surface_requires_a_parametric_surface() -> None:
+    with pytest.raises(TypeError, match="ParametricSurface"):
+        _saddle().pointwise_become_partial(Square(), 0, 0.5)
+
+
+def test_surfaces_of_different_resolution_cannot_be_aligned() -> None:
     with pytest.raises(ValueError, match="same resolution"):
         _saddle().align_points(_saddle(resolution=(5, 3)))
 
 
-def test_wireframe_follows_the_parameter_lines():
+def test_wireframe_follows_the_parameter_lines() -> None:
     wireframe = _saddle().get_wireframe()
 
     assert len(wireframe) == (4 + 1) + (3 + 1)
@@ -99,7 +104,9 @@ def _moved_and_deformed(surface):
 
 
 @pytest.mark.parametrize("textured", [False, True])
-def test_checkerboard_keeps_the_points_of_a_moved_and_deformed_surface(textured):
+def test_checkerboard_keeps_the_points_of_a_moved_and_deformed_surface(
+    textured: bool,
+) -> None:
     texture = np.full((2, 2, 4), 255, dtype=np.uint8) if textured else None
     surface = _moved_and_deformed(_saddle(texture=texture))
     before = np.array(surface.points).reshape(5, 4, 3)
@@ -120,7 +127,7 @@ def test_checkerboard_keeps_the_points_of_a_moved_and_deformed_surface(textured)
 
 
 @pytest.mark.parametrize("flat", [False, True])
-def test_wireframe_goes_through_the_current_points(flat):
+def test_wireframe_goes_through_the_current_points(flat: bool) -> None:
     surface = _moved_and_deformed(_saddle(flat=flat))
 
     wireframe = surface.get_wireframe()
@@ -132,7 +139,7 @@ def test_wireframe_goes_through_the_current_points(flat):
     np.testing.assert_allclose(wireframe[-1].get_end(), [1, 3, 6 + np.sin(1)])
 
 
-def test_wireframe_of_points_that_are_no_grid_raises():
+def test_wireframe_of_points_that_are_no_grid_raises() -> None:
     surface = _saddle()
     surface.points = surface.points[:-1]
 
@@ -140,14 +147,14 @@ def test_wireframe_of_points_that_are_no_grid_raises():
         surface.get_wireframe()
 
 
-def test_paths_and_meshes_cannot_be_transformed_into_each_other():
+def test_paths_and_meshes_cannot_be_transformed_into_each_other() -> None:
     with pytest.raises(ValueError, match="only into another vectorized mobject"):
         Transform(Square(), _saddle()).begin()
     with pytest.raises(ValueError, match="same triangles"):
         Transform(_saddle(), Square()).begin()
 
 
-def test_interpolating_equal_colors_keeps_their_version():
+def test_interpolating_equal_colors_keeps_their_version() -> None:
     start = _saddle()
     end = start.copy().shift([1, 0, 0])
     mesh = start.copy()
@@ -159,7 +166,7 @@ def test_interpolating_equal_colors_keeps_their_version():
     assert field_version(mesh, "rgbas") == version
 
 
-def test_cairo_cannot_draw_meshes_yet():
+def test_cairo_cannot_draw_meshes_yet() -> None:
     with tempconfig({"dry_run": True}):
         scene = Scene()
         scene.add(Square(), _saddle())
@@ -173,7 +180,7 @@ def _saddles(start_material, end_material):
     return start, end, start.copy()
 
 
-def test_pbr_materials_interpolate_and_end_on_the_target():
+def test_pbr_materials_interpolate_and_end_on_the_target() -> None:
     target = PbrMaterial(roughness=1.0, metallic=0.5, emissive=(0.2, 0, 0))
     start, end, moving = _saddles(PbrMaterial(roughness=0.2), target)
 
@@ -192,8 +199,9 @@ def test_pbr_materials_interpolate_and_end_on_the_target():
     ids=["unlit to pbr", "pbr to unlit"],
 )
 def test_lit_and_unlit_switch_when_the_progress_reaches_one(
-    start_material, end_material
-):
+    start_material: PbrMaterial | UnlitMaterial,
+    end_material: PbrMaterial | UnlitMaterial,
+) -> None:
     start, end, moving = _saddles(start_material, end_material)
 
     moving.interpolate(start, end, 0.99)
@@ -202,7 +210,7 @@ def test_lit_and_unlit_switch_when_the_progress_reaches_one(
     assert moving.material == end_material
 
 
-def test_there_and_back_ends_on_the_start_material():
+def test_there_and_back_ends_on_the_start_material() -> None:
     from manim import Transform, there_and_back
 
     start, end, _ = _saddles(UnlitMaterial(), PbrMaterial())
@@ -213,12 +221,12 @@ def test_there_and_back_ends_on_the_start_material():
     assert start.material == UnlitMaterial()
 
 
-def test_meshes_are_lit_by_default():
+def test_meshes_are_lit_by_default() -> None:
     assert _saddle().material == PbrMaterial()
 
 
 @pytest.mark.parametrize("name", ["u_range", "v_range", "resolution"])
-def test_parametric_surface_ranges_and_resolution_are_pairs(name):
+def test_parametric_surface_ranges_and_resolution_are_pairs(name: str) -> None:
     kwargs = {name: (0, 1, 2)}
     with pytest.raises(ValueError, match=f"{name} needs two values"):
         ParametricSurface(lambda u, v: np.array([u, v, 0]), **kwargs)
@@ -229,7 +237,7 @@ def test_parametric_surface_ranges_and_resolution_are_pairs(name):
     assert surface.resolution == (3, 4)
 
 
-def test_a_colorscale_matches_interpolate_color_per_value():
+def test_a_colorscale_matches_interpolate_color_per_value() -> None:
     # Review of #5174: the colors are computed on arrays, as interpolate_color
     # gives them value by value.
     from manim import GREEN, RED, interpolate_color
@@ -248,7 +256,7 @@ def test_a_colorscale_matches_interpolate_color_per_value():
     assert (rgbas[:, 3] == 0.7).all()
 
 
-def test_a_colorscale_over_an_empty_range_has_no_nan():
+def test_a_colorscale_over_an_empty_range_has_no_nan() -> None:
     # Review of #5174: min_value == max_value divided by zero.
     surface = _saddle().set_color_by_xyz_func(lambda p: p[:, 2], [BLUE, WHITE], 1, 1)
     assert not np.isnan(surface.rgbas).any()
@@ -263,7 +271,7 @@ def test_a_colorscale_over_an_empty_range_has_no_nan():
     )
 
 
-def test_a_colorscale_of_one_color_gives_that_color():
+def test_a_colorscale_of_one_color_gives_that_color() -> None:
     from manim.mobject.three_d.mesh import _colorscale
 
     rgbas = _colorscale(np.array([0.0, 5.0]), [BLUE], 0.0, 1.0, 1.0)

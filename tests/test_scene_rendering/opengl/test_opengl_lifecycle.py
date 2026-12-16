@@ -127,7 +127,7 @@ def test_cold_snapshot_never_opens_preview_and_restores_previous_host(
     assert target.read(components=4) == before
 
 
-def test_resized_camera_views_do_not_pile_up_release_callbacks():
+def test_resized_camera_views_do_not_pile_up_release_callbacks() -> None:
     # Review of #5174: each new view target (a view or a fill buffer of a new size)
     # added a release callback to the renderer, which kept the replaced targets
     # alive until the renderer closed.

@@ -63,6 +63,7 @@ __all__ = [
     "Point3D",
     "Point3DLike",
     "Point3D_Array",
+    "Point3DGrid",
     "Point3DLike_Array",
     "UV",
     "UVLike",
@@ -410,6 +411,13 @@ Point3D_Array: TypeAlias = npt.NDArray[PointDType]
 A NumPy array representing a sequence of :class:`.Point3D` objects:
 ``[[float, float, float], ...]``.
 """
+
+Point3DGrid: TypeAlias = npt.NDArray[PointDType]
+"""``shape: (M, N, 3)``
+
+A rectangular grid of 3D points.
+"""
+
 
 Point3DLike_Array: TypeAlias = Point3D_Array | Sequence[Point3DLike]
 """``shape: (M, 3)``

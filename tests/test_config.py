@@ -60,7 +60,7 @@ def test_max_files_cached_uses_minus_one_for_unlimited(config):
         config.max_files_cached = float("inf")
 
 
-def test_tempconfig_restores_renderer(config):
+def test_tempconfig_restores_renderer(config: ManimConfig) -> None:
     with tempconfig({"renderer": "opengl"}):
         assert config.renderer == RendererType.OPENGL
 

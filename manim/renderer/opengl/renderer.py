@@ -46,6 +46,9 @@ if TYPE_CHECKING:
 
 __all__ = ["OpenGLRenderer"]
 
+#: Focal distance standing in for "no perspective" (a camera without rotation).
+_ORTHOGRAPHIC_FOCAL_DISTANCE = 1e6
+
 # Remember the active Manim renderer on each thread so captures can restore it.
 _active_context = threading.local()
 
@@ -481,7 +484,9 @@ class OpenGLRenderer(_RendererExecutionView):
         )
         self._snapshot_drawing.draw(self.camera._sort_for_display(nodes), target, views)
 
-    def _draw_camera_views(self, mobjects: list[Mobject]) -> dict[int, Any]:
+    def _draw_camera_views(
+        self, mobjects: list[Mobject]
+    ) -> dict[int, moderngl.Texture]:
         """Draw what each camera view of a :class:`.MultiCamera` sees into a texture.
 
         Returns the textures by the uid of their :class:`.ImageMobjectFromCamera`.
@@ -490,7 +495,7 @@ class OpenGLRenderer(_RendererExecutionView):
             return {}
         pixel_shape = self.get_pixel_shape()
         assert pixel_shape is not None
-        textures = {}
+        textures: dict[int, moderngl.Texture] = {}
         for image_mobject in self.camera.image_mobjects_from_cameras:
             size = (
                 max(
@@ -1004,10 +1009,6 @@ class OpenGLRenderer(_RendererExecutionView):
     @background_color.setter
     def background_color(self, value: ParsableManimColor) -> None:
         self._background_color = color_to_rgba(value, 1.0)
-
-
-#: Focal distance standing in for "no perspective" (a camera without rotation).
-_ORTHOGRAPHIC_FOCAL_DISTANCE = 1e6
 
 
 def _eye(center: Point3D, rotation: MatrixMN, focal_distance: float) -> Point3D:

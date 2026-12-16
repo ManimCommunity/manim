@@ -74,7 +74,7 @@ def _sphere(radius=2, **kwargs):
     )
 
 
-def test_texture_is_drawn_like_an_image(using_opengl_renderer):
+def test_texture_is_drawn_like_an_image(using_opengl_renderer: None) -> None:
     # u runs left to right across the image, v from its bottom to its top.
     texture = np.zeros((40, 60, 4), dtype=np.uint8)
     texture[..., 0] = np.linspace(0, 255, 60)[None, :]
@@ -92,7 +92,7 @@ def test_texture_is_drawn_like_an_image(using_opengl_renderer):
     assert np.abs(surface - image).mean() < 0.01
 
 
-def test_opaque_meshes_hide_what_is_behind_them(using_opengl_renderer):
+def test_opaque_meshes_hide_what_is_behind_them(using_opengl_renderer: None) -> None:
     front = _plane(1, PURE_RED)
     back = _plane(-1, PURE_BLUE)
 
@@ -101,7 +101,9 @@ def test_opaque_meshes_hide_what_is_behind_them(using_opengl_renderer):
     np.testing.assert_allclose(_pixel(pixels, 0, 0), [1, 0, 0])
 
 
-def test_translucent_meshes_show_only_their_front_layer(using_opengl_renderer):
+def test_translucent_meshes_show_only_their_front_layer(
+    using_opengl_renderer: None,
+) -> None:
     sphere = _sphere(opacity=0.5, material=UnlitMaterial())
     top = sphere.points[:, 2] > 0
     rgbas = np.zeros((len(top), 4))
@@ -113,7 +115,7 @@ def test_translucent_meshes_show_only_their_front_layer(using_opengl_renderer):
     np.testing.assert_allclose(_pixel(pixels, 0.5, 0.5), [0.5, 0, 0], atol=0.01)
 
 
-def test_meshes_are_lit_from_the_light_source(using_opengl_renderer):
+def test_meshes_are_lit_from_the_light_source(using_opengl_renderer: None) -> None:
     pixels, camera = _image(
         "opengl",
         lambda: [_sphere(material=PbrMaterial(roughness=1))],
@@ -130,7 +132,7 @@ def test_meshes_are_lit_from_the_light_source(using_opengl_renderer):
     assert lit.sum() > 1.3 * unlit.sum()
 
 
-def test_meshes_fixed_in_frame_ignore_the_camera(using_opengl_renderer):
+def test_meshes_fixed_in_frame_ignore_the_camera(using_opengl_renderer: None) -> None:
     plane = _plane(0, PURE_RED).fix_in_frame()
 
     pixels, _ = _image("opengl", lambda: [plane], ThreeDScene, phi=80 * DEGREES)
@@ -138,13 +140,15 @@ def test_meshes_fixed_in_frame_ignore_the_camera(using_opengl_renderer):
     np.testing.assert_allclose(_pixel(pixels, 2.5, 1.5), [1, 0, 0])
 
 
-def test_meshes_are_not_lit_under_a_flat_camera(using_opengl_renderer):
+def test_meshes_are_not_lit_under_a_flat_camera(using_opengl_renderer: None) -> None:
     pixels, _ = _image("opengl", lambda: [_sphere(color=PURE_RED)])
 
     np.testing.assert_allclose(_pixel(pixels, 0, 0), [1, 0, 0], atol=0.01)
 
 
-def test_the_mesh_shader_shades_as_the_lighting_function(using_opengl_renderer):
+def test_the_mesh_shader_shades_as_the_lighting_function(
+    using_opengl_renderer: None,
+) -> None:
     from manim.renderer._lighting import AMBIENT, LightData, shade
 
     material = PbrMaterial(roughness=0.4, metallic=0.3)
@@ -177,8 +181,8 @@ def test_the_mesh_shader_shades_as_the_lighting_function(using_opengl_renderer):
 
 
 def test_the_mesh_shader_draws_the_highlight_of_the_lighting_function(
-    using_opengl_renderer,
-):
+    using_opengl_renderer: None,
+) -> None:
     from manim.renderer._lighting import AMBIENT, LightData, shade
 
     material = PbrMaterial(roughness=0.3, metallic=0.0)
@@ -210,7 +214,9 @@ def test_the_mesh_shader_draws_the_highlight_of_the_lighting_function(
     np.testing.assert_allclose(drawn, expected, atol=0.03)
 
 
-def test_rough_meshes_have_no_holes_on_their_dark_side(using_opengl_renderer):
+def test_rough_meshes_have_no_holes_on_their_dark_side(
+    using_opengl_renderer: None,
+) -> None:
     # At roughness 1 the highlight's exponent is 0; pow(0, 0) is undefined in GLSL
     # and was black on some drivers where the surface turns away from the light.
     pixels, camera = _image(
@@ -260,7 +266,7 @@ def _differing(a, b):
     return ((np.abs(a - b).sum(axis=2) > 60) & drawn).sum() / drawn.sum()
 
 
-def test_textures_are_mapped_in_perspective():
+def test_textures_are_mapped_in_perspective() -> None:
     # Review of #5174: texture coordinates were interpolated on the screen, so a
     # large triangle under a perspective camera sheared its texture. Two
     # triangles now show what a fine grid shows.
@@ -278,7 +284,7 @@ def test_textures_are_mapped_in_perspective():
     assert _differing(flat((1, 1)), flat((32, 32))) < 0.01
 
 
-def test_meshes_meet_where_their_surfaces_do():
+def test_meshes_meet_where_their_surfaces_do() -> None:
     # Review of #5174: depth was interpolated on the screen, so where two large
     # triangles crossed, the wrong one showed along the intersection.
     from manim import BLUE, RED
@@ -317,7 +323,9 @@ def _apple_software_renderer() -> bool:
 )
 @pytest.mark.parametrize("reach", [3, 24])
 @pytest.mark.parametrize("shift", [0, 1.5])
-def test_a_mesh_reaching_behind_the_camera_is_clipped_where_it_passes_it(shift, reach):
+def test_a_mesh_reaching_behind_the_camera_is_clipped_where_it_passes_it(
+    shift: float, reach: int
+) -> None:
     # Review of #5174: points behind the camera were drawn without projection, so a
     # surface passing the camera showed as a small wrong patch. It is now clipped
     # just in front of the camera: a large triangle reaching behind the camera shows

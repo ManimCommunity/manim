@@ -47,13 +47,15 @@ from typing import TYPE_CHECKING, NamedTuple, TypeAlias
 from manim.appearance.material import PbrMaterial, UnlitMaterial
 
 if TYPE_CHECKING:
+    import numpy as np
+    import numpy.typing as npt
     from PIL.Image import Image, Resampling
 
     from manim.constants import CapStyleType, LineJointType
     from manim.typing import (
         FloatRGBA,
         FloatRGBA_Array,
-        IndexArray,
+        PixelArray,
         Point3D,
         Point3D_Array,
         RGBAPixelArray,
@@ -219,7 +221,7 @@ class RMesh(NamedTuple):
 
     points: Point3D_Array
     #: Vertex indices, three per triangle.
-    triangles: IndexArray
+    triangles: npt.NDArray[np.int32]
     #: One color for the whole mesh, or one per vertex.
     rgbas: FloatRGBA_Array
     #: Texture coordinates per vertex; empty without a texture.

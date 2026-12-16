@@ -356,7 +356,7 @@ def test_a_coerced_field_stores_the_coerced_value() -> None:
     assert field_version(holder, "width") != version
 
 
-def test_check_assigned_fields_names_the_unassigned_fields():
+def test_check_assigned_fields_names_the_unassigned_fields() -> None:
     from manim.utils.versioned_fields import check_assigned_fields
 
     class Holder:
@@ -373,7 +373,7 @@ def test_check_assigned_fields_names_the_unassigned_fields():
     check_assigned_fields(holder)
 
 
-def test_an_init_that_leaves_a_field_unassigned_raises():
+def test_an_init_that_leaves_a_field_unassigned_raises() -> None:
     from manim import VMobject
 
     class Forgetful(VMobject):
@@ -388,7 +388,7 @@ def test_an_init_that_leaves_a_field_unassigned_raises():
         Forgetful()
 
 
-def test_the_check_covers_fields_declared_on_base_classes():
+def test_the_check_covers_fields_declared_on_base_classes() -> None:
     from manim import VMobject
 
     class Declares(VMobject):
@@ -406,7 +406,7 @@ def test_the_check_covers_fields_declared_on_base_classes():
         SkipsTheBase()
 
 
-def test_fields_may_be_assigned_after_the_base_init():
+def test_fields_may_be_assigned_after_the_base_init() -> None:
     from manim import VMobject
 
     class Late(VMobject):
@@ -427,7 +427,7 @@ def test_fields_may_be_assigned_after_the_base_init():
         assert cls().extra == 1.0
 
 
-def test_a_subclass_may_assign_a_field_its_base_left_unassigned():
+def test_a_subclass_may_assign_a_field_its_base_left_unassigned() -> None:
     from manim import VMobject
 
     class Base(VMobject):
@@ -446,7 +446,7 @@ def test_a_subclass_may_assign_a_field_its_base_left_unassigned():
         Base()
 
 
-def test_the_check_covers_classes_without_an_init_of_their_own():
+def test_the_check_covers_classes_without_an_init_of_their_own() -> None:
     # The outermost __init__ is then Mobject's own.
     from manim import Mobject
 
@@ -457,7 +457,7 @@ def test_the_check_covers_classes_without_an_init_of_their_own():
         OnlyAField()
 
 
-def test_defaults_and_copies_keep_working_with_the_check():
+def test_defaults_and_copies_keep_working_with_the_check() -> None:
     import copy
     import pickle
 

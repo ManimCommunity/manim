@@ -62,7 +62,9 @@ class _SoftwareContext:
                 raise RuntimeError("Could not create a software OpenGL context.")
         finally:
             cgl.CGLDestroyPixelFormat(pixel_format)
-        self._context: int = context.value  # type: ignore[assignment]
+        if context.value is None:
+            raise RuntimeError("CGL returned a null context.")
+        self._context = context.value
         self._previous: int | None = None
         cgl.CGLSetCurrentContext(self._context)
 
@@ -100,7 +102,7 @@ def install_if_requested() -> None:
     symbols.dlsym.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
     create_context = moderngl.create_context
 
-    def create(*args: Any, standalone: bool = False, **kwargs: Any) -> Any:
+    def create(*args: Any, standalone: bool = False, **kwargs: Any) -> moderngl.Context:
         if not standalone or "context" in kwargs:
             return create_context(*args, standalone=standalone, **kwargs)
         kwargs.pop("backend", None)

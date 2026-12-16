@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from manim import RIGHT, Scene, Square
+from manim._config.utils import ManimConfig
 from manim.renderer.opengl import OpenGLRenderer
 from tests.assert_utils import assert_file_exists
 from tests.test_scene_rendering.simple_scenes import *
@@ -168,7 +169,9 @@ def test_scene_images_are_drawn_with_the_scene_settings(config, using_opengl_ren
     assert scene.renderer._context is None
 
 
-def test_moving_camera_frame_animates(config, using_opengl_renderer):
+def test_moving_camera_frame_animates(
+    config: ManimConfig, using_opengl_renderer: None
+) -> None:
     config.dry_run = True
 
     class PanAndZoom(Scene):

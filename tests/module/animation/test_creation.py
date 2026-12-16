@@ -48,12 +48,14 @@ def test_run_time_for_non_empty_text(config):
     [Group(Square(), Circle()), Mobject()],
     ids=["Group", "Mobject"],
 )
-def test_draw_border_then_fill_refuses_non_vectorized_mobjects(mobject):
+def test_draw_border_then_fill_refuses_non_vectorized_mobjects(
+    mobject: Mobject,
+) -> None:
     with pytest.raises(TypeError, match="only works for vectorized Mobjects"):
         DrawBorderThenFill(mobject)
 
 
-def test_draw_border_then_fill_takes_vectorized_groups():
+def test_draw_border_then_fill_takes_vectorized_groups() -> None:
     animation = DrawBorderThenFill(VGroup(Square(), Circle()))
     animation.begin()
     animation.interpolate(0.5)

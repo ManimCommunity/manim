@@ -4,7 +4,7 @@ import pytest
 from manim import DEGREES, ORIGIN, UP, Scene, ThreeDScene
 
 
-def test_mouse_controls_move_the_camera(dry_run):
+def test_mouse_controls_move_the_camera(dry_run: None) -> None:
     scene = ThreeDScene()
     camera = scene.camera
     scene.set_camera_orientation(phi=60 * DEGREES, theta=-30 * DEGREES)
@@ -22,7 +22,7 @@ def test_mouse_controls_move_the_camera(dry_run):
     assert not np.allclose(camera.frame_center, center)
 
 
-def test_left_drag_pans_a_flat_camera(dry_run):
+def test_left_drag_pans_a_flat_camera(dry_run: None) -> None:
     scene = Scene()
     scene.mouse_drag_orbit_controls(ORIGIN, np.array([0.1, 0, 0]), 1, 0)
     assert scene.camera.frame_center[0] < 0
