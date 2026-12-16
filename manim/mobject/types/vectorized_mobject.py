@@ -512,13 +512,9 @@ class VMobject(Mobject):
         return self
 
     def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
-        factor = 1.0 - darkness
-        self.set_fill(opacity=factor * self.get_fill_opacity(), family=False)
-        self.set_stroke(opacity=factor * self.get_stroke_opacity(), family=False)
-        self.set_background_stroke(
-            opacity=factor * self.get_stroke_opacity(background=True),
-            family=False,
-        )
+        self.fill = self.fill.faded(darkness)
+        self.stroke = self.stroke.faded(darkness)
+        self.background_stroke = self.background_stroke.faded(darkness)
         super().fade(darkness, family)
         return self
 

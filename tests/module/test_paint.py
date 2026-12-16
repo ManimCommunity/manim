@@ -500,6 +500,17 @@ def test_equal_paints_keep_their_version_while_animated() -> None:
         assert {n: field_version(moving, n) for n in versions} == versions
 
 
+def test_fading_a_path_scales_each_stop_of_each_paint() -> None:
+    gradient = LinearGradient([RED, BLUE], [0.0, 0.8], direction=RIGHT)
+    square = Square().set_fill(gradient).set_stroke(gradient)
+    square.set_stroke(gradient, background=True, width=5)
+    square.fade(0)
+    assert square.fill == gradient
+    square.fade(0.5)
+    for paint in (square.fill, square.stroke, square.background_stroke):
+        assert paint == gradient.with_opacity([0.0, 0.4])
+
+
 def test_a_field_fades_by_its_opacity_once() -> None:
     square = Square()
     square.fill = _half_red_field(alpha=0.5)

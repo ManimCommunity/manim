@@ -246,11 +246,12 @@ def test_interpolating_equal_colors_keeps_their_version() -> None:
     end = start.copy().shift([1, 0, 0])
     mesh = start.copy()
     mesh.interpolate(start, end, 0.3)
-    version = field_version(mesh, "rgbas")
+    version = field_version(mesh, "_fill")
+    assert version > 0
 
     mesh.interpolate(start, end, 0.6)
 
-    assert field_version(mesh, "rgbas") == version
+    assert field_version(mesh, "_fill") == version
 
 
 def test_interpolating_equal_outlines_keeps_their_versions() -> None:
@@ -258,13 +259,14 @@ def test_interpolating_equal_outlines_keeps_their_versions() -> None:
     end = start.copy().shift([1, 0, 0])
     mesh = start.copy()
     mesh.interpolate(start, end, 0.2)
-    versions = [field_version(mesh, name) for name in ("stroke_rgbas", "stroke_width")]
+    versions = [field_version(mesh, name) for name in ("_stroke", "stroke_width")]
+    assert all(versions)
 
     mesh.interpolate(start, end, 0.6)
 
     assert mesh.stroke_width == 3.7
     assert versions == [
-        field_version(mesh, name) for name in ("stroke_rgbas", "stroke_width")
+        field_version(mesh, name) for name in ("_stroke", "stroke_width")
     ]
 
 
@@ -492,6 +494,62 @@ def test_a_mesh_takes_the_paints_of_a_style_and_colors_its_vertices_with_them() 
         path, mesh = (getattr(mob, name) for mob in group)
         assert type(mesh) is type(path)
         np.testing.assert_allclose(mesh.rgbas[:, :3], path.rgbas[:, :3])
+
+
+@pytest.mark.parametrize("fade", [0.0, 0.5, None])
+def test_opacity_does_not_repaint_a_moved_mesh(fade: float | None) -> None:
+    from manim import PI, LinearGradient
+
+    gradient = LinearGradient([RED, BLUE], direction=RIGHT)
+    mesh = _saddle().set_fill(gradient).set_stroke(gradient, width=2)
+    vertices, outlines = mesh.rgbas, mesh.stroke_rgbas
+    mesh.rotate(PI)
+    if fade is None:
+        mesh.set_opacity(0.3)
+    else:
+        mesh.fade(fade)
+    for before, after in ((vertices, mesh.rgbas), (outlines, mesh.stroke_rgbas)):
+        np.testing.assert_array_equal(after[:, :3], before[:, :3])
+        np.testing.assert_allclose(after[:, 3], 0.3 if fade is None else 1 - fade)
+
+
+def test_mesh_paint_and_sample_assignments_agree_with_the_drawing() -> None:
+    from manim import SolidColor
+    from manim.renderer.extract import Extractor
+
+    mesh = _saddle(stroke_width=2)
+    extractor = Extractor()
+    before = extractor.extract([mesh])[0]
+    mesh.fill = SolidColor(RED)
+    filled = extractor.extract([mesh])[0]
+    assert filled.versions["rgbas"] != before.versions["rgbas"]
+    assert filled.versions["stroke"] == before.versions["stroke"]
+    mesh.stroke = SolidColor(WHITE)
+    node = extractor.extract([mesh])[0]
+    assert node.versions["stroke"] != filled.versions["stroke"]
+    assert node.versions["rgbas"] == filled.versions["rgbas"]
+    assert mesh.get_color() == RED
+    np.testing.assert_array_equal(node.payload.rgbas, mesh.fill.rgbas)
+    np.testing.assert_array_equal(node.payload.stroke_rgbas, mesh.stroke.rgbas)
+    mesh.rgbas = np.tile(BLUE.to_rgba(), (len(mesh.points), 1))
+    mesh.stroke_rgbas = np.tile(RED.to_rgba(), (len(mesh.get_faces()), 1))
+    mesh.fade(0.5)
+    assert mesh.fill_color == BLUE
+    assert mesh.stroke_color == RED
+
+
+def test_opacity_stops_are_sampled_at_the_original_vertices() -> None:
+    from manim import PI
+
+    mesh = _saddle().set_fill(RED).set_stroke(WHITE)
+    mesh.set_fill(opacity=[0, 1]).set_stroke(opacity=[1, 0])
+    assert len(mesh.rgbas) == len(mesh.points)
+    assert len(mesh.stroke_rgbas) == len(mesh.get_faces())
+    expected = mesh.rgbas, mesh.stroke_rgbas
+    mesh.rotate(PI).fade(1)
+    mesh.set_fill(opacity=[0, 1]).set_stroke(opacity=[1, 0])
+    np.testing.assert_allclose(mesh.rgbas, expected[0])
+    np.testing.assert_allclose(mesh.stroke_rgbas, expected[1])
 
 
 def test_smooth_surface_colors_its_points_by_value() -> None:

@@ -81,12 +81,12 @@ _PATH_SLOTS: Mapping[str, tuple[str, ...]] = {
 
 _MESH_SLOTS: Mapping[str, tuple[str, ...]] = {
     "geometry": ("points", "triangles", "faces"),
-    "rgbas": ("rgbas",),
+    "rgbas": ("_fill",),
     "uvs": ("uvs",),
     "texture": ("texture",),
     "material": ("material",),
     "depth_test": ("depth_test",),
-    "stroke": ("stroke_rgbas", "stroke_width"),
+    "stroke": ("_stroke", "stroke_width"),
 }
 
 
