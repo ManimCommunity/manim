@@ -818,7 +818,9 @@ class ThreeDCamera(Camera):
             with respect to which the mobject will be oriented, by default None
         """
         for mobject in mobjects:
-            mobject.fix_orientation(center_func, use_static_center_func)
+            mobject.fix_orientation(
+                center_func=center_func, use_static_center_func=use_static_center_func
+            )
 
     def add_fixed_in_frame_mobjects(self, *mobjects: Mobject) -> None:
         """This method allows the mobject to have a fixed position,

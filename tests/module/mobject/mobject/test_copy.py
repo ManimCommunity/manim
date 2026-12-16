@@ -108,7 +108,7 @@ def test_a_copied_group_with_a_fixed_orientation_follows_its_copy() -> None:
 
 def test_a_static_or_given_center_is_kept_when_copied() -> None:
     anchor = Dot().shift(LEFT)
-    label = Square().fix_orientation(anchor.get_center)
+    label = Square().fix_orientation(center_func=anchor.get_center)
     still = Square().shift(UP).fix_orientation(use_static_center_func=True)
 
     np.testing.assert_allclose(_anchor(label.copy().shift(RIGHT)), LEFT)

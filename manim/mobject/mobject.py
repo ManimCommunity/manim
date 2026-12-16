@@ -3665,8 +3665,9 @@ class Mobject:
             mob.z_index = z_index_value
         return self
 
-    def fix_in_frame(self) -> Self:
-        """Keep the mobject and its family in place on screen when the camera moves.
+    def fix_in_frame(self, family: bool = True) -> Self:
+        """Keep the mobject (and, with ``family``, its family) in place on screen
+        when the camera moves.
 
         They are drawn as if the camera were at its default position: centered at
         the origin, with the default frame size, without rotation or zoom. Useful
@@ -3676,26 +3677,27 @@ class Mobject:
         --------
         :meth:`unfix_from_frame`, :meth:`.ThreeDScene.add_fixed_in_frame_mobjects`
         """
-        return self.set_fixed_in_frame(True)
+        for mob in self.get_family() if family else [self]:
+            mob.is_fixed_in_frame = True
+        return self
 
-    def unfix_from_frame(self) -> Self:
-        """Undo :meth:`fix_in_frame` for the mobject and its family."""
-        return self.set_fixed_in_frame(False)
-
-    def set_fixed_in_frame(self, value: bool, family: bool = True) -> Self:
-        """Set :attr:`is_fixed_in_frame` of the mobject (and, with ``family``, of its
-        family); :meth:`fix_in_frame` and :meth:`unfix_from_frame` call it.
+    def unfix_from_frame(self, family: bool = True) -> Self:
+        """Undo :meth:`fix_in_frame` for the mobject (and, with ``family``, its
+        family).
         """
         for mob in self.get_family() if family else [self]:
-            mob.is_fixed_in_frame = value
+            mob.is_fixed_in_frame = False
         return self
 
     def fix_orientation(
         self,
+        *,
         center_func: Callable[[], Point3D] | None = None,
         use_static_center_func: bool = False,
+        family: bool = True,
     ) -> Self:
-        """Keep the mobject and its family facing the camera when it rotates.
+        """Keep the mobject (and, with ``family``, its family) facing the camera
+        when it rotates.
 
         The mobject moves with the point returned by ``center_func`` (by default its
         current center) but is not rotated with the scene.
@@ -3712,48 +3714,34 @@ class Mobject:
         use_static_center_func
             Without ``center_func``: use the center at the time of this call instead
             of following the mobject's center.
+        family
+            Whether the mobject's family faces the camera too.
 
         See Also
         --------
         :meth:`unfix_orientation`, :meth:`.ThreeDScene.add_fixed_orientation_mobjects`
         """
-        return self.set_fixed_orientation(
-            True, center_func=center_func, use_static_center_func=use_static_center_func
-        )
+        point = self.get_center() if use_static_center_func else None
+        for mob in self.get_family() if family else [self]:
+            if center_func is not None:
+                mob._fixed_orientation = _FixedOrientation(mob, func=center_func)
+            elif point is not None:
+                mob._fixed_orientation = _FixedOrientation(mob, point=point)
+            else:
+                mob._fixed_orientation = _FixedOrientation(mob, center_of=self)
+        return self
 
     @property
     def is_fixed_orientation(self) -> bool:
         """Whether the mobject keeps facing the camera (see :meth:`fix_orientation`)."""
         return self._fixed_orientation is not None
 
-    def unfix_orientation(self) -> Self:
-        """Undo :meth:`fix_orientation` for the mobject and its family."""
-        return self.set_fixed_orientation(False)
-
-    def set_fixed_orientation(
-        self,
-        value: bool,
-        *,
-        center_func: Callable[[], Point3D] | None = None,
-        use_static_center_func: bool = False,
-        family: bool = True,
-    ) -> Self:
-        """Set :attr:`is_fixed_orientation` of the mobject (and, with ``family``, of
-        its family); :meth:`fix_orientation` and :meth:`unfix_orientation` call it.
-
-        ``center_func`` and ``use_static_center_func`` are as for
-        :meth:`fix_orientation`; they have no effect when ``value`` is ``False``.
+    def unfix_orientation(self, family: bool = True) -> Self:
+        """Undo :meth:`fix_orientation` for the mobject (and, with ``family``, its
+        family).
         """
-        point = self.get_center() if value and use_static_center_func else None
         for mob in self.get_family() if family else [self]:
-            if not value:
-                mob._fixed_orientation = None
-            elif center_func is not None:
-                mob._fixed_orientation = _FixedOrientation(mob, func=center_func)
-            elif point is not None:
-                mob._fixed_orientation = _FixedOrientation(mob, point=point)
-            else:
-                mob._fixed_orientation = _FixedOrientation(mob, center_of=self)
+            mob._fixed_orientation = None
         return self
 
     def set_z_index_by_z_Point3D(self) -> Self:
