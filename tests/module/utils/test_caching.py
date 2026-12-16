@@ -138,6 +138,7 @@ def test_opengl_cache_inputs_and_per_play_policy(
                 video_encoder=encoder, output=Mock(is_still=False), frame_rate=60.0
             )
             self.stop_condition = None
+            self.updaters = []
             self.animations = []
             self.manager = None
             # Scene.__init__ sets it; the Manager takes it over.
