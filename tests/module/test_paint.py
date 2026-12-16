@@ -523,3 +523,31 @@ def test_a_paint_of_ones_own_without_stops_says_what_to_implement():
     square.fill = Noise()
     with pytest.raises(NotImplementedError, match="rgbas"):
         square.get_fill_color()
+
+
+@pytest.mark.parametrize(
+    "color",
+    [(1.0, 0.0, 0.0), (255, 0, 0), np.array([1.0, 0.0, 0.0]), 0xFF0000, "#FF0000"],
+    ids=["float tuple", "int tuple", "array", "int", "hex"],
+)
+def test_one_color_given_as_numbers_is_one_color(color) -> None:
+    # Review of #5178 (GniLudio): an RGB tuple was taken as a list of colors, one
+    # per number (set_fill((255, 0, 0)) came out blue).
+    square = Square().set_fill(color, opacity=1)
+    assert square.fill == SolidColor("#FF0000", 1.0)
+    assert Square().set_stroke(color).stroke.colors == [ManimColor("#FF0000")]
+
+
+def test_an_rgba_tuple_is_one_color_with_its_opacity() -> None:
+    square = Square().set_fill((1.0, 0.0, 0.0, 0.5))
+    assert square.fill.colors == [ManimColor("#FF0000")]
+
+
+def test_a_list_of_rgb_tuples_is_a_gradient() -> None:
+    square = Square().set_fill([(1.0, 0.0, 0.0), (0.0, 0.0, 1.0)], opacity=1)
+    assert square.fill.colors == [ManimColor("#FF0000"), ManimColor("#0000FF")]
+
+
+def test_a_color_field_function_may_return_an_int() -> None:
+    field = ColorField.from_function(lambda p: 0xFF0000, (-1, 1), (-1, 1), (2, 2))
+    np.testing.assert_allclose(field.sample(np.zeros((1, 3)))[0], [1, 0, 0, 1])
