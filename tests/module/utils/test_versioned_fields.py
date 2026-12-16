@@ -216,7 +216,7 @@ def test_unpickled_fields_use_the_receiving_process_clock(
         assert field_version(restored, "points") > before
 
 
-def test_paint_and_pixel_arrays_are_read_only():
+def test_paint_and_pixel_arrays_are_read_only() -> None:
     square = Square().set_fill(opacity=1)
     image = ImageMobject(np.zeros((2, 2, 4), dtype=np.uint8))
 

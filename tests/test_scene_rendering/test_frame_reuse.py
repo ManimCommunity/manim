@@ -153,13 +153,16 @@ LIGHT_CHANGES = {
     "light intensity": lambda scene: scene.light.set_intensity(50),
     "light color": lambda scene: scene.light.set_color(RED),
     "light added": lambda scene: scene.add(PointLight(3 * LEFT + 2 * OUT)),
+    "light removed": lambda scene: scene.remove(scene.light),
     "ambient light": lambda scene: setattr(scene, "ambient_light", 0.8),
 }
 
 
 @RENDERERS
 @pytest.mark.parametrize("change", LIGHT_CHANGES.values(), ids=LIGHT_CHANGES.keys())
-def test_lit_mobjects_are_drawn_again_when_the_light_changes(renderer, change):
+def test_lit_mobjects_are_drawn_again_when_the_light_changes(
+    renderer: str, change: Callable[[ThreeDScene], object]
+) -> None:
     def build(scene):
         scene.set_camera_orientation(phi=1.0, theta=-1.2)
         scene.add(Sphere(resolution=(12, 6)))

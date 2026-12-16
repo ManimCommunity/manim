@@ -99,7 +99,7 @@ def lit_color(
     node: RNode,
     camera: CameraState,
     lights: Sequence[LightState],
-    ambient: Sequence[float],
+    ambient: tuple[float, float, float],
     renderer: str,
 ) -> FloatRGBA_Array | None:
     """The stop colors of a lit path's fill, as :func:`paint_colors` takes them:

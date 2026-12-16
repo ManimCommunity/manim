@@ -789,7 +789,7 @@ def test_a_vmobject_has_four_points_per_cubic_curve() -> None:
         VMobject(n_points_per_cubic_curve=3)
 
 
-def test_init_colors_keeps_the_opacities_after_a_failed_constructor():
+def test_init_colors_keeps_the_opacities_after_a_failed_constructor() -> None:
     # Review of #5178: the constructor kept its opacities in temporary attributes
     # for init_colors and removed them at its end. When it raised after
     # Mobject.__init__ (here: an invalid fill color), they stayed, and every later

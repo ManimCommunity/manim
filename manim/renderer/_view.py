@@ -12,6 +12,8 @@ from manim.renderer.projection import project_points
 from manim.renderer.snapshot import FacingCamera, FixedInFrame, RMesh
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from manim.renderer.protocol import CameraState
     from manim.renderer.snapshot import Placement, RNode
     from manim.typing import Point3D, Point3D_Array

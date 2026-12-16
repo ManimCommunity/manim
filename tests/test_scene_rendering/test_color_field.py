@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 
@@ -70,7 +72,7 @@ def _at(pixels, camera, x, y=0.0, width=W, height=H):
 
 @RENDERERS
 @pytest.mark.parametrize("case", ["full", "trimmed", "panned", "fill"])
-def test_a_narrow_band_shows_where_it_is(renderer, case):
+def test_a_narrow_band_shows_where_it_is(renderer: str, case: str) -> None:
     # Sampling the field at the geometry's points (not where it is drawn) loses
     # the band, and trimming would change the color of points that did not move.
     line = Line(3 * LEFT, 3 * RIGHT, stroke_width=28)
@@ -99,7 +101,7 @@ def test_a_narrow_band_shows_where_it_is(renderer, case):
 
 
 @RENDERERS
-def test_the_sampler_fixture(renderer):
+def test_the_sampler_fixture(renderer: str) -> None:
     # Red, green / blue, transparent white over -2..2; probes at texel centres,
     # edge midpoints, the middle and outside, against squares of the color the
     # reference sampler gives.
@@ -131,7 +133,7 @@ def test_the_sampler_fixture(renderer):
 
 
 @RENDERERS
-def test_several_fields_and_solids_in_one_frame(renderer):
+def test_several_fields_and_solids_in_one_frame(renderer: str) -> None:
     red = ColorField([[[1, 0, 0, 1]]], [[-7, 4, 0], [7, 4, 0], [-7, -4, 0]])
     blue = ColorField(
         [[[0, 0, 1, 1], [0, 1, 1, 1]]], [[-7, 4, 0], [7, 4, 0], [-7, -4, 0]]
@@ -153,7 +155,7 @@ def test_several_fields_and_solids_in_one_frame(renderer):
 
 
 @RENDERERS
-def test_camera_views_sample_the_field_where_they_look(renderer):
+def test_camera_views_sample_the_field_where_they_look(renderer: str) -> None:
     blue = ColorField(
         [[[0, 0, 1, 1], [0, 1, 1, 1]]], [[-7, 4, 0], [7, 4, 0], [-7, -4, 0]]
     )
@@ -175,7 +177,9 @@ def test_camera_views_sample_the_field_where_they_look(renderer):
 
 @RENDERERS
 @pytest.mark.parametrize("kind", ["field opacity", "translucent grid"])
-def test_translucent_fields_cover_as_a_solid_of_the_same_alpha(renderer, kind):
+def test_translucent_fields_cover_as_a_solid_of_the_same_alpha(
+    renderer: str, kind: str
+) -> None:
     corners = [[-7, 4, 0], [7, 4, 0], [-7, -4, 0]]
     field = (
         ColorField([[[1, 0, 0, 1]]], corners, opacity=0.4)
@@ -217,7 +221,14 @@ def _perspective(scene):
         ),
     ],
 )
-def test_unsupported_fields_raise(renderer, case, scene_class, setup, corners, fixed):
+def test_unsupported_fields_raise(
+    renderer: str,
+    case: str,
+    scene_class: type[Scene],
+    setup: Callable[[ThreeDScene], None] | None,
+    corners: list[list[float]] | None,
+    fixed: bool,
+) -> None:
     field = ColorField(
         [[[1, 0, 0, 1]]], corners or [[-4, 1, 0], [4, 1, 0], [-4, -1, 0]]
     )
@@ -229,7 +240,7 @@ def test_unsupported_fields_raise(renderer, case, scene_class, setup, corners, f
 
 
 @RENDERERS
-def test_an_image_of_a_field_scene_stays_valid_after_another(renderer):
+def test_an_image_of_a_field_scene_stays_valid_after_another(renderer: str) -> None:
     with _settings(renderer, 64, 36):
         scene = Scene()
         line = Line(3 * LEFT, 3 * RIGHT, stroke_width=30).set_stroke(_band_field())
@@ -245,7 +256,7 @@ def test_an_image_of_a_field_scene_stays_valid_after_another(renderer):
 
 
 @RENDERERS
-def test_fields_no_longer_drawn_are_dropped(renderer):
+def test_fields_no_longer_drawn_are_dropped(renderer: str) -> None:
     # Review of #5178 (GniLudio): field patterns (Cairo) and textures (OpenGL)
     # were kept for every field ever drawn.
     from manim.renderer.backends import Cairo, OpenGL

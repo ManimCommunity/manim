@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import itertools as it
 from collections.abc import Callable, Iterable, Sequence
-from typing import TYPE_CHECKING, Any, TypeAlias
+from typing import TYPE_CHECKING, Any, Literal, TypeAlias, overload
 
 import numpy as np
 
@@ -38,7 +38,6 @@ from manim.constants import UL
 from manim.renderer.snapshot import RColorField, RLinearGradient, RSolidColor
 from manim.utils._path_points import path_anchors
 from manim.utils.color import BLACK, ManimColor, ParsableManimColor
-from manim.utils.iterables import tuplify
 
 if TYPE_CHECKING:
     from typing import Self
@@ -50,6 +49,7 @@ if TYPE_CHECKING:
         FloatRGBA,
         FloatRGBA_Array,
         FloatRGBALike_Array,
+        FloatRGBLike_Array,
         MatrixMN,
         Point3D,
         Point3D_Array,
@@ -119,7 +119,7 @@ class Paint:
         """What the paint holds: its slots, of every class, and its ``__dict__``
         if it has one. Equality, hashing, pickling and the play cache read it.
         """
-        state = {
+        state: dict[str, Any] = {
             name: getattr(self, name)
             for klass in type(self).__mro__
             for name in getattr(klass, "__slots__", ())
@@ -476,8 +476,8 @@ def _blend_stops(start: _StopPaint, end: Paint, alpha: float) -> Paint:
     rgbas = (1 - alpha) * _stretched(a, length) + alpha * _stretched(b, length)
     if length == 1:
         return Paint._from_rgbas(rgbas)
-    d0 = getattr(start, "_direction", None)
-    d1 = getattr(end, "_direction", None)
+    d0 = start._direction if isinstance(start, LinearGradient) else None
+    d1 = end._direction if isinstance(end, LinearGradient) else None
     if d0 is None:
         direction = d1
     elif d1 is None:
@@ -559,9 +559,13 @@ def painted(
     (:meth:`Paint.with_colors`, :meth:`Paint.with_opacity`): a field keeps its grid
     when only the opacity changes, a paint of one's own stays one.
     """
-    opacities: list[float | None] | None = (
-        None if opacity is None else list(tuplify(opacity))  # type: ignore[arg-type]
-    )
+    opacities: float | Sequence[float | None] | None
+    if isinstance(opacity, np.ndarray) and opacity.ndim == 0:
+        opacities = float(opacity)
+    elif isinstance(opacity, Iterable):
+        opacities = list(opacity)
+    else:
+        opacities = opacity
     if isinstance(color, Paint):
         return color if opacities is None else color.with_opacity(opacities)
     paint = _TRANSPARENT_BLACK if current is None else current
@@ -654,9 +658,38 @@ class ColorField(Paint):
         object.__setattr__(self, "_grid_id", next(_GRID_IDS))
 
     @classmethod
+    @overload
     def from_function(
         cls,
-        func: Callable[[Any], Any],
+        func: Callable[[Point3D], ParsableManimColor | npt.ArrayLike],
+        x_range: Sequence[float],
+        y_range: Sequence[float],
+        resolution: tuple[int, int],
+        *,
+        vectorized: Literal[False] = False,
+        z: float = 0.0,
+        opacity: float = 1.0,
+    ) -> Self: ...
+
+    @classmethod
+    @overload
+    def from_function(
+        cls,
+        func: Callable[[Point3D_Array], FloatRGBLike_Array | FloatRGBALike_Array],
+        x_range: Sequence[float],
+        y_range: Sequence[float],
+        resolution: tuple[int, int],
+        *,
+        vectorized: Literal[True],
+        z: float = 0.0,
+        opacity: float = 1.0,
+    ) -> Self: ...
+
+    @classmethod
+    def from_function(
+        cls,
+        func: Callable[[Point3D], ParsableManimColor | npt.ArrayLike]
+        | Callable[[Point3D_Array], FloatRGBLike_Array | FloatRGBALike_Array],
         x_range: Sequence[float],
         y_range: Sequence[float],
         resolution: tuple[int, int],
@@ -664,9 +697,9 @@ class ColorField(Paint):
         vectorized: bool = False,
         z: float = 0.0,
         opacity: float = 1.0,
-    ) -> ColorField:
+    ) -> Self:
         """A field in the plane ``z`` over ``x_range`` x ``y_range``, sampled at
-        the centres of ``resolution`` = (columns, rows) texels.
+        the centers of ``resolution`` = (columns, rows) texels.
 
         ``func`` takes one point and returns one RGB or RGBA color (floats in
         ``[0, 1]``, or anything :class:`.ManimColor` takes); with ``vectorized``,

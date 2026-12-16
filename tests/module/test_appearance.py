@@ -11,7 +11,7 @@ LIGHT_DEFAULTS = {
 }
 
 
-def test_appearance_exports_the_names_of_its_modules_and_the_light_defaults():
+def test_appearance_exports_the_names_of_its_modules_and_the_light_defaults() -> None:
     modules = (material, paint)
     assert set(manim.appearance.__all__) == LIGHT_DEFAULTS | {
         name for module in modules for name in module.__all__
@@ -24,7 +24,7 @@ def test_appearance_exports_the_names_of_its_modules_and_the_light_defaults():
         assert getattr(manim.appearance, name) is getattr(manim.constants, name)
 
 
-def test_lights_are_mobjects_importable_from_manim():
+def test_lights_are_mobjects_importable_from_manim() -> None:
     # Review of #5178 (GniLudio): PointLight, a mobject, lived in
     # manim.appearance, which manim.mobject imports: a package cycle worked around
     # with a lazy __getattr__.

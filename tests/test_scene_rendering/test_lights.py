@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -9,6 +12,7 @@ from manim import (
     DEGREES,
     LEFT,
     ORIGIN,
+    RED,
     RIGHT,
     UP,
     Camera,
@@ -49,7 +53,7 @@ def _image(scene):
     return np.asarray(scene.get_image()).astype(int)
 
 
-def test_a_light_moves_and_animates_like_a_mobject():
+def test_a_light_moves_and_animates_like_a_mobject() -> None:
     light = PointLight(LEFT)
     light.generate_target()
     light.target.move_to(RIGHT).set_intensity(10)
@@ -62,7 +66,7 @@ def test_a_light_moves_and_animates_like_a_mobject():
     assert light.intensity == 10
 
 
-def test_fading_out_a_light_turns_it_off():
+def test_fading_out_a_light_turns_it_off() -> None:
     with tempconfig({"dry_run": True}):
         scene = ThreeDScene()
         light = PointLight(UP)
@@ -77,7 +81,7 @@ def test_fading_out_a_light_turns_it_off():
         assert light not in scene.mobjects
 
 
-def test_the_default_light_is_a_mobject_of_the_scene():
+def test_the_default_light_is_a_mobject_of_the_scene() -> None:
     with tempconfig({"dry_run": True}):
         scene = ThreeDScene()
         assert scene.mobjects == [scene.light]
@@ -87,7 +91,7 @@ def test_the_default_light_is_a_mobject_of_the_scene():
 
 
 @RENDERERS
-def test_a_moving_light_changes_a_lit_mesh_frame_by_frame(renderer):
+def test_a_moving_light_changes_a_lit_mesh_frame_by_frame(renderer: str) -> None:
     with _settings(renderer):
         scene = ThreeDScene()
         _lit_scene(scene)
@@ -103,7 +107,7 @@ def test_a_moving_light_changes_a_lit_mesh_frame_by_frame(renderer):
 
 
 @RENDERERS
-def test_without_lights_a_lit_mesh_shows_its_base_color(renderer):
+def test_without_lights_a_lit_mesh_shows_its_base_color(renderer: str) -> None:
     # "No light, no shading": a lit sphere without lights looks as an unlit one.
     from manim.appearance.material import UnlitMaterial
 
@@ -130,7 +134,7 @@ def test_without_lights_a_lit_mesh_shows_its_base_color(renderer):
 
 
 @RENDERERS
-def test_lights_added_to_the_scene_light_it(renderer):
+def test_lights_added_to_the_scene_light_it(renderer: str) -> None:
     with _settings(renderer):
         scene = Scene()
         scene.add(Sphere(resolution=(16, 8)))
@@ -165,10 +169,15 @@ def _cache_hits(tmp_path, change):
         lambda scene: setattr(scene, "ambient_light", 0.5),
         lambda scene: scene.light.move_to(3 * LEFT),
         lambda scene: scene.light.set_intensity(10),
+        lambda scene: scene.light.set_color(RED),
+        lambda scene: scene.add(PointLight(LEFT)),
+        lambda scene: scene.remove(scene.light),
     ],
-    ids=["ambient light", "light position", "light intensity"],
+    ids=["ambient", "position", "intensity", "color", "added", "removed"],
 )
-def test_cached_plays_are_not_reused_after_a_lighting_change(tmp_path, change):
+def test_cached_plays_are_not_reused_after_a_lighting_change(
+    tmp_path: Path, change: Callable[[ThreeDScene], object]
+) -> None:
     settings = {
         "format": "mp4",
         "media_dir": str(tmp_path),
@@ -184,7 +193,7 @@ def test_cached_plays_are_not_reused_after_a_lighting_change(tmp_path, change):
         assert _cache_hits(tmp_path, change) == [False]
 
 
-def test_animating_the_scene_light_moves_it():
+def test_animating_the_scene_light_moves_it() -> None:
     class Moves(ThreeDScene):
         def construct(self):
             self.add(Sphere(resolution=(8, 4)))
@@ -196,7 +205,7 @@ def test_animating_the_scene_light_moves_it():
     np.testing.assert_allclose(scene.light.position, 3 * LEFT)
 
 
-def test_a_wait_with_an_updater_on_the_scene_light_is_not_static():
+def test_a_wait_with_an_updater_on_the_scene_light_is_not_static() -> None:
     # Review of #5178: the static-wait check looked at the mobjects only, so a
     # time-based updater on scene.light was ignored and the wait froze.
     class Turns(ThreeDScene):
@@ -213,7 +222,9 @@ def test_a_wait_with_an_updater_on_the_scene_light_is_not_static():
 
 
 @pytest.mark.parametrize("grouped", [False, True], ids=["alone", "in a group"])
-def test_the_scene_light_is_updated_once_per_frame_wherever_it_is(grouped):
+def test_the_scene_light_is_updated_once_per_frame_wherever_it_is(
+    grouped: bool,
+) -> None:
     # Review of #5178: in a group, the scene's light was updated by the group and
     # again on its own, so it moved twice as fast.
     class Drifts(ThreeDScene):
@@ -231,7 +242,7 @@ def test_the_scene_light_is_updated_once_per_frame_wherever_it_is(grouped):
     assert scene.light.get_center()[0] == pytest.approx(0.9)
 
 
-def test_lights_attached_to_a_light_light_the_frame():
+def test_lights_attached_to_a_light_light_the_frame() -> None:
     # Review of #5178: lights in the family of the scene's light were left out.
     from manim.renderer.frame import FrameBuilder
 
@@ -242,7 +253,7 @@ def test_lights_attached_to_a_light_light_the_frame():
     assert len(frame.lights) == 2
 
 
-def test_images_of_mobjects_have_the_ambient_light_of_scenes():
+def test_images_of_mobjects_have_the_ambient_light_of_scenes() -> None:
     # Review of #5178: Mobject.get_image built frames without ambient light.
     from manim.renderer.frame import FrameBuilder
 

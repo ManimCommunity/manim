@@ -1,6 +1,7 @@
 import math
 
 import numpy as np
+import pytest
 from scipy.spatial import cKDTree
 
 from manim import Ellipse
@@ -59,7 +60,7 @@ def _angles(a, b):
     return np.degrees(np.arccos(np.clip((a * b).sum(-1), -1, 1)))
 
 
-def test_vertices_at_one_point_of_a_smooth_surface_share_their_normal():
+def test_vertices_at_one_point_of_a_smooth_surface_share_their_normal() -> None:
     from manim import Sphere, Torus
     from manim.renderer._mesh import vertex_normals
 
@@ -84,7 +85,7 @@ def test_vertices_at_one_point_of_a_smooth_surface_share_their_normal():
     np.testing.assert_allclose(normals[pole], [[0, 0, 1]] * pole.sum(), atol=1e-9)
 
 
-def test_meshes_with_faces_of_their_own_keep_flat_normals():
+def test_meshes_with_faces_of_their_own_keep_flat_normals() -> None:
     from manim import Cube, Torus
     from manim.renderer._mesh import vertex_normals
 
@@ -97,7 +98,7 @@ def test_meshes_with_faces_of_their_own_keep_flat_normals():
         assert _angles(normals, normals[:1]).max() < 1e-3
 
 
-def test_accumulated_normals_are_those_computed_from_scratch():
+def test_accumulated_normals_are_those_computed_from_scratch() -> None:
     from manim import Cube, Sphere, Torus
     from manim.renderer._mesh import NormalAccumulator, vertex_normals
 
@@ -118,7 +119,7 @@ def test_accumulated_normals_are_those_computed_from_scratch():
             )
 
 
-def test_an_accumulator_does_not_fit_once_welded_vertices_move_apart():
+def test_an_accumulator_does_not_fit_once_welded_vertices_move_apart() -> None:
     from manim import UP, Sphere
     from manim.renderer._mesh import NormalAccumulator, vertex_normals
 
@@ -142,7 +143,7 @@ def test_an_accumulator_does_not_fit_once_welded_vertices_move_apart():
     )
 
 
-def test_normals_of_a_deformed_mesh_are_not_those_of_its_old_welds():
+def test_normals_of_a_deformed_mesh_are_not_those_of_its_old_welds() -> None:
     from manim import Sphere
     from manim.renderer import extract
     from manim.renderer._mesh import vertex_normals
@@ -167,7 +168,9 @@ def test_normals_of_a_deformed_mesh_are_not_those_of_its_old_welds():
     )
 
 
-def test_normals_of_a_moving_mesh_reuse_its_accumulator(monkeypatch):
+def test_normals_of_a_moving_mesh_reuse_its_accumulator(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from manim import UP, Torus
     from manim.renderer import _mesh, extract
     from manim.renderer.opengl import _drawing as drawing
@@ -201,7 +204,7 @@ def test_normals_of_a_moving_mesh_reuse_its_accumulator(monkeypatch):
     assert len(made) == 2
 
 
-def test_the_path_passes_share_their_buffers_through_a_module_of_their_own():
+def test_the_path_passes_share_their_buffers_through_a_module_of_their_own() -> None:
     # Review of #5174: the fill pass imported private helpers of the stroke module
     # inside a function (an import cycle). Both import _path_buffers at the top.
     import ast

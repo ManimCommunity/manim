@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from collections.abc import Callable
 
 import numpy as np
 import pytest
@@ -25,12 +26,12 @@ from manim import (
     interpolate_paint,
 )
 from manim.appearance.paint import Paint
-from manim.utils.color import ManimColor
+from manim.utils.color import ManimColor, ParsableManimColor
 from manim.utils.space_ops import rotate_vector
 from manim.utils.versioned_fields import field_version
 
 
-def test_paints_cannot_be_changed():
+def test_paints_cannot_be_changed() -> None:
     solid = SolidColor(RED, 0.5)
     gradient = LinearGradient([RED, BLUE])
     for paint in (solid, gradient):
@@ -42,7 +43,7 @@ def test_paints_cannot_be_changed():
         gradient.direction[0] = 1
 
 
-def test_a_paint_copies_what_it_is_given():
+def test_a_paint_copies_what_it_is_given() -> None:
     opacities = np.array([0.2, 0.8])
     direction = np.array([1.0, 0.0, 0.0])
     gradient = LinearGradient([RED, BLUE], opacities, direction)
@@ -51,11 +52,11 @@ def test_a_paint_copies_what_it_is_given():
     np.testing.assert_array_equal(gradient.direction, RIGHT)
 
 
-def test_gradients_default_to_up_left():
+def test_gradients_default_to_up_left() -> None:
     np.testing.assert_array_equal(LinearGradient([RED, BLUE]).direction, UL)
 
 
-def test_interpolation_keeps_the_paints_themselves():
+def test_interpolation_keeps_the_paints_themselves() -> None:
     start, end = SolidColor(RED), LinearGradient([BLUE, GREEN], direction=RIGHT)
     assert interpolate_paint(start, end, 0) is start
     assert interpolate_paint(start, end, 1) is end
@@ -69,14 +70,14 @@ def test_interpolation_keeps_the_paints_themselves():
     np.testing.assert_array_equal(middle.direction, RIGHT)
 
 
-def test_paints_of_unequal_length_are_stretched():
+def test_paints_of_unequal_length_are_stretched() -> None:
     three = LinearGradient([RED, GREEN, BLUE], opacities=[0, 0.5, 1])
     two = LinearGradient([BLUE, RED])
     middle = interpolate_paint(two, three, 0.5)
     assert len(middle.rgbas) == 3
 
 
-def test_a_geometry_only_transform_changes_no_paint_version():
+def test_a_geometry_only_transform_changes_no_paint_version() -> None:
     square = Square().set_fill(RED, opacity=1)
     target = square.copy().shift(RIGHT).scale(0.5)
     versions = {name: field_version(square, name) for name in ("fill", "stroke")}
@@ -87,7 +88,7 @@ def test_a_geometry_only_transform_changes_no_paint_version():
     assert {name: field_version(square, name) for name in versions} == versions
 
 
-def test_rotate_turns_gradients_and_leaves_solids():
+def test_rotate_turns_gradients_and_leaves_solids() -> None:
     square = Square().set_fill([RED, BLUE], opacity=1)
     stroke = square.stroke
     square.rotate(PI / 2)
@@ -95,7 +96,7 @@ def test_rotate_turns_gradients_and_leaves_solids():
     assert square.stroke is stroke
 
 
-def test_setters_keep_what_they_are_not_given():
+def test_setters_keep_what_they_are_not_given() -> None:
     square = Square().set_fill([RED, BLUE], opacity=1).rotate(PI / 4)
     direction = square.fill.direction
     square.set_fill(opacity=0.5)
@@ -105,20 +106,20 @@ def test_setters_keep_what_they_are_not_given():
     np.testing.assert_allclose(square.get_fill_opacities(), [0.5, 0.5])
 
 
-def test_setters_take_paints():
+def test_setters_take_paints() -> None:
     gradient = LinearGradient([RED, BLUE], direction=DOWN)
     square = Square().set_fill(gradient)
     assert square.fill is gradient
     assert square.set_stroke(SolidColor(GREEN)).stroke.color == GREEN
 
 
-def test_match_style_carries_the_paint():
+def test_match_style_carries_the_paint() -> None:
     source = Square().set_fill(LinearGradient([RED, BLUE], direction=DOWN))
     target = Square().match_style(source)
     assert target.fill is source.fill
 
 
-def test_copies_share_their_paints():
+def test_copies_share_their_paints() -> None:
     square = Square().set_fill(RED, opacity=1)
     assert square.copy().fill is square.fill
 
@@ -131,7 +132,7 @@ print(_get_json(square.fill, _Memoizer()))
 """
 
 
-def test_paints_hash_by_content_in_any_process():
+def test_paints_hash_by_content_in_any_process() -> None:
     from manim.utils.hashing import _get_json, _Memoizer
 
     def json(paint: Paint) -> str:
@@ -159,7 +160,7 @@ def _field(opacity=1.0, corners=None):
     )
 
 
-def test_fields_on_one_grid_fade_and_other_pairs_switch_at_the_end():
+def test_fields_on_one_grid_fade_and_other_pairs_switch_at_the_end() -> None:
     field = _field()
     faded = field.with_opacity(0)
     middle = interpolate_paint(field, faded, 0.25)
@@ -174,7 +175,7 @@ def test_fields_on_one_grid_fade_and_other_pairs_switch_at_the_end():
     assert interpolate_paint(field, solid, 1) is solid
 
 
-def test_a_field_comes_back_with_there_and_back():
+def test_a_field_comes_back_with_there_and_back() -> None:
     from manim import there_and_back
 
     square = Square().set_stroke(_field())
@@ -185,7 +186,7 @@ def test_a_field_comes_back_with_there_and_back():
     assert isinstance(square.stroke, ColorField)
 
 
-def test_opacity_changes_keep_the_grid():
+def test_opacity_changes_keep_the_grid() -> None:
     field = _field()
     square = Square().set_stroke(field)
     square.set_stroke(opacity=0.5)
@@ -196,12 +197,12 @@ def test_opacity_changes_keep_the_grid():
     assert square.stroke.same_grid(field)
 
 
-def test_match_style_carries_a_field():
+def test_match_style_carries_a_field() -> None:
     source = Square().set_stroke(_field())
     assert Square().match_style(source).stroke is source.stroke
 
 
-def test_field_hashes_depend_on_the_content():
+def test_field_hashes_depend_on_the_content() -> None:
     from manim.utils.hashing import _get_json, _Memoizer
 
     def json(paint):
@@ -212,7 +213,7 @@ def test_field_hashes_depend_on_the_content():
     assert json(_field()) != json(_field(corners=[[-2, 2, 0], [2, 2, 0], [-2, -2, 0]]))
 
 
-def test_from_function_samples_texel_centres():
+def test_from_function_samples_texel_centres() -> None:
     field = ColorField.from_function(
         lambda point: (point[0] > 0, 0, 1), (-2, 2), (-1, 1), (4, 2)
     )
@@ -270,7 +271,7 @@ class _Opaque(Paint):
         return ("my", "paint")
 
 
-def test_paints_resolve_themselves_into_snapshot_paints():
+def test_paints_resolve_themselves_into_snapshot_paints() -> None:
     from manim.renderer.extract import snapshot
     from manim.renderer.snapshot import RColorField, RLinearGradient, RSolidColor
 
@@ -290,7 +291,7 @@ def test_paints_resolve_themselves_into_snapshot_paints():
     np.testing.assert_allclose(fill.end, [1, 0, 0])
 
 
-def test_paints_of_ones_own_interpolate_and_hash_by_their_values():
+def test_paints_of_ones_own_interpolate_and_hash_by_their_values() -> None:
     from manim.utils.hashing import get_json
 
     two, three = _Stripes(2), _Stripes(3)
@@ -307,7 +308,7 @@ def test_paints_of_ones_own_interpolate_and_hash_by_their_values():
 
 
 @pytest.mark.parametrize("renderer", ["cairo", "opengl"])
-def test_renderers_raise_for_snapshot_paints_they_do_not_know(renderer):
+def test_renderers_raise_for_snapshot_paints_they_do_not_know(renderer: str) -> None:
     from manim import Scene, tempconfig
     from manim.renderer.protocol import CapabilityError
 
@@ -363,7 +364,7 @@ class _Radial(Paint):
         return _Radial(rgbas, self._center)
 
 
-def test_paints_of_ones_own_keep_their_kind_when_changed_and_pickled():
+def test_paints_of_ones_own_keep_their_kind_when_changed_and_pickled() -> None:
     # Review of #5178: set_opacity, fade, set_fill(opacity=...) and pickling
     # rebuilt every paint as a SolidColor or LinearGradient.
     import pickle
@@ -384,7 +385,7 @@ def test_paints_of_ones_own_keep_their_kind_when_changed_and_pickled():
     assert copy == square.fill
 
 
-def test_paints_without_a_way_to_change_say_so():
+def test_paints_without_a_way_to_change_say_so() -> None:
     # A paint of one's own that does not implement the changes raises a clear
     # error instead of turning into another paint.
     square = Square().set_fill(_Opaque())
@@ -392,7 +393,7 @@ def test_paints_without_a_way_to_change_say_so():
         square.set_opacity(0.5)
 
 
-def test_paints_compare_and_hash_by_value_as_materials_do():
+def test_paints_compare_and_hash_by_value_as_materials_do() -> None:
     # Review of #5178: paints compared by identity, materials by value.
     from manim.appearance.material import PbrMaterial
 
@@ -410,7 +411,7 @@ def test_paints_compare_and_hash_by_value_as_materials_do():
     assert len({SolidColor(RED), SolidColor(RED), SolidColor(BLUE)}) == 2
 
 
-def test_paints_with_state_in_a_dict_hash_by_it():
+def test_paints_with_state_in_a_dict_hash_by_it() -> None:
     # A paint of one's own without __slots__ keeps its state in __dict__; the play
     # cache and equality read it.
     from manim.utils.hashing import _get_json, _Memoizer
@@ -424,7 +425,7 @@ def test_paints_with_state_in_a_dict_hash_by_it():
     assert _get_json(Dotted(1), _Memoizer()) != _get_json(Dotted(2), _Memoizer())
 
 
-def test_get_style_gives_paints_under_their_own_keys():
+def test_get_style_gives_paints_under_their_own_keys() -> None:
     # Review of #5178: get_style put paints under fill_color/stroke_color and
     # dropped the opacities, so the keys no longer meant what they said.
     gradient = LinearGradient([RED, BLUE], opacities=0.5, direction=RIGHT)
@@ -458,7 +459,7 @@ def test_get_style_gives_paints_under_their_own_keys():
     assert Square().set_style(**source.get_style()).background_stroke == background
 
 
-def test_the_colors_of_a_paint_are_those_of_its_stops():
+def test_the_colors_of_a_paint_are_those_of_its_stops() -> None:
     gradient = LinearGradient([RED, GREEN, BLUE])
     assert gradient.colors == [ManimColor(RED), ManimColor(GREEN), ManimColor(BLUE)]
     assert SolidColor(RED, opacity=0.5).colors == [ManimColor(RED)]
@@ -470,7 +471,7 @@ def _half_red_field(alpha=0.5):
     return ColorField(grid, [[-1, 1, 0], [1, 1, 0], [-1, -1, 0]])
 
 
-def test_equal_paints_keep_their_version_while_animated():
+def test_equal_paints_keep_their_version_while_animated() -> None:
     start, end = Square(color=RED), Square(color=RED).shift(RIGHT)
     moving = start.copy()
     moving.interpolate_color(start, end, 0.3)
@@ -480,7 +481,7 @@ def test_equal_paints_keep_their_version_while_animated():
         assert {n: field_version(moving, n) for n in versions} == versions
 
 
-def test_a_field_fades_by_its_opacity_once():
+def test_a_field_fades_by_its_opacity_once() -> None:
     square = Square()
     square.fill = _half_red_field(alpha=0.5)
     assert square.get_fill_opacity() == 1.0
@@ -489,7 +490,7 @@ def test_a_field_fades_by_its_opacity_once():
     assert square.get_fill_opacity() == 0.5
 
 
-def test_equal_fields_interpolate_their_opacity_whatever_their_storage():
+def test_equal_fields_interpolate_their_opacity_whatever_their_storage() -> None:
     field = _half_red_field()
     copy = ColorField(np.array(field.grid), field.corners)
     assert copy == field
@@ -502,20 +503,23 @@ def test_equal_fields_interpolate_their_opacity_whatever_their_storage():
     ("move", "direction"),
     [
         (lambda m: m.rotate(PI / 2), (0, 1, 0)),
+        (lambda m: m.rotate(PI / 6), (3**0.5 / 2, 0.5, 0)),
         (lambda m: m.apply_matrix([[0, -1, 0], [1, 0, 0], [0, 0, 1]]), (0, 1, 0)),
         (lambda m: m.stretch(-1, 0), (-1, 0, 0)),
         (lambda m: m.stretch(3, 0), (1, 0, 0)),
     ],
-    ids=["rotate", "apply_matrix", "mirror", "stretch"],
+    ids=["rotate", "diagonal", "apply_matrix", "mirror", "stretch"],
 )
-def test_gradients_follow_every_linear_move_of_their_path(move, direction):
+def test_gradients_follow_every_linear_move_of_their_path(
+    move: Callable[[Square], Square], direction: tuple[float, float, float]
+) -> None:
     square = Square()
     square.fill = LinearGradient([RED, BLUE], direction=RIGHT)
     move(square)
     np.testing.assert_allclose(square.fill.direction, direction, atol=1e-9)
 
 
-def test_a_paint_of_ones_own_without_stops_says_what_to_implement():
+def test_a_paint_of_ones_own_without_stops_says_what_to_implement() -> None:
     class Noise(Paint):
         __slots__ = ()
 
@@ -530,12 +534,25 @@ def test_a_paint_of_ones_own_without_stops_says_what_to_implement():
     [(1.0, 0.0, 0.0), (255, 0, 0), np.array([1.0, 0.0, 0.0]), 0xFF0000, "#FF0000"],
     ids=["float tuple", "int tuple", "array", "int", "hex"],
 )
-def test_one_color_given_as_numbers_is_one_color(color) -> None:
+def test_one_color_given_as_numbers_is_one_color(color: ParsableManimColor) -> None:
     # Review of #5178 (GniLudio): an RGB tuple was taken as a list of colors, one
     # per number (set_fill((255, 0, 0)) came out blue).
     square = Square().set_fill(color, opacity=1)
     assert square.fill == SolidColor("#FF0000", 1.0)
     assert Square().set_stroke(color).stroke.colors == [ManimColor("#FF0000")]
+
+
+def test_iterator_stops_reach_the_path_and_its_children() -> None:
+    parent = Square().add(Square())
+    parent.set_fill(iter([RED]), iter([0.3]))
+    parent.set_stroke(iter([BLUE]), opacity=iter([0.7]))
+    for path in (parent, parent[0]):
+        assert path.get_fill_color() == RED
+        assert path.get_fill_opacity() == pytest.approx(0.3)
+        assert path.get_stroke_color() == BLUE
+        assert path.get_stroke_opacity() == pytest.approx(0.7)
+    parent.set_fill(opacity=np.array(0.5))
+    assert parent.get_fill_opacity() == pytest.approx(0.5)
 
 
 def test_an_rgba_tuple_is_one_color_with_its_opacity() -> None:

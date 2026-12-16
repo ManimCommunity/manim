@@ -3961,7 +3961,7 @@ class Group(Mobject):
 
     def set_fill(
         self,
-        color: ParsableManimColor | Iterable[ParsableManimColor] | None = None,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | Paint | None = None,
         opacity: float | Iterable[float] | None = None,
         family: bool = True,
     ) -> Self:
@@ -3972,7 +3972,7 @@ class Group(Mobject):
 
     def set_stroke(
         self,
-        color: ParsableManimColor | Iterable[ParsableManimColor] | None = None,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | Paint | None = None,
         width: float | None = None,
         opacity: float | Iterable[float] | None = None,
         background: bool = False,

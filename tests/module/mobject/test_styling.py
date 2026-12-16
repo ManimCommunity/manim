@@ -315,7 +315,7 @@ def test_groups_without_members_to_style_raise() -> None:
     Group().set_fill(RED)  # nothing to style, nothing wrong
 
 
-def test_rotating_a_group_turns_the_gradients_of_its_paths():
+def test_rotating_a_group_turns_the_gradients_of_its_paths() -> None:
     from manim import PI
 
     path = Square().set_fill([RED, BLUE], opacity=1)
@@ -327,7 +327,7 @@ def test_rotating_a_group_turns_the_gradients_of_its_paths():
     )
 
 
-def test_property_setters_reach_the_family():
+def test_property_setters_reach_the_family() -> None:
     # Review of #5178 (GniLudio): fill_color reached the family, fill_opacity not.
     for name, value in (
         ("fill_opacity", 0.3),
@@ -342,7 +342,7 @@ def test_property_setters_reach_the_family():
     assert {m.fill_color.to_hex() for m in cylinder.submobjects} == {RED.to_hex()}
 
 
-def test_set_material_reaches_paths_and_meshes_of_the_family_and_of_groups():
+def test_set_material_reaches_paths_and_meshes_of_the_family_and_of_groups() -> None:
     # Review of #5174 (GniLudio): VMobject.set_material reached meshes, but
     # MeshMobject.set_material skipped paths.
     from manim.appearance import UnlitMaterial

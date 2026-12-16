@@ -218,7 +218,9 @@ def _scene_light(camera):
     return LightState(camera.light_position, (1.0, 1.0, 1.0), DEFAULT_LIGHT_INTENSITY)
 
 
-def test_the_mesh_shader_shades_as_the_lighting_function(using_opengl_renderer):
+def test_the_mesh_shader_shades_as_the_lighting_function(
+    using_opengl_renderer: None,
+) -> None:
     from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
     from manim.renderer._lighting import shade
 
@@ -252,8 +254,8 @@ def test_the_mesh_shader_shades_as_the_lighting_function(using_opengl_renderer):
 
 
 def test_the_mesh_shader_draws_the_highlight_of_the_lighting_function(
-    using_opengl_renderer,
-):
+    using_opengl_renderer: None,
+) -> None:
     from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
     from manim.renderer._lighting import shade
 
@@ -305,7 +307,7 @@ def test_rough_meshes_have_no_holes_on_their_dark_side(
 
 
 @RENDERERS
-def test_faces_are_lit_as_the_lighting_function(renderer):
+def test_faces_are_lit_as_the_lighting_function(renderer: str) -> None:
     from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
     from manim.renderer._lighting import shade
 

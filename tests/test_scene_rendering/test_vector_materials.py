@@ -60,7 +60,7 @@ def _colors(pixels):
     return {tuple(rgb) for rgb in drawn}
 
 
-def test_vector_mobjects_are_unlit_and_unsorted_unless_asked():
+def test_vector_mobjects_are_unlit_and_unsorted_unless_asked() -> None:
     square = Square()
     assert square.material == UnlitMaterial()
     assert square.sort_by_depth is False
@@ -74,13 +74,13 @@ def test_vector_mobjects_are_unlit_and_unsorted_unless_asked():
     assert group[0].material == PbrMaterial(roughness=0.1)
 
 
-def test_three_d_vmobjects_are_lit_and_sorted():
+def test_three_d_vmobjects_are_lit_and_sorted() -> None:
     mob = ThreeDVMobject()
     assert isinstance(mob.material, PbrMaterial)
     assert mob.sort_by_depth
 
 
-def test_material_and_depth_ordering_switch_at_the_end_of_a_transform():
+def test_material_and_depth_ordering_switch_at_the_end_of_a_transform() -> None:
     start = Square(fill_opacity=1)
     end = Square(fill_opacity=1).set_material(PbrMaterial(roughness=0.1))
     end.set_sort_by_depth(True)
@@ -100,7 +100,7 @@ def test_material_and_depth_ordering_switch_at_the_end_of_a_transform():
 
 
 @RENDERERS
-def test_a_lit_path_is_one_color_that_follows_its_plane(renderer):
+def test_a_lit_path_is_one_color_that_follows_its_plane(renderer: str) -> None:
     flat = _image(renderer, lambda: [_lit_square()])
     tilted = _image(renderer, lambda: [_lit_square(PI / 3)])
     unlit = _image(renderer, lambda: [_lit_square().set_material(UnlitMaterial())])
@@ -111,14 +111,14 @@ def test_a_lit_path_is_one_color_that_follows_its_plane(renderer):
     assert tuple(flat[27, 48, :3]) != tuple(unlit[27, 48, :3])
 
 
-def test_cairo_and_opengl_light_a_path_alike():
+def test_cairo_and_opengl_light_a_path_alike() -> None:
     cairo = _image("cairo", lambda: [_lit_square(0.4)])[27, 48, :3]
     opengl = _image("opengl", lambda: [_lit_square(0.4)])[27, 48, :3]
     assert np.abs(cairo - opengl).max() <= 2
 
 
 @RENDERERS
-def test_lit_paths_without_lights_or_fixed_in_frame_are_unlit(renderer):
+def test_lit_paths_without_lights_or_fixed_in_frame_are_unlit(renderer: str) -> None:
     unlit = _image(renderer, lambda: [_lit_square().set_material(UnlitMaterial())])
     # A plain Scene has no light.
     no_light = _image(renderer, lambda: [_lit_square()], Scene)
@@ -132,7 +132,7 @@ def test_lit_paths_without_lights_or_fixed_in_frame_are_unlit(renderer):
 
 
 @RENDERERS
-def test_strokes_of_lit_paths_are_not_lit(renderer):
+def test_strokes_of_lit_paths_are_not_lit(renderer: str) -> None:
     def square():
         return (
             Square(3, fill_color=PURE_BLUE, fill_opacity=1)
@@ -148,14 +148,16 @@ def test_strokes_of_lit_paths_are_not_lit(renderer):
 
 
 @RENDERERS
-def test_lit_paths_that_cannot_be_one_color_are_drawn_without_lights(renderer):
+def test_lit_paths_that_cannot_be_one_color_are_drawn_without_lights(
+    renderer: str,
+) -> None:
     gradient = Square(fill_opacity=1).set_fill([PURE_RED, PURE_BLUE])
     pixels = _image(renderer, lambda: [gradient.set_material(PbrMaterial())], Scene)
     assert len(_colors(pixels)) > 10
 
 
 @RENDERERS
-def test_lit_gradients_light_every_stop_alike(renderer):
+def test_lit_gradients_light_every_stop_alike(renderer: str) -> None:
     # Review of #5178: a lit path with a gradient raised at render time; each stop
     # is lit as a solid of that color would be.
     def lit(build):
@@ -175,7 +177,9 @@ def test_lit_gradients_light_every_stop_alike(renderer):
 
 
 @RENDERERS
-def test_lit_paths_that_are_not_flat_are_lit_from_their_closest_plane(renderer):
+def test_lit_paths_that_are_not_flat_are_lit_from_their_closest_plane(
+    renderer: str,
+) -> None:
     # Review of #5178: a ThreeDVMobject (lit by default) that is not flat raised.
     from manim import ThreeDVMobject
 
@@ -196,7 +200,7 @@ def test_lit_paths_that_are_not_flat_are_lit_from_their_closest_plane(renderer):
 
 
 @RENDERERS
-def test_lit_paths_filled_with_a_color_field_show_the_field(renderer):
+def test_lit_paths_filled_with_a_color_field_show_the_field(renderer: str) -> None:
     # Both renderers draw a field as it is, lit or not (OpenGL raised before).
     from manim import ColorField
 
@@ -219,7 +223,7 @@ def test_lit_paths_filled_with_a_color_field_show_the_field(renderer):
 
 
 @RENDERERS
-def test_depth_ordering_draws_the_nearer_path_last(renderer):
+def test_depth_ordering_draws_the_nearer_path_last(renderer: str) -> None:
     def build(sort):
         # Added first, but nearer the camera.
         near = Square(2, fill_color=PURE_RED, fill_opacity=1).shift(2 * OUT)
@@ -250,7 +254,7 @@ class _Toon(Material):
     bands: int = 3
 
 
-def test_a_material_of_ones_own_is_a_material_that_interpolates():
+def test_a_material_of_ones_own_is_a_material_that_interpolates() -> None:
     toon = _Toon(bands=4)
     assert toon == _Toon(bands=4)
     assert toon != _Toon()
@@ -263,7 +267,9 @@ def test_a_material_of_ones_own_is_a_material_that_interpolates():
 
 @RENDERERS
 @pytest.mark.parametrize("lights", [True, False])
-def test_renderers_raise_for_a_material_they_do_not_draw(renderer, lights):
+def test_renderers_raise_for_a_material_they_do_not_draw(
+    renderer: str, lights: bool
+) -> None:
     # Not drawn unlit in silence: lit or not, the renderer says it cannot draw it.
     from manim import Sphere
 
@@ -284,8 +290,8 @@ def test_renderers_raise_for_a_material_they_do_not_draw(renderer, lights):
 @pytest.mark.parametrize("theta", [-90, -30, 40])
 @pytest.mark.parametrize("kind", ["path", "mesh"])
 def test_lit_mobjects_with_a_fixed_orientation_are_lit_alike_on_both_renderers(
-    kind, theta
-):
+    kind: str, theta: float
+) -> None:
     # Review of #5178 (GniLudio): OpenGL lit such paths with lights in the camera's
     # space and the eye in the scene's, and Cairo lit paths and meshes with the
     # scene's lights on their unrotated normals. All are lit as in the camera's

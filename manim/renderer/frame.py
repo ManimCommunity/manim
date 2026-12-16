@@ -90,14 +90,17 @@ class FrameBuilder:
         for light in extract_mobject_family_members(mobjects):
             if isinstance(light, PointLight) and light not in found:
                 found.append(light)
-        return tuple(
-            LightState(
-                position=np.array(light.position, dtype=float),
-                rgb=tuple(float(c) for c in srgb_to_linear(light.light_color.to_rgb())),  # type: ignore[arg-type]
-                intensity=float(light.intensity),
+        states = []
+        for light in found:
+            r, g, b = srgb_to_linear(light.light_color.to_rgb())
+            states.append(
+                LightState(
+                    position=np.array(light.position, dtype=float),
+                    rgb=(float(r), float(g), float(b)),
+                    intensity=float(light.intensity),
+                )
             )
-            for light in found
-        )
+        return tuple(states)
 
     def nodes(
         self,
