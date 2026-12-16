@@ -506,16 +506,19 @@ def test_len_mobject(has_points: bool, n: int) -> None:
 
 
 @pytest.mark.parametrize("family", [True, False])
-def test_fixed_states_have_setters_that_reach_the_family(family: bool) -> None:
+def test_fixing_reaches_the_family_if_asked(family: bool) -> None:
     child = Square()
     group = VGroup(child)
-    group.set_fixed_in_frame(True, family=family)
+    group.fix_in_frame(family=family)
     assert group.is_fixed_in_frame
     assert child.is_fixed_in_frame is family
-    group.set_fixed_orientation(True, family=family)
+    group.unfix_from_frame()
+    assert not group.is_fixed_in_frame
+    assert not child.is_fixed_in_frame
+    group.fix_orientation(family=family)
     assert group.is_fixed_orientation
     assert child.is_fixed_orientation is family
-    group.set_fixed_orientation(False)
+    group.unfix_orientation()
     assert not group.is_fixed_orientation
     assert not child.is_fixed_orientation
 
@@ -525,5 +528,5 @@ def test_family_setters_stop_at_cycles() -> None:
     x.add(y)
     y.add(z)
     z.add(x)
-    x.set_z_index(2).set_fixed_in_frame(True).set_fixed_orientation(True)
+    x.set_z_index(2).fix_in_frame().fix_orientation()
     assert all(m.z_index == 2 and m.is_fixed_in_frame for m in x.get_family())

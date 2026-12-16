@@ -276,7 +276,7 @@ def test_empty_paths_are_drawn_without_errors() -> None:
 
 def test_the_key_follows_a_fixed_orientation_center() -> None:
     anchor = [np.zeros(3)]
-    label = Square().fix_orientation(lambda: anchor[0])
+    label = Square().fix_orientation(center_func=lambda: anchor[0])
     key = snapshot(label).key
 
     anchor[0] = np.array([1.0, 2.0, 3.0])
