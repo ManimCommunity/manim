@@ -186,7 +186,7 @@ def test_BackgroundRectangle(manim_caplog):
     )
 
 
-def test_BackgroundRectangle_matches_the_opacity_of_a_style():
+def test_BackgroundRectangle_matches_the_opacity_of_a_style() -> None:
     """Regression test for https://github.com/ManimCommunity/manim/issues/5180:
     ``match_style`` passes paints, without a ``fill_opacity``.
     """
@@ -196,7 +196,7 @@ def test_BackgroundRectangle_matches_the_opacity_of_a_style():
     assert bg.get_fill_color() == BLACK
 
 
-def test_DrawBorderThenFill_fades_in_the_background_of_a_label():
+def test_DrawBorderThenFill_fades_in_the_background_of_a_label() -> None:
     from manim import DrawBorderThenFill, Label
 
     label = Label(label="0.5")

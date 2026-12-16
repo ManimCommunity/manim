@@ -248,8 +248,8 @@ class VMobject(Mobject):
 
     def set_fill(
         self,
-        color: ParsableManimColor | None = None,
-        opacity: float | None = None,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | Paint | None = None,
+        opacity: float | Iterable[float] | None = None,
         family: bool = True,
     ) -> Self:
         """Set the fill color and fill opacity of a :class:`VMobject`.
@@ -287,6 +287,10 @@ class VMobject(Mobject):
         --------
         :meth:`~.VMobject.set_style`
         """
+        if isinstance(color, Iterator):
+            color = list(color)
+        if isinstance(opacity, Iterator):
+            opacity = list(opacity)
         if family:
             for submobject in self.submobjects:
                 submobject.set_fill(color, opacity, family)
@@ -295,12 +299,16 @@ class VMobject(Mobject):
 
     def set_stroke(
         self,
-        color: ParsableManimColor = None,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | Paint | None = None,
         width: float | None = None,
-        opacity: float | None = None,
-        background=False,
+        opacity: float | Iterable[float] | None = None,
+        background: bool = False,
         family: bool = True,
     ) -> Self:
+        if isinstance(color, Iterator):
+            color = list(color)
+        if isinstance(opacity, Iterator):
+            opacity = list(opacity)
         if family:
             for submobject in self.submobjects:
                 submobject.set_stroke(color, width, opacity, background, family)
@@ -552,7 +560,7 @@ class VMobject(Mobject):
         return self._paint_rgbas("fill")[:, 3]
 
     def _paint_rgbas(self, name: str) -> FloatRGBA_Array:
-        paint = self.__dict__.get(name)
+        paint: Paint | None = self.__dict__.get(name)
         return _NO_RGBAS if paint is None else paint.rgbas
 
     def get_stroke_color(self, background: bool = False) -> ManimColor | None:

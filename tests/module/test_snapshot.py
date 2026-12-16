@@ -259,7 +259,7 @@ def test_subclasses_of_drawn_images_that_compute_pixels_have_no_key() -> None:
     assert snapshot(Plain(pixels)).key is not None
 
 
-def test_point_cloud_keys_follow_their_colors():
+def test_point_cloud_keys_follow_their_colors() -> None:
     cloud = PMobject().add_points([[0, 0, 0]])
     key = snapshot(cloud).key
     assert key is not None

@@ -59,11 +59,11 @@ REMOVED_ATTRIBUTES = [
     REMOVED_ATTRIBUTES,
     ids=[f"{owner.__name__}.{name}" for owner, name in REMOVED_ATTRIBUTES],
 )
-def test_removed_attributes_are_gone(owner, name):
+def test_removed_attributes_are_gone(owner: type, name: str) -> None:
     assert not hasattr(owner, name)
 
 
-def test_removed_attributes_are_gone_from_instances():
+def test_removed_attributes_are_gone_from_instances() -> None:
     vmobject = VMobject()
     for name in ("shade_in_3d", "sheen_factor", "background_image", "fill_rgbas"):
         assert not hasattr(vmobject, name)
@@ -83,16 +83,16 @@ def test_removed_attributes_are_gone_from_instances():
         (ThreeDAxes, "light_source"),
     ],
 )
-def test_removed_arguments_are_refused(owner, argument):
+def test_removed_arguments_are_refused(owner: type, argument: str) -> None:
     with pytest.raises(TypeError):
         owner(**{argument: 1})
 
 
 @pytest.mark.parametrize("name", ["get_shaded_rgb", "get_3d_vmob_start_corner"])
-def test_removed_functions_are_not_exported(name):
+def test_removed_functions_are_not_exported(name: str) -> None:
     assert not hasattr(manim, name)
 
 
-def test_removed_modules_are_gone():
+def test_removed_modules_are_gone() -> None:
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module("manim.mobject.three_d.three_d_utils")

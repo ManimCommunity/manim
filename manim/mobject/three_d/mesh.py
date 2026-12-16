@@ -167,7 +167,7 @@ class MeshMobject(Mobject):
 
     def _own_points(self) -> Point3D_Array:
         """The points, or none while the constructor has not set them yet."""
-        points = self.__dict__.get("points")
+        points: Point3D_Array | None = self.__dict__.get("points")
         return np.zeros((0, 3)) if points is None else points
 
     def _paint_fill(self, paint: Paint) -> None:
@@ -211,7 +211,7 @@ class MeshMobject(Mobject):
 
     def set_stroke(
         self,
-        color: ParsableManimColor | Iterable[ParsableManimColor] | None = None,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | Paint | None = None,
         width: float | None = None,
         opacity: float | Iterable[float] | None = None,
         background: bool = False,

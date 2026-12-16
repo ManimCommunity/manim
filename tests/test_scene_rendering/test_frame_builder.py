@@ -173,7 +173,7 @@ def test_a_label_fixed_in_frame_is_drawn_over_a_later_path(renderer: str) -> Non
     assert pixel[1] < 50
 
 
-def test_view_keys_differ_in_every_camera_state_field_and_light():
+def test_view_keys_differ_in_every_camera_state_field_and_light() -> None:
     from manim.renderer._reuse import view_key
     from manim.renderer.protocol import LightState
 
@@ -262,7 +262,7 @@ def test_copies_of_a_camera_view_show_the_picture_of_the_view() -> None:
     } == {copy.uid: view.uid, other.uid: other.uid}
 
 
-def test_a_frame_config_is_lit_by_its_arguments_only():
+def test_a_frame_config_is_lit_by_its_arguments_only() -> None:
     # Review of #5178: config() read the lights build() had stored, so a config
     # made on its own had the last frame's lights.
     from manim import PointLight

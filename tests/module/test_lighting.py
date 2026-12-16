@@ -73,7 +73,7 @@ def test_shade_follows_the_formula(material: PbrMaterial) -> None:
     np.testing.assert_allclose(result[0], expected, atol=1e-12)
 
 
-def test_the_default_light_fully_lights_a_white_diffuse_surface():
+def test_the_default_light_fully_lights_a_white_diffuse_surface() -> None:
     light = _light(np.array([0.0, 0.0, math.sqrt(230)]))
     lit = shade(WHITE, UP_FACING, ORIGIN, EYE, [light], 0, PbrMaterial(roughness=1))
     assert light.intensity == DEFAULT_LIGHT_INTENSITY
@@ -112,7 +112,7 @@ def test_shade_is_finite_at_the_edges(
     normal: np.ndarray,
     point: np.ndarray,
     eye: np.ndarray,
-    light: LightData,
+    light: LightState,
     roughness: float,
 ) -> None:
     result = shade(
@@ -136,7 +136,7 @@ def test_a_face_without_area_gets_ambient_and_emission_only() -> None:
     np.testing.assert_allclose(result, linear_to_srgb(linear + [0.05, 0, 0]))
 
 
-def test_light_and_eye_opposite_give_no_highlight():
+def test_light_and_eye_opposite_give_no_highlight() -> None:
     # A light behind the surface from the eye's side: the half vector is zero.
     material = PbrMaterial(roughness=0.1)
     base = np.array([[0.4, 0.6, 0.8]])
@@ -147,7 +147,7 @@ def test_light_and_eye_opposite_give_no_highlight():
     np.testing.assert_allclose(result, ambient_only)
 
 
-def test_a_point_light_interpolates_only_between_point_lights():
+def test_a_point_light_interpolates_only_between_point_lights() -> None:
     from manim import PointLight, Square
 
     with pytest.raises(TypeError, match="two PointLights"):
@@ -155,7 +155,7 @@ def test_a_point_light_interpolates_only_between_point_lights():
 
 
 @pytest.mark.parametrize("alpha", [0, 0.25, 1])
-def test_a_point_light_takes_the_ends_at_zero_and_one(alpha):
+def test_a_point_light_takes_the_ends_at_zero_and_one(alpha: float) -> None:
     from manim import BLUE, RED, PointLight
     from manim.utils.color import interpolate_color
 
@@ -168,7 +168,7 @@ def test_a_point_light_takes_the_ends_at_zero_and_one(alpha):
     assert light.intensity == 10 + 10 * alpha
 
 
-def test_interpolate_material_keeps_the_start_at_alpha_zero():
+def test_interpolate_material_keeps_the_start_at_alpha_zero() -> None:
     from manim.appearance.material import interpolate_material
 
     start, end = PbrMaterial(roughness=0.1), PbrMaterial(roughness=0.9)
@@ -189,7 +189,7 @@ def test_interpolate_material_keeps_the_start_at_alpha_zero():
     assert interpolate_material(start, UnlitMaterial(), 1) == UnlitMaterial()
 
 
-def test_the_light_defaults_are_defined_once():
+def test_the_light_defaults_are_defined_once() -> None:
     # Review of #5178: appearance.light and renderer._lighting each defined the
     # default intensity (and _lighting an unused AMBIENT).
     import manim.appearance as appearance
@@ -201,7 +201,7 @@ def test_the_light_defaults_are_defined_once():
     assert not hasattr(lighting, "AMBIENT")
 
 
-def test_a_light_fades_with_its_family_and_stores_intensities_as_floats():
+def test_a_light_fades_with_its_family_and_stores_intensities_as_floats() -> None:
     # Review of #5178 (GniLudio): fade ignored family; intensity is a CoercedField.
     from manim.mobject.light import PointLight
 
@@ -218,7 +218,7 @@ def test_a_light_fades_with_its_family_and_stores_intensities_as_floats():
     assert type(PointLight(intensity=2).intensity) is float
 
 
-def test_the_default_intensity_lights_the_origin_fully():
+def test_the_default_intensity_lights_the_origin_fully() -> None:
     from manim import constants
 
     distance_squared = float(

@@ -32,7 +32,9 @@ def test_arrow_vector_field_with_undefined_value(func, kwargs):
     ("options", "three_d"),
     [({}, False), ({"three_dimensions": True}, True), ({"z_range": [-1, 1, 1]}, True)],
 )
-def test_stream_lines_know_whether_they_are_three_dimensional(options, three_d):
+def test_stream_lines_know_whether_they_are_three_dimensional(
+    options: dict[str, bool | list[int]], three_d: bool
+) -> None:
     # Review of #5178 (GniLudio): taken from the constructor's arguments.
     from manim import StreamLines
 

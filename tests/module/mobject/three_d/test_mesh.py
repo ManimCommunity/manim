@@ -331,8 +331,7 @@ def test_parametric_surface_ranges_and_resolution_are_pairs(name: str) -> None:
     assert surface.resolution == (3, 4)
 
 
-def test_checkered_surface_colors_faces_by_value_at_their_outlines_middle():
-
+def test_checkered_surface_colors_faces_by_value_at_their_outlines_middle() -> None:
     axes = ThreeDAxes(x_range=[0, 4], y_range=[0, 4], z_range=[0, 4])
     surface = Surface(
         lambda u, v: axes.c2p(u, v, u * v / 4),
@@ -373,7 +372,7 @@ def test_coloring_a_smooth_surface_by_value_keeps_where_it_was_moved() -> None:
     np.testing.assert_allclose(surface.get_center(), center)
 
 
-def test_surfaces_are_smooth_and_without_outlines_unless_asked():
+def test_surfaces_are_smooth_and_without_outlines_unless_asked() -> None:
     smooth = Surface(lambda u, v: [u, v, 0], resolution=4)
     checkered = Surface(
         lambda u, v: [u, v, 0], resolution=4, checkerboard_colors=[RED, BLUE]
@@ -391,7 +390,7 @@ def test_surfaces_are_smooth_and_without_outlines_unless_asked():
             assert part.stroke_width == 0
 
 
-def test_vector_groups_hold_paths_and_groups_hold_meshes():
+def test_vector_groups_hold_paths_and_groups_hold_meshes() -> None:
     # Review of #5175 (GniLudio): meshes are not VGroup members; a Group holds them
     # and styles them, also next to paths.
     with pytest.raises(TypeError, match="Group instead"):
@@ -417,7 +416,9 @@ def _styled(color, opacity):
 
 
 @pytest.mark.parametrize("build", GROUPS_WITH_MESHES.values(), ids=GROUPS_WITH_MESHES)
-def test_every_styling_method_works_on_groups_with_meshes(build):
+def test_every_styling_method_works_on_groups_with_meshes(
+    build: Callable[[], Group],
+) -> None:
     # Review of #5175: Cube().match_style(...) raised (it works on main).
     group = build()
     group.match_style(_styled(RED, 0.4))
@@ -448,7 +449,7 @@ def test_every_styling_method_works_on_groups_with_meshes(build):
         played.finish()
 
 
-def test_a_mesh_takes_the_paints_of_a_style_and_colors_its_vertices_with_them():
+def test_a_mesh_takes_the_paints_of_a_style_and_colors_its_vertices_with_them() -> None:
     # Review of #5178 (GniLudio): meshes took the first stop of a gradient and the
     # mean of a color field. They keep the paints, as paths do, and sample them at
     # their vertices (fill) and face middles (outlines).
@@ -493,8 +494,7 @@ def test_a_mesh_takes_the_paints_of_a_style_and_colors_its_vertices_with_them():
         np.testing.assert_allclose(mesh.rgbas[:, :3], path.rgbas[:, :3])
 
 
-def test_smooth_surface_colors_its_points_by_value():
-
+def test_smooth_surface_colors_its_points_by_value() -> None:
     axes = ThreeDAxes(x_range=[0, 4], y_range=[0, 4], z_range=[0, 4])
     surface = Surface(
         lambda u, v: axes.c2p(u, v, u * v / 4),
@@ -515,7 +515,7 @@ def test_smooth_surface_colors_its_points_by_value():
     np.testing.assert_allclose(surface.stroke_rgbas[:, :3], expected, atol=1e-9)
 
 
-def test_lines_in_space_are_white_as_lines_are():
+def test_lines_in_space_are_white_as_lines_are() -> None:
     assert {part.fill_color for part in _meshes(Line3D())} == {ManimColor(WHITE)}
     assert {part.fill_color for part in _meshes(Line3D(color=RED))} == {ManimColor(RED)}
     # Review of #5178 (GniLudio): fill_color and a checkerboard are taken too.
@@ -527,7 +527,7 @@ def test_lines_in_space_are_white_as_lines_are():
     assert colors == {ManimColor(RED), ManimColor(BLUE)}
 
 
-def test_partial_surfaces_show_whole_faces_with_their_outlines():
+def test_partial_surfaces_show_whole_faces_with_their_outlines() -> None:
     surface = Surface(
         lambda u, v: [u, v, 0], resolution=4, checkerboard_colors=[RED, BLUE]
     )
@@ -540,7 +540,7 @@ def test_partial_surfaces_show_whole_faces_with_their_outlines():
     np.testing.assert_array_equal(partial.stroke_rgbas, surface.stroke_rgbas[:8])
 
 
-def test_groups_with_meshes_can_be_rotated_and_recolored():
+def test_groups_with_meshes_can_be_rotated_and_recolored() -> None:
     group = Group(Square().set_fill([RED, BLUE], opacity=1), Sphere())
 
     group.rotate(PI / 2).set_color(GREEN)
@@ -731,7 +731,7 @@ def test_face_colors_follow_the_faces_whatever_their_corners() -> None:
         smooth.set_face_colors(np.ones((len(smooth.get_faces()), 4)))
 
 
-def test_surfaces_color_each_face_by_value_and_by_checkerboard():
+def test_surfaces_color_each_face_by_value_and_by_checkerboard() -> None:
     surface = Surface(
         lambda u, v: [u, v, u],
         u_range=[0, 1],
@@ -778,7 +778,7 @@ def test_the_defaults_of_polyhedron_faces_are_in_default_faces_config() -> None:
     assert face.stroke_color.to_hex() == RED.to_hex()
 
 
-def test_unknown_face_options_raise():
+def test_unknown_face_options_raise() -> None:
     with pytest.raises(TypeError, match="unknown face option.*'bogus'"):
         Tetrahedron(faces_config={"bogus": 1})
     # shade_in_3d is gone on this branch (materials and depth ordering).

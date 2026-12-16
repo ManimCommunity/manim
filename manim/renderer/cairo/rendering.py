@@ -80,12 +80,12 @@ class _CairoDrawingContext:
         image_resolver: _ImageResolver,
         reference_pixel_size: tuple[int, int],
         lights: Sequence[LightState] = (),
-        ambient: Sequence[float] = (0.0, 0.0, 0.0),
+        ambient: tuple[float, float, float] = (0.0, 0.0, 0.0),
     ) -> None:
         self.camera = camera
         #: The frame's lights and ambient light (see :attr:`.RenderConfig.lights`).
         self.lights = tuple(lights)
-        self.ambient = tuple(ambient)
+        self.ambient = ambient
         #: See :attr:`.RenderConfig.reference_pixel_size`.
         self.reference_pixel_size = reference_pixel_size
         self.target = target

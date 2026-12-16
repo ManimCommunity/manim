@@ -68,7 +68,7 @@ class ThreeDVMobject(VMobject):
         material: Material | None = None,
         sort_by_depth: bool = True,
         **kwargs: Any,
-    ):
+    ) -> None:
         super().__init__(
             material=PbrMaterial() if material is None else material,
             sort_by_depth=sort_by_depth,

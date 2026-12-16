@@ -54,16 +54,22 @@ def _build(
     return seen
 
 
-def test_examples_render_with_the_configured_renderer_by_default(tmp_path, monkeypatch):
+def test_examples_render_with_the_configured_renderer_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     assert "renderer" not in _build(tmp_path, "", monkeypatch)
 
 
-def test_an_example_can_choose_its_renderer(tmp_path, monkeypatch):
+def test_an_example_can_choose_its_renderer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     config = _build(tmp_path, "    :renderer: opengl\n", monkeypatch)
     assert config["renderer"] == "opengl"
 
 
-def test_the_renderer_is_part_of_the_cache_key(tmp_path, monkeypatch):
+def test_the_renderer_is_part_of_the_cache_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     paths = []
 
     def cached_output(self, clsname, code, example_config):
@@ -78,7 +84,9 @@ def test_the_renderer_is_part_of_the_cache_key(tmp_path, monkeypatch):
     assert paths[0] != paths[1]
 
 
-def test_unknown_renderers_are_rejected(tmp_path, monkeypatch):
+def test_unknown_renderers_are_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     warnings = io.StringIO()
     config = _build(tmp_path, "    :renderer: povray\n", monkeypatch, warnings)
     assert "povray" in warnings.getvalue()

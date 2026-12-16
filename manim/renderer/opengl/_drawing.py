@@ -48,8 +48,10 @@ from .shader import OVER, Shader
 if TYPE_CHECKING:
     import numpy.typing as npt
 
-    from manim.renderer.protocol import CameraState, LightState, LightState, LightState, LightState
-    from manim.renderer.snapshot import Material, MobjectUid
+    from manim.appearance.material import Material
+    from manim.appearance.paint import GridId
+    from manim.renderer.protocol import CameraState, LightState
+    from manim.renderer.snapshot import MobjectUid, RPaint
     from manim.typing import (
         BoolArray,
         Box3D_Array,
