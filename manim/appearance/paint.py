@@ -566,7 +566,7 @@ def painted(
         return color if opacities is None else color.with_opacity(opacities)
     paint = _TRANSPARENT_BLACK if current is None else current
     if color is not None:
-        paint = paint.with_colors(list(tuplify(color)))
+        paint = paint.with_colors(_color_list(color))
     if opacities is not None:
         paint = paint.with_opacity(opacities)
     return paint
@@ -818,8 +818,34 @@ def _hashable(value: Any) -> Any:
     return value
 
 
+def _is_one_color(color: object) -> bool:
+    """Whether ``color`` is one color rather than a list of colors: a string, a
+    :class:`.ManimColor`, an int (``0xFF0000``), or 3 or 4 numbers (RGB or RGBA,
+    as a tuple, a list or an array).
+    """
+    if isinstance(color, (str, ManimColor, int, np.integer)):
+        return True
+    if isinstance(color, (tuple, list, np.ndarray)):
+        array = np.asarray(color, dtype=object)
+        return (
+            array.ndim == 1
+            and len(array) in (3, 4)
+            and all(isinstance(c, (int, float, np.number)) for c in array)
+        )
+    return False
+
+
+def _color_list(
+    color: ParsableManimColor | Iterable[ParsableManimColor],
+) -> list[ParsableManimColor]:
+    """``color`` as a list of colors: one color is a list of one."""
+    if _is_one_color(color):
+        return [color]
+    return list(color)  # type: ignore[arg-type]
+
+
 def _rgba_of(color: ParsableManimColor | npt.ArrayLike) -> FloatRGBA:
-    if isinstance(color, (str, ManimColor)):
+    if isinstance(color, (str, ManimColor, int, np.integer)):
         return np.asarray(ManimColor(color).to_rgba(), dtype=float)
     array = np.asarray(color, dtype=float).reshape(-1)
     return array if len(array) == 4 else np.r_[array[:3], 1.0]
