@@ -3331,7 +3331,7 @@ class Mobject:
             self.align_points(mobject)
         # Recurse
         for m1, m2 in zip(self.submobjects, mobject.submobjects, strict=True):
-            m1.align_data(m2)
+            m1.align_data(m2, skip_point_alignment=skip_point_alignment)
         return self
 
     def get_point_mobject(self, center: Point3DLike | None = None) -> Point:
@@ -3616,8 +3616,7 @@ class Mobject:
 
         self.align_data(mobject, skip_point_alignment=True)
         for sm1, sm2 in zip(self.get_family(), mobject.get_family(), strict=True):
-            sm1.points = np.array(sm2.points)
-            sm1.interpolate_color(sm1, sm2, 1)
+            sm1._become(sm2, match_style=True)
         return self
 
     def match_points(self, mobject: Mobject, copy_submobjects: bool = True) -> Self:
@@ -3638,8 +3637,14 @@ class Mobject:
                     self.wait(0.5)
         """
         for sm1, sm2 in zip(self.get_family(), mobject.get_family(), strict=False):
-            sm1.points = np.array(sm2.points)
+            sm1._become(sm2, match_style=False)
         return self
+
+    def _become(self, mobject: Mobject, *, match_style: bool) -> None:
+        """Take one family member's geometry and, for become, its appearance."""
+        self.points = mobject.points
+        if match_style:
+            self.interpolate_color(self, mobject, 1)
 
     def _throw_error_if_no_points(self) -> None:
         if self.has_no_points():

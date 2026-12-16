@@ -164,6 +164,23 @@ class MeshMobject(Mobject):
 
     # Animation
 
+    def _become(self, mobject: Mobject, *, match_style: bool) -> None:
+        if not isinstance(mobject, MeshMobject):
+            raise TypeError("A mesh can only become another mesh.")
+        if not match_style:
+            # match_points keeps the colors and UVs indexed by these vertices.
+            self.align_points(mobject)
+        else:
+            # Replace, don't interpolate: even the vertex count may change.
+            self.triangles = mobject.triangles
+            self.uvs = mobject.uvs
+            self.texture = mobject.texture
+            self.depth_test = mobject.depth_test
+            self.material = mobject.material
+            self.rgbas = mobject.rgbas
+            self.color = ManimColor(mobject.color)
+        self.points = mobject.points
+
     def align_points(self, mobject: Mobject) -> Self:
         if not isinstance(mobject, MeshMobject) or (
             self.points.shape != mobject.points.shape
@@ -262,6 +279,16 @@ class ParametricSurface(MeshMobject):
         )
         self.flat = flat
         super().__init__(**kwargs)
+
+    def _become(self, mobject: Mobject, *, match_style: bool) -> None:
+        if not isinstance(mobject, ParametricSurface):
+            raise TypeError("A parametric surface can only become another surface.")
+        super()._become(mobject, match_style=match_style)
+        if match_style:
+            self.resolution = mobject.resolution
+            self.flat = mobject.flat
+            self.u_range = mobject.u_range
+            self.v_range = mobject.v_range
 
     def generate_points(self) -> Self:
         nu, nv = self.resolution
