@@ -518,6 +518,13 @@ def test_smooth_surface_colors_its_points_by_value():
 def test_lines_in_space_are_white_as_lines_are():
     assert {part.fill_color for part in _meshes(Line3D())} == {ManimColor(WHITE)}
     assert {part.fill_color for part in _meshes(Line3D(color=RED))} == {ManimColor(RED)}
+    # Review of #5178 (GniLudio): fill_color and a checkerboard are taken too.
+    assert {part.fill_color for part in _meshes(Line3D(fill_color=RED))} == {
+        ManimColor(RED)
+    }
+    checkered = Line3D(checkerboard_colors=[RED, BLUE])
+    colors = {ManimColor(rgba[:3]) for rgba in np.asarray(checkered.rgbas)}
+    assert colors == {ManimColor(RED), ManimColor(BLUE)}
 
 
 def test_partial_surfaces_show_whole_faces_with_their_outlines():
