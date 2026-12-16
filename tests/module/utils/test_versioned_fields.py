@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import copy
+import itertools as it
+import pickle
 from typing import TYPE_CHECKING, Any, TypeVar
 
 import numpy as np
@@ -182,6 +184,33 @@ def test_copies_get_a_new_uid(copy_function: Callable[[T], T]) -> None:
     square = Square()
     assert copy_function(square).uid != square.uid
     assert Square().uid != square.uid
+
+
+@pytest.mark.parametrize("protocol", [4, 5])
+def test_unpickling_reissues_identity_and_freezes_arrays(protocol: int) -> None:
+    square = Square()
+    restored = pickle.loads(pickle.dumps(square, protocol=protocol))
+    assert restored.uid != square.uid
+    np.testing.assert_array_equal(restored.points, square.points)
+    assert not restored.points.flags.writeable
+    assert not restored.copy().points.flags.writeable
+
+
+def test_unpickled_fields_use_the_receiving_process_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import manim.utils.versioned_fields as fields
+
+    # Loading a pickle from a longer-running process must not leave the
+    # newest local assignment below the largest imported version.
+    square = Square()
+    data = pickle.dumps(square)
+    monkeypatch.setattr(fields, "_VERSIONS", it.count(1))
+    restored = pickle.loads(data)
+    for _ in range(2):
+        before = max(vars(restored)["_field_versions"].values())
+        restored.shift(RIGHT)
+        assert field_version(restored, "points") > before
 
 
 def test_style_and_pixel_arrays_are_read_only() -> None:
