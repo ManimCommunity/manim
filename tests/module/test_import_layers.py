@@ -196,12 +196,12 @@ def _violations(
     return problems
 
 
-def test_modules_import_only_from_lower_layers():
+def test_modules_import_only_from_lower_layers() -> None:
     problems = _violations(RULES, EXCEPTIONS)
     assert not problems, "Imports across layers:\n" + "\n".join(problems)
 
 
-def test_exceptions_are_still_needed():
+def test_exceptions_are_still_needed() -> None:
     unused = [
         pair
         for pair in EXCEPTIONS
@@ -222,7 +222,12 @@ def test_exceptions_are_still_needed():
         ("manim.renderer.snapshot", "manim.mobject.mobject", RULES[5]),
     ],
 )
-def test_a_rule_finds_imports_that_break_it(importer, imported, rule, monkeypatch):
+def test_a_rule_finds_imports_that_break_it(
+    importer: str,
+    imported: str,
+    rule: tuple[str, str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The rules match what they should: an import added to a module is reported."""
     real = _imports
 
@@ -258,7 +263,9 @@ def test_a_rule_finds_imports_that_break_it(importer, imported, rule, monkeypatc
         ("import manim\n", "manim.mobject.mobject", None),
     ],
 )
-def test_imports_are_found_where_they_run(source, found, not_found, tmp_path):
+def test_imports_are_found_where_they_run(
+    source: str, found: str, not_found: str | None, tmp_path: Path
+) -> None:
     path = tmp_path / "module.py"
     path.write_text(source, encoding="utf-8")
     names = [name for name, _ in _imports("manim.renderer.snapshot", path)]
