@@ -29,10 +29,9 @@ from __future__ import annotations
 
 import enum
 import itertools as it
-from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar, overload
+from typing import TYPE_CHECKING, Any, Generic, Self, TypeGuard, TypeVar, overload
 
 import numpy as np
-from typing_extensions import TypeIs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -53,7 +52,23 @@ __all__ = [
 
 T = TypeVar("T")
 
-_NEXT_VERSION = it.count(1).__next__
+# Values of these types cannot be modified. Not ManimColor: HSV colors have setters
+# and every color's array is writable.
+_IMMUTABLE_TYPES = (
+    int,  # bool too
+    float,
+    complex,
+    str,
+    bytes,
+    range,
+    slice,
+    type(None),
+    enum.Enum,
+    np.generic,
+)
+
+
+_VERSIONS = it.count(1)
 
 _UNSET: Any = object()
 # Types whose equal values are interchangeable and cheap to compare.
@@ -70,29 +85,13 @@ class _Owner(np.ndarray):
     """
 
 
-def is_frozen(value: object) -> TypeIs[np.ndarray]:
+def is_frozen(value: object) -> TypeGuard[np.ndarray]:
     """Whether ``value`` is an array frozen by a field (see :class:`ArrayField`).
 
     Such an array cannot change, so it can be shared without a copy.
     """
     # A plain array only (not a subclass): views of other types are copied.
     return type(value) is np.ndarray and type(value.base) is _Owner  # type: ignore[attr-defined]
-
-
-# Values of these types cannot be modified. Not ManimColor: HSV colors have setters
-# and every color's array is writable.
-_IMMUTABLE_TYPES = (
-    int,  # bool too
-    float,
-    complex,
-    str,
-    bytes,
-    range,
-    slice,
-    type(None),
-    enum.Enum,
-    np.generic,
-)
 
 
 def is_immutable(value: object) -> bool:
@@ -217,7 +216,7 @@ def _store(obj: object, name: str, value: object) -> None:
     ):
         return
     attributes[name] = value
-    version = _NEXT_VERSION()
+    version = next(_VERSIONS)
     try:
         attributes["_field_versions"][name] = version
     except KeyError:
@@ -241,7 +240,7 @@ def copy_versions(source: object, target: object) -> None:
     them): the copy then has the same versions, and assigning a field of one does not
     change the version of the other's.
     """
-    versions = source.__dict__.get("_field_versions")
+    versions: dict[str, int] | None = source.__dict__.get("_field_versions")
     if versions is not None:
         target.__dict__["_field_versions"] = versions.copy()
 

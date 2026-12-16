@@ -6,7 +6,7 @@ import itertools as it
 import operator as op
 from collections.abc import Callable, Iterable
 from functools import reduce
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, TypeAlias
 
 import cairo
 import numpy as np
@@ -27,6 +27,7 @@ from manim.renderer.snapshot import (
     RSolidColor,
     RStroke,
 )
+from manim.typing import RGBAPixelArray
 from manim.utils._path_points import (
     end_corner,
     points_equal_2d,
@@ -42,7 +43,6 @@ if TYPE_CHECKING:
     from manim.typing import (
         FloatRGBA_Array,
         Point3D_Array,
-        RGBAPixelArray,
     )
 
 
@@ -61,7 +61,7 @@ _CAP_STYLE_MAP = {
 }
 
 #: Returns the pixels of a camera view, by its node.
-_ImageResolver = Callable[[RNode], np.ndarray | None]
+_ImageResolver: TypeAlias = Callable[[RNode], RGBAPixelArray | None]
 
 
 class _CairoDrawingContext:
@@ -496,7 +496,7 @@ class _CairoDrawingContext:
         return thickened.reshape((thickened.size // 2, 2))
 
 
-def _mask(node: RNode) -> Any:
+def _mask(node: RNode) -> Image.Image | str | None:
     path: RPath = node.payload  # type: ignore[assignment]
     return path.mask
 
