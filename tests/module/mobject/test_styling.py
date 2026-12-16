@@ -247,6 +247,17 @@ def test_meshes_match_the_styles_of_their_submobjects():
     assert {m.fill_color.to_hex() for m in cylinder.get_family()} == {RED.to_hex()}
 
 
+def test_groups_scale_outlines_next_to_point_clouds() -> None:
+    # Review of #5175 (GniLudio): a point cloud has get_stroke_width but no
+    # outline to scale; scaling it with scale_stroke raised.
+    from manim import PointCloudDot
+
+    square = Square().set_stroke(width=4)
+    cloud = PointCloudDot()
+    Group(cloud, square).scale(2, scale_stroke=True)
+    assert square.get_stroke_width() == 8
+
+
 def test_groups_without_members_to_style_raise():
     with pytest.raises(TypeError, match="none of the members"):
         Group(_image()).set_fill(RED)
