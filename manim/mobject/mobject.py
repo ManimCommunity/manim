@@ -3863,7 +3863,9 @@ def _scale_stroke_widths(mobjects: Iterable[Mobject], factor: float) -> None:
     """
     for mob in mobjects:
         # A group has no outline of its own; its members are among ``mobjects``.
-        if isinstance(mob, Group) or not _supports(mob, "get_stroke_width"):
+        # Mobjects with outlines set them with set_stroke (a point cloud's dots
+        # have a size, not an outline).
+        if isinstance(mob, Group) or not _supports(mob, "set_stroke"):
             continue
         width = mob.get_stroke_width()
         background = mob.get_stroke_width(background=True)
