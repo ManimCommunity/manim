@@ -28,7 +28,7 @@ def test_first_draw_uses_captured_settings_not_later_config():
         renderer.close()
 
 
-def test_one_renderer_draws_frames_of_several_sizes():
+def test_one_renderer_draws_frames_of_several_sizes() -> None:
     # The target has the size of the frame it draws; a renderer has none of its own.
     from manim import Square
 

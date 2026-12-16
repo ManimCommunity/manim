@@ -106,7 +106,7 @@ def test_opengl_snapshot_requires_owner_thread(image_scene):
         assert pool.submit(image_scene.get_image).result().size == (128, 128)
 
 
-def test_images_of_a_scope_are_drawn_on_one_thread(image_scene):
+def test_images_of_a_scope_are_drawn_on_one_thread(image_scene: Scene) -> None:
     # The image renderer a scope keeps is used on the thread that made it.
     with image_scene._get_manager():
         image_scene.get_image()

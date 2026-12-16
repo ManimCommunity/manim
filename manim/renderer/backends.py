@@ -46,6 +46,12 @@ __all__ = [
 ]
 
 
+#: Renderers that draw images apart from a run, kept by factory and thread: a loop of
+#: images (``Mobject.get_image`` in a notebook, say) reuses one, with its OpenGL
+#: context and compiled shaders.
+_IMAGE_RENDERERS: dict[tuple[RendererFactory, int], Renderer] = {}
+
+
 @dataclass(frozen=True)
 class Cairo:
     """The Cairo renderer: draws on the CPU, has no preview window."""
@@ -159,12 +165,6 @@ def backend(
     )
 
 
-#: Renderers that draw images apart from a run, kept by factory and thread: a loop of
-#: images (``Mobject.get_image`` in a notebook, say) reuses one, with its OpenGL
-#: context and compiled shaders.
-_image_renderers: dict[tuple[Any, int], Renderer] = {}
-
-
 def draw_image(
     factory: RendererFactory, nodes: Sequence[RNode], config: RenderConfig
 ) -> RGBAPixelArray:
@@ -174,20 +174,21 @@ def draw_image(
 
     A renderer that fails to draw is closed and forgotten.
     """
-    key: tuple[Any, int] | None = (factory, threading.get_ident())
+    key: tuple[RendererFactory, int] | None
+    key = (factory, threading.get_ident())
     try:
-        renderer = _image_renderers.get(key)  # type: ignore[arg-type]
+        renderer = _IMAGE_RENDERERS.get(key)
     except TypeError:
         key, renderer = None, None
     if renderer is None:
         renderer = factory.create()
         if key is not None:
-            _image_renderers[key] = renderer
+            _IMAGE_RENDERERS[key] = renderer
     try:
         return renderer.render(nodes, config).pixels()
     except BaseException:
         if key is not None:
-            _image_renderers.pop(key, None)
+            _IMAGE_RENDERERS.pop(key, None)
         renderer.close()
         raise
     finally:
@@ -222,8 +223,8 @@ def close_image_renderers() -> None:
     open when the interpreter exits are left to it.
     """
     thread = threading.get_ident()
-    for key in [key for key in _image_renderers if key[1] == thread]:
-        _image_renderers.pop(key).close()
+    for key in [key for key in _IMAGE_RENDERERS if key[1] == thread]:
+        _IMAGE_RENDERERS.pop(key).close()
 
 
 atexit.register(close_image_renderers)

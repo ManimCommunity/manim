@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import itertools as it
 import operator as op
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from functools import reduce
 from typing import TYPE_CHECKING, TypeAlias
 
@@ -95,7 +95,7 @@ class _CairoDrawingContext:
         if self._path_cache is not None:
             self._path_cache.next_generation()
 
-    def draw_nodes(self, nodes: list[RNode]) -> None:
+    def draw_nodes(self, nodes: Sequence[RNode]) -> None:
         """Draw ``nodes`` in order over what the target holds (after
         :meth:`start_frame`).
         """
@@ -491,26 +491,20 @@ class _CairoDrawingContext:
 
 
 def _mask(node: RNode) -> Image.Image | str | None:
-    path: RPath = node.payload  # type: ignore[assignment]
-    return path.mask
+    payload = node.payload
+    return payload.mask if isinstance(payload, RPath) else None
 
 
-def reusable_boundary(nodes: list[RNode], count: int) -> int:
+def reusable_boundary(nodes: Sequence[RNode], count: int) -> int:
     """The largest ``k <= count`` such that drawing ``nodes[:k]`` and then the rest
     gives the same pixels as drawing all at once.
 
     Paths with one mask image are drawn together, as a mask over the image; a run
     of them is not split.
     """
-    image = _background_image_of
     while 0 < count < len(nodes):
-        before, after = image(nodes[count - 1]), image(nodes[count])
+        before, after = _mask(nodes[count - 1]), _mask(nodes[count])
         if before is None or before is not after:
             break
         count -= 1
     return count
-
-
-def _background_image_of(node: RNode) -> Any:
-    payload = node.payload
-    return payload.mask if isinstance(payload, RPath) else None

@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Mapping, Sequence
 
-    from manim.renderer.snapshot import RNode
+    from manim.renderer.snapshot import MobjectUid, RNode
     from manim.typing import MatrixMN, Point3D, RGBAPixelArray
     from manim.utils.color import ManimColor
 
@@ -82,7 +82,7 @@ class CameraView:
     the view's own node and its copies.
     """
 
-    uid: int
+    uid: MobjectUid
     config: RenderConfig
     nodes: Sequence[RNode]
 

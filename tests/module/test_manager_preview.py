@@ -1,5 +1,6 @@
 """Interactive redraws display frames without advancing animation time."""
 
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -58,7 +59,9 @@ def test_interactive_idle_redraw_uses_manager(scene, monkeypatch):
     assert scene.time == 0
 
 
-def test_a_render_opens_the_window_before_setup(monkeypatch):
+def test_a_render_opens_the_window_before_setup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # interactive_embed() in a construct() without a play needs the window.
     with tempconfig({"renderer": "opengl", "format": "none", "live_preview": True}):
         scene = Scene()
@@ -73,7 +76,9 @@ def test_a_render_opens_the_window_before_setup(monkeypatch):
 
 
 @pytest.mark.parametrize("use", ["evaluate", "get_image"])
-def test_inspection_never_opens_a_window(use, monkeypatch, tmp_path):
+def test_inspection_never_opens_a_window(
+    use: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     from manim.renderer.opengl import window as window_module
 
     monkeypatch.setattr(
@@ -100,14 +105,16 @@ def test_inspection_never_opens_a_window(use, monkeypatch, tmp_path):
     assert scene.renderer.window is None
 
 
-def test_scenes_without_a_live_preview_have_no_preview_handle():
+def test_scenes_without_a_live_preview_have_no_preview_handle() -> None:
     with tempconfig({"renderer": "opengl", "format": "none", "live_preview": False}):
         scene = Scene()
     assert scene._get_manager().preview is None
     assert scene.renderer.preview is None
 
 
-def test_a_preview_shows_only_the_last_frame_of_its_renderer(monkeypatch):
+def test_a_preview_shows_only_the_last_frame_of_its_renderer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     with tempconfig(
         {"renderer": "opengl", "format": "none", "live_preview": True, "dry_run": False}
     ):
@@ -129,8 +136,8 @@ def test_a_preview_shows_only_the_last_frame_of_its_renderer(monkeypatch):
 
 
 def test_interaction_ends_and_closes_the_renderer_when_the_window_closes(
-    scene, monkeypatch
-):
+    scene: Scene, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr("manim.scene.scene.Observer", Mock())
     redraw = Mock()
     monkeypatch.setattr(scene.manager, "_render_preview_frame", redraw)
@@ -143,8 +150,8 @@ def test_interaction_ends_and_closes_the_renderer_when_the_window_closes(
 
 
 def test_a_frozen_wait_shows_its_frame_once_and_keeps_the_window_responding(
-    monkeypatch,
-):
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # Review of #5177: a frozen wait presented the same frame (a copy and a buffer
     # swap) in a busy loop for the whole wait.
     from manim._run import listeners

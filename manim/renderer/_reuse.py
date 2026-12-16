@@ -26,6 +26,8 @@ ViewKey: TypeAlias = tuple[Hashable, ...]
 
 __all__: list[str] = []
 
+_STATE_FIELDS = dataclasses.fields(CameraState)
+
 
 def node_key(node: RNode) -> NodeKey:
     """The key a node is compared by: its :attr:`.RNode.key`, or an object equal to
@@ -63,9 +65,6 @@ def view_key(
         tuple(_value(getattr(state, field.name)) for field in _STATE_FIELDS),
         background,
     )
-
-
-_STATE_FIELDS = dataclasses.fields(CameraState)
 
 
 def _value(value: Any) -> Hashable:

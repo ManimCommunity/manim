@@ -185,7 +185,7 @@ class Scene:
 
     def __init__(
         self,
-        renderer: str | RendererFactory | None = None,
+        renderer: str | RendererType | RendererFactory | None = None,
         camera_class: type[Camera] = Camera,
         always_update_mobjects: bool = False,
         random_seed: int | None = None,

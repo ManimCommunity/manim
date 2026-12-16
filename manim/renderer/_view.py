@@ -19,6 +19,8 @@ from manim.utils._path_points import (
 from manim.utils.color import get_shaded_rgb
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from manim.renderer.protocol import CameraState
     from manim.renderer.snapshot import Placement, RNode, RPath
     from manim.typing import FloatRGBA_Array, Point3D, Point3D_Array
@@ -95,7 +97,7 @@ def display_points(
     return place(state, points, node.placement)
 
 
-def sort_for_display(state: CameraState, nodes: list[RNode]) -> list[RNode]:
+def sort_for_display(state: CameraState, nodes: Sequence[RNode]) -> Sequence[RNode]:
     """Order snapshots far to near for a perspective view, stably by their depth
     reference; nodes without one keep their order and come last, and so do nodes
     fixed in the frame, which have no place in the scene's depth. Flat views keep
@@ -109,7 +111,7 @@ def sort_for_display(state: CameraState, nodes: list[RNode]) -> list[RNode]:
         if node.is_fixed_in_frame:
             return np.inf  # type: ignore[no-any-return]
         payload = node.payload
-        reference_point = getattr(payload, "depth_reference", None)
+        reference_point: Point3D | None = getattr(payload, "depth_reference", None)
         if isinstance(payload, RMesh) and len(payload.points):
             # A whole mesh (on OpenGL; Cairo sorts its faces) goes by its middle.
             points = np.asarray(payload.points)

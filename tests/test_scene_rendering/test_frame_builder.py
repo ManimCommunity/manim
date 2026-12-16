@@ -31,7 +31,7 @@ def _scene_contents():
     return camera, [Square(fill_opacity=1), view]
 
 
-def test_frames_carry_the_camera_and_its_views():
+def test_frames_carry_the_camera_and_its_views() -> None:
     camera, mobjects = _scene_contents()
     nodes, config = FrameBuilder(160, 90).build(camera, mobjects)
 
@@ -49,7 +49,9 @@ def test_frames_carry_the_camera_and_its_views():
 
 
 @pytest.mark.parametrize("renderer_class", [CairoRenderer, OpenGLRenderer])
-def test_renderers_draw_frames_without_scenes(renderer_class):
+def test_renderers_draw_frames_without_scenes(
+    renderer_class: type[CairoRenderer] | type[OpenGLRenderer],
+) -> None:
     with tempconfig(
         {"dry_run": True, "pixel_width": 160, "pixel_height": 90, "format": "none"}
     ):
@@ -63,13 +65,14 @@ def test_renderers_draw_frames_without_scenes(renderer_class):
             renderer.close()
 
     assert pixels.shape == (90, 160, 4)
+    assert pixels.dtype == np.uint8
     red = (pixels[..., 0] > 200) & (pixels[..., 2] < 50)
     blue_background = pixels[2, 2, 2] > 200
     assert red[:, 100:].any()  # the view shows its camera's background
     assert blue_background
 
 
-def test_frames_and_their_views_refer_to_the_scene_resolution():
+def test_frames_and_their_views_refer_to_the_scene_resolution() -> None:
     # Widths given in pixels (point clouds, mesh seams) are meant at the size of
     # the scene's frames, also in camera views, which have fewer pixels.
     camera, mobjects = _scene_contents()
@@ -81,7 +84,7 @@ def test_frames_and_their_views_refer_to_the_scene_resolution():
 
 
 @pytest.mark.parametrize("renderer", ["cairo", "opengl"])
-def test_frames_are_drawn_at_the_size_saved_with_the_scene(renderer):
+def test_frames_are_drawn_at_the_size_saved_with_the_scene(renderer: str) -> None:
     # The Manager takes the frame size from the scene's session, not from the
     # renderer or the configuration when the frame is drawn.
     with tempconfig(
@@ -108,7 +111,9 @@ def test_frames_are_drawn_at_the_size_saved_with_the_scene(renderer):
 
 
 @pytest.mark.parametrize("renderer_class", [CairoRenderer, OpenGLRenderer])
-def test_point_thickness_follows_the_reference_resolution(renderer_class):
+def test_point_thickness_follows_the_reference_resolution(
+    renderer_class: type[CairoRenderer] | type[OpenGLRenderer],
+) -> None:
     # The renderer reads the scale of point clouds from the frame, not from the
     # global configuration.
     from manim import PMobject
@@ -133,7 +138,7 @@ def test_point_thickness_follows_the_reference_resolution(renderer_class):
     assert drawn(640) > 4 * drawn(160) > 0
 
 
-def test_mobjects_fixed_in_frame_come_after_all_others():
+def test_mobjects_fixed_in_frame_come_after_all_others() -> None:
     # Fixed mobjects have no place in the scene's depth: drawn last, in scene order
     # and by z-index among themselves (R24).
     label = Square().fix_in_frame().set_z_index(-1)
@@ -149,7 +154,7 @@ def test_mobjects_fixed_in_frame_come_after_all_others():
 
 
 @pytest.mark.parametrize("renderer", ["cairo", "opengl"])
-def test_a_label_fixed_in_frame_is_drawn_over_a_later_path(renderer):
+def test_a_label_fixed_in_frame_is_drawn_over_a_later_path(renderer: str) -> None:
     from manim import PURE_GREEN, Scene
 
     with tempconfig(
@@ -168,7 +173,7 @@ def test_a_label_fixed_in_frame_is_drawn_over_a_later_path(renderer):
     assert pixel[1] < 50
 
 
-def test_view_keys_differ_in_every_camera_state_field():
+def test_view_keys_differ_in_every_camera_state_field() -> None:
     from manim.renderer._reuse import view_key
 
     state = Camera().state()
@@ -192,7 +197,7 @@ def test_view_keys_differ_in_every_camera_state_field():
 
 
 @pytest.mark.parametrize("renderer", ["cairo", "opengl"])
-def test_a_fixed_label_is_not_ordered_by_the_depth_of_the_scene(renderer):
+def test_a_fixed_label_is_not_ordered_by_the_depth_of_the_scene(renderer: str) -> None:
     # Under a 3D camera, paths with a depth reference are drawn far to near before
     # those without; a fixed label is drawn last even if it has one.
     from manim import PURE_GREEN, ThreeDScene
@@ -212,7 +217,7 @@ def test_a_fixed_label_is_not_ordered_by_the_depth_of_the_scene(renderer):
     assert pixel[0] > pixel[1]
 
 
-def test_copies_of_a_camera_view_show_the_picture_of_the_view():
+def test_copies_of_a_camera_view_show_the_picture_of_the_view() -> None:
     # Review of #5177: renderers found the picture of a copy of a view by a
     # ("camera", id) key convention. The frame builder says which view's picture
     # each camera view node shows.

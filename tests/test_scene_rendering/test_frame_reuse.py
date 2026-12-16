@@ -7,6 +7,8 @@ look the same as one drawn from scratch, whatever changed.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 
@@ -67,7 +69,9 @@ CHANGES = {
 
 @RENDERERS
 @pytest.mark.parametrize("change", CHANGES.values(), ids=CHANGES.keys())
-def test_frames_after_a_change_look_as_drawn_from_scratch(renderer, change):
+def test_frames_after_a_change_look_as_drawn_from_scratch(
+    renderer: str, change: Callable[[Square, Circle, MovingCameraScene], object]
+) -> None:
     with _settings(renderer):
         scene = MovingCameraScene()
         back, front = _build()
@@ -93,7 +97,9 @@ def test_frames_after_a_change_look_as_drawn_from_scratch(renderer, change):
 
 
 @RENDERERS
-def test_unchanged_mobjects_are_not_drawn_again(renderer, monkeypatch):
+def test_unchanged_mobjects_are_not_drawn_again(
+    renderer: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     with _settings(renderer):
         scene = MovingCameraScene()
         still = [Square(0.5).shift(x * RIGHT) for x in range(-3, 3)]
@@ -111,7 +117,7 @@ def test_unchanged_mobjects_are_not_drawn_again(renderer, monkeypatch):
 
 
 @RENDERERS
-def test_reuse_follows_the_depth_order_of_3d_scenes(renderer):
+def test_reuse_follows_the_depth_order_of_3d_scenes(renderer: str) -> None:
     def build(scene):
         near = Square(fill_opacity=1, color=RED).shift(OUT)
         far = Square(fill_opacity=1, color=GREEN).shift(0.5 * RIGHT)
@@ -141,7 +147,7 @@ def test_reuse_follows_the_depth_order_of_3d_scenes(renderer):
 
 
 @RENDERERS
-def test_mobjects_drawn_from_other_state_are_drawn_again(renderer):
+def test_mobjects_drawn_from_other_state_are_drawn_again(renderer: str) -> None:
     from manim.mobject.types.image_mobject import AbstractImageMobject
 
     class Flashing(AbstractImageMobject):

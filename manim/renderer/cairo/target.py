@@ -137,7 +137,7 @@ class _CairoRenderTarget:
             (settings.pixel_height, settings.pixel_width, 4),
             dtype=np.uint8,
         )
-        self._current_background: tuple[object, ...] | None = None
+        self._current_background: BackgroundKey | None = None
         self._background = np.zeros_like(self._pixels)
         self._context_key: tuple[float, ...] | None = None
         self._context: cairo.Context | None = None

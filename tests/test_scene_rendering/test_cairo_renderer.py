@@ -194,7 +194,7 @@ def test_last_frame_is_drawn_after_a_cached_render(using_temp_config):
     np.testing.assert_array_equal(warm, cold)
 
 
-def test_cairo_raises_a_capability_error_for_a_payload_it_cannot_draw():
+def test_cairo_raises_a_capability_error_for_a_payload_it_cannot_draw() -> None:
     class RSomethingNew(NamedTuple):
         points: object
 

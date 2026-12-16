@@ -4,12 +4,14 @@ interface works with the Manager, the play cache, images and evaluation.
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
 from manim import Manager, Scene, Square, tempconfig
+from manim._config.utils import ManimConfig
 from manim.renderer.backends import Cairo, OpenGL, backend, close_image_renderers
 from manim.renderer.cairo import CairoRenderer
 from manim.renderer.protocol import Renderer, RendererFactory, RendererState
@@ -40,13 +42,13 @@ def _settings(tmp_path, **more):
     )
 
 
-def test_the_built_in_factories_are_renderer_factories():
+def test_the_built_in_factories_are_renderer_factories() -> None:
     for factory in (Cairo(), OpenGL(), Plain()):
         assert isinstance(factory, RendererFactory)
     assert isinstance(PlainRenderer(1), Renderer)
 
 
-def test_names_select_the_built_in_factories(config):
+def test_names_select_the_built_in_factories(config: ManimConfig) -> None:
     config.enable_wireframe = True
     assert backend("cairo", config) == Cairo()
     assert backend("OpenGL", config) == OpenGL(wireframe=True)
@@ -56,19 +58,19 @@ def test_names_select_the_built_in_factories(config):
     assert backend(factory, config) is factory
 
 
-def test_a_renderer_instance_is_rejected_with_the_factory_to_use(dry_run):
+def test_a_renderer_instance_is_rejected_with_the_factory_to_use(dry_run: None) -> None:
     with pytest.raises(TypeError, match="renderer factory"):
         Scene(renderer=CairoRenderer())
 
 
-def test_scenes_of_one_factory_do_not_share_a_renderer(dry_run):
+def test_scenes_of_one_factory_do_not_share_a_renderer(dry_run: None) -> None:
     factory = Plain()
     first, second = Scene(renderer=factory), Scene(renderer=factory)
     assert first.renderer is not second.renderer
     assert first.backend is second.backend is factory
 
 
-def test_a_cached_render_with_a_plain_renderer(tmp_path):
+def test_a_cached_render_with_a_plain_renderer(tmp_path: Path) -> None:
     def render(factory):
         scene = _Moves(renderer=factory)
         writer = scene._get_manager().file_writer
@@ -90,7 +92,7 @@ def test_a_cached_render_with_a_plain_renderer(tmp_path):
         assert hits == [False]
 
 
-def test_images_and_evaluation_with_a_plain_renderer(tmp_path):
+def test_images_and_evaluation_with_a_plain_renderer(tmp_path: Path) -> None:
     with _settings(tmp_path):
         scene = Scene(renderer=Plain(shade=200))
         scene.add(Square(fill_opacity=1))
@@ -107,7 +109,7 @@ def test_images_and_evaluation_with_a_plain_renderer(tmp_path):
         assert frames[0].image.size == (32, 18)
 
 
-def test_a_failed_render_closes_the_plain_renderer(tmp_path):
+def test_a_failed_render_closes_the_plain_renderer(tmp_path: Path) -> None:
     class Fails(Scene):
         def construct(self):
             self.add(Square())
@@ -122,8 +124,8 @@ def test_a_failed_render_closes_the_plain_renderer(tmp_path):
 
 
 def test_images_in_a_managed_scope_share_one_renderer_closed_with_the_scope(
-    tmp_path, monkeypatch
-):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     created = []
     factory = Plain()
     create = Plain.create
@@ -155,7 +157,7 @@ def test_images_in_a_managed_scope_share_one_renderer_closed_with_the_scope(
     assert scene_renderer.state is RendererState.CLOSED
 
 
-def test_images_outside_a_scope_reuse_one_renderer_per_factory(tmp_path):
+def test_images_outside_a_scope_reuse_one_renderer_per_factory(tmp_path: Path) -> None:
     # Review of #5177: each image outside a scope created and closed a renderer
     # (for OpenGL, a context and all its shaders).
     created = []
@@ -178,7 +180,7 @@ def test_images_outside_a_scope_reuse_one_renderer_per_factory(tmp_path):
     assert all(r.state is RendererState.CLOSED for r in created)
 
 
-def test_a_renderer_that_fails_an_image_is_closed_and_not_kept(tmp_path):
+def test_a_renderer_that_fails_an_image_is_closed_and_not_kept(tmp_path: Path) -> None:
     from manim.renderer import backends
 
     class Failing(Plain):
@@ -189,10 +191,12 @@ def test_a_renderer_that_fails_an_image_is_closed_and_not_kept(tmp_path):
 
     with _settings(tmp_path), pytest.raises(RuntimeError, match="image failed"):
         Square().get_image(renderer=Failing())
-    assert not any(isinstance(k[0], Failing) for k in backends._image_renderers)
+    assert not any(isinstance(k[0], Failing) for k in backends._IMAGE_RENDERERS)
 
 
-def test_a_failing_image_renderer_does_not_close_the_scene_renderer(tmp_path):
+def test_a_failing_image_renderer_does_not_close_the_scene_renderer(
+    tmp_path: Path,
+) -> None:
     with _settings(tmp_path):
         scene = Scene(renderer=Plain())
         failing = Mock(spec=PlainRenderer)
@@ -209,7 +213,9 @@ def test_a_failing_image_renderer_does_not_close_the_scene_renderer(tmp_path):
             assert scene.get_image().size == (32, 18)
 
 
-def test_a_promised_preview_without_a_handle_is_reported_by_name(tmp_path):
+def test_a_promised_preview_without_a_handle_is_reported_by_name(
+    tmp_path: Path,
+) -> None:
     from manim.renderer.protocol import RendererCapabilities
 
     class Promises(Plain):
@@ -226,7 +232,7 @@ def test_a_promised_preview_without_a_handle_is_reported_by_name(tmp_path):
             scene._get_manager().preview
 
 
-def test_a_renderer_is_a_preview_renderer_by_the_protocol_only(tmp_path):
+def test_a_renderer_is_a_preview_renderer_by_the_protocol_only(tmp_path: Path) -> None:
     # Review of #5177: the Manager found the preview by getattr(renderer, "preview"),
     # so an unrelated attribute of that name was taken for a preview handle.
     from manim.renderer.protocol import RendererCapabilities
@@ -250,7 +256,9 @@ def test_a_renderer_is_a_preview_renderer_by_the_protocol_only(tmp_path):
 
 
 @pytest.mark.parametrize("renderer", [None, "cairo", Plain(shade=200)])
-def test_mobject_get_image_takes_a_renderer(renderer):
+def test_mobject_get_image_takes_a_renderer(
+    renderer: str | RendererFactory | None,
+) -> None:
     with tempconfig({"pixel_width": 64, "pixel_height": 36, "frame_rate": 15}):
         image = Square().get_image(renderer=renderer)
     assert image.size == (64, 36)
@@ -258,7 +266,7 @@ def test_mobject_get_image_takes_a_renderer(renderer):
         assert (200, 200, 200, 255) in set(image.getdata())
 
 
-def test_the_opengl_factory_keeps_the_window_settings_it_was_selected_with():
+def test_the_opengl_factory_keeps_the_window_settings_it_was_selected_with() -> None:
     # Review of #5177: OpenGL.create() read the window settings from the
     # configuration when the renderer was created, not when it was selected.
     from manim.renderer.protocol import PreviewRequest

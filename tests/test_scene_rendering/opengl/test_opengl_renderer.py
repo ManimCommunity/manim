@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import platform
+from pathlib import Path
 from unittest.mock import Mock
 
 import numpy as np
@@ -59,8 +60,8 @@ def test_live_preview_opengl_render_with_image_sequence(
 
 
 def test_frames_have_the_scene_size_without_a_live_preview(
-    config, using_opengl_renderer
-):
+    config: ManimConfig, using_opengl_renderer: None
+) -> None:
     config.live_preview = False
 
     scene = SquareToCircle()
@@ -76,7 +77,9 @@ def test_frames_have_the_scene_size_without_a_live_preview(
 
 
 @pytest.mark.slow
-def test_frames_have_the_scene_size_with_a_live_preview(config, using_opengl_renderer):
+def test_frames_have_the_scene_size_with_a_live_preview(
+    config: ManimConfig, using_opengl_renderer: None
+) -> None:
     # The window can have any size; frames are drawn offscreen at the scene's.
     config.live_preview = True
     config.window_size = (100, 300)
@@ -116,7 +119,9 @@ def test_render_without_frame_output_skips_gpu_readback(
     renderer._read_pixels.assert_not_called()
 
 
-def test_window_positions_map_to_scene_points(config, using_opengl_renderer):
+def test_window_positions_map_to_scene_points(
+    config: ManimConfig, using_opengl_renderer: None
+) -> None:
     config.live_preview = True
     scene = SquareToCircle()
     scene.camera.frame.shift(RIGHT)
@@ -161,8 +166,8 @@ def test_moving_camera_frame_animates(
 
 
 def test_a_background_image_raises_instead_of_being_left_out(
-    config, using_opengl_renderer, tmp_path
-):
+    config: ManimConfig, using_opengl_renderer: None, tmp_path: Path
+) -> None:
     from PIL import Image
 
     from manim.renderer.protocol import CapabilityError
@@ -179,7 +184,7 @@ def test_a_background_image_raises_instead_of_being_left_out(
         scene.renderer.close()
 
 
-def test_the_opengl_eye_is_the_shared_eye_of_a_camera_state():
+def test_the_opengl_eye_is_the_shared_eye_of_a_camera_state() -> None:
     # Review of #5177: OpenGL computed the eye with its own copy of the rule and
     # flat-view distance.
     from manim import DEGREES, Scene, ThreeDScene
@@ -195,7 +200,7 @@ def test_the_opengl_eye_is_the_shared_eye_of_a_camera_state():
         np.testing.assert_allclose(_CameraView.of(state).eye, _view.eye(state))
 
 
-def test_a_frame_is_drawn_from_its_config_alone():
+def test_a_frame_is_drawn_from_its_config_alone() -> None:
     # Review of #5177: the view of a frame was kept on the renderer between
     # _set_view and drawing. A renderer that drew another camera before draws the
     # frame as a new one does, and keeps no view of its own.

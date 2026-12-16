@@ -22,7 +22,9 @@ def compilations(monkeypatch):
     return count
 
 
-def test_two_live_renderers_compile_their_programs_once_each(compilations):
+def test_two_live_renderers_compile_their_programs_once_each(
+    compilations: list[int],
+) -> None:
     # Two OpenGL renderers alive at once (a scene's renderer and its image
     # renderer, for example) draw frames in turn.
     with tempconfig(
