@@ -160,7 +160,7 @@ def test_random_color_reproducibility_with_seed(dry_run):
         assert colors_interrupted != colors_first_run[:3]
 
 
-def test_the_scene_owns_its_camera(dry_run):
+def test_the_scene_owns_its_camera(dry_run: None) -> None:
     scene = Scene(renderer=Cairo(), camera_class=ThreeDCamera)
     assert isinstance(scene.camera, ThreeDCamera)
     assert scene._get_manager().camera is scene.camera

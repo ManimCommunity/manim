@@ -351,7 +351,7 @@ def test_face_keys_follow_every_change_of_the_mesh(
     assert not set(after) & set(before)
 
 
-def test_faces_are_drawn_anew_when_the_camera_turns():
+def test_faces_are_drawn_anew_when_the_camera_turns() -> None:
     # Face keys do not follow the camera: Cairo keeps no paths under a 3D view, so
     # faces are lit and sorted every frame.
     from manim.renderer.cairo import CairoRenderer
@@ -456,14 +456,14 @@ def _two_triangles(order, color_near, color_far):
 
 @RENDERERS
 @pytest.mark.parametrize("order", ["near first", "near last"])
-def test_a_fixed_mesh_hides_its_own_triangles(renderer, order):
+def test_a_fixed_mesh_hides_its_own_triangles(renderer: str, order: str) -> None:
     mesh = _two_triangles(order, [1, 0, 0, 1], [0, 0, 1, 1]).fix_in_frame()
     pixels, _ = _image(renderer, lambda: [mesh], ThreeDScene, phi=60 * DEGREES)
     np.testing.assert_allclose(_pixel(pixels, 0, 0), [1, 0, 0])
 
 
 @RENDERERS
-def test_a_fixed_mesh_is_not_hidden_by_the_depth_of_the_scene(renderer):
+def test_a_fixed_mesh_is_not_hidden_by_the_depth_of_the_scene(renderer: str) -> None:
     # A sphere drawn before it fills the depth buffer in front of where the fixed
     # mesh's triangles lie.
     def mobjects():

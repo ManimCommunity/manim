@@ -108,7 +108,7 @@ class Plain(RendererFactory):
 class Given:
     """A factory whose renderer is given (a mock, in tests of the Manager)."""
 
-    renderer: Any
+    renderer: Renderer
 
     @property
     def name(self) -> str:
@@ -122,5 +122,5 @@ class Given:
     def cache_identity(self) -> Mapping[str, Any]:
         return {}
 
-    def create(self, preview: PreviewRequest | None = None) -> Any:
+    def create(self, preview: PreviewRequest | None = None) -> Renderer:
         return self.renderer

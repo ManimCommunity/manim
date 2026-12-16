@@ -13,7 +13,7 @@ fill, one draw call for their strokes.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Hashable, Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 import moderngl
@@ -21,7 +21,6 @@ import numpy as np
 from PIL.Image import Resampling
 
 from manim.appearance.material import PbrMaterial
-from manim.constants import STROKE_WIDTH_UNIT
 from manim.renderer import _view
 from manim.renderer._lighting import AMBIENT, DEFAULT_LIGHT_INTENSITY
 from manim.renderer._mesh import faces_of
@@ -49,7 +48,7 @@ if TYPE_CHECKING:
     import numpy.typing as npt
 
     from manim.renderer.protocol import CameraState
-    from manim.renderer.snapshot import Material
+    from manim.renderer.snapshot import Material, MobjectUid
     from manim.typing import (
         BoolArray,
         Box3D_Array,
@@ -189,8 +188,8 @@ class _GeometryCache:
     """Quadratic geometry by uid, kept while the path is drawn in consecutive frames."""
 
     def __init__(self) -> None:
-        self._current: dict[int, Geometry] = {}
-        self._previous: dict[int, Geometry] = {}
+        self._current: dict[MobjectUid, Geometry] = {}
+        self._previous: dict[MobjectUid, Geometry] = {}
 
     def next_frame(self) -> None:
         self._previous, self._current = self._current, {}
@@ -394,8 +393,8 @@ class SnapshotDrawing:
         self,
         nodes: Iterable[RNode],
         target: DrawTarget,
-        views: dict[Any, moderngl.Texture] | None = None,
-        background: Any = None,
+        views: Mapping[MobjectUid, moderngl.Texture] | None = None,
+        background: Hashable = None,
     ) -> None:
         """Draw ``nodes`` in order into ``target``, which holds only its background.
 
@@ -442,7 +441,7 @@ class SnapshotDrawing:
         self,
         nodes: list[RNode],
         target: DrawTarget,
-        views: dict[Any, moderngl.Texture] | None,
+        views: Mapping[MobjectUid, moderngl.Texture] | None,
     ) -> None:
         if not nodes:
             return
@@ -1087,8 +1086,8 @@ class _NormalCache:
     """
 
     def __init__(self) -> None:
-        self._current: dict[int, tuple[int, Vector3D_Array]] = {}
-        self._previous: dict[int, tuple[int, Vector3D_Array]] = {}
+        self._current: dict[MobjectUid, tuple[int, Vector3D_Array]] = {}
+        self._previous: dict[MobjectUid, tuple[int, Vector3D_Array]] = {}
 
     def next_frame(self) -> None:
         self._previous, self._current = self._current, {}
@@ -1125,8 +1124,8 @@ class _TextureCache:
 
     def __init__(self, renderer: OpenGLRenderer) -> None:
         self._renderer = renderer
-        self._current: dict[int, tuple[int, moderngl.Texture]] = {}
-        self._previous: dict[int, tuple[int, moderngl.Texture]] = {}
+        self._current: dict[MobjectUid, tuple[int, moderngl.Texture]] = {}
+        self._previous: dict[MobjectUid, tuple[int, moderngl.Texture]] = {}
 
     def next_frame(self) -> None:
         for _, texture in self._previous.values():

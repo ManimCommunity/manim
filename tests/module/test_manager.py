@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import datetime
 import threading
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import numpy as np
@@ -365,8 +366,8 @@ def test_scene_play_queues_interactive_calls_without_attaching_manager(
 
 @pytest.mark.parametrize("main_thread", [True, False])
 def test_interactive_plays_go_to_the_main_thread_by_the_factory_capability(
-    dry_run, monkeypatch, main_thread
-):
+    dry_run: None, monkeypatch: pytest.MonkeyPatch, main_thread: bool
+) -> None:
     # Review of #5177: the guard compared backend.name with "opengl"; a factory of
     # another name whose renderer needs the main thread was not covered.
     from dataclasses import dataclass
@@ -460,7 +461,7 @@ def test_a_missing_sound_file_fails_at_the_call_in_every_run(dry_run):
 
 
 @pytest.mark.parametrize("renderer", ["cairo", "opengl"])
-def test_last_frame_output_shows_the_final_state(tmp_path, renderer):
+def test_last_frame_output_shows_the_final_state(tmp_path: Path, renderer: str) -> None:
     class Moves(Scene):
         def construct(self):
             square = Square(fill_opacity=1)

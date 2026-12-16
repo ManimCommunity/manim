@@ -291,7 +291,7 @@ def test_the_key_follows_a_fixed_orientation_center() -> None:
     assert snapshot(label).key != key
 
 
-def test_extractor_reuses_snapshots_until_a_field_changes():
+def test_extractor_reuses_snapshots_until_a_field_changes() -> None:
     extractor = Extractor()
     square = Square()
     first = extractor.extract([square])[0]
@@ -305,10 +305,10 @@ def test_extractor_reuses_snapshots_until_a_field_changes():
     assert extractor.extract([square])[0].payload.tolerance == 0.5
 
 
-def test_extractor_takes_orientation_centers_anew():
+def test_extractor_takes_orientation_centers_anew() -> None:
     extractor = Extractor()
     dot, target = Dot(), Dot()
-    dot.fix_orientation(target.get_center)
+    dot.fix_orientation(center_func=target.get_center)
     before = extractor.extract([dot])[0]
     target.shift(RIGHT)
     after = extractor.extract([dot])[0]
@@ -316,7 +316,7 @@ def test_extractor_takes_orientation_centers_anew():
     assert after.key != before.key
 
 
-def test_extractor_takes_mobjects_drawn_from_other_state_anew():
+def test_extractor_takes_mobjects_drawn_from_other_state_anew() -> None:
     class Flashing(AbstractImageMobject):
         _drawn_from_fields = False
 
@@ -336,7 +336,9 @@ def test_extractor_takes_mobjects_drawn_from_other_state_anew():
     assert extractor.extract([image])[0].payload.pixel_array[0, 0, 2] == 255
 
 
-def test_extractor_rejects_snapshots_that_change_without_their_fields(monkeypatch):
+def test_extractor_rejects_snapshots_that_change_without_their_fields(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(extract_module, "CHECK_SNAPSHOTS", True)
 
     class Wobbly(AbstractImageMobject):

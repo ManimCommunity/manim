@@ -1,5 +1,7 @@
 """Draw requested frames during evaluation."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -122,7 +124,7 @@ def test_a_rejected_request_can_be_corrected(tmp_path):
     assert [frame.requested_time for frame in received] == [0.5]
 
 
-def test_frozen_frames_are_evaluated(tmp_path):
+def test_frozen_frames_are_evaluated(tmp_path: Path) -> None:
     class Freezes(Scene):
         def construct(self):
             self.add(Square())

@@ -20,7 +20,7 @@ from manim.renderer.snapshot import RCameraView
 if TYPE_CHECKING:
     from manim.camera import Camera
     from manim.mobject.mobject import Mobject
-    from manim.renderer.snapshot import RNode
+    from manim.renderer.snapshot import MobjectUid, RNode
 
 __all__ = ["FrameBuilder"]
 
@@ -51,7 +51,7 @@ class FrameBuilder:
         mobjects = list(mobjects)
         views: tuple[CameraView, ...] = ()
         # The view each camera's pictures come from: copies of a view show it.
-        sources: dict[int, int] = {}
+        sources: dict[int, MobjectUid] = {}
         if isinstance(camera, MultiCamera):
             for view in camera.image_mobjects_from_cameras:
                 sources.setdefault(id(view.camera), view.uid)
@@ -110,7 +110,7 @@ class FrameBuilder:
         camera: Camera,
         view: ImageMobjectFromCamera,
         mobjects: Sequence[Mobject],
-        sources: dict[int, int],
+        sources: dict[int, MobjectUid],
     ) -> CameraView:
         # The picture has the resolution the view has in the frame.
         pixel_width = max(1, int(self.pixel_width * view.width / camera.frame_width))
@@ -128,7 +128,7 @@ class FrameBuilder:
 
 
 def _shown_views(
-    nodes: list[RNode], sources: dict[int, int], mobjects: Sequence[Mobject]
+    nodes: list[RNode], sources: dict[int, MobjectUid], mobjects: Sequence[Mobject]
 ) -> list[RNode]:
     """``nodes``, with each camera view node showing the picture of the view of its
     camera in ``sources`` (camera id to view uid): a copy of a view shows the view's

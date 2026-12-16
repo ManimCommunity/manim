@@ -68,7 +68,7 @@ def _bounds(mask):
 
 
 @pytest.mark.parametrize("renderer", ["cairo", "opengl"])
-def test_renderers_clear_to_the_camera_background(renderer):
+def test_renderers_clear_to_the_camera_background(renderer: str) -> None:
     with tempconfig(
         {
             "renderer": renderer,

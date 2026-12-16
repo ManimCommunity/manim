@@ -36,7 +36,7 @@ def test_rotation_matrix_is_read_only():
         camera.rotation_matrix = np.identity(3)
 
 
-def test_points_are_projected_with_the_perspective_factor():
+def test_points_are_projected_with_the_perspective_factor() -> None:
     camera = ThreeDCamera(focal_distance=10.0)
     camera.set_phi(0)
     camera.set_theta(-np.pi / 2)

@@ -11,6 +11,7 @@ from screeninfo import Monitor, get_monitors
 
 from ..._config import config, logger
 from ..._version import __version__
+from ...constants import ORIGIN
 from .window_settings import _WindowSettings
 
 if TYPE_CHECKING:
@@ -74,7 +75,7 @@ class Window(PygletWindow):
         **kwargs: Any,
     ) -> None:
         self._input = scene_input
-        self._to_scene: ToScene = to_scene or (lambda x, y, relative: _origin())
+        self._to_scene: ToScene = to_scene or (lambda x, y, relative: ORIGIN.copy())
         #: The keys held down now.
         self.pressed_keys: set[int] = set()
         self._settings = (
@@ -163,7 +164,7 @@ class Window(PygletWindow):
         self.fbo.use()
         self.swap_buffers()
 
-    def _blit(self, framebuffer: Any, size: tuple[int, int]) -> None:
+    def _blit(self, framebuffer: moderngl.Framebuffer, size: tuple[int, int]) -> None:
         source_width, source_height = framebuffer.size
         gl.glBindFramebuffer(gl.GL_READ_FRAMEBUFFER, framebuffer.glo)
         gl.glBindFramebuffer(gl.GL_DRAW_FRAMEBUFFER, self.fbo.glo)
@@ -265,9 +266,3 @@ class Window(PygletWindow):
             4: "RIGHT",
         }
         self._input.on_mouse_press(point, mouse_button_map[button], modifiers)
-
-
-def _origin() -> Point3D:
-    import numpy as np
-
-    return np.zeros(3)

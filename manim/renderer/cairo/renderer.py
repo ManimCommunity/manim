@@ -19,7 +19,7 @@ from .target import (
 
 if TYPE_CHECKING:
     from ...typing import RGBAPixelArray
-    from ..snapshot import RCameraView, RNode
+    from ..snapshot import MobjectUid, RCameraView, RNode
 
 __all__ = ["CairoRenderer"]
 
@@ -37,7 +37,7 @@ class CairoRenderer:
         # Image files read for this renderer, shared by all its targets.
         self._image_files = _ImageFiles()
         self._target: _CairoRenderTarget | None = None
-        self._sub_targets: dict[int, _CairoRenderTarget] = {}
+        self._sub_targets: dict[MobjectUid, _CairoRenderTarget] = {}
         # The drawing of the leading nodes of a frame that did not change, and
         # their keys.
         self._memo = PrefixMemo()
@@ -93,10 +93,12 @@ class CairoRenderer:
             target = self._target = _CairoRenderTarget(settings, self._image_files)
         return target
 
-    def _draw_camera_views(self, config: RenderConfig) -> dict[int, RGBAPixelArray]:
+    def _draw_camera_views(
+        self, config: RenderConfig
+    ) -> dict[MobjectUid, RGBAPixelArray]:
         """Draw each camera view into an image; return them by view uid."""
-        pictures: dict[int, RGBAPixelArray] = {}
-        drawn = set()
+        pictures: dict[MobjectUid, RGBAPixelArray] = {}
+        drawn: set[MobjectUid] = set()
         try:
             for view in config.camera_views:
                 view_config = view.config
@@ -128,7 +130,7 @@ class CairoRenderer:
         return pictures
 
     @staticmethod
-    def _faces(nodes: Sequence[RNode], config: RenderConfig) -> list[RNode]:
+    def _faces(nodes: Sequence[RNode], config: RenderConfig) -> Sequence[RNode]:
         """``nodes`` with meshes as their faces, sorted far to near for a
         perspective camera: Cairo paints in order.
         """
@@ -144,7 +146,7 @@ class CairoRenderer:
     def _draw_reusing(
         self,
         context: _CairoDrawingContext,
-        nodes: list[RNode],
+        nodes: Sequence[RNode],
         config: RenderConfig,
     ) -> None:
         """Draw ``nodes`` over the target's background, copying the drawing of the

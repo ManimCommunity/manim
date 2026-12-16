@@ -1,6 +1,7 @@
 """The OpenGL renderer draws the common mobject classes like the Cairo renderer."""
 
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -256,7 +257,9 @@ def _red_over_blue(height, width):
 
 
 @pytest.mark.parametrize("source", ["file", "array"])
-def test_images_show_their_pixels(using_opengl_renderer, tmp_path, source):
+def test_images_show_their_pixels(
+    using_opengl_renderer: None, tmp_path: Path, source: str
+) -> None:
     pixels = _red_over_blue(4, 6)
     if source == "file":
         path = tmp_path / "red_over_blue.png"

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Generic, TypeVar
 
 from .._config import config, logger
 from .._config.video_encoder import video_encoder_fingerprint
@@ -11,6 +11,7 @@ from ..utils.hashing import get_hash_from_play_call
 
 if TYPE_CHECKING:
     from ..manager import Manager
+    from ..scene.scene import Scene
     from .loop import _Play
 
 __all__: list[str] = []
@@ -24,14 +25,17 @@ _DRAWING_VERSION = 2
 so that the cache from before does not get reused."""
 
 
-class _SegmentCache:
+_SceneT = TypeVar("_SceneT", bound="Scene")
+
+
+class _SegmentCache(Generic[_SceneT]):
     """The partial movie files of a render, keyed by what each play shows.
 
     The run loop asks it about each play before the listeners hear of the play,
     so whether a play is drawn is decided once (:attr:`._Play.drawn`).
     """
 
-    def __init__(self, manager: Manager) -> None:
+    def __init__(self, manager: Manager[_SceneT]) -> None:
         self._manager = manager
 
     def look_up(self, play: _Play) -> _Play:

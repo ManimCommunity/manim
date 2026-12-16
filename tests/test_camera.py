@@ -263,7 +263,7 @@ def test_closed_renderer_rejects_drawing():
 
 
 @pytest.mark.parametrize("renderer_name", ["cairo", "opengl"])
-def test_camera_views_do_not_show_camera_views(renderer_name):
+def test_camera_views_do_not_show_camera_views(renderer_name: str) -> None:
     # The inner view shows a red camera; the outer view's camera looks at it.
     with tempconfig(
         {
@@ -430,7 +430,7 @@ def test_3d_camera_computes_its_view_once_per_frame(monkeypatch):
     assert len(reads) <= 2
 
 
-def test_frames_leave_out_excluded_mobjects():
+def test_frames_leave_out_excluded_mobjects() -> None:
     with tempconfig({"pixel_width": 16, "pixel_height": 8}):
         camera = Camera()
         frames = FrameBuilder(16, 8)

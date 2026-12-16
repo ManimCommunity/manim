@@ -25,7 +25,7 @@ def test_ghost_vectors_len_and_types():
     assert all(isinstance(x, Vector) for x in ghosts[0])
 
 
-def test_moving_mobjects_survive_plays(dry_run):
+def test_moving_mobjects_survive_plays(dry_run: None) -> None:
     # Scene used to replace moving_mobjects at the start of every play.
     class Moving(LinearTransformationScene):
         def construct(self):
@@ -39,7 +39,7 @@ def test_moving_mobjects_survive_plays(dry_run):
     assert [type(mobject) for mobject in scene.moving] == [Vector]
 
 
-def test_lock_in_faded_grid_keeps_a_faded_plane(dry_run):
+def test_lock_in_faded_grid_keeps_a_faded_plane(dry_run: None) -> None:
     from manim import NumberPlane, VectorScene
 
     scene = VectorScene()

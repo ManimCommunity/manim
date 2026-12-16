@@ -220,7 +220,7 @@ assert all(current == window_context for _, _, current in bound), bound
 @pytest.mark.parametrize(
     "case", ["same size", "other size", "after another renderer drew"]
 )
-def test_present_shows_frames_in_the_window_context(case):
+def test_present_shows_frames_in_the_window_context(case: str) -> None:
     # Copying an equally sized frame into the window left the frame's framebuffer
     # bound when the window swapped (a black window on macOS), and after an
     # offscreen draw the swap ran with another context current. The window's

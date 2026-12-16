@@ -1,5 +1,6 @@
 """Manager controls playback and advances animation time independently of drawing."""
 
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -29,7 +30,7 @@ def scene():
             scene._get_manager().close()
 
 
-def test_the_clock_belongs_to_the_manager(scene):
+def test_the_clock_belongs_to_the_manager(scene: Scene) -> None:
     manager = scene._get_manager()
     manager.time = 2
     assert scene.time == 2
@@ -37,7 +38,7 @@ def test_the_clock_belongs_to_the_manager(scene):
     assert not hasattr(scene.renderer, "num_plays")
 
 
-def test_scenes_created_with_skip_animations_leave_plays_out(tmp_path):
+def test_scenes_created_with_skip_animations_leave_plays_out(tmp_path: Path) -> None:
     with tempconfig({"format": "none", "media_dir": str(tmp_path)}):
         scene = Scene(skip_animations=True)
         scene.play(Wait(0.5, frozen_frame=False))

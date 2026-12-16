@@ -52,6 +52,9 @@ if TYPE_CHECKING:
 
 __all__ = ["Extractor", "extract", "placement_of", "snapshot"]
 
+#: Compare every reused snapshot with a fresh one (set in Manim's tests).
+CHECK_SNAPSHOTS = os.environ.get("MANIM_CHECK_SNAPSHOTS", "") not in ("", "0")
+
 _UNLIT = UnlitMaterial()
 _LEGACY_SHADED = LegacyShaded()
 _FIXED_IN_FRAME = FixedInFrame()
@@ -131,10 +134,6 @@ def extract(
     return nodes
 
 
-#: Compare every reused snapshot with a fresh one (set in Manim's tests).
-CHECK_SNAPSHOTS = os.environ.get("MANIM_CHECK_SNAPSHOTS", "") not in ("", "0")
-
-
 class Extractor:
     """Takes render snapshots like :func:`extract`, reusing the snapshot of a mobject
     while its fields keep their versions.
@@ -183,7 +182,7 @@ class Extractor:
                 if (
                     node is not None
                     and node.key is not None
-                    and not mobject.is_fixed_orientation
+                    and not mobject.has_fixed_orientation
                 ):
                     snapshots[mobject] = (revision, node)
                 else:

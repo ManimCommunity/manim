@@ -1,5 +1,6 @@
 """Every play steps through all of its frames; listeners decide what is drawn."""
 
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import numpy as np
@@ -105,7 +106,7 @@ def test_each_frame_is_drawn_once_for_all_listeners(tmp_path):
     assert render.call_count == 4 + 2 + 4
 
 
-def test_frames_are_not_drawn_when_nothing_takes_them(tmp_path):
+def test_frames_are_not_drawn_when_nothing_takes_them(tmp_path: Path) -> None:
     with tempconfig({**SETTINGS, "media_dir": str(tmp_path)}):
         scene = Stateful()
         scene.skip_intro = False

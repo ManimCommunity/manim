@@ -324,7 +324,7 @@ def test_a_scene_updater_can_change_the_movie(tmp_path: Path) -> None:
 
 def test_plays_cached_under_another_drawing_version_are_not_reused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
+) -> None:
     """Raising the drawing version makes earlier movies stale."""
     import manim._run.cache as cache_module
 

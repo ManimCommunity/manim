@@ -26,7 +26,7 @@ from .shader import OVER, release_programs
 from .window_settings import _WindowSettings
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Sequence
+    from collections.abc import Callable, Generator, Sequence
 
     from manim.typing import (
         MatrixMN,
@@ -34,13 +34,10 @@ if TYPE_CHECKING:
     )
 
     from ..protocol import CameraState, Frame
-    from ..snapshot import RNode
+    from ..snapshot import MobjectUid, RNode
     from .window import Window
 
 __all__ = ["OpenGLRenderer"]
-
-#: Focal distance standing in for "no perspective" (a camera without rotation).
-_ORTHOGRAPHIC_FOCAL_DISTANCE = 1e6
 
 # Remember the active Manim renderer on each thread so captures can restore it.
 _active_context = threading.local()
@@ -79,7 +76,7 @@ class OpenGLRenderer:
         self.anti_alias_width = anti_alias_width
 
         self._snapshot_drawing = SnapshotDrawing(self)
-        self._camera_view_targets: dict[int, _ViewTarget] = {}
+        self._camera_view_targets: dict[MobjectUid, _ViewTarget] = {}
         #: The preview handle; ``None`` if no preview was requested.
         self.preview: _WindowPreview | None = None
         self.window: Window | None = None
@@ -132,7 +129,9 @@ class OpenGLRenderer:
                 )
             self._activate_context()
             return
-        previous = getattr(_active_context, "renderer", None)
+        previous: weakref.ReferenceType[OpenGLRenderer] | None = getattr(
+            _active_context, "renderer", None
+        )
         resources = contextlib.ExitStack()
         try:
             window = None
@@ -246,7 +245,9 @@ class OpenGLRenderer:
         if self._context is None:
             self._state = RendererState.CLOSED
             return
-        current = getattr(_active_context, "renderer", None)
+        current: weakref.ReferenceType[OpenGLRenderer] | None = getattr(
+            _active_context, "renderer", None
+        )
         previous = (
             self._previous_renderer
             if current is not None and current() is self
@@ -385,16 +386,18 @@ class OpenGLRenderer:
         background = _background_rgba(config)
         self.frame_buffer_object.clear(*background)
         self._snapshot_drawing.draw(
-            _views.sort_for_display(config.camera, list(nodes)),
+            _views.sort_for_display(config.camera, nodes),
             self._target(self.frame_buffer_object, config),
             views,
             background=background,
         )
 
-    def _draw_camera_views(self, config: RenderConfig) -> dict[int, Any]:
+    def _draw_camera_views(
+        self, config: RenderConfig
+    ) -> dict[MobjectUid, moderngl.Texture]:
         """Draw each camera view into a texture; return them by view uid."""
-        textures: dict[int, Any] = {}
-        drawn = set()
+        textures: dict[MobjectUid, moderngl.Texture] = {}
+        drawn: set[MobjectUid] = set()
         for view in config.camera_views:
             view_config = view.config
             size = (view_config.pixel_width, view_config.pixel_height)
@@ -409,7 +412,7 @@ class OpenGLRenderer:
             background = _background_rgba(view_config)
             view_target.framebuffer.clear(*background, depth=1.0)
             view_target.drawing.draw(
-                _views.sort_for_display(view_config.camera, list(view.nodes)),
+                _views.sort_for_display(view_config.camera, view.nodes),
                 target,
                 background=background,
             )
@@ -452,12 +455,14 @@ class OpenGLRenderer:
         return frame
 
     @contextlib.contextmanager
-    def _made_current(self) -> Iterator[None]:
+    def _made_current(self) -> Generator[None, None, None]:
         """Make the renderer's context current, and the one that was current
         before (another renderer's) current again afterwards: a renderer drawing
         an image leaves the scene renderer's context as it found it.
         """
-        previous = getattr(_active_context, "renderer", None)
+        previous: weakref.ReferenceType[OpenGLRenderer] | None = getattr(
+            _active_context, "renderer", None
+        )
         try:
             self.open()
             yield
@@ -595,10 +600,8 @@ class _WindowPreview:
         width, height = view.frame_shape
         offset = np.array([x * width, y * height, 0.0])
         if relative:
-            return typing.cast(Point3D, offset)
-        return typing.cast(
-            Point3D, view.center + offset - np.array([width / 2, height / 2, 0.0])
-        )
+            return offset
+        return view.center + offset - np.array([width / 2, height / 2, 0.0])
 
 
 class _GLFrame:
