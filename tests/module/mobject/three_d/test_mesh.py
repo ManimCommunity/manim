@@ -86,6 +86,35 @@ def test_surfaces_of_different_resolution_cannot_be_aligned() -> None:
         _saddle().align_points(_saddle(resolution=(5, 3)))
 
 
+def test_become_replaces_mesh_data_in_both_directions() -> None:
+    surface = _saddle()
+    original = surface.copy()
+    smaller = _saddle(
+        resolution=(2, 2),
+        texture=np.ones((2, 2, 4), dtype=np.uint8),
+        depth_test=False,
+    ).set_fill_by_checkerboard(RED, BLUE)
+    for target in (smaller, original):
+        surface.become(target)
+        assert surface.resolution == target.resolution
+        assert surface.flat == target.flat
+        assert surface.depth_test == target.depth_test
+        np.testing.assert_array_equal(surface.points, target.points)
+        np.testing.assert_array_equal(surface.triangles, target.triangles)
+        np.testing.assert_array_equal(surface.rgbas, target.rgbas)
+        np.testing.assert_array_equal(surface.texture, target.texture)
+        np.testing.assert_array_equal(surface.uvs, target.uvs)
+        assert len(surface.get_wireframe()) == len(target.get_wireframe())
+
+
+def test_matching_points_cannot_leave_indices_out_of_bounds() -> None:
+    surface = _saddle()
+    points = surface.points
+    with pytest.raises(ValueError, match="same resolution"):
+        surface.match_points(_saddle(resolution=(2, 2)))
+    assert surface.points is points
+
+
 def test_wireframe_follows_the_parameter_lines() -> None:
     wireframe = _saddle().get_wireframe()
 
