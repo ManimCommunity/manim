@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from manim import *
 from tests.helpers.path_utils import get_svg_resource
 
@@ -100,6 +102,54 @@ def test_none_stroke_and_fill_are_not_drawn(tmp_path: Path):
     assert fill_none_rect.get_fill_opacity() == 0
     assert fill_none_path.get_fill_opacity() == 0
     assert fill_none_rect.get_stroke_width() == 4
+
+
+def test_opacity_attribute_is_applied(tmp_path: Path):
+    svg_path = tmp_path / "opacity.svg"
+    svg_path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        "<style>.faded { opacity: 0.4 }</style>"
+        '<rect x="0" y="0" width="10" height="10" fill="#f00" opacity="0.3"/>'
+        '<g opacity="0.5">'
+        '<rect x="20" y="0" width="10" height="10" fill="#f00"'
+        ' stroke="#00f" stroke-width="2" stroke-opacity="0.5"/>'
+        '<g opacity="0.5"><rect x="40" y="0" width="10" height="10" fill="#f00"/></g>'
+        '<rect x="60" y="0" width="10" height="10" fill="#f00" opacity="1"/>'
+        "</g>"
+        '<rect class="faded" x="80" y="0" width="10" height="10" fill="#f00"/>'
+        '<rect x="0" y="20" width="10" height="10" fill="#f00"'
+        ' style="fill-opacity: 0.5; opacity: 50%"/>'
+        "</svg>",
+        encoding="utf-8",
+    )
+
+    own, in_group, nested, child_of_group, css_class, style = SVGMobject(
+        svg_path
+    ).submobjects
+
+    assert own.get_fill_opacity() == pytest.approx(0.3)
+    assert own.get_stroke_opacity() == pytest.approx(0.3)
+    assert in_group.get_fill_opacity() == pytest.approx(0.5)
+    assert in_group.get_stroke_opacity() == pytest.approx(0.25, abs=0.01)
+    # opacity multiplies down the tree, so a child cannot undo it
+    assert nested.get_fill_opacity() == pytest.approx(0.25)
+    assert child_of_group.get_fill_opacity() == pytest.approx(0.5)
+    assert css_class.get_fill_opacity() == pytest.approx(0.4)
+    assert style.get_fill_opacity() == pytest.approx(0.25, abs=0.01)
+
+
+def test_opacity_of_svg_root_is_applied(tmp_path: Path):
+    svg_path = tmp_path / "root_opacity.svg"
+    svg_path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" opacity="0.5">'
+        '<rect x="0" y="0" width="10" height="10" fill="#f00"/>'
+        "</svg>",
+        encoding="utf-8",
+    )
+
+    (rect,) = SVGMobject(svg_path).submobjects
+
+    assert rect.get_fill_opacity() == pytest.approx(0.5)
 
 
 def test_single_path_turns_into_sequence_of_points():
