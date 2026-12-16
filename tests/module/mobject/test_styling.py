@@ -5,6 +5,8 @@ polyhedron faces, graphs.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 
@@ -32,7 +34,9 @@ def _image():
 
 
 @pytest.mark.parametrize("make", [Square, Sphere], ids=["path", "mesh"])
-def test_paths_and_meshes_have_the_same_styling_methods(make):
+def test_paths_and_meshes_have_the_same_styling_methods(
+    make: Callable[[], Square | Sphere],
+) -> None:
     mob = make().set_fill(RED, 0.5).set_stroke(BLUE, 3)
     assert mob.get_fill_color().to_hex() == RED.to_hex()
     assert mob.get_fill_opacity() == pytest.approx(0.5)
@@ -41,19 +45,35 @@ def test_paths_and_meshes_have_the_same_styling_methods(make):
     assert mob.get_fill_opacity() == pytest.approx(0.1)
 
 
-def test_vector_groups_hold_paths_only():
+def test_mesh_styles_take_iterators_and_rgb_values() -> None:
+    group = Group(Sphere(), Sphere())
+    group.set_fill(iter([RED]), iter([0.4]))
+    capped = Cylinder().set_fill(iter([RED]), iter([0.4]))
+    assert capped.get_fill_color() == RED
+    assert capped.get_fill_opacity() == pytest.approx(0.4)
+    group.set_stroke((BLUE,), opacity=(0.7,))
+    for mesh in group:
+        assert mesh.get_fill_color() == RED
+        assert mesh.get_fill_opacity() == pytest.approx(0.4)
+        assert mesh.get_stroke_color() == BLUE
+        assert mesh.get_stroke_opacity() == pytest.approx(0.7)
+        mesh.set_fill(np.array([1.0, 0.0, 0.0]))
+        assert mesh.get_fill_color().to_hex() == "#FF0000"
+
+
+def test_vector_groups_hold_paths_only() -> None:
     with pytest.raises(TypeError, match="Group instead"):
         VGroup(Square(), Dot3D())
 
 
-def test_match_style_reaches_the_submobjects_of_a_path():
+def test_match_style_reaches_the_submobjects_of_a_path() -> None:
     target = Square().add(Circle())
     target.match_style(Square().set_fill(RED, 1).add(Circle().set_fill(BLUE, 1)))
     assert target.get_fill_color().to_hex() == RED.to_hex()
     assert target.submobjects[0].get_fill_color().to_hex() == BLUE.to_hex()
 
 
-def test_match_style_without_family_takes_only_the_own_style():
+def test_match_style_without_family_takes_only_the_own_style() -> None:
     target = Square().add(Circle())
     target.match_style(
         Square().set_fill(RED, 1).add(Circle().set_fill(BLUE, 1)), family=False
@@ -62,18 +82,18 @@ def test_match_style_without_family_takes_only_the_own_style():
     assert target.submobjects[0].get_fill_color().to_hex() != BLUE.to_hex()
 
 
-def test_a_mesh_takes_the_style_of_a_path():
+def test_a_mesh_takes_the_style_of_a_path() -> None:
     sphere = Sphere().match_style(Square().set_fill(RED, 1))
     assert sphere.fill_color.to_hex() == RED.to_hex()
 
 
-def test_a_mesh_keeps_its_opacity_when_recolored():
+def test_a_mesh_keeps_its_opacity_when_recolored() -> None:
     sphere = Sphere().set_fill(opacity=0.3)
     sphere.set_fill(RED)
     assert sphere.fill_opacity == pytest.approx(0.3)
 
 
-def test_fading_a_mesh_fades_its_outlines_and_keeps_its_vertex_alphas():
+def test_fading_a_mesh_fades_its_outlines_and_keeps_its_vertex_alphas() -> None:
     face = Cube().set_stroke(RED, 2)[0]
     face.set_vertex_colors(np.array([[1, 0, 0, 1.0], [0, 1, 0, 0.5]] * 2))
     face.fade(0.5)
@@ -81,7 +101,7 @@ def test_fading_a_mesh_fades_its_outlines_and_keeps_its_vertex_alphas():
     np.testing.assert_allclose(np.array(face.stroke_rgbas)[:, 3], 0.5)
 
 
-def test_fading_a_path_fades_its_fill_and_both_outlines():
+def test_fading_a_path_fades_its_fill_and_both_outlines() -> None:
     square = Square().set_fill(RED, 1).set_stroke(BLUE, opacity=1)
     square.set_background_stroke(opacity=0.8)
     square.fade(0.5)
@@ -90,7 +110,7 @@ def test_fading_a_path_fades_its_fill_and_both_outlines():
     assert square.get_stroke_opacity(background=True) == pytest.approx(0.4)
 
 
-def test_mesh_outline_widths_are_stored_as_non_negative_floats():
+def test_mesh_outline_widths_are_stored_as_non_negative_floats() -> None:
     sphere = Sphere(resolution=(4, 4))
     sphere.set_stroke(width=-1)
     assert sphere.stroke_width == 0.0
@@ -98,7 +118,7 @@ def test_mesh_outline_widths_are_stored_as_non_negative_floats():
     assert type(sphere.stroke_width) is float
 
 
-def test_color_and_opacity_reach_every_member_of_a_family():
+def test_color_and_opacity_reach_every_member_of_a_family() -> None:
     nested = _image()
     outer = Sphere(resolution=(4, 4))
     inner = Sphere(resolution=(4, 4)).add(nested)
@@ -122,7 +142,7 @@ SOLIDS = {
 
 
 @pytest.mark.parametrize("build", SOLIDS.values(), ids=SOLIDS)
-def test_solids_style_their_faces(build):
+def test_solids_style_their_faces(build: Callable[[], Group]) -> None:
     solid = build()
     faces = [m for m in solid.get_family() if isinstance(m, type(Cube()[0]))]
     solid.set_fill(RED, 0.4).set_stroke(BLUE, 2)
@@ -141,7 +161,7 @@ def test_solids_style_their_faces(build):
     assert {f.stroke_width for f in faces} == {4}
 
 
-def test_a_cube_is_a_group_of_faces_in_its_style():
+def test_a_cube_is_a_group_of_faces_in_its_style() -> None:
     cube = Cube(fill_color=RED, fill_opacity=0.4, stroke_width=1)
     assert isinstance(cube, Group)
     assert {f.fill_color.to_hex() for f in cube} == {RED.to_hex()}
@@ -149,7 +169,7 @@ def test_a_cube_is_a_group_of_faces_in_its_style():
     assert {f.stroke_width for f in cube} == {1}
 
 
-def test_graphs_style_their_vertices_and_edges():
+def test_graphs_style_their_vertices_and_edges() -> None:
     graph = Graph([1, 2, 3], [(1, 2), (2, 3)], vertex_type=Dot3D)
     graph.set_color(RED)
     assert graph.vertices[1].fill_color.to_hex() == RED.to_hex()
@@ -158,7 +178,7 @@ def test_graphs_style_their_vertices_and_edges():
     assert graph.get_fill_color().to_hex() == BLUE.to_hex()
 
 
-def test_groups_reach_members_through_nested_groups_and_pass_over_images():
+def test_groups_reach_members_through_nested_groups_and_pass_over_images() -> None:
     inner = Circle()
     labelled = Square().add(Circle())
     sphere = Sphere(resolution=(4, 4))
@@ -175,7 +195,7 @@ def test_groups_reach_members_through_nested_groups_and_pass_over_images():
     assert labelled.submobjects[0].get_fill_color().to_hex() == GREEN.to_hex()
 
 
-def test_match_style_pairs_submobjects_also_through_plain_groups():
+def test_match_style_pairs_submobjects_also_through_plain_groups() -> None:
     target = Group(Group(Circle(), Circle()), Sphere())
     source = Group(
         Group(Circle().set_fill(RED, 1), Circle().set_fill(BLUE, 1)),
@@ -190,12 +210,12 @@ def test_match_style_pairs_submobjects_also_through_plain_groups():
     assert target[1].fill_color.to_hex() == GREEN.to_hex()
 
 
-def test_a_mesh_takes_the_style_of_a_group():
+def test_a_mesh_takes_the_style_of_a_group() -> None:
     sphere = Sphere().match_style(Group(Square().set_fill(RED, 1)), family=False)
     assert sphere.fill_color.to_hex() == RED.to_hex()
 
 
-def test_groups_scale_the_outlines_of_their_members():
+def test_groups_scale_the_outlines_of_their_members() -> None:
     square = Square().set_stroke(width=4).set_background_stroke(width=6)
     group = Group(Group(square), Sphere().set_stroke(width=2))
     group.scale(0.5, scale_stroke=True)
@@ -204,7 +224,7 @@ def test_groups_scale_the_outlines_of_their_members():
     assert group[1].stroke_width == 1
 
 
-def test_groups_report_the_style_of_their_first_member_with_points():
+def test_groups_report_the_style_of_their_first_member_with_points() -> None:
     for members, color in (
         ([Square().set_fill(RED, 1).clear_points(), Square().set_fill(BLUE, 1)], BLUE),
         ([Square().set_fill(RED, 1).clear_points()], RED),
@@ -214,34 +234,34 @@ def test_groups_report_the_style_of_their_first_member_with_points():
         assert Square().match_style(group).get_fill_color() == color
 
 
-def test_groups_reach_paths_inside_plain_mobjects():
+def test_groups_reach_paths_inside_plain_mobjects() -> None:
     circle = Circle()
     Group(Mobject().add(circle)).set_fill(RED, 1)
     assert circle.get_fill_color().to_hex() == RED.to_hex()
 
 
-def test_match_style_passes_over_images():
+def test_match_style_passes_over_images() -> None:
     square, image = Square(), _image()
     Group(image, square).match_style(Group(Square(), Square().set_fill(RED, 1)))
     assert square.get_fill_color().to_hex() == RED.to_hex()
     assert image.pixel_array[0, 0].tolist() == [255, 255, 255, 255]
 
 
-def test_groups_set_the_outlines_behind_the_fill_of_their_paths():
+def test_groups_set_the_outlines_behind_the_fill_of_their_paths() -> None:
     square = Square()
     Group(square, Sphere(resolution=(4, 4))).set_stroke(RED, 5, background=True)
     assert square.get_stroke_width(background=True) == 5
     assert square.get_stroke_width() != 5
 
 
-def test_meshes_scale_their_outlines_and_have_none_behind_the_fill():
+def test_meshes_scale_their_outlines_and_have_none_behind_the_fill() -> None:
     sphere = Sphere(resolution=(4, 4)).set_stroke(width=2)
     assert sphere.get_stroke_width(background=True) == 0
     sphere.scale(2, scale_stroke=True)
     assert sphere.get_stroke_width() == 4
 
 
-def test_meshes_match_the_styles_of_their_submobjects():
+def test_meshes_match_the_styles_of_their_submobjects() -> None:
     cylinder = Cylinder()
     cylinder.match_style(Square().set_fill(RED, 1))
     assert {m.fill_color.to_hex() for m in cylinder.get_family()} == {RED.to_hex()}
@@ -258,7 +278,7 @@ def test_groups_scale_outlines_next_to_point_clouds() -> None:
     assert square.get_stroke_width() == 8
 
 
-def test_groups_without_members_to_style_raise():
+def test_groups_without_members_to_style_raise() -> None:
     with pytest.raises(TypeError, match="none of the members"):
         Group(_image()).set_fill(RED)
     with pytest.raises(TypeError, match="none of the members"):
@@ -266,7 +286,7 @@ def test_groups_without_members_to_style_raise():
     Group().set_fill(RED)  # nothing to style, nothing wrong
 
 
-def test_rotating_a_group_turns_the_sheen_of_its_paths():
+def test_rotating_a_group_turns_the_sheen_of_its_paths() -> None:
     from manim import PI, UL
 
     path = Square().set_sheen(0.3, UL)

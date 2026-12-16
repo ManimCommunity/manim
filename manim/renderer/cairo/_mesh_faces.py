@@ -13,10 +13,9 @@ import numpy as np
 
 from manim._config import config
 from manim.appearance.material import UnlitMaterial
-from manim.constants import CapStyleType, LineJointType
+from manim.constants import STROKE_WIDTH_UNIT, CapStyleType, LineJointType
 from manim.renderer._lighting import AMBIENT, LightData, shade
 from manim.renderer._mesh import (
-    MESH_STROKE_WIDTH_UNIT,
     face_colors,
     face_normals,
     face_outlines,
@@ -72,7 +71,7 @@ def mesh_faces(node: RNode, camera: Camera) -> list[RNode]:
     # Without outlines, neighboring faces leave a seam where their antialiased edges
     # meet; opaque faces are outlined in their own color, a pixel wide, to close it.
     seam = (
-        config.frame_width / config.pixel_width / MESH_STROKE_WIDTH_UNIT
+        config.frame_width / config.pixel_width / STROKE_WIDTH_UNIT
         if mesh.stroke_width == 0
         else None
     )

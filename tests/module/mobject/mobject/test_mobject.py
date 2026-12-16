@@ -532,7 +532,7 @@ def test_family_setters_stop_at_cycles() -> None:
     assert all(m.z_index == 2 and m.is_fixed_in_frame for m in x.get_family())
 
 
-def test_critical_points_take_the_extremum_rule_of_get_extremum_along_dim():
+def test_critical_points_take_the_extremum_rule_of_get_extremum_along_dim() -> None:
     # Review of #5175: get_critical_point had its own copy of the rule, used only
     # when get_extremum_along_dim was not overridden.
     from manim import DL, UR, Mobject

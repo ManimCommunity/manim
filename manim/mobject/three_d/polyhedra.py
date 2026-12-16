@@ -18,6 +18,8 @@ from manim.utils.qhull import QuickHull
 
 if TYPE_CHECKING:
     from manim.typing import Point3D, Point3DLike_Array
+    from manim.utils.color import ParsableManimColor
+    from manim.utils.qhull import Facet, QuickHullPoint
 
 __all__ = [
     "Polyhedron",
@@ -27,6 +29,16 @@ __all__ = [
     "Dodecahedron",
     "ConvexHull3D",
 ]
+
+
+#: Arguments of :class:`.PolygonFace` other than its style and corners.
+_FACE_ARGUMENTS = frozenset(
+    name
+    for function in (MeshMobject.__init__, Mobject.__init__)
+    for name, parameter in inspect.signature(function).parameters.items()
+    if parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    or parameter.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+) - {"self", "points", "triangles"}
 
 
 class Polyhedron(Group):
@@ -470,7 +482,7 @@ class ConvexHull3D(Polyhedron):
         facets = set(hull.facets) - hull.removed
         center = array.mean(axis=0)
 
-        def corners(facet: Any) -> list[Any]:
+        def corners(facet: Facet) -> list[QuickHullPoint]:
             # Sorted by coordinates: the sets of points iterate in an order that
             # depends on how they hash, which changes between runs.
             points = {
@@ -518,12 +530,14 @@ def _face_style(config: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]
             "faces_config: shade_in_3d has no effect; faces are lit meshes "
             "(set their material instead)."
         )
-    color = config.pop("color", None)
-    fill_color = config.pop("fill_color", color)
+    color: ParsableManimColor | None = config.pop("color", None)
+    fill_color: ParsableManimColor | None = config.pop("fill_color", color)
     style = {
         "fill_color": fill_color,
         "fill_opacity": config.pop("fill_opacity", None),
-        "stroke_color": config.pop("stroke_color", color or fill_color),
+        "stroke_color": config.pop(
+            "stroke_color", color if color is not None else fill_color
+        ),
         "stroke_width": config.pop("stroke_width", None),
         "stroke_opacity": config.pop("stroke_opacity", None),
     }
@@ -535,13 +549,3 @@ def _face_style(config: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]
             "stroke_color, stroke_width, stroke_opacity and color."
         )
     return style, config
-
-
-#: Arguments of :class:`.PolygonFace` other than its style and corners.
-_FACE_ARGUMENTS = frozenset(
-    name
-    for function in (MeshMobject.__init__, Mobject.__init__)
-    for name, parameter in inspect.signature(function).parameters.items()
-    if parameter.kind is inspect.Parameter.KEYWORD_ONLY
-    or parameter.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
-) - {"self", "points", "triangles"}

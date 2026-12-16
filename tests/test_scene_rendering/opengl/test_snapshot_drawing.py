@@ -406,7 +406,7 @@ def test_paths_in_perspective_match_cairo(using_opengl_renderer: None) -> None:
     assert opengl.sum() == pytest.approx(cairo.sum(), rel=0.05)
 
 
-def test_group_boxes_grow_with_their_members_and_meet_boxes_they_overlap():
+def test_group_boxes_grow_with_their_members_and_meet_boxes_they_overlap() -> None:
     # Review of #5175: _groups kept each group as [x0, y0, x1, y1, filled].
     from manim.renderer.opengl._drawing import _GroupBox
 
@@ -418,7 +418,7 @@ def test_group_boxes_grow_with_their_members_and_meet_boxes_they_overlap():
     assert group.geometry == ["ga", "gb"]
     group.add("c", "gc", 1, 1, 2, 2, False)
     assert group.filled
-    assert group.meets(19, 9, 30, 30)
-    assert not group.meets(20, 0, 30, 5)
-    assert not group.meets(0, 10, 5, 20)
-    assert not group.meets(-10, -10, 0, 0)
+    assert group.overlaps(19, 9, 30, 30)
+    assert not group.overlaps(20, 0, 30, 5)
+    assert not group.overlaps(0, 10, 5, 20)
+    assert not group.overlaps(-10, -10, 0, 0)

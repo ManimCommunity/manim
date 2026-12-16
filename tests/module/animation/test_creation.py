@@ -59,7 +59,7 @@ def test_draw_border_then_fill_refuses_non_vectorized_mobjects(
         DrawBorderThenFill(mobject)
 
 
-def test_draw_border_then_fill_takes_groups_of_paths_and_meshes():
+def test_draw_border_then_fill_takes_groups_of_paths_and_meshes() -> None:
     for group in (Group(Square(), Circle()), Group(Square(), Sphere()), Cube()):
         animation = DrawBorderThenFill(group)
         animation.begin()
@@ -67,13 +67,13 @@ def test_draw_border_then_fill_takes_groups_of_paths_and_meshes():
         animation.finish()
 
 
-def test_the_outline_of_a_group_has_no_fill():
+def test_the_outline_of_a_group_has_no_fill() -> None:
     group = Group(Square().set_fill(RED, 1), Sphere().set_fill(RED, 1))
     outline = DrawBorderThenFill(group).outline
     assert [m.get_fill_opacity() for m in outline] == [0, 0]
 
 
-def test_draw_border_then_fill_takes_vectorized_groups():
+def test_draw_border_then_fill_takes_vectorized_groups() -> None:
     animation = DrawBorderThenFill(VGroup(Square(), Circle()))
     animation.begin()
     animation.interpolate(0.5)

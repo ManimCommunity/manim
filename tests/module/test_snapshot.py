@@ -317,7 +317,9 @@ def test_resampling_algorithms_given_as_numbers_are_stored_as_the_enum(
     ],
     ids=["path", "mesh", "point cloud", "image"],
 )
-def test_every_field_a_snapshot_reads_is_in_a_slot(build, monkeypatch):
+def test_every_field_a_snapshot_reads_is_in_a_slot(
+    build: Callable[[], Mobject], monkeypatch: pytest.MonkeyPatch
+) -> None:
     # Review of #5178: the slot maps (_PATH_SLOTS, _MESH_SLOTS, ...) list by name
     # the fields each slot is made from, apart from the code that reads them. A
     # field read but missing from every slot would never change a slot's version.

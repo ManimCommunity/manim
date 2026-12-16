@@ -2562,7 +2562,15 @@ class Mobject:
         self,
         points: Point3DLike_Array | None,
         dim: Sequence[int],
-        key: npt.ArrayLike,
+        key: npt.ArrayLike = 0,
+    ) -> npt.NDArray[np.float64]: ...
+
+    @overload
+    def get_extremum_along_dim(
+        self,
+        *,
+        dim: Sequence[int],
+        key: npt.ArrayLike = 0,
     ) -> npt.NDArray[np.float64]: ...
 
     def get_extremum_along_dim(
@@ -3907,6 +3915,8 @@ class Group(Mobject):
                 f"{type(self).__name__}.{method}: none of the members of this group "
                 f"have {method}."
             )
+        # Every member must see the same stops, even for a generator.
+        args = tuple(list(arg) if isinstance(arg, Iterator) else arg for arg in args)
         for part in parts:
             getattr(part, method)(*args, **kwargs)
         return self

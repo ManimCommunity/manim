@@ -2,6 +2,8 @@
 Cairo as faces sorted far to near, lit per face by the same function.
 """
 
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 
@@ -83,7 +85,7 @@ def _sphere(radius=2, resolution=(48, 24), **kwargs):
 
 
 @RENDERERS
-def test_texture_is_drawn_like_an_image(renderer):
+def test_texture_is_drawn_like_an_image(renderer: str) -> None:
     # u runs left to right across the image, v from its bottom to its top.
     texture = np.zeros((40, 60, 4), dtype=np.uint8)
     texture[..., 0] = np.linspace(0, 255, 60)[None, :]
@@ -105,7 +107,7 @@ def test_texture_is_drawn_like_an_image(renderer):
 
 
 @RENDERERS
-def test_opaque_meshes_hide_what_is_behind_them(renderer):
+def test_opaque_meshes_hide_what_is_behind_them(renderer: str) -> None:
     front = _plane(1, PURE_RED)
     back = _plane(-1, PURE_BLUE)
 
@@ -116,7 +118,9 @@ def test_opaque_meshes_hide_what_is_behind_them(renderer):
 
 @RENDERERS
 @pytest.mark.parametrize("scene_class", [Scene, ThreeDScene])
-def test_faces_of_a_mesh_hide_those_behind_them(renderer, scene_class):
+def test_faces_of_a_mesh_hide_those_behind_them(
+    renderer: str, scene_class: type[Scene]
+) -> None:
     # The sphere's near half is red, its far half blue. Turned over, its faces come
     # near to far.
     sphere = _sphere(1, material=UnlitMaterial()).rotate(PI, RIGHT)
@@ -131,7 +135,9 @@ def test_faces_of_a_mesh_hide_those_behind_them(renderer, scene_class):
     np.testing.assert_allclose(_pixel(pixels, 0.4, 0.3), [1, 0, 0], atol=0.05)
 
 
-def test_translucent_meshes_show_only_their_front_layer(using_opengl_renderer):
+def test_translucent_meshes_show_only_their_front_layer(
+    using_opengl_renderer: None,
+) -> None:
     sphere = _sphere(opacity=0.5, material=UnlitMaterial())
     top = sphere.points[:, 2] > 0
     rgbas = np.zeros((len(top), 4))
@@ -144,7 +150,7 @@ def test_translucent_meshes_show_only_their_front_layer(using_opengl_renderer):
 
 
 @RENDERERS
-def test_meshes_are_lit_from_the_light_source(renderer):
+def test_meshes_are_lit_from_the_light_source(renderer: str) -> None:
     pixels, camera = _image(
         renderer,
         lambda: [_sphere(material=PbrMaterial(roughness=1))],
@@ -162,7 +168,7 @@ def test_meshes_are_lit_from_the_light_source(renderer):
 
 
 @RENDERERS
-def test_meshes_fixed_in_frame_ignore_the_camera(renderer):
+def test_meshes_fixed_in_frame_ignore_the_camera(renderer: str) -> None:
     plane = _plane(0, PURE_RED).fix_in_frame()
 
     pixels, _ = _image(renderer, lambda: [plane], ThreeDScene, phi=80 * DEGREES)
@@ -171,7 +177,7 @@ def test_meshes_fixed_in_frame_ignore_the_camera(renderer):
 
 
 @RENDERERS
-def test_meshes_are_not_lit_under_a_flat_camera(renderer):
+def test_meshes_are_not_lit_under_a_flat_camera(renderer: str) -> None:
     pixels, _ = _image(renderer, lambda: [_sphere(color=PURE_RED)])
 
     np.testing.assert_allclose(_pixel(pixels, 0, 0), [1, 0, 0], atol=0.01)
@@ -264,7 +270,7 @@ def test_rough_meshes_have_no_holes_on_their_dark_side(
 
 
 @RENDERERS
-def test_faces_are_lit_as_the_lighting_function(renderer):
+def test_faces_are_lit_as_the_lighting_function(renderer: str) -> None:
     from manim.renderer._lighting import AMBIENT, LightData, shade
 
     material = PbrMaterial(roughness=0.4, metallic=0.3)
@@ -295,7 +301,7 @@ def test_faces_are_lit_as_the_lighting_function(renderer):
     np.testing.assert_allclose(pixels[HEIGHT // 2, WIDTH // 2], expected[0], atol=0.05)
 
 
-def test_a_material_change_redraws_on_cairo():
+def test_a_material_change_redraws_on_cairo() -> None:
     from manim.renderer.cairo import CairoRenderer
 
     with tempconfig({"pixel_width": 64, "pixel_height": 36}):
@@ -328,7 +334,9 @@ FACE_CHANGES = {
 
 
 @pytest.mark.parametrize("change", FACE_CHANGES.values(), ids=FACE_CHANGES)
-def test_face_keys_follow_every_change_of_the_mesh(change):
+def test_face_keys_follow_every_change_of_the_mesh(
+    change: Callable[[ParametricSurface], object],
+) -> None:
     from manim.renderer.cairo._mesh_faces import mesh_faces
     from manim.renderer.extract import snapshot
 
@@ -345,7 +353,7 @@ def test_face_keys_follow_every_change_of_the_mesh(change):
     assert not set(after) & set(before)
 
 
-def test_faces_are_drawn_anew_when_the_camera_turns():
+def test_faces_are_drawn_anew_when_the_camera_turns() -> None:
     # Face keys do not follow the camera: a 3D camera projects points itself, so
     # Cairo keeps no paths under it, and faces are lit and sorted every frame.
     from manim.renderer.cairo import CairoRenderer
@@ -369,7 +377,7 @@ def test_faces_are_drawn_anew_when_the_camera_turns():
             fresh.close()
 
 
-def test_faces_are_sorted_by_their_own_middle():
+def test_faces_are_sorted_by_their_own_middle() -> None:
     from manim.renderer.cairo._mesh_faces import mesh_faces
     from manim.renderer.extract import snapshot
 
@@ -389,7 +397,9 @@ def test_faces_are_sorted_by_their_own_middle():
     )
 
 
-def test_face_outlines_look_alike_on_both_renderers(using_opengl_renderer):
+def test_face_outlines_look_alike_on_both_renderers(
+    using_opengl_renderer: None,
+) -> None:
     def surface():
         plane = _plane(0, PURE_BLUE, resolution=(6, 4))
         return [plane.set_stroke(PURE_RED, width=4)]
@@ -416,7 +426,7 @@ def test_face_outlines_look_alike_on_both_renderers(using_opengl_renderer):
 
 
 @RENDERERS
-def test_meshes_are_sorted_with_3d_paths(renderer):
+def test_meshes_are_sorted_with_3d_paths(renderer: str) -> None:
     # Added before the plane, but in front of it: drawn after it.
     square = Square(2, fill_opacity=1, color=PURE_RED).shift(OUT)
     square.set_shade_in_3d(True)
