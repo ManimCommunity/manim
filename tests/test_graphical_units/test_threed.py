@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from manim import *
 from manim.utils.testing.frames_comparison import frames_comparison
 
@@ -43,6 +45,20 @@ def test_Cone_get_start_and_get_end():
     assert np.allclose(cone.get_end(), end, atol=0.01), (
         "end points of Cone do not match"
     )
+
+
+@pytest.mark.parametrize("direction", [OUT, IN, RIGHT, LEFT, UP, DOWN, [1, 1, 2]])
+def test_Cone_get_start_and_get_end_with_direction(direction):
+    cone = Cone(base_radius=0.5, height=2, direction=direction)
+    unit_direction = normalize(np.asarray(direction, dtype=np.float64))
+    np.testing.assert_allclose(cone.get_start(), -2 * unit_direction, atol=1e-8)
+    np.testing.assert_allclose(cone.get_end(), ORIGIN, atol=1e-8)
+
+
+def test_Arrow3D_bounding_box_fits_the_arrow():
+    arrow = Arrow3D(start=2 * LEFT, end=2 * RIGHT, base_radius=0.08)
+    assert arrow.depth == pytest.approx(0.16, abs=1e-3)
+    np.testing.assert_allclose(arrow.get_center(), ORIGIN, atol=1e-8)
 
 
 @frames_comparison(base_scene=ThreeDScene)
