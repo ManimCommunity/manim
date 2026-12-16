@@ -286,6 +286,45 @@ def test_plays_at_the_same_time_reuse_segments_whatever_came_before(tmp_path):
     )
 
 
+def test_repeating_a_different_paint_changes_the_cached_movie(tmp_path: Path) -> None:
+    from manim import BLUE, RED
+
+    class Palette(Scene):
+        last = RED
+
+        def construct(self) -> None:
+            for i, color in enumerate((RED, BLUE, self.last)):
+                self.add(
+                    Square(fill_opacity=1).set_fill(color).shift((i - 1) * 3 * RIGHT)
+                )
+            self.wait(1)
+
+    def render(blue: bool) -> np.ndarray:
+        scene = Palette()
+        scene.last = BLUE if blue else RED
+        scene.render()
+        return decoded_frames(scene._get_manager().file_writer.final_file_path)[0]
+
+    with tempconfig(
+        {
+            "renderer": "cairo",
+            "format": "mp4",
+            "media_dir": str(tmp_path),
+            "frame_rate": 4,
+            "pixel_width": 64,
+            "pixel_height": 32,
+            "disable_caching": False,
+            "progress_bar": "none",
+        }
+    ):
+        red = render(False)
+        blue = render(True)
+        with tempconfig({"disable_caching": True}):
+            reference = render(True)
+    assert not np.array_equal(red, reference)
+    np.testing.assert_array_equal(blue, reference)
+
+
 def test_a_scene_updater_can_change_the_movie(tmp_path: Path) -> None:
     class MovingSquare(Scene):
         direction = 1

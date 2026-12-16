@@ -836,6 +836,11 @@ def _rebuild(cls: type[Paint], state: dict[str, Any]) -> Paint:
     """A paint of ``cls`` holding ``state`` (unpickling, see :meth:`Paint._state`)."""
     paint = object.__new__(cls)
     for name, value in state.items():
+        # Pickle may restore even a read-only array as writable. Own the
+        # storage again without changing the dtype of a custom paint.
+        if isinstance(value, np.ndarray):
+            value = value.copy()
+            value.flags.writeable = False
         object.__setattr__(paint, name, value)
     return paint
 
