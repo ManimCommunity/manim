@@ -139,6 +139,33 @@ def test_matching_points_cannot_leave_indices_out_of_bounds() -> None:
     assert surface.points is points
 
 
+def test_redrawing_a_group_can_replace_its_mesh_topology() -> None:
+    from manim import always_redraw
+
+    resolution = 4
+
+    def build() -> Group:
+        surface = Sphere(
+            resolution=(resolution, resolution),
+            checkerboard_colors=[RED, BLUE] if resolution == 2 else False,
+        )
+        return Group(
+            surface.set_stroke(RED if resolution == 2 else BLUE, width=resolution)
+        )
+
+    group = always_redraw(build)
+    sphere = group[0]
+    resolution = 2
+    group.update(0.1)
+    target = build()[0]
+    assert group[0] is sphere
+    assert sphere.checkerboard_colors == target.checkerboard_colors
+    np.testing.assert_array_equal(sphere.faces, target.faces)
+    np.testing.assert_array_equal(sphere.triangles, target.triangles)
+    np.testing.assert_array_equal(sphere.stroke_rgbas, target.stroke_rgbas)
+    assert sphere.stroke_width == target.stroke_width
+
+
 def test_wireframe_follows_the_parameter_lines() -> None:
     wireframe = _saddle().get_wireframe()
 

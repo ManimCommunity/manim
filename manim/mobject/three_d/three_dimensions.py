@@ -175,6 +175,15 @@ class Surface(ParametricSurface):
         super().set_color(color, alpha, family)
         return self.set_stroke(color)
 
+    def _become(self, mobject: Mobject, *, match_style: bool) -> None:
+        super()._become(mobject, match_style=match_style)
+        if match_style:
+            self.checkerboard_colors = (
+                list(mobject.checkerboard_colors)
+                if isinstance(mobject, Surface) and mobject.checkerboard_colors
+                else False
+            )
+
     def _face_middles(self) -> Point3D_Array:
         """For each face, the point halfway around its outline: where
         :meth:`set_fill_by_value` takes its value. Subclasses may take it elsewhere.

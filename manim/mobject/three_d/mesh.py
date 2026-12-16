@@ -468,6 +468,9 @@ class MeshMobject(Mobject):
         else:
             # Replace, don't interpolate: even the vertex count may change.
             self.triangles = mobject.triangles
+            self.faces = mobject.faces
+            self.stroke_width = mobject.stroke_width
+            self.stroke_rgbas = mobject.stroke_rgbas
             self.uvs = mobject.uvs
             self.texture = mobject.texture
             self.depth_test = mobject.depth_test
