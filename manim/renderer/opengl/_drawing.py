@@ -22,11 +22,11 @@ from PIL.Image import Resampling
 
 from manim._config import config
 from manim.appearance.material import PbrMaterial
+from manim.camera import ThreeDCamera
 from manim.constants import STROKE_WIDTH_UNIT
 from manim.renderer._lighting import AMBIENT, DEFAULT_LIGHT_INTENSITY
 from manim.renderer._mesh import faces_of
 from manim.renderer._paint import paint_colors, shows
-from manim.renderer.cairo.camera import ThreeDCamera
 from manim.renderer.snapshot import (
     FacingCamera,
     LegacyShaded,
@@ -46,7 +46,7 @@ from .shader import OVER, Shader
 if TYPE_CHECKING:
     import numpy.typing as npt
 
-    from manim.renderer.cairo.camera import Camera
+    from manim.camera import Camera
     from manim.renderer.snapshot import Material
     from manim.typing import (
         BoolArray,
