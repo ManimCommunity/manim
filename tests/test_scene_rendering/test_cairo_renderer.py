@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+from typing import NamedTuple
 from unittest.mock import Mock, patch
 
 import pytest
 
 from manim import *
+from manim.renderer.cairo import rendering
+from manim.renderer.extract import extract
+from manim.renderer.protocol import CapabilityError
 
 from ..assert_utils import assert_file_exists
 from .simple_scenes import *
@@ -210,3 +214,20 @@ def test_frames_added_between_plays_advance_time_independently_of_the_cache(
     warm = times()
     assert cold[0] == pytest.approx(1.4)
     assert warm == cold
+
+
+def test_cairo_raises_a_capability_error_for_a_payload_it_cannot_draw():
+    class RSomethingNew(NamedTuple):
+        points: object
+
+    def with_unknown_payload(*args, **kwargs):
+        nodes = extract(*args, **kwargs)
+        return [nodes[0]._replace(payload=RSomethingNew(nodes[0].payload.points))]
+
+    scene = Scene()
+    scene.add(Square())
+    with (
+        patch.object(rendering, "extract", with_unknown_payload),
+        pytest.raises(CapabilityError, match="RSomethingNew"),
+    ):
+        scene.get_image()
