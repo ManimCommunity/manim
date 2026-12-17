@@ -3,7 +3,8 @@
 A frame draws a list of render snapshots in order. The nodes at the start of the
 list that have the same keys (:attr:`.RNode.key`) as in the previous frame, from the
 same view, give the same pixels: a renderer keeps their drawing and draws only the
-rest. That holds whatever changed them, so animations, updaters and direct changes
+rest (the view includes the lights, which shade lit materials). That holds whatever
+changed them, so animations, updaters and direct changes
 between frames need no announcement. A node without a key (``None``) never equals
 another: it ends the reusable prefix.
 """
@@ -11,12 +12,13 @@ another: it ends the reusable prefix.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Hashable, Sequence
-from typing import TYPE_CHECKING, Any, TypeAlias
+from collections.abc import Callable, Hashable, Iterator, Sequence
+from typing import TYPE_CHECKING, Any, Generic, TypeAlias, TypeVar
 
 from manim.renderer.protocol import CameraState
 
 if TYPE_CHECKING:
+    from manim.renderer.protocol import LightState
     from manim.renderer.snapshot import RNode
 
 #: What a node is compared by between frames (see :func:`node_key`).
@@ -54,16 +56,24 @@ def view_key(
     size: tuple[int, int],
     reference_size: tuple[int, int],
     background: Hashable,
+    lights: Sequence[LightState],
+    ambient: Sequence[float],
 ) -> ViewKey:
     """What a frame's drawing depends on besides its nodes: every field of the
     camera state, the pixel size, the reference pixel size (which scales widths
-    given in pixels) and the background the target starts from.
+    given in pixels), the background the target starts from, and the lights and
+    ambient light that lit materials are shaded by.
     """
     return (
         size,
         reference_size,
         tuple(_value(getattr(state, field.name)) for field in _STATE_FIELDS),
         background,
+        tuple(
+            (_value(light.position), _value(light.rgb), float(light.intensity))
+            for light in lights
+        ),
+        _value(ambient),
     )
 
 
@@ -138,3 +148,53 @@ class PrefixMemo:
     def clear(self) -> None:
         self.forget_saved()
         self._previous_keys, self._previous_view = [], None
+
+
+K = TypeVar("K", bound=Hashable)
+V = TypeVar("V")
+
+
+class Generations(Generic[K, V]):
+    """Values kept while they are used in consecutive frames.
+
+    :meth:`next_frame` starts a frame: what was not used in the frame before is
+    dropped (``drop`` is called on it, to free GPU objects). :meth:`get` finds a
+    value made in this or the previous frame, :meth:`put` adds one.
+    """
+
+    def __init__(self, drop: Callable[[V], None] | None = None) -> None:
+        self._drop = drop
+        self._current: dict[K, V] = {}
+        self._previous: dict[K, V] = {}
+
+    def next_frame(self) -> None:
+        if self._drop is not None:
+            for value in self._previous.values():
+                self._drop(value)
+        self._previous, self._current = self._current, {}
+
+    def get(self, key: K) -> V | None:
+        value = self._current.get(key)
+        if value is None:
+            value = self._previous.pop(key, None)
+            if value is not None:
+                self._current[key] = value
+        return value
+
+    def put(self, key: K, value: V) -> None:
+        self._current[key] = value
+
+    def values(self) -> Iterator[V]:
+        yield from self._current.values()
+        yield from self._previous.values()
+
+    def clear(self) -> None:
+        """Drop everything (when the target closes)."""
+        if self._drop is not None:
+            for value in self.values():
+                self._drop(value)
+        self._current.clear()
+        self._previous.clear()
+
+    def __len__(self) -> int:
+        return len(self._current) + len(self._previous)
