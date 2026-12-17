@@ -339,10 +339,10 @@ def test_a_transform_gives_new_versions_only_to_the_fields_it_changes(
 
 
 def test_a_coerced_field_stores_the_coerced_value() -> None:
-    from manim.utils.versioned_fields import CoercedField
+    from manim.utils.versioned_fields import CoercedField, _non_negative_float
 
     class Holder:
-        width = CoercedField(lambda value: max(0.0, float(value)))
+        width = CoercedField(_non_negative_float)
 
     holder = Holder()
     holder.width = -3
@@ -352,6 +352,7 @@ def test_a_coerced_field_stores_the_coerced_value() -> None:
     assert field_version(holder, "width") == version
     holder.width = 2
     assert holder.width == 2.0
+    assert isinstance(holder.width, float)
     assert field_version(holder, "width") != version
 
 

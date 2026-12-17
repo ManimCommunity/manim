@@ -46,7 +46,12 @@ from manim.utils.iterables import (
     tuplify,
 )
 from manim.utils.space_ops import rotate_vector, shoelace_direction
-from manim.utils.versioned_fields import ArrayField, CoercedField, Field
+from manim.utils.versioned_fields import (
+    ArrayField,
+    CoercedField,
+    Field,
+    _non_negative_float,
+)
 
 if TYPE_CHECKING:
     from typing import Self
@@ -77,11 +82,6 @@ if TYPE_CHECKING:
 #   if last point in close to first point
 # - Think about length of self.points.  Always 0 or 1 mod 4?
 #   That's kind of weird.
-
-
-def _non_negative_float(value: float) -> float:
-    """``value`` as a float, at least 0: how stroke widths are stored."""
-    return max(0.0, float(value))
 
 
 class VMobject(Mobject):

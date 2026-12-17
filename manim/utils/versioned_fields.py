@@ -159,6 +159,11 @@ class Field(Generic[T]):
         return f"<{type(self).__name__} {self.name!r}>"
 
 
+def _non_negative_float(value: float) -> float:
+    """Convert to a float, clamping negative values to zero."""
+    return max(0.0, float(value))
+
+
 class CoercedField(Field[T]):
     """A versioned attribute whose assigned values are coerced into the stored form.
 
@@ -167,7 +172,7 @@ class CoercedField(Field[T]):
     the field does not take. The version changes only when the stored value does. For
     example, a width that is a float and never negative::
 
-        stroke_width: Field[float] = CoercedField(lambda width: max(0.0, float(width)))
+        stroke_width: Field[float] = CoercedField(_non_negative_float)
 
     Annotate the attribute as :class:`Field` of the stored type: type checkers then
     check what is assigned against that type.
