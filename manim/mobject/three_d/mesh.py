@@ -28,11 +28,7 @@ from manim.mobject.mobject import (
     _scale_stroke_widths,
     _supports,
 )
-from manim.mobject.types.vectorized_mobject import (
-    VGroup,
-    VMobject,
-    _non_negative_float,
-)
+from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils._mesh_faces import faces_or_triangles
 from manim.utils.color import (
     BLUE_D,
@@ -43,9 +39,15 @@ from manim.utils.color import (
     ParsableManimColor,
     color_to_rgba,
 )
+from manim.utils.color.core import _are_color_channels
 from manim.utils.images import get_full_raster_image_path
 from manim.utils.iterables import stretch_array_to_length
-from manim.utils.versioned_fields import ArrayField, CoercedField, Field
+from manim.utils.versioned_fields import (
+    ArrayField,
+    CoercedField,
+    Field,
+    _non_negative_float,
+)
 
 if TYPE_CHECKING:
     from typing import Self
@@ -77,11 +79,7 @@ def _first_color(
     """One color, or the first stop of a gradient."""
     if color is None or isinstance(color, (str, ManimColor, int)):
         return color
-    if (
-        isinstance(color, (tuple, list, np.ndarray))
-        and len(color) in (3, 4)
-        and all(isinstance(c, (int, float, np.number)) for c in color)
-    ):
+    if isinstance(color, (tuple, list, np.ndarray)) and _are_color_channels(color):
         return color
     return next(iter(color), None)
 
