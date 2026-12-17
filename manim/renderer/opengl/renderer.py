@@ -14,7 +14,7 @@ import numpy as np
 from moderngl import Framebuffer
 from PIL import Image
 
-from manim import config, logger
+from manim._config import config, logger
 from manim.mobject.opengl.opengl_mobject import (
     OpenGLMobject,
 )
@@ -81,8 +81,6 @@ class OpenGLRenderer(_RendererExecutionView):
         List of animation hashes for caching.
     anti_alias_width : float
         The width used for anti-aliasing in pixel units.
-    background_color : FloatRGBA
-        The background color of the renderer.
     camera : OpenGLCamera
         The camera used for rendering.
     num_plays : float
@@ -230,6 +228,7 @@ class OpenGLRenderer(_RendererExecutionView):
         try:
             window = None
             if self._settings.window is not None:
+                # local import: pyglet/screeninfo only needed for preview window
                 from .window import Window
 
                 window = Window(self, _settings=self._settings.window)
@@ -951,7 +950,7 @@ class OpenGLRenderer(_RendererExecutionView):
             The ModernGL context used to create the framebuffer and
             its attachments.
         samples : int, optional
-            The number of samples for multisample anti-aliasing (MSAA)[1]_.
+            The number of samples for multisample anti-aliasing (MSAA) [1]_.
             Default is 0 (no MSAA).
 
         Returns

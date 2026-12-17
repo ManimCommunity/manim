@@ -17,7 +17,7 @@ from manim.mobject.opengl.opengl_mobject import OpenGLMobject
 from manim.mobject.three_d.three_dimensions import Sphere
 from manim.mobject.value_tracker import ValueTracker
 
-from .. import config
+from .._config import config
 from ..animation.animation import Animation
 from ..animation.transform import Transform
 from ..constants import DEGREES
@@ -473,7 +473,7 @@ class SpecialThreeDScene(ThreeDScene):
         self.sphere_config = sphere_config
         self.default_angled_camera_position = default_angled_camera_position
         self.low_quality_config = low_quality_config
-        if self.renderer.camera_config["pixel_width"] == config["pixel_width"]:
+        if self.renderer.camera_config["pixel_width"] == config.pixel_width:
             _config = {}
         else:
             _config = self.low_quality_config
