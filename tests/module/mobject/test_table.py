@@ -66,6 +66,8 @@ def test_table_col_widths_are_honored():
     # Each drawn column spans its slot width plus the horizontal buffer.
     for width in drawn_widths:
         assert abs(width - (3 + 0.1)) < 1e-6
+    # The table, including its grid lines, stays centered.
+    assert abs(table.get_center()[0]) < 1e-6
 
 
 def test_table_col_widths_with_labels():

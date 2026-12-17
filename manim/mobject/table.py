@@ -263,6 +263,9 @@ class Table(VGroup):
         self.mob_table = mob_table
         self._add_horizontal_lines()
         self._add_vertical_lines()
+        # The grid lines follow the column slots, which need not be symmetric
+        # around the cell contents, so center again now that they are added.
+        self.center()
         if self.add_background_rectangles_to_entries:
             self.add_background_to_entries(color=self.entries_background_color)
         if self.include_background_rectangle:
