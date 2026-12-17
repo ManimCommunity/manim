@@ -127,18 +127,12 @@ class _FixedOrientation:
         return self.func()
 
     def _hash_state(self) -> dict[str, Any]:
-        """What the play cache keys this placement by (see
-        :mod:`manim.utils.hashing`): the point, the function, and whether the owner
-        follows its own center or another mobject's (that mobject is hashed with
-        the scene).
+        """Include the mobject we follow, even if it is not a scene root.
+
+        The play cache numbers repeated references, so a group can refer back
+        to this member without hashing it a second time.
         """
-        return {
-            "point": self.point,
-            "func": self.func,
-            "follows": None
-            if self.center_of is None
-            else ("itself" if self.center_of is self.owner else "group"),
-        }
+        return {"point": self.point, "func": self.func, "center_of": self.center_of}
 
     def __deepcopy__(self, clone_from_id: dict[int, Any]) -> _FixedOrientation:
         # Mobject.__deepcopy__ registers the copy before copying attributes.
