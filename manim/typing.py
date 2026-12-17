@@ -1029,7 +1029,7 @@ covered implicitly through inheritance.
 Image types
 """
 
-PixelArray: TypeAlias = npt.NDArray[ManimInt]
+PixelArray: TypeAlias = npt.NDArray[np.uint8]
 """``shape: (height, width) | (height, width, 3) | (height, width, 4)``
 
 A rasterized image with a height of ``height`` pixels and a width of
@@ -1038,29 +1038,28 @@ A rasterized image with a height of ``height`` pixels and a width of
 Every value in the array is an integer from 0 to 255.
 
 Every pixel is represented either by a single integer indicating its
-lightness (for greyscale images), an :class:`.RGB_Array_Int` or an
-`RGBA_Array_Int`.
+lightness (for grayscale images), or by three or four bytes for RGB or RGBA.
 """
 
 GrayscalePixelArray: TypeAlias = PixelArray
 """``shape: (height, width)``
 
 A 100% opaque grayscale :class:`.PixelArray`, where every pixel value is a
-`ManimInt` indicating its lightness (black -> gray -> white).
+`numpy.uint8` indicating its lightness (black -> gray -> white).
 """
 
 RGBPixelArray: TypeAlias = PixelArray
 """``shape: (height, width, 3)``
 
 A 100% opaque :class:`.PixelArray` in color, where every pixel value is an
-`RGB_Array_Int` object.
+array of three bytes (red, green, blue).
 """
 
 RGBAPixelArray: TypeAlias = PixelArray
 """``shape: (height, width, 4)``
 
 A :class:`.PixelArray` in color where pixels can be transparent. Every pixel
-value is an :class:`.RGBA_Array_Int` object.
+value is an array of four bytes (red, green, blue, alpha).
 """
 
 

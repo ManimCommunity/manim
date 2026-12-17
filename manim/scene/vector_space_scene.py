@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 
 from manim.animation.creation import DrawBorderThenFill, Group
-from manim.camera import Camera
 from manim.mobject.geometry.arc import Dot
 from manim.mobject.geometry.line import Arrow, Line, Vector
 from manim.mobject.geometry.polygram import Rectangle
@@ -118,10 +117,10 @@ class VectorScene(Scene):
 
     def lock_in_faded_grid(
         self, dimness: float = 0.7, axes_dimness: float = 0.5
-    ) -> None:
+    ) -> NumberPlane:
         """
-        This method freezes the NumberPlane and Axes that were already
-        in the background, and adds new, manipulatable ones to the foreground.
+        Add a faded NumberPlane and Axes over what the scene shows, and return the
+        plane. Mobjects added afterwards are drawn over them.
 
         Parameters
         ----------
@@ -137,12 +136,7 @@ class VectorScene(Scene):
         axes.set_color(WHITE)
         axes.fade(axes_dimness)
         self.add(axes)
-
-        # TODO
-        # error: Missing positional argument "scene" in call to "update_frame" of "CairoRenderer"  [call-arg]
-        self.renderer.update_frame()  # type: ignore[call-arg]
-        self.renderer.camera = Camera(self.renderer.get_frame())
-        self.clear()
+        return plane
 
     def get_vector(self, numerical_vector: Vector3DLike, **kwargs: Any) -> Arrow:
         """
@@ -761,18 +755,20 @@ class LinearTransformationScene(VectorScene):
         """
         self.add_special_mobjects(self.background_mobjects, *mobjects)
 
-    # TODO, this conflicts with Scene.add_foreground_mobject
-    # Please be aware that there is also the method Scene.add_foreground_mobjects.
-    def add_foreground_mobject(self, *mobjects: Mobject) -> None:  # type: ignore[override]
+    def add_foreground_mobject(self, *mobjects: Mobject) -> None:
         """
         Adds the mobjects to the special list
-        self.foreground_mobjects.
+        self.foreground_mobjects and sets their
+        :attr:`~.Mobject.z_index` to 1, so they are drawn above
+        the mobjects with the default z_index.
 
         Parameters
         ----------
         *mobjects
             The mobjects to add to the list
         """
+        for mobject in mobjects:
+            mobject.set_z_index(1)
         self.add_special_mobjects(self.foreground_mobjects, *mobjects)
 
     def add_transformable_mobject(self, *mobjects: Mobject) -> None:

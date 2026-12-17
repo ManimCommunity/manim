@@ -14,7 +14,8 @@ def __getattr__(name: str) -> Any:
     if name != "CairoRenderer":
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
-    # Import on first use: the renderer imports much of manim.
+    # Import on first use: importing manim.renderer.cairo (for its
+    # submodules) does not load the renderer.
     from .renderer import CairoRenderer
 
     value: Any = CairoRenderer
