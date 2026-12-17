@@ -61,6 +61,19 @@ def test_mesh_styles_take_iterators_and_rgb_values() -> None:
         assert mesh.get_fill_color().to_hex() == "#FF0000"
 
 
+@pytest.mark.parametrize("count", [3, 4])
+def test_mesh_distinguishes_packed_colors_from_channels(count: int) -> None:
+    colors = [0xFF0000, 0x00FF00, 0x0000FF, 0xFFFFFF][:count]
+    mesh = Sphere(resolution=(4, 4))
+    mesh.set_fill(colors).set_stroke(np.array(colors))
+    stops = ["#FF0000", "#00FF00", "#0000FF", "#FFFFFF"][:count]
+    expected = Sphere(resolution=(4, 4)).set_fill(stops).set_stroke(stops)
+    np.testing.assert_array_equal(mesh.rgbas, expected.rgbas)
+    np.testing.assert_array_equal(mesh.stroke_rgbas, expected.stroke_rgbas)
+    mesh.set_fill([0, 255, 0, 255][:count])
+    assert mesh.get_fill_color().to_hex() == "#00FF00"
+
+
 def test_vector_groups_hold_paths_only() -> None:
     with pytest.raises(TypeError, match="Group instead"):
         VGroup(Square(), Dot3D())
