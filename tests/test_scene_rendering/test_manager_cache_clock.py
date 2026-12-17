@@ -217,6 +217,51 @@ class _SplitPlay(Scene):
         self.play(square.animate.shift(UP), run_time=0.5)
 
 
+def test_fixed_orientation_cache_tracks_the_group_being_followed(
+    tmp_path: Path,
+) -> None:
+    from manim import DEGREES, LEFT, Dot, Group, ThreeDScene
+
+    class Label(ThreeDScene):
+        follow_left = True
+
+        def construct(self) -> None:
+            self.set_camera_orientation(phi=55 * DEGREES, theta=20 * DEGREES)
+            label = Square(fill_opacity=1)
+            left, right = Dot(4 * LEFT), Dot(4 * RIGHT)
+            self.add(label, left, right)
+            # Same three scene roots, but the label follows a different center.
+            other = left if self.follow_left else right
+            Group(label, other).fix_orientation()
+            other.unfix_orientation()
+            self.wait(1)
+
+    def render(left: bool) -> np.ndarray:
+        scene = Label()
+        scene.follow_left = left
+        scene.render()
+        return decoded_frames(scene._get_manager().file_writer.final_file_path)[0]
+
+    with tempconfig(
+        {
+            "renderer": "cairo",
+            "format": "mp4",
+            "media_dir": str(tmp_path),
+            "frame_rate": 4,
+            "pixel_width": 128,
+            "pixel_height": 72,
+            "disable_caching": False,
+            "progress_bar": "none",
+        }
+    ):
+        left = render(True)
+        right = render(False)
+        with tempconfig({"disable_caching": True}):
+            reference = render(False)
+    assert not np.array_equal(left, reference)
+    np.testing.assert_array_equal(right, reference)
+
+
 def test_plays_at_the_same_time_reuse_segments_whatever_came_before(tmp_path):
     with tempconfig(
         {
