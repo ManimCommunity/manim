@@ -12,6 +12,7 @@ __all__ = [
 ]
 
 import itertools as it
+import math
 import sys
 from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -19,7 +20,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 import numpy as np
 from PIL.Image import Image
 
-from manim import config
+from manim._config import config
 from manim.constants import *
 from manim.mobject.mobject import Mobject
 from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
@@ -503,9 +504,6 @@ class VMobject(Mobject):
             is scaled. If enabled, each submobject keeps its relative stroke width (for
             example, a submobject with a 2px outline scaled by a factor of .5 will have
             a 1px outline, while a submobject with 0px stroke remains at 0px).
-        kwargs
-            Additional keyword arguments passed to
-            :meth:`~.Mobject.scale`.
 
         Returns
         -------
@@ -949,7 +947,7 @@ class VMobject(Mobject):
         :class:`VMobject`
             ``self``
         """
-        self.throw_error_if_no_points()
+        self._throw_error_if_no_points()
         new_points = [handle1, handle2, anchor]
         if self.has_new_path_started():
             self.append_points(new_points)
@@ -1037,7 +1035,7 @@ class VMobject(Mobject):
         if self.has_new_path_started():
             self.add_line_to(new_anchor)
         else:
-            self.throw_error_if_no_points()
+            self._throw_error_if_no_points()
             last_h2, last_a2 = self.points[-2:]
             last_tangent = last_a2 - last_h2
             handle1 = last_a2 + last_tangent
@@ -1083,7 +1081,7 @@ class VMobject(Mobject):
             The VMobject itself, after appending the straight lines to its
             path.
         """
-        self.throw_error_if_no_points()
+        self._throw_error_if_no_points()
 
         points = np.asarray(points).reshape(-1, self.dim)
         num_points = points.shape[0]
@@ -1279,8 +1277,8 @@ class VMobject(Mobject):
     def consider_points_equals_2d(self, p0: Point2DLike, p1: Point2DLike) -> bool:
         """Determine if two points are close enough to be considered equal.
 
-        This uses the algorithm from np.isclose(), but expanded here for the
-        2D point case. NumPy is overkill for such a small question.
+        This uses the semantics of :func:`numpy.isclose`, but expands the
+        comparison for two coordinates to avoid NumPy's per-call overhead.
         Parameters
         ----------
         p0
@@ -1295,9 +1293,17 @@ class VMobject(Mobject):
         """
         rtol = 1.0e-5  # default from np.isclose()
         atol = self.tolerance_for_point_equality
-        if abs(p0[0] - p1[0]) > atol + rtol * abs(p1[0]):
-            return False
-        return abs(p0[1] - p1[1]) <= atol + rtol * abs(p1[1])
+
+        x0, y0 = p0[0], p0[1]
+        x1, y1 = p1[0], p1[1]
+        if x0 != x1:
+            x_diff = abs(x0 - x1)
+            if not (x_diff <= atol + rtol * abs(x1) and math.isfinite(x_diff)):
+                return False
+        if y0 == y1:
+            return True
+        y_diff = abs(y0 - y1)
+        return bool(y_diff <= atol + rtol * abs(y1) and math.isfinite(y_diff))
 
     # Information about line
     def get_cubic_bezier_tuples_from_points(
@@ -1363,9 +1369,7 @@ class VMobject(Mobject):
         filtered = filter(filter_func, range(nppcc, len(points), nppcc))
         split_indices = [0] + list(filtered) + [len(points)]
         return (
-            points[i1:i2]
-            for i1, i2 in zip(split_indices[:-1], split_indices[1:], strict=True)
-            if (i2 - i1) >= nppcc
+            points[i1:i2] for i1, i2 in it.pairwise(split_indices) if (i2 - i1) >= nppcc
         )
 
     def get_subpaths_from_points(self, points: CubicBezierPath) -> list[CubicSpline]:
@@ -1383,6 +1387,67 @@ class VMobject(Mobject):
             points,
             lambda n: not self.consider_points_equals_2d(points[n - 1], points[n]),
         )
+
+    def get_subpath_split_indices_from_points(
+        self, points: CubicBezierPathLike, n_dims: int = 3
+    ) -> npt.NDArray[np.int_]:
+        """Return the point indices delimiting each subpath in ``points``.
+
+        A subpath is a run of consecutive cubic Bézier curves where every
+        curve's end anchor coincides with the next curve's start anchor; a
+        split is introduced wherever two consecutive anchors differ. This is
+        the vectorized equivalent of the comparison done by
+        :meth:`consider_points_equals` (or :meth:`consider_points_equals_2d`
+        when ``n_dims == 2``), matching their handling of non-finite
+        coordinates (``NaN``/``inf``) as well.
+
+        Parameters
+        ----------
+        points
+            The array of points to split into subpaths.
+        n_dims
+            The number of coordinates to compare when deciding whether two
+            anchors coincide: 3 for the full 3D points, or 2 to consider only
+            their ``x`` and ``y`` coordinates. Default is 3.
+
+        Returns
+        -------
+        np.ndarray
+            A ``(n_subpaths, 2)`` int array whose rows are the ``[start, end]``
+            point index ranges (end-exclusive) of each subpath.
+        """
+        points = np.asarray(points)
+        nppcc = self.n_points_per_cubic_curve
+        n_pts = len(points)
+        if n_pts < nppcc:
+            return np.empty((0, 2), dtype=int)
+
+        # Point indices where each new cubic curve starts.
+        boundary_indices = np.arange(nppcc, n_pts, nppcc)
+        if len(boundary_indices) == 0:
+            # A single cubic curve: no internal boundaries to split on.
+            return np.array([[0, n_pts]])
+
+        # A boundary is a split where the previous curve's end anchor is not
+        # close to the next curve's start anchor. This is an allocation-light
+        # vectorization of np.isclose semantics: NaN is never close, while
+        # infinities compare equal only when they have the same sign.
+        rtol = 1.0e-5  # default from np.isclose()
+        atol = self.tolerance_for_point_equality
+        ends = points[boundary_indices - 1, :n_dims]  # end of previous curve
+        starts = points[boundary_indices, :n_dims]  # start of next curve
+        with np.errstate(invalid="ignore"):
+            diffs = np.abs(ends - starts)
+            thresholds = atol + rtol * np.abs(starts)
+            is_close = diffs <= thresholds
+            finite_diffs = np.isfinite(diffs)
+            if not finite_diffs.all():
+                is_close &= finite_diffs
+                is_close |= ends == starts
+        is_split = ~np.all(is_close, axis=1)
+
+        split_points = np.concatenate([[0], boundary_indices[is_split], [n_pts]])
+        return np.stack([split_points[:-1], split_points[1:]], axis=1)
 
     def get_subpaths(self) -> list[CubicSpline]:
         """Returns subpaths formed by the curves of the VMobject.
@@ -1558,7 +1623,7 @@ class VMobject(Mobject):
         Parameters
         ----------
         alpha
-            The proportion along the the path of the :class:`VMobject`.
+            The proportion along the path of the :class:`VMobject`.
 
         Returns
         -------
@@ -1591,7 +1656,7 @@ class VMobject(Mobject):
         if alpha < 0 or alpha > 1:
             raise ValueError(f"Alpha {alpha} not between 0 and 1.")
 
-        self.throw_error_if_no_points()
+        self._throw_error_if_no_points()
         if alpha == 1:
             return self.points[-1]
 
@@ -1638,7 +1703,7 @@ class VMobject(Mobject):
         :exc:`Exception`
             If the :class:`VMobject` has no points.
         """
-        self.throw_error_if_no_points()
+        self._throw_error_if_no_points()
 
         # Iterate over each bezier curve that the ``VMobject`` is composed of, checking
         # if the point lies on that curve. If it does not lie on that curve, add
@@ -2179,7 +2244,7 @@ class VGroup(VMobject, metaclass=ConvertToOpenGL):
     def __str__(self) -> str:
         return (
             f"{self.__class__.__name__} of {len(self.submobjects)} "
-            f"submobject{'s' if len(self.submobjects) > 0 else ''}"
+            f"submobject{'' if len(self.submobjects) == 1 else 's'}"
         )
 
     def add(
@@ -2664,7 +2729,7 @@ class VDict(VMobject, metaclass=ConvertToOpenGL):
         self._assert_valid_submobjects([value])
         mob = value
         if self.show_keys:
-            # This import is here and not at the top to avoid circular import
+            # local import to avoid import cycle
             from manim.mobject.text.tex_mobject import Tex
 
             key_text = Tex(str(key)).next_to(value, LEFT)
@@ -2746,7 +2811,7 @@ class CurvesAsSubmobjects(VGroup):
         Parameters
         ----------
         alpha
-            The proportion along the the path of the :class:`CurvesAsSubmobjects`.
+            The proportion along the path of the :class:`CurvesAsSubmobjects`.
 
         Returns
         -------
@@ -2763,8 +2828,12 @@ class CurvesAsSubmobjects(VGroup):
         if alpha < 0 or alpha > 1:
             raise ValueError(f"Alpha {alpha} not between 0 and 1.")
 
-        self._throw_error_if_no_submobjects()
-        submobjs_with_pts = self._get_submobjects_with_points()
+        submobjs_with_pts = tuple(
+            part for part in self.submobjects if part.has_points()
+        )
+
+        if len(submobjs_with_pts) == 0:
+            raise ValueError(f"{self!r} does not have any submobjects with points")
 
         if alpha == 1:
             return submobjs_with_pts[-1].points[-1]
@@ -2784,24 +2853,6 @@ class CurvesAsSubmobjects(VGroup):
                 return part.point_from_proportion(residue)
 
             current_length += part_length
-
-    def _throw_error_if_no_submobjects(self):
-        if len(self.submobjects) == 0:
-            caller_name = sys._getframe(1).f_code.co_name
-            raise Exception(
-                f"Cannot call CurvesAsSubmobjects. {caller_name} for a CurvesAsSubmobject with no submobjects"
-            )
-
-    def _get_submobjects_with_points(self):
-        submobjs_with_pts = tuple(
-            part for part in self.submobjects if len(part.points) > 0
-        )
-        if len(submobjs_with_pts) == 0:
-            caller_name = sys._getframe(1).f_code.co_name
-            raise Exception(
-                f"Cannot call CurvesAsSubmobjects. {caller_name} for a CurvesAsSubmobject whose submobjects have no points"
-            )
-        return submobjs_with_pts
 
 
 class DashedVMobject(VMobject, metaclass=ConvertToOpenGL):

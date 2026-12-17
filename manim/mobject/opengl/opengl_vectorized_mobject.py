@@ -9,10 +9,10 @@ from typing import Any, Self
 import moderngl
 import numpy as np
 
-from manim import config
+from manim._config import config
 from manim.constants import *
 from manim.mobject.opengl.opengl_mobject import OpenGLMobject, OpenGLPoint
-from manim.renderer.shader_wrapper import ShaderWrapper
+from manim.renderer.opengl.shader_wrapper import ShaderWrapper
 from manim.typing import Point3D, Point3DLike, Point3DLike_Array
 from manim.utils.bezier import (
     bezier,
@@ -66,6 +66,13 @@ def triggers_refreshed_triangulation(func):
 
 class OpenGLVMobject(OpenGLMobject):
     """A vectorized mobject."""
+
+    #: Vertex buffers and the triangulation are built from :attr:`points` when this
+    #: mobject is drawn. The cache key leaves them out, so a play gets the same key
+    #: whether or not an earlier play was drawn.
+    _hash_excluded_attributes = frozenset(
+        {"fill_data", "stroke_data", "triangulation", "needs_new_triangulation"}
+    )
 
     fill_dtype = [
         ("point", np.float32, (3,)),
@@ -588,7 +595,7 @@ class OpenGLVMobject(OpenGLMobject):
                     new_points.extend(
                         [
                             partial_bezier_points(tup, a1, a2)
-                            for a1, a2 in zip(alphas[:-1], alphas[1:], strict=True)
+                            for a1, a2 in it.pairwise(alphas)
                         ],
                     )
                 else:
@@ -776,9 +783,7 @@ class OpenGLVMobject(OpenGLMobject):
         # )
         split_indices = [0, *split_indices, len(points)]
         return [
-            points[i1:i2]
-            for i1, i2 in zip(split_indices[:-1], split_indices[1:], strict=True)
-            if (i2 - i1) >= nppc
+            points[i1:i2] for i1, i2 in it.pairwise(split_indices) if (i2 - i1) >= nppc
         ]
 
     def get_subpaths(self):
@@ -960,7 +965,7 @@ class OpenGLVMobject(OpenGLMobject):
         Parameters
         ----------
         alpha
-            The proportion along the the path of the :class:`OpenGLVMobject`.
+            The proportion along the path of the :class:`OpenGLVMobject`.
 
         Returns
         -------
@@ -1129,9 +1134,14 @@ class OpenGLVMobject(OpenGLMobject):
             The length of the :class:`OpenGLVMobject`.
         """
         return np.sum(
-            length
-            for _, length in self.get_curve_functions_with_lengths(
-                sample_points=sample_points_per_curve,
+            np.fromiter(
+                (
+                    length
+                    for _, length in self.get_curve_functions_with_lengths(
+                        sample_points=sample_points_per_curve,
+                    )
+                ),
+                dtype=np.float64,
             )
         )
 
@@ -1704,10 +1714,10 @@ class OpenGLVGroup(OpenGLVMobject):
             + ")"
         )
 
-    def __str__(self):
+    def __str__(self) -> str:
         return (
             f"{self.__class__.__name__} of {len(self.submobjects)} "
-            f"submobject{'s' if len(self.submobjects) > 0 else ''}"
+            f"submobject{'' if len(self.submobjects) == 1 else 's'}"
         )
 
     def add(self, *vmobjects: OpenGLVMobject) -> Self:

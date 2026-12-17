@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import gc
 import json
 import weakref
@@ -8,9 +9,18 @@ from zlib import crc32
 import numpy as np
 
 import manim.utils.hashing as hashing
-from manim import ImageMobject, Square
+from manim import ImageMobject, Square, tempconfig
 
 ALREADY_PROCESSED_PLACEHOLDER = hashing._Memoizer.ALREADY_PROCESSED_PLACEHOLDER
+_CACHE_IDENTITY = {
+    "backend": "cairo",
+    "encoder_fingerprint": "encoder-token",
+    "renderer_state": (),
+}
+
+
+def _play_hash(*args):
+    return hashing.get_hash_from_play_call(*args, **_CACHE_IDENTITY)
 
 
 def test_JSON_basic():
@@ -254,13 +264,55 @@ def test_play_hash_includes_mobject_pixels_but_not_camera_pixels():
     camera = HashableObject("camera", np.arange(8, dtype=np.uint8))
     mobject = ImageMobject(np.zeros((8, 8, 4), dtype=np.uint8))
 
-    original = hashing.get_hash_from_play_call(scene, camera, [], [mobject])
+    original = _play_hash(scene, camera, [], [mobject])
     mobject.pixel_array[4, 4, 0] ^= 1
-    assert hashing.get_hash_from_play_call(scene, camera, [], [mobject]) != original
+    assert _play_hash(scene, camera, [], [mobject]) != original
 
     mobject.pixel_array[4, 4, 0] ^= 1
     camera.pixel_array[0] ^= 1
-    assert hashing.get_hash_from_play_call(scene, camera, [], [mobject]) == original
+    assert _play_hash(scene, camera, [], [mobject]) == original
+
+
+def test_reading_a_cached_property_does_not_change_the_key():
+    """A key must describe what is drawn, not whether anything has been drawn yet.
+
+    ``cached_property`` values only enter ``__dict__`` once something reads them, so
+    a run that skipped earlier plays would otherwise compute a different key than a
+    full render for the very same play.
+    """
+
+    class Derived:
+        def __init__(self, base: int) -> None:
+            self.base = base
+
+        @functools.cached_property
+        def doubled(self) -> int:
+            return self.base * 2
+
+    untouched = Derived(3)
+    read = Derived(3)
+    assert read.doubled == 6
+
+    assert hashing.get_json(untouched) == hashing.get_json(read)
+    # The state the value is derived from still participates in the key.
+    assert hashing.get_json(Derived(4)) != hashing.get_json(untouched)
+
+
+def test_opengl_camera_key_ignores_its_derived_view_matrices():
+    from manim.renderer.opengl.camera import OpenGLCamera
+
+    with tempconfig({"renderer": "opengl", "pixel_width": 64, "pixel_height": 32}):
+        untouched = OpenGLCamera()
+        drawn = OpenGLCamera()
+        # Rendering reads these; they are just inv(model_matrix) and its shader layout.
+        assert drawn.formatted_view_matrix is not None
+        assert drawn.unformatted_view_matrix is not None
+
+        assert hashing.get_json(untouched) == hashing.get_json(drawn)
+
+        moved = OpenGLCamera()
+        moved.model_matrix = moved.model_matrix * 2
+        assert hashing.get_json(moved) != hashing.get_json(untouched)
 
 
 def test_play_hash_keeps_distinct_mobjects_with_equal_python_hashes():
@@ -278,9 +330,51 @@ def test_play_hash_keeps_distinct_mobjects_with_equal_python_hashes():
     camera = CollidingObject("camera")
     mobjects = [CollidingObject("first"), CollidingObject("second")]
 
-    original = hashing.get_hash_from_play_call(scene, camera, [], mobjects)
+    original = _play_hash(scene, camera, [], mobjects)
     mobjects[1].name = "changed"
-    assert hashing.get_hash_from_play_call(scene, camera, [], mobjects) != original
+    assert _play_hash(scene, camera, [], mobjects) != original
+
+
+def test_play_hash_includes_backend_encoder_and_renderer_state():
+    class HashableObject:
+        def __init__(self, value):
+            self.value = value
+
+    scene = HashableObject("scene")
+    camera = HashableObject("camera")
+
+    def cache_key(*, backend="cairo", encoder="encoder", **renderer_state):
+        return hashing.get_hash_from_play_call(
+            scene,
+            camera,
+            [],
+            [],
+            backend=backend,
+            encoder_fingerprint=encoder,
+            renderer_state=renderer_state,
+        )
+
+    renderer_state = {
+        "meshes": [HashableObject("mesh")],
+        "background_color": np.array([0.0, 0.0, 0.0, 1.0]),
+        "anti_alias_width": 1.5,
+    }
+    original = cache_key(**renderer_state)
+    changed_inputs = [
+        cache_key(backend="opengl", **renderer_state),
+        cache_key(encoder="other", **renderer_state),
+        cache_key(**{**renderer_state, "meshes": [HashableObject("changed")]}),
+        cache_key(
+            **{
+                **renderer_state,
+                "background_color": np.array([1.0, 0.0, 0.0, 1.0]),
+            },
+        ),
+        cache_key(**{**renderer_state, "anti_alias_width": 2.0}),
+    ]
+
+    assert len(original) == 64
+    assert all(changed != original for changed in changed_inputs)
 
 
 def test_JSON_with_tuple():
@@ -432,3 +526,22 @@ def test_sibling_closures_are_not_collapsed_to_placeholder():
         assert entry["nonlocals"] == {"k": k}, (
             f"closure {k} collapsed: {entry['nonlocals']!r}"
         )
+
+
+def test_switching_renderers_recollects_derived_attributes():
+    """``ConvertToOpenGL`` rebases classes, changing what their keys must ignore.
+
+    ``Indirect`` is not itself rebased, since its base is not one of the swapped
+    classes, but rebasing that base still changes its MRO.
+    """
+    with tempconfig({"renderer": "cairo"}):
+
+        class Indirect(Square):
+            pass
+
+        assert "triangulation" not in hashing._derived_attribute_names(Indirect)
+
+        with tempconfig({"renderer": "opengl"}):
+            assert "triangulation" in hashing._derived_attribute_names(Indirect)
+
+        assert "triangulation" not in hashing._derived_attribute_names(Indirect)

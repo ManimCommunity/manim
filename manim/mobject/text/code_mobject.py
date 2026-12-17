@@ -10,7 +10,6 @@ import re
 from pathlib import Path
 from typing import Any, Literal, cast
 
-from bs4 import BeautifulSoup, Tag
 from pygments import highlight
 from pygments.formatters.html import HtmlFormatter
 from pygments.lexers import get_lexer_by_name, guess_lexer, guess_lexer_for_filename
@@ -22,6 +21,7 @@ from manim.constants import *
 from manim.mobject.geometry.arc import Dot
 from manim.mobject.geometry.shape_matchers import SurroundingRectangle
 from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
+from manim.mobject.text.text_mobject import Paragraph
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.typing import StrPath
 from manim.utils.color import BLACK, WHITE
@@ -182,6 +182,8 @@ class Code(VMobject, metaclass=ConvertToOpenGL):
         background_config: dict[str, Any] | None = None,
         paragraph_config: dict[str, Any] | None = None,
     ):
+        from bs4 import BeautifulSoup, Tag
+
         super().__init__()
 
         if code_file is not None:
@@ -223,8 +225,6 @@ class Code(VMobject, metaclass=ConvertToOpenGL):
             BLACK if default_text_color is None else f"#{default_text_color}"
         )
 
-        from manim.mobject.text.text_mobject import Paragraph
-
         # Paragraph cannot render input consisting entirely of whitespace, but
         # such lines contain no visible glyphs and can safely be represented as empty.
         rendered_code_lines = (
@@ -237,6 +237,12 @@ class Code(VMobject, metaclass=ConvertToOpenGL):
         # ascender and a descender to the first and last lines. This normalizes
         # the vertical bounds of code listings independently of their contents.
         alignment_suffix = " pA" + str(line_numbers_from)
+        # Get actual number of glyphs in case it differs from the number of characters
+        alignment_reference = Paragraph(
+            alignment_suffix,
+            **base_paragraph_config,
+        )
+        alignment_length = len(alignment_reference[0])
         boundary_line_indices = sorted({0, len(rendered_code_lines) - 1})
         aligned_code_lines = rendered_code_lines.copy()
         for index in boundary_line_indices:
@@ -302,7 +308,7 @@ class Code(VMobject, metaclass=ConvertToOpenGL):
             *(
                 self.code_lines[index].submobjects.pop()
                 for index in boundary_line_indices
-                for _ in range(len(alignment_suffix))
+                for _ in range(alignment_length)
             )
         ).stretch_to_fit_width(0, about_edge=LEFT)
 

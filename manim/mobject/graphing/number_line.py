@@ -19,13 +19,13 @@ if TYPE_CHECKING:
 
 import numpy as np
 
-from manim import config
+from manim._config import config
 from manim.constants import *
 from manim.mobject.geometry.line import Line
 from manim.mobject.graphing.scale import LinearBase, _ScaleBase
 from manim.mobject.text.numbers import DecimalNumber
 from manim.mobject.text.tex_mobject import MathTex, SingleStringMathTex, Tex
-from manim.mobject.text.typst_mobject import Typst, TypstMath
+from manim.mobject.text.typst_mobject import MathTypst, Typst
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils.bezier import interpolate
 from manim.utils.config_ops import merge_dicts_recursively
@@ -177,8 +177,8 @@ class NumberLine(Line):
 
         if x_range is None:
             x_range = [
-                round(-config["frame_x_radius"]),
-                round(config["frame_x_radius"]),
+                round(-config.frame_x_radius),
+                round(config.frame_x_radius),
                 1,
             ]
         elif len(x_range) == 2:
@@ -395,19 +395,24 @@ class NumberLine(Line):
         val = interpolate(self.get_start(), self.get_end(), alphas)
         return val
 
-    def point_to_number(self, point: Sequence[float]) -> float:
+    def point_to_number(
+        self, point: Sequence[float] | Sequence[Sequence[float]] | np.ndarray
+    ) -> float | np.ndarray:
         """Accepts a point with respect to the scene and returns
-        a float along the number line.
+        a value along the number line, or an array of values for multiple points.
+
+        The configured scaling is applied, reversing :meth:`number_to_point`.
 
         Parameters
         ----------
         point
-            A sequence of values consisting of ``(x_coord, y_coord, z_coord)``.
+            A sequence of values consisting of ``(x_coord, y_coord, z_coord)``,
+            or a sequence of such points.
 
         Returns
         -------
-        float
-            A float representing a value along the number line.
+        float or np.ndarray
+            The value along the number line, or an array for multiple points.
 
         Examples
         --------
@@ -425,16 +430,23 @@ class NumberLine(Line):
         point = np.asarray(point)
         start, end = self.get_start_and_end()
         unit_vect = normalize(end - start)
-        proportion: float = np.dot(point - start, unit_vect) / np.dot(
+        proportion: float | np.ndarray = np.dot(point - start, unit_vect) / np.dot(
             end - start, unit_vect
         )
-        return interpolate(self.x_min, self.x_max, proportion)
+        return cast(
+            float | np.ndarray,
+            self.scaling.function(
+                interpolate(self.x_range[0], self.x_range[1], proportion)
+            ),
+        )
 
     def n2p(self, number: float | np.ndarray) -> Point3D:
         """Abbreviation for :meth:`~.NumberLine.number_to_point`."""
         return self.number_to_point(number)
 
-    def p2n(self, point: Point3DLike) -> float:
+    def p2n(
+        self, point: Sequence[float] | Sequence[Sequence[float]] | np.ndarray
+    ) -> float | np.ndarray:
         """Abbreviation for :meth:`~.NumberLine.point_to_number`."""
         return self.point_to_number(point)
 
@@ -613,7 +625,7 @@ class NumberLine(Line):
             if isinstance(label, str):
                 if label_constructor is MathTex:
                     label = Tex(label)
-                elif label_constructor is TypstMath:
+                elif label_constructor is MathTypst:
                     label = Typst(label)
                 else:
                     label = self._create_label_tex(label, label_constructor)
@@ -674,7 +686,10 @@ class NumberLine(Line):
     def __matmul__(self, other: float) -> Point3D:
         return self.n2p(other)
 
-    def __rmatmul__(self, other: Point3DLike | Mobject) -> float:
+    def __rmatmul__(
+        self,
+        other: Point3DLike | Sequence[float] | Sequence[Sequence[float]] | Mobject,
+    ) -> float | np.ndarray:
         if isinstance(other, Mobject):
             other = other.get_center()
         return self.p2n(other)
