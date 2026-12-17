@@ -51,7 +51,10 @@ class ShaderWrapper:
     #: is drawn. The mobject's own values are already part of the cache key, so the key
     #: leaves these copies out. ``program_code`` stays in the key, because
     #: :meth:`.OpenGLMobject.set_color_by_code` changes it.
-    _hash_excluded_attributes = frozenset({"vert_data", "vert_indices", "uniforms"})
+    #: The batching IDs are derived from shader state using Python's process-local hash.
+    _hash_excluded_attributes = frozenset(
+        {"vert_data", "vert_indices", "uniforms", "id", "program_id"}
+    )
 
     def __init__(
         self,

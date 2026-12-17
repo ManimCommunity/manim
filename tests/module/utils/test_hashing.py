@@ -315,6 +315,22 @@ def test_opengl_camera_key_ignores_its_derived_view_matrices():
         assert hashing.get_json(moved) != hashing.get_json(untouched)
 
 
+def test_opengl_shader_cache_key_ignores_process_local_ids():
+    from manim import Square
+
+    with tempconfig({"renderer": "opengl"}):
+        wrapper = Square().stroke_shader_wrapper
+        original_key = hashing.get_json(wrapper)
+
+        # Shader IDs use Python's process-local string hash.
+        wrapper.program_id += 1
+        wrapper.id = wrapper.create_id()
+        assert hashing.get_json(wrapper) == original_key
+
+        wrapper.program_code["fragment_shader"] = "void main() {}"
+        assert hashing.get_json(wrapper) != original_key
+
+
 def test_play_hash_keeps_distinct_mobjects_with_equal_python_hashes():
     class CollidingObject:
         def __init__(self, name: str) -> None:
