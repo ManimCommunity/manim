@@ -47,15 +47,19 @@ from typing import TYPE_CHECKING, NamedTuple, TypeAlias
 from manim.appearance.material import PbrMaterial, UnlitMaterial
 
 if TYPE_CHECKING:
+    import numpy as np
+    import numpy.typing as npt
     from PIL.Image import Image, Resampling
 
     from manim.constants import CapStyleType, LineJointType
     from manim.typing import (
         FloatRGBA,
         FloatRGBA_Array,
+        PixelArray,
         Point3D,
         Point3D_Array,
         RGBAPixelArray,
+        UV_Array,
     )
 
 __all__ = [
@@ -71,6 +75,7 @@ __all__ = [
     "RCameraView",
     "RImage",
     "RLinearGradient",
+    "RMesh",
     "RNode",
     "RPaint",
     "RPath",
@@ -207,7 +212,28 @@ class RCameraView(NamedTuple):
     camera_id: CameraId
 
 
-Payload: TypeAlias = RPath | RPoints | RImage | RCameraView
+class RMesh(NamedTuple):
+    """A triangle mesh (:class:`~.MeshMobject`).
+
+    Slots: ``"geometry"`` (``points``, ``triangles``), ``"rgbas"``, ``"uvs"``,
+    ``"texture"``, ``"material"``.
+    """
+
+    points: Point3D_Array
+    #: Vertex indices, three per triangle.
+    triangles: npt.NDArray[np.int32]
+    #: One color for the whole mesh, or one per vertex.
+    rgbas: FloatRGBA_Array
+    #: Texture coordinates per vertex; empty without a texture.
+    uvs: UV_Array
+    #: RGBA pixels; empty without a texture.
+    texture: PixelArray
+    material: Material
+    #: Whether the mesh's fragments hide each other and what is behind them.
+    depth_test: bool
+
+
+Payload: TypeAlias = RPath | RPoints | RImage | RCameraView | RMesh
 
 
 # Placements: how a node is placed in the view.
