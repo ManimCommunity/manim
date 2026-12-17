@@ -48,7 +48,7 @@ from manim.utils.iterables import (
     tuplify,
 )
 from manim.utils.space_ops import rotate_vector, shoelace_direction
-from manim.utils.versioned_fields import CoercedField, Field
+from manim.utils.versioned_fields import CoercedField, Field, _non_negative_float
 
 if TYPE_CHECKING:
     from typing import Self
@@ -83,11 +83,6 @@ if TYPE_CHECKING:
 #: The color stops of a missing paint.
 _NO_RGBAS = np.zeros((1, 4))
 _NO_RGBAS.flags.writeable = False
-
-
-def _non_negative_float(value: float) -> float:
-    """``value`` as a float, at least 0: how stroke widths are stored."""
-    return max(0.0, float(value))
 
 
 class VMobject(Mobject):
