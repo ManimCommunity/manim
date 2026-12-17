@@ -1,5 +1,7 @@
 <!-- Thank you for contributing to Manim! Learn more about the process in our contributing guidelines: https://docs.manim.community/en/latest/contributing.html -->
 
+<!-- We require pull requests to adhere to this template. -->
+
 ## Overview: What does this pull request change?
 
 ## Motivation and Explanation: Why and how do your changes improve the library?
@@ -11,8 +13,6 @@
 
 ## Further Information and Comments
 <!-- If applicable, put further comments for the reviewers here. -->
-
-
 
 <!-- Thank you again for contributing! Do not modify the lines below, they are for reviewers. -->
 ## Reviewer Checklist
