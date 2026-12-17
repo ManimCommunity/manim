@@ -572,6 +572,23 @@ def test_one_color_given_as_numbers_is_one_color(color: ParsableManimColor) -> N
     assert Square().set_stroke(color).stroke.colors == [ManimColor("#FF0000")]
 
 
+@pytest.mark.parametrize("count", [3, 4])
+def test_packed_colors_are_gradient_stops(count: int) -> None:
+    colors = [0xFF0000, 0x00FF00, 0x0000FF, 0xFFFFFF][:count]
+    expected = LinearGradient(["#FF0000", "#00FF00", "#0000FF", "#FFFFFF"][:count])
+    square = Square().set_fill(colors, opacity=1).set_stroke(np.array(colors))
+    assert square.fill == expected
+    assert square.stroke == expected
+
+
+def test_byte_values_are_channels_unless_given_as_explicit_stops() -> None:
+    colors = [0, 127, 255]
+    square = Square().set_fill(colors, opacity=1)
+    assert square.fill == SolidColor("#007FFF")
+    square.set_fill(LinearGradient(colors))
+    assert square.fill.colors == [ManimColor(c) for c in colors]
+
+
 def test_iterator_stops_reach_the_path_and_its_children() -> None:
     parent = Square().add(Square())
     parent.set_fill(iter([RED]), iter([0.3]))
