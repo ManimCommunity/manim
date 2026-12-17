@@ -25,6 +25,12 @@ one of these (:mod:`manim.appearance.paint`):
 :meth:`~.VMobject.set_color` make paints from colors: one color gives a solid
 paint, several give a gradient. They also take a paint directly.
 
+Three or four integers in the range 0–255 are RGB or RGBA channels. For
+example, ``set_fill([255, 0, 0])`` gives red, while
+``set_fill([0xFF0000, 0x00FF00, 0x0000FF])`` gives a gradient. To use small
+integers as separate colors, pass a paint explicitly, for example
+``set_fill(LinearGradient([0, 127, 255]))``.
+
 Colors change only the colors and keep the opacity the mobject has: a new
 :class:`.Circle` has no fill, so ``set_fill(RED)`` leaves it transparent until an
 ``opacity`` is given. A paint brings its own opacity (1 unless it says otherwise),

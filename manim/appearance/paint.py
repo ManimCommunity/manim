@@ -38,6 +38,7 @@ from manim.constants import UL
 from manim.renderer.snapshot import RColorField, RLinearGradient, RSolidColor
 from manim.utils._path_points import path_anchors
 from manim.utils.color import BLACK, ManimColor, ParsableManimColor
+from manim.utils.color.core import _are_color_channels
 
 if TYPE_CHECKING:
     from typing import Self
@@ -869,30 +870,15 @@ def _hashable(value: Any) -> Any:
     return value
 
 
-def _is_one_color(color: object) -> bool:
-    """Whether ``color`` is one color rather than a list of colors: a string, a
-    :class:`.ManimColor`, an int (``0xFF0000``), or 3 or 4 numbers (RGB or RGBA,
-    as a tuple, a list or an array).
-    """
-    if isinstance(color, (str, ManimColor, int, np.integer)):
-        return True
-    if isinstance(color, (tuple, list, np.ndarray)):
-        array = np.asarray(color, dtype=object)
-        return (
-            array.ndim == 1
-            and len(array) in (3, 4)
-            and all(isinstance(c, (int, float, np.number)) for c in array)
-        )
-    return False
-
-
 def _color_list(
     color: ParsableManimColor | Iterable[ParsableManimColor],
 ) -> list[ParsableManimColor]:
     """``color`` as a list of colors: one color is a list of one."""
-    if _is_one_color(color):
+    if isinstance(color, (str, ManimColor, int, np.integer)):
         return [color]
-    return list(color)  # type: ignore[arg-type]
+    if isinstance(color, (tuple, list, np.ndarray)) and _are_color_channels(color):
+        return [color]
+    return list(color)
 
 
 def _rgba_of(color: ParsableManimColor | npt.ArrayLike) -> FloatRGBA:
