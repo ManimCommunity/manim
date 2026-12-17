@@ -291,6 +291,22 @@ def test_groups_scale_outlines_next_to_point_clouds() -> None:
     assert square.get_stroke_width() == 8
 
 
+def test_scale_stroke_does_not_infer_a_signature_from_a_method_name() -> None:
+    class Custom(Mobject):
+        def get_stroke_width(self) -> float:
+            return 3
+
+        def set_stroke(self, width: float) -> None:
+            raise AssertionError("This setter is not a path styling method")
+
+    square = Square().set_stroke(width=4).set_stroke(width=1, background=True)
+    mesh = Sphere(resolution=(4, 4)).set_stroke(width=2)
+    Group(Custom(), Group(square, mesh)).scale(-2, scale_stroke=True)
+    assert square.get_stroke_width() == 8
+    assert square.get_stroke_width(background=True) == 2
+    assert mesh.get_stroke_width() == 4
+
+
 def test_groups_without_members_to_style_raise() -> None:
     with pytest.raises(TypeError, match="none of the members"):
         Group(_image()).set_fill(RED)

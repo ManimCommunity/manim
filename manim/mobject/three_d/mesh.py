@@ -25,7 +25,6 @@ from manim.mobject.mobject import (
     Mobject,
     _match_submobject_styles,
     _parts_supporting,
-    _scale_stroke_widths,
     _supports,
 )
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
@@ -323,6 +322,9 @@ class MeshMobject(Mobject):
             setattr(self, name, rgbas)
         return super().fade(darkness, family)
 
+    def _scale_own_stroke(self, factor: float) -> None:
+        self.stroke_width *= factor
+
     def scale(
         self,
         scale_factor: float,
@@ -335,7 +337,7 @@ class MeshMobject(Mobject):
         ``scale_stroke``, the outlines scale too, as for :meth:`.VMobject.scale`.
         """
         if scale_stroke:
-            _scale_stroke_widths(self.get_family(), abs(scale_factor))
+            self._scale_stroke_widths(abs(scale_factor))
         return super().scale(
             scale_factor, about_point=about_point, about_edge=about_edge
         )
