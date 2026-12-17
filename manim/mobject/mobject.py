@@ -1640,6 +1640,16 @@ class Mobject:
         )
         return self
 
+    def _scale_stroke_widths(self, factor: float) -> None:
+        for mob in self.get_family():
+            mob._scale_own_stroke(factor)
+
+    def _scale_own_stroke(self, factor: float) -> None:
+        """Scale only this member's outline, if it has one.
+
+        A point cloud's stroke width, for example, is a dot size, not an outline.
+        """
+
     def rotate_about_origin(self, angle: float, axis: Vector3DLike = OUT) -> Self:
         """Rotates the :class:`~.Mobject` about the ORIGIN, which is at [0,0,0]."""
         return self.rotate(angle, axis, about_point=ORIGIN)
@@ -3865,22 +3875,6 @@ def _match_submobject_styles(submobjects: list[Mobject], other: Mobject) -> None
             sm1.match_style(sm2)
 
 
-def _scale_stroke_widths(mobjects: Iterable[Mobject], factor: float) -> None:
-    """Scale the outline widths (also those behind the fill) of the mobjects that
-    have outlines by ``factor``: what ``scale(..., scale_stroke=True)`` does.
-    """
-    for mob in mobjects:
-        # A group has no outline of its own; its members are among ``mobjects``.
-        # Mobjects with outlines set them with set_stroke (a point cloud's dots
-        # have a size, not an outline).
-        if isinstance(mob, Group) or not _supports(mob, "set_stroke"):
-            continue
-        width = mob.get_stroke_width()
-        background = mob.get_stroke_width(background=True)
-        mob.set_stroke(width=factor * width, family=False)
-        mob.set_stroke(width=factor * background, background=True, family=False)
-
-
 class Group(Mobject):
     """Groups together multiple :class:`Mobjects <.Mobject>`.
 
@@ -4005,7 +3999,7 @@ class Group(Mobject):
         :meth:`.VMobject.scale`.
         """
         if scale_stroke:
-            _scale_stroke_widths(self.get_family(), abs(scale_factor))
+            self._scale_stroke_widths(abs(scale_factor))
         return super().scale(
             scale_factor, about_point=about_point, about_edge=about_edge
         )

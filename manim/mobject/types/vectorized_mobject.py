@@ -504,6 +504,10 @@ class VMobject(Mobject):
         self.set_stroke(opacity=opacity, family=family, background=True)
         return self
 
+    def _scale_own_stroke(self, factor: float) -> None:
+        self.stroke_width *= factor
+        self.background_stroke_width *= factor
+
     def scale(
         self,
         scale_factor: float,
@@ -560,17 +564,7 @@ class VMobject(Mobject):
 
         """
         if scale_stroke:
-            for mob in self.get_family():
-                if isinstance(mob, VMobject):
-                    mob.set_stroke(
-                        width=abs(scale_factor) * mob.get_stroke_width(),
-                        family=False,
-                    )
-                    mob.set_stroke(
-                        width=abs(scale_factor) * mob.get_stroke_width(background=True),
-                        background=True,
-                        family=False,
-                    )
+            self._scale_stroke_widths(abs(scale_factor))
         super().scale(scale_factor, about_point=about_point, about_edge=about_edge)
         return self
 
