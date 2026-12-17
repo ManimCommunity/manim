@@ -23,10 +23,9 @@ from manim.constants import (
     ORIGIN,
 )
 from manim.mobject.mobject import Mobject
-from manim.mobject.types.vectorized_mobject import _non_negative_float
 from manim.utils.bezier import interpolate
 from manim.utils.color import WHITE, ManimColor, ParsableManimColor
-from manim.utils.versioned_fields import CoercedField, Field
+from manim.utils.versioned_fields import CoercedField, Field, _non_negative_float
 
 if TYPE_CHECKING:
     from typing import Self
