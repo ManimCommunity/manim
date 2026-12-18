@@ -1721,6 +1721,20 @@ class Scene:
         self.update_meshes(dt)
         self.update_self(dt)
 
+    def _refresh_moving_mobjects(self) -> None:
+        if isinstance(self.renderer, CairoRenderer) and (
+            self.moving_mobjects or self.renderer.static_image is not None
+        ):
+            assert self.animations is not None
+            moving_mobjects = extract_mobject_family_members(
+                self.get_moving_mobjects(*self.animations),
+                use_z_index=self.renderer.camera.use_z_index,
+            )
+            self.moving_mobjects = list_difference_update(
+                moving_mobjects,
+                self.static_mobjects,
+            )
+
     def add_subcaption(
         self, content: str, duration: float = 1, offset: float = 0
     ) -> None:

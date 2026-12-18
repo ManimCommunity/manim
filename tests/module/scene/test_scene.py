@@ -190,3 +190,85 @@ def test_random_color_reproducibility_with_seed(dry_run):
 
         # The interrupted colors should be different (seeded with 999)
         assert colors_interrupted != colors_first_run[:3]
+
+
+def test_dynamic_vgroup_updater_does_not_render_removed_children(dry_run):
+    from manim import BLUE, LEFT, RED, RIGHT, ValueTracker, VGroup, tempconfig
+
+    with tempconfig({"pixel_height": 64, "pixel_width": 128, "frame_rate": 4}):
+        scene = Scene()
+        bg = Square(side_length=1.0, color=BLUE, fill_opacity=0.5)
+        initial = Dot(point=LEFT * 3, radius=0.6, color=RED)
+        replacement = Dot(point=RIGHT * 3, radius=0.6, color=RED)
+        group = VGroup(initial)
+        tracker = ValueTracker(0)
+
+        def update_group(mob):
+            if tracker.get_value() > 0:
+                mob.remove(initial)
+                if replacement not in mob.submobjects:
+                    mob.add(replacement)
+
+        group.add_updater(update_group)
+        scene.add(bg, group, tracker)
+
+        captured = []
+        orig_render = scene.renderer.render
+
+        def record_render(render_scene, time_offset, moving):
+            orig_render(render_scene, time_offset, moving)
+            frame = scene.renderer.get_frame()
+            captured.append(
+                (
+                    time_offset,
+                    int(frame[:, :50, 0].max()),
+                    int(frame[:, 78:, 0].max()),
+                    int(frame[:, 56:72, 2].max()),
+                )
+            )
+
+        scene.renderer.render = record_render
+        scene.play(tracker.animate.set_value(1), run_time=1)
+
+        assert captured[0][1] > 200
+        assert captured[0][2] == 0
+        for _, left_red, right_red, center_blue in captured[1:]:
+            assert left_red == 0
+            assert right_red > 200
+            assert center_blue == captured[0][3]
+
+
+def test_removing_all_moving_mobjects_keeps_cached_static_frame_unblended(dry_run):
+    from manim import BLUE, LEFT, RED, ValueTracker, VGroup, tempconfig
+
+    with tempconfig({"pixel_height": 64, "pixel_width": 128, "frame_rate": 4}):
+        scene = Scene()
+        bg = Square(side_length=1.0, color=BLUE, fill_opacity=0.5)
+        moving_group = VGroup(Dot(point=LEFT * 3, radius=0.6, color=RED))
+        tracker = ValueTracker(0)
+
+        def remove_moving(_mob):
+            if tracker.get_value() > 0:
+                scene.remove(moving_group, tracker)
+
+        moving_group.add_updater(remove_moving)
+        scene.add(bg, moving_group, tracker)
+
+        captured = []
+        orig_render = scene.renderer.render
+
+        def record_render(render_scene, time_offset, moving):
+            orig_render(render_scene, time_offset, moving)
+            frame = scene.renderer.get_frame()
+            captured.append(
+                (int(frame[:, :50, 0].max()), int(frame[:, 56:72, 2].max()))
+            )
+
+        scene.renderer.render = record_render
+        scene.play(tracker.animate.set_value(1), run_time=1)
+
+        assert captured[0][0] > 200
+        initial_blue = captured[0][1]
+        for left_red, center_blue in captured[1:]:
+            assert left_red == 0
+            assert center_blue == initial_blue
