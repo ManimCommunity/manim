@@ -318,12 +318,14 @@ class _RunLoop:
             state.frame += count - 1
             offset = (count - 1) / rate
             scene.update_to_time(offset)
+            scene._refresh_moving_mobjects()
             self._frame(play, state.frame, 1, offset)
             state.frame += 1
             count = 0
         for index in range(count):
             offset = index / rate
             scene.update_to_time(offset)
+            scene._refresh_moving_mobjects()
             self._frame(play, state.frame, 1, offset)
             # Stop conditions, finish() and cleanup see the end of the frame.
             state.frame += 1

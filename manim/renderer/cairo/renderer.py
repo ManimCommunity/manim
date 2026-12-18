@@ -273,7 +273,7 @@ class CairoRenderer(_RendererExecutionView):
         if self.skip_animations and not ignore_skipping:
             return
         self._final_scene = None
-        if not mobjects:
+        if mobjects is None or (not mobjects and self.static_image is None):
             mobjects = list_update(scene.mobjects, scene.foreground_mobjects)
         target = self._get_target()
         if self.static_image is not None:
