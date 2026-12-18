@@ -128,17 +128,22 @@ def replace_keys(default: dict[str, Any]) -> dict[str, Any]:
         The dictionary whose keys are modified by replacing ``_`` with ``.``
         and vice versa.
     """
-    for key in default:
-        if "_" in key:
-            temp = default[key]
-            del default[key]
-            key = key.replace("_", ".")
-            default[key] = temp
-        else:
-            temp = default[key]
-            del default[key]
-            key = key.replace(".", "_")
-            default[key] = temp
+    entries = [
+        (
+            key,
+            key.replace("_", ".") if "_" in key else key.replace(".", "_"),
+            default[key],
+        )
+        for key in list(default)
+    ]
+    written: set[str] = set()
+    for old_key, new_key, value in entries:
+        if old_key not in written:
+            del default[old_key]
+        if new_key in default and new_key not in written:
+            del default[new_key]
+        default[new_key] = value
+        written.add(new_key)
     return default
 
 
