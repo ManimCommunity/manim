@@ -3,7 +3,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from manim import DashedLine, LinearBase, LogBase, NumberLine
+from manim import DashedLine, LinearBase, LogBase, NumberLine, VMobject
+from manim.mobject.graphing.scale import _ScaleBase
 from manim.mobject.text.numbers import Integer
 
 
@@ -161,3 +162,48 @@ def test_start_and_end_at_same_point():
     np.testing.assert_array_equal(
         np.round(line.points, 4), np.round(np.zeros((4, 3)), 4)
     )
+
+
+@pytest.mark.parametrize(
+    ("x_step", "decimal_number_config", "expected_decimal_places"),
+    [
+        (1, {}, 0),
+        (0.5, {"include_sign": True}, 1),
+        (0.5, {"num_decimal_places": 2}, 2),
+    ],
+)
+def test_custom_labels_decimal_number_config_without_num_decimal_places(
+    x_step, decimal_number_config, expected_decimal_places
+):
+    """Checks that custom_labels scaling does not raise KeyError when
+    ``decimal_number_config`` omits ``num_decimal_places``, and does not
+    mutate the caller's dict.
+    """
+    captured_decimal_places = []
+
+    class _RecordingScale(_ScaleBase):
+        def __init__(self):
+            super().__init__(custom_labels=True)
+
+        def function(self, value):
+            return value
+
+        def inverse_function(self, value):
+            return value
+
+        def get_custom_labels(self, val_range, unit_decimal_places=0, **kwargs):
+            captured_decimal_places.append(unit_decimal_places)
+            return [VMobject() for _ in val_range]
+
+    config_dict = dict(decimal_number_config)
+    original_config = dict(config_dict)
+
+    NumberLine(
+        x_range=[0, 2, x_step],
+        scaling=_RecordingScale(),
+        include_numbers=True,
+        decimal_number_config=config_dict,
+    )
+
+    assert captured_decimal_places == [expected_decimal_places]
+    assert config_dict == original_config
