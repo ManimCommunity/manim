@@ -226,7 +226,7 @@ Animations
             y=ValueTracker(0)
             d1.add_updater(lambda z: z.set_x(x.get_value()))
             d2.add_updater(lambda z: z.set_y(y.get_value()))
-            l1.add_updater(lambda z: z.become(Line(d1.get_center(),d2.get_center())))
+            l1.add_updater(lambda z: z.match_points(Line(d1.get_center(),d2.get_center())))
             self.add(d1,d2,l1)
             self.play(x.animate.set_value(5))
             self.play(y.animate.set_value(4))
@@ -497,11 +497,11 @@ Special Camera Settings
 
 .. manim:: FollowingGraphCamera
     :ref_modules: manim.scene.moving_camera_scene
-    :ref_classes: MovingCameraScene MoveAlongPath Restore
+    :ref_classes: MoveAlongPath Restore
     :ref_methods: Axes.plot Mobject.add_updater
 
 
-    class FollowingGraphCamera(MovingCameraScene):
+    class FollowingGraphCamera(Scene):
         def construct(self):
             self.camera.frame.save_state()
 

@@ -5,10 +5,10 @@ A deep dive into Manim's internals
 
 .. admonition:: Disclaimer
 
-    This guide reflects the state of the library as of version ``v0.16.0``
-    and primarily treats the Cairo renderer. The situation in the latest
-    version of Manim might be different; in case of substantial deviations
-    we will add a note below.
+    This guide was originally written for version ``v0.16.0`` and primarily
+    treats the Cairo renderer. Its high-level lifecycle discussion has been
+    updated for the :class:`.Manager` coordination layer, but some lower-level
+    implementation details may still differ from the latest version of Manim.
 
 Introduction
 ------------
@@ -102,10 +102,14 @@ discussing the contents of the following chapters on a very high level.
   a part in which the passed animations and keyword arguments are processed
   and prepared, followed by the actual "render loop" in which the library
   steps through a time line and renders frame by frame. The final part
-  does some post-processing to save a short video segment ("partial movie file")
-  and cleanup for the next call to :meth:`.Scene.play`. In the end, after all of
-  :meth:`.Scene.construct` has been run, the library combines the partial movie
-  files to one video.
+  does some post-processing and seals the encoding job for a short video segment
+  ("partial movie file") before cleaning up for the next call to
+  :meth:`.Scene.play`. The :class:`.Manager` is the coordination layer around
+  these calls, while the renderer still implements most of the per-animation
+  processing described here. Depending on the encoding configuration, the partial
+  movie file can continue encoding while the next animation is rendered. In the
+  end, after all of :meth:`.Scene.construct` has been run, the library waits for
+  any remaining encoding jobs and combines the partial movie files into one video.
 
 And with that, let us get *in medias res*.
 
@@ -115,10 +119,9 @@ Preliminaries
 Importing the library
 ^^^^^^^^^^^^^^^^^^^^^
 
-Independent of how exactly you are telling your system
-to render the scene, i.e., whether you run ``manim -qm -p file_name.py ToyExample``, or
-whether you are rendering the scene directly from the Python script via a snippet
-like
+You can ask Manim to render in several ways. For example, you can run
+``manim -qm -p file_name.py ToyExample`` or render directly from a Python script
+with a snippet like
 
 ::
 
@@ -126,8 +129,9 @@ like
         scene = ToyExample()
         scene.render()
 
-or whether you are rendering the code in a Jupyter notebook, you are still telling your
-python interpreter to import the library. The usual pattern used to do this is
+Whether you are rendering this way or from a Jupyter notebook, you are still
+telling your Python interpreter to import the library. The usual pattern used to
+do this is
 
 ::
 
@@ -218,12 +222,12 @@ dictionary, and upon leaving the context the original version of the
 configuration is restored. TL;DR: it provides a fancy way of temporarily setting
 configuration options.
 
-Inside the context manager, two things happen: an actual ``ToyExample``-scene
-object is instantiated, and the ``render`` method is called. Every way of using
-Manim ultimately does something along of these lines, the library always instantiates
-the scene object and then calls its ``render`` method. To illustrate that this
-really is the case, let us briefly look at the two most common ways of rendering
-scenes:
+Inside the context manager, two things happen: an actual ``ToyExample`` scene
+object is instantiated, and its ``render`` method is called. The render lifecycle
+is coordinated by a :class:`.Manager` attached to that scene. The CLI attaches a
+manager explicitly, while direct calls to :meth:`.Scene.render` create one lazily
+if necessary. To illustrate this, let us briefly look at the two most common ways
+of rendering scenes:
 
 **Command Line Interface.** When using the CLI and running the command
 ``manim -qm -p toy_example.py ToyExample`` in your terminal, the actual
@@ -232,15 +236,16 @@ entry point is Manim's ``__main__.py`` file (located
 Manim uses `Click <https://click.palletsprojects.com/en/8.0.x/>`__ to implement
 the command line interface, and the corresponding code is located in Manim's
 ``cli`` module (https://github.com/ManimCommunity/manim/tree/main/manim/cli).
-The corresponding code creating the scene class and calling its render method
-is located `here <https://github.com/ManimCommunity/manim/blob/ac1ee9a683ce8b92233407351c681f7d71a4f2db/manim/cli/render/commands.py#L139-L141>`__.
+The corresponding code instantiates the scene, attaches a :class:`.Manager`, and
+then calls the scene's render method in the
+`render command <https://github.com/ManimCommunity/manim/blob/main/manim/cli/render/commands.py>`__.
 
 **Jupyter notebooks.** In Jupyter notebooks, the communication with the library
 is handled by the ``%%manim`` magic command, which is implemented in the
 ``manim.utils.ipython_magic`` module. There is
-:meth:`some documentation <.ManimMagic.manim>` available for the magic command,
-and the code creating the scene class and calling its render method is located
-`here <https://github.com/ManimCommunity/manim/blob/ac1ee9a683ce8b92233407351c681f7d71a4f2db/manim/utils/ipython_magic.py#L137-L138>`__.
+:meth:`some documentation <.ManimMagic.manim>` available for the magic command.
+The implementation instantiates the requested scene and calls its render method;
+the scene attaches a manager lazily through that entry point.
 
 
 Now that we know that either way, a :class:`.Scene` object is created, let us investigate
@@ -256,44 +261,120 @@ method. Inspecting the corresponding code (see
 reveals that ``Scene.__init__`` first sets several attributes of the scene objects that do not
 depend on any configuration options set in ``config``. Then the scene inspects the value of
 ``config.renderer``, and based on its value, either instantiates a ``CairoRenderer`` or an
-``OpenGLRenderer`` object and assigns it to its ``renderer`` attribute.
+``OpenGLRenderer`` object, exposed by its read-only ``renderer`` property.
 
-The scene then asks its renderer to initialize the scene by calling
+After selecting the renderer, the scene resolves the mutable configuration into
+an immutable *render-session specification*. In abbreviated form, initialization
+continues as follows:
 
 ::
 
-    self.renderer.init_scene(self)
+    self.session_spec = resolve_render_session(
+        config,
+        self.renderer.capabilities,
+        renderer_name=type(self.renderer).__name__,
+    )
+    self.output_plan = resolve_output_plan(
+        resolve_media_layout(...),
+        self.session_spec.output,
+        scene_name=type(self).__name__,
+        requested_output_name=...,
+    )
+    self.file_writer_settings = _SceneFileWriterSettings(
+        plan=self.output_plan,
+        video_encoder=self.session_spec.video_encoder,
+        max_inflight_encoders=config.max_inflight_encoders,
+        encoder_queue_size=config.encoder_queue_size,
+        max_files_cached=config.max_files_cached,
+        assets_dir=...,
+    )
+    self.renderer.init_scene(
+        self,
+        self.session_spec,
+    )
 
-Inspecting both the default Cairo renderer and the OpenGL renderer shows that the ``init_scene``
-method effectively makes the renderer instantiate a :class:`.SceneFileWriter` object, which
-basically is Manim's interface to ``libav`` (FFMPEG) and actually writes the movie file. The Cairo
-renderer (see the implementation `here <https://github.com/ManimCommunity/manim/blob/main/manim/renderer/cairo_renderer.py>`__) does not require any further initialization. The OpenGL renderer
-does some additional setup to enable the realtime rendering preview window, which we do not go
-into detail further here.
+The session specification separates *primary artifact* intent (an ``OutputSpec``
+which defines the type of file we wish Manim to create based on our scene) from
+*presentation requests* such as displaying a live preview or opening the
+artifact after rendering finishes.
+When the primary artifact is a video, the session specification also contains
+information about the video codec, pixel format, dimension, frame rate, etc.
+The specification also separately records requests for *dry-run execution*.
+A dry run requests semantic scene evaluation without rasterizing
+frames or using media and cache resources. In contrast, ``format = none`` only
+suppresses the primary artifact; an OpenGL live preview with automatic output
+still rasterizes and displays frames without writing a file. Both requests have
+an effective output format of ``none``, so the session's ``dry_run`` field
+preserves the intended execution behavior.
 
-.. warning::
+The current renderer loops do not yet enforce no-raster dry runs; the session
+field preserves that request for Manager-owned execution. Resolution also
+validates requests against the selected renderer's capabilities. For example,
+Cairo rejects live preview, while OpenGL advertises support for it. A concrete
+format records the live preview as well.
 
-    Currently, there is a lot of interplay between a scene and its renderer. This is a flaw
-    in Manim's current architecture, and we are working on reducing this interdependency to
-    achieve a less convoluted code flow.
+The scene then resolves existing directory templates once into an immutable
+*output plan* containing scene-specific output paths for the artifact, sections,
+image-sequences, and cached files. If any of these paths contain directories
+which do not exist, those directories will be created when a file writer needs
+to use them and not at this point in time.
+The resolved output format determines the file extension; ``output_file`` supplies
+a name rather than overriding that format.
 
-After the renderer has been instantiated and initialized its file writer, the scene populates
-further initial attributes (notable mention: the ``mobjects`` attribute which keeps track
-of the mobjects that have been added to the scene). It is then done with its instantiation
-and ready to be rendered.
+The scene stores the output plan, video encoding settings, cache limits, and
+sound-asset directory in ``_SceneFileWriterSettings``. The :class:`.Manager` uses
+these settings to create a :class:`.SceneFileWriter` when rendering starts, before
+``setup()``. Accessing ``manager.file_writer`` or ``renderer.file_writer`` also
+creates this writer if needed. Both properties return the same writer for the
+rest of the scene. To customize it, pass ``file_writer_class`` when constructing
+the renderer.
+
+The writer uses the saved settings to encode and assemble media through ``libav``.
+It creates directories as it writes files. A snapshot from ``scene.get_image()``
+uses just the renderer, leaving the writer uninitialized if it has not been used.
+
+**Creating graphics resources.** Renderer initialization stores the settings for
+later use. The two backends create their drawing resources at different points:
+
+- Cairo allocates an image buffer and drawing context on the first draw or request
+  for pixels.
+- OpenGL creates its context and framebuffer when ``Manager.render()`` starts,
+  before ``setup()``. An explicit request for GPU resources, such as accessing
+  ``renderer.context``, creates them sooner. A live-preview request also opens a
+  window. A snapshot requested before this initialization uses a temporary context
+  without a window.
+
+The ``-p`` / ``--preview`` option opens the completed output file after rendering;
+it is separate from OpenGL's live-preview window.
+
+Scene initialization also prepares ``mobjects``, the list of mobjects added to the
+scene, and sets ``manager`` to ``None``. The manager is lazily created: the
+first time a call is made which requires a manager, such as ``render()`` or
+``get_image()``, a new manager is created and attached to the scene as
+``scene.manager``. This manager is then reused for any subsequent calls.
+
+**One renderer per scene.** A scene keeps the renderer selected at construction;
+``scene.renderer`` is read-only. Successive plays reuse that renderer and its
+writer. For another scene, create a new renderer or let the scene create its
+default. The renderer stores the camera and drawing resources. The manager stores
+the animation clock, play count, and skip state; the renderer's corresponding
+properties read and update those values.
+
+The CLI creates a fresh scene for each selected class and each interactive rerun,
+on both Cairo and OpenGL. It closes the previous run's resources before creating
+the next scene, which starts with a new camera and animation clock.
 
 The rest of this article is concerned with the last line in our toy example script::
 
     scene.render()
 
-This is where the actual magic happens.
+This is where the actual magic happens. :meth:`.Scene.render` obtains the scene's
+manager, creating and attaching a :class:`.Manager` if necessary, and delegates to
+:meth:`.Manager.render`. The manager describes the full *render cycle* of a scene
+through four methods: :meth:`.Manager.setup`, :meth:`.Manager.construct`,
+:meth:`.Manager.tear_down`, and :meth:`.Manager.post_construct`.
 
-Inspecting the `implementation of the render method <https://github.com/ManimCommunity/manim/blob/df1a60421ea1119cbbbd143ef288d294851baaac/manim/scene/scene.py#L211>`__
-reveals that there are several hooks that can be used for pre- or postprocessing
-a scene. Unsurprisingly, :meth:`.Scene.render` describes the full *render cycle*
-of a scene. During this life cycle, there are three custom methods whose base
-implementation is empty and that can be overwritten to suit your purposes. In
-the order they are called, these customizable methods are:
+The first three call the corresponding customizable scene hooks:
 
 - :meth:`.Scene.setup`, which is intended for preparing and, well, *setting up*
   the scene for your animation (e.g., adding initial mobjects, assigning custom
@@ -307,18 +388,52 @@ the order they are called, these customizable methods are:
   hook is more relevant for situations where Manim is used within other
   Python scripts).
 
-After these three methods are run, the animations have been fully rendered,
-and Manim calls :meth:`.CairoRenderer.scene_finished` to gracefully
-complete the rendering process. This checks whether any animations have been
-played -- and if so, it tells the :class:`.SceneFileWriter` to close the output
-file. If not, Manim assumes that a static image should be output
-which it then renders using the same strategy by calling the render loop
-(see below) once.
+After these hooks have run, :meth:`.Manager.post_construct` checks whether the
+resolved output can be finalized. An explicit video format for a scene without
+play calls raises an error instead of silently changing the requested artifact.
+Otherwise, the manager asks the renderer to finish the scene. For Cairo this
+calls :meth:`.CairoRenderer.scene_finished`, which tells the
+:class:`.SceneFileWriter` to finish any time-based output. For video output, the
+file writer waits for partial movie files that are still being encoded and
+combines them into the final movie. For last-frame PNG output, the animations
+run without drawing (see below), and a single image is drawn at the end.
+When automatic output selected a video for a scene without play calls, the
+writer saves that image as a fallback PNG and
+the manager logs a warning. The writer records the completed artifact as
+``final_file_path``. After finalization, the manager uses the presentation
+specification to open the artifact or reveal it in the file browser.
 
-**Back in our toy example,** the call to :meth:`.Scene.render` first
-triggers :meth:`.Scene.setup` (which only consists of ``pass``), followed by
-a call of :meth:`.Scene.construct`. At this point, our *animation script*
-is run, starting with the initialization of ``orange_square``.
+**Closing resources and inspecting results.** By default, rendering closes the
+renderer once the output is complete. To read the last-rendered frame directly
+from the renderer, keep it open with a ``with manager:`` block::
+
+    scene = ToyExample()
+    manager = Manager(scene)
+    with manager:
+        manager.render()
+        last_frame = manager.renderer.get_frame()
+
+The renderer stays open after successful rendering until the end of the ``with``
+block. The scene and its mobjects remain available afterward. To draw a new image,
+call ``scene.get_image()``; it creates temporary rendering resources as needed.
+OpenGL meshes stored directly on the GPU require their original context, so these
+must be inspected inside the block.
+
+When file logging is enabled, the manager opens the scene's log at the start of
+rendering or the first direct ``play()`` call. It removes and closes that handler
+when rendering ends or the manager closes, leaving other log handlers in place.
+If rendering fails, the manager stops unfinished encoding work and closes the
+renderer before raising the original error. Errors from cleanup are logged
+separately. A failed ``play()`` call only discards its own unfinished output and
+restores the scene time, so code that handles the error, such as an interactive
+session, can keep playing animations. Put animation code in ``setup()`` or
+``construct()`` so it runs within the normal render lifecycle; custom file or
+process operations need their own cleanup.
+
+**Back in our toy example,** the call to :meth:`.Scene.render` creates a manager,
+then :meth:`.Manager.render` triggers :meth:`.Scene.setup` (which only consists of
+``pass``), followed by :meth:`.Scene.construct`. At this point, our *animation
+script* is run, starting with the initialization of ``orange_square``.
 
 
 Mobject Initialization
@@ -403,17 +518,18 @@ The handles are drawn as red dots with a line to their closest anchor.
     class VMobjectDemo(Scene):
         def construct(self):
             plane = NumberPlane()
-            my_vmobject = VMobject(color=GREEN)
-            my_vmobject.points = [
-                np.array([-2, -1, 0]),  # start of first curve
-                np.array([-3, 1, 0]),
-                np.array([0, 3, 0]),
-                np.array([1, 3, 0]),  # end of first curve
-                np.array([1, 3, 0]),  # start of second curve
-                np.array([0, 1, 0]),
-                np.array([4, 3, 0]),
-                np.array([4, -2, 0]),  # end of second curve
-            ]
+            my_vmobject = VMobject(color=GREEN).set_points(
+                [
+                    [-2, -1, 0],  # start of first curve
+                    [-3, 1, 0],
+                    [0, 3, 0],
+                    [1, 3, 0],  # end of first curve
+                    [1, 3, 0],  # start of second curve
+                    [0, 1, 0],
+                    [4, 3, 0],
+                    [4, -2, 0],  # end of second curve
+                ]
+            )
             handles = [
                 Dot(point, color=RED) for point in
                 [[-3, 1, 0], [0, 3, 0], [0, 1, 0], [4, 3, 0]]
@@ -687,39 +803,50 @@ The ``play`` call: preparing to enter Manim's render loop
 We are finally there, the render loop is in our reach. Let us
 walk through the code that is run when :meth:`.Scene.play` is called.
 
-.. hint::
+Both Cairo and OpenGL use the same *run loop* in :class:`.Manager`. The scene
+prepares animations and updates mobjects. The run loop steps through every frame
+of the animation and reports each step to a few *listeners*: the *encoder* draws
+frames and sends them to the file writer, or reuses a cached partial movie file;
+the *preview* shows frames in OpenGL's window; and a progress bar shows how far
+the play has come. A frame is drawn only when a listener needs its image, and
+only once. We will follow Cairo's drawing operations below.
 
-  Recall that this article is specifically about the Cairo renderer.
-  Up to here, things were more or less the same for the OpenGL renderer
-  as well; while some base mobjects might be different, the control flow
-  and lifecycle of mobjects is still more or less the same. There are more
-  substantial differences when it comes to the rendering loop.
+:meth:`.Scene.play` passes the request to :meth:`.Manager.play`. During OpenGL
+interaction, calls from another thread are queued for the rendering thread first.
+The manager records the start time so that, after playback, it can place an
+optional subcaption using the elapsed animation time (see
+:meth:`.Scene.add_subcaption`).
 
-As you will see when inspecting the method, :meth:`.Scene.play` almost
-immediately passes over to the ``play`` method of the renderer,
-in our case :class:`.CairoRenderer.play`. The one thing :meth:`.Scene.play`
-takes care of is the management of subcaptions that you might have
-passed to it (see the the documentation of :meth:`.Scene.play` and
-:meth:`.Scene.add_subcaption` for more information).
+The frame rate is saved when the scene is created. Create and render the scene
+under the same frame-rate configuration, for example::
 
-.. warning::
+    with tempconfig({"frame_rate": 30}):
+        scene = ToyExample()
+        scene.render()
 
-  As has been said before, the communication between scene and renderer
-  is not in a very clean state at this point, so the following paragraphs
-  might be confusing if you don't run a debugger and step through the
-  code yourself a bit.
+Changing ``config.frame_rate`` between construction and playback raises an error:
+the animation steps must use the same rate as the saved video encoding settings.
 
-Inside :meth:`.CairoRenderer.play`, the renderer first checks whether
-it may skip rendering of the current play call. This might happen, for example,
-when ``-s`` is passed to the CLI (i.e., only the last frame should be rendered),
-or when the ``-n`` flag is passed and the current play call is outside of the
-specified render bounds. The "skipping status" is updated in form of the
-call to :meth:`.CairoRenderer.update_skipping_status`.
+To run the animation steps without drawing frames or producing media, see
+:doc:`evaluation`.
 
-Next, the renderer asks the scene to process the animations in the play
-call so that renderer obtains all of the information it needs. To
-be more concrete, :meth:`.Scene.compile_animation_data` is called,
-which then takes care of several things:
+First, the manager decides whether this play call is part of the output. For
+example, ``-s`` requests only the final image, ``-n`` selects a range of play
+calls, and a section with ``skip_animations=True`` leaves its plays out. A play
+that is not part of the output is not drawn, but later plays start from the same
+state as in a full render: if updaters or a stop condition run per frame, the play
+steps through every frame; otherwise nothing can tell the frames in between apart,
+and it goes to its last frame in one step. While such a play runs, ``manager.skip_animations`` is ``True``; the
+renderer's property reads the same value.
+
+Sounds are placed at scene time, independently of the plays. All sounds of a
+scene are mixed into one track, and when the movie is assembled, only the parts
+of the track that the movie shows are kept. A play left out of the output
+therefore cuts sound like it cuts the video, and reusing a cached segment does
+not change the audio. Subcaptions and section videos are placed the same way.
+
+Next, the manager calls :meth:`.Scene.compile_animation_data` to prepare the
+animations. This happens once per play call and includes the following steps:
 
 - The method processes all animations and the keyword arguments passed
   to the initial :meth:`.Scene.play` call. In particular, this means
@@ -729,9 +856,9 @@ which then takes care of several things:
   any animation-related keyword arguments (like ``run_time``,
   or ``rate_func``) passed to :class:`.Scene.play` to each individual
   animation. The processed animations are then stored in the ``animations``
-  attribute of the scene (which the renderer later reads...).
+  attribute of the scene for the manager to use during playback.
 - It adds all mobjects to which the animations that are played are
-  bound to to the scene (provided the animation is not an mobject-introducing
+  bound to the scene (provided the animation is not an mobject-introducing
   animation -- for these, the addition to the scene happens later).
 - In case the played animation is a :class:`.Wait` animation (this is the
   case in a :meth:`.Scene.wait` call), the method checks whether a static
@@ -744,30 +871,41 @@ which then takes care of several things:
   animations). This is stored in the ``duration`` attribute of the scene.
 
 
-After the animation data has been compiled by the scene, the renderer
-continues to prepare for entering the render loop. It now checks the
-skipping status which has been determined before. If the renderer can
-skip this play call, it does so: it sets the current play call hash (which
-we will get back to in a moment) to ``None`` and increases the time of the
-renderer by the determined animation run time.
+**Caching.** If caching is enabled, the encoder computes a key with
+:func:`.get_hash_from_play_call` and asks the file writer whether a matching
+partial movie file exists. A match lets Manim reuse that file: the play runs
+like a play left out of the output, without drawing or encoding its frames.
 
-Otherwise, the renderer checks whether or not Manim's caching system should
-be used. The idea of the caching system is simple: for every play call, a
-hash value is computed, which is then stored and upon re-rendering the scene,
-the hash is generated again and checked against the stored value. If it is the
-same, the cached output is reused, otherwise it is fully rerendered again.
-We will not go into details of the caching system here; if you would like
-to learn more, the :func:`.get_hash_from_play_call` function in the
-:mod:`.utils.hashing` module is essentially the entry point to the caching
-mechanism.
+The key includes the play call's start time and the frame rate as well as its
+visual inputs. The start time is there because animations and updaters can read
+the scene time, so the same inputs at another time can give other frames. A
+change that moves later plays in time, such as an inserted wait, therefore renders
+them again; another render of the same scene can still reuse its segments. Waits with a stop condition are always rendered again: when such a wait
+stops can depend on state that the key does not include, so a cached movie file
+could have the wrong length.
 
-In the event that the animation has to be rendered, the renderer asks
-its :class:`.SceneFileWriter` to open an output container. The process
-is started by a call to ``libav`` and opens a container to which rendered
-raw frames can be written. As long as the output is open, the container
-can be accessed via the ``output_container`` attribute of the file writer.
-With the writing process in place, the renderer then asks the scene
-to "begin" the animations.
+.. note::
+
+   Cache keys do not include external state that the scene's code reads, such as
+   files or the current date. Use ``--disable_caching`` to render without reusing
+   partial movie files.
+
+In the event that the animation has to be rendered, the encoder gives the
+:class:`.SceneFileWriter` the current animation index and asks it to start a
+segment job. The writer creates a ``VideoSegmentEncoder`` from the resolved
+profile and wraps it in a ``_PartialMovieEncodeJob``. The synchronous segment
+encoder owns its container, video stream, sequential presentation timestamps,
+and target cleanup. The job owns only the frame queue and worker thread. During
+the render loop, concrete top-left-origin ``uint8`` RGBA arrays are added to the
+queue and encoded by the worker. With the writing process in place, the manager
+then asks the scene to "begin" the animations.
+
+By default, Manim finishes encoding each partial movie file before rendering the
+next animation. If ``max_inflight_encoders`` is set to a value greater than 1,
+encoding can instead overlap with rendering. The setting bounds the number of
+partial movie encoders active at the same time, while ``encoder_queue_size``
+bounds the number of pending frame buffers held by each encoder (the renderer
+waits when the queue is full, so memory use does not grow with scene length).
 
 First, it literally *begins* all of the animations by calling their
 setup methods (:meth:`.Animation._setup_scene`, :meth:`.Animation.begin`).
@@ -777,13 +915,11 @@ animation suspends updater functions being called on its mobject, and
 it sets its mobject to the state that corresponds to the first frame
 of the animation.
 
-After this has happened for all animations in the current ``play`` call,
-the Cairo renderer determines which of the scene's mobjects can be
-painted statically to the background, and which ones have to be
-redrawn every frame. It does so by calling
-:meth:`.Scene.get_moving_and_static_mobjects`, and the resulting
-partition of mobjects is stored in the corresponding ``moving_mobjects``
-and ``static_mobjects`` attributes.
+After starting the animations, :meth:`.Scene.begin_animations` also prepares
+Cairo's lists of moving and static mobjects. It calls
+:meth:`.Scene.get_moving_and_static_mobjects` and stores the result in
+``moving_mobjects`` and ``static_mobjects``. The renderer uses these lists to
+reuse the background image while redrawing the moving mobjects.
 
 .. NOTE::
 
@@ -802,21 +938,14 @@ Before we enter the render loop, let us briefly revisit our toy
 example and discuss how the generic :meth:`.Scene.play` call
 setup looks like there.
 
-For the call that plays the :class:`.ReplacementTransform`, there
-is no subcaption to be taken care of. The renderer then asks
-the scene to compile the animation data: the passed argument
-already is an animation (no additional preparations needed),
-there is no need for processing any keyword arguments (as
-we did not specify any additional ones to ``play``). The
-mobject bound to the animation, ``orange_square``, is already
-part of the scene (so again, no action taken). Finally, the run
-time is extracted (3 seconds long) and stored in
-``Scene.duration``. The renderer then checks whether it should
-skip (it should not), then whether the animation is already
-cached (it is not). The corresponding animation hash value is
-determined and passed to the file writer, which then also calls
-``libav`` to start the writing process which waits for rendered
-frames from the library.
+For the :class:`.ReplacementTransform` call, the manager has no subcaption to
+schedule and no request to skip rendering. It asks the scene to prepare the
+animation: the argument is already an animation, no extra keyword arguments were
+passed to ``play``, and ``orange_square`` is already in the scene. The scene saves
+the animation's run time, 3 seconds, in ``duration``. Assuming this is the first
+render, there is no cached movie to reuse. The manager passes the computed cache
+key to the file writer, which opens an encoding job for the partial movie and
+waits for frames.
 
 The scene then ``begin``\ s the animation: for the
 :class:`.ReplacementTransform` this means that the animation populates
@@ -843,7 +972,8 @@ it partially renders a scene (to produce a background image), and then
 when iterating through the time progression of the animation only the
 "moving mobjects" are re-painted on top of the static background.
 
-The renderer calls :meth:`.CairoRenderer.save_static_frame_data`, which
+When the first frame of a play is drawn,
+:meth:`.CairoRenderer.save_static_frame_data` is called, which
 first checks whether there are currently any static mobjects, and if there
 are, it updates the frame (only with the static mobjects; more about how
 exactly this works in a moment) and then saves a NumPy array representing
@@ -851,11 +981,11 @@ the rendered frame in the ``static_image`` attribute. In our toy example,
 there are no static mobjects, and so the ``static_image`` attribute is
 simply set to ``None``.
 
-Next, the renderer asks the scene whether the current animation is
-a "frozen frame" animation, which would mean that the renderer actually
-does not have to repaint the moving mobjects in every frame of the time
-progression. It can then just take the latest static frame, and display it
-throughout the animation.
+Next, the manager checks whether this is a frozen wait. If so, the run loop
+reports a single frame that is shown ``int(duration * frame_rate)`` times. The
+encoder draws it once and passes it to the writer with that repeat count, and the
+clock advances by that many frames without updating the mobjects again. OpenGL
+also holds the frame in its preview window for the requested wait duration.
 
 .. NOTE::
 
@@ -865,28 +995,20 @@ throughout the animation.
   implementation of :meth:`.Scene.should_update_mobjects` for
   more details.
 
-If this is not the case (just as in our toy example), the renderer
-then calls the :meth:`.Scene.play_internal` method, which is the
-integral part of the render loop (in which the library steps through
-the time progression of the animation and renders the corresponding
-frames).
+For a non-frozen animation, such as our transformation, the manager steps through
+the animation and requests a frame at each time stamp. Here is how it does that:
 
-Within :meth:`.Scene.play_internal`, the following steps are performed:
-
-- The scene determines the run time of the animations by calling
+- The manager determines the run time of the animations by calling
   :meth:`.Scene.get_run_time`. This method basically takes the maximum
   ``run_time`` attribute of all of the animations passed to the
   :meth:`.Scene.play` call.
-- Then the *time progression* is constructed via the (internal)
-  :meth:`.Scene._get_animation_time_progression` method, which wraps
-  the actual :meth:`.Scene.get_time_progression` method. The time
-  progression is a ``tqdm`` `progress bar object <https://tqdm.github.io>`__
-  for an iterator over ``np.arange(0, run_time, 1 / config.frame_rate)``. In
-  other words, the time progression holds the time stamps (relative to the
-  current animations, so starting at 0 and ending at the total animation run time,
-  with the step size determined by the render frame rate) of the timeline where
-  a new animation frame should be rendered.
-- Then the scene iterates over the time progression: for each time stamp ``t``,
+- The time stamps of the frames are ``i / frame_rate`` for ``i = 0, 1, ...``,
+  relative to the start of the play, for every frame that starts before the total
+  run time (see ``manim._run.frames.frame_count``, which allows for rounding, so
+  that 0.28 seconds at 25 fps are exactly 7 frames). The progress bar listener
+  shows a ``tqdm`` `progress bar <https://tqdm.github.io>`__ that counts them,
+  stored in ``scene.time_progression``.
+- Then the run loop goes through these time stamps: for each time stamp ``t``,
   :meth:`.Scene.update_to_time` is called, which ...
 
   - ... first computes the time passed since the last update (which might be 0,
@@ -905,61 +1027,69 @@ Within :meth:`.Scene.play_internal`, the following steps are performed:
     the scene itself are run.
 
 At this point, the internal (Python) state of all mobjects has been updated
-to match the currently processed timestamp. If rendering should not be skipped,
-then it is now time to *take a picture*!
+to match the currently processed timestamp. If the play is part of the output,
+it is now time to *take a picture*!
 
-.. NOTE::
-
-  The update of the internal state (iteration over the time progression) happens
-  *always* once :meth:`.Scene.play_internal` is entered. This ensures that even
-  if frames do not need to be rendered (because, e.g., the ``-n`` CLI flag has
-  been passed, something has been cached, or because we might be in a *Section*
-  with skipped rendering), updater functions still run correctly, and the state
-  of the first frame that *is* rendered is kept consistent.
-
-To render an image, the scene calls the corresponding method of its renderer,
+To render an image, the encoder calls the corresponding method of the renderer,
 :meth:`.CairoRenderer.render` and passes just the list of *moving mobjects* (remember,
 the *static mobjects* are assumed to have already been painted statically to
 the background of the scene). All of the hard work then happens when the renderer
 updates its current frame via a call to :meth:`.CairoRenderer.update_frame`:
 
-First, the renderer prepares its :class:`.Camera` by checking whether the renderer
-has a ``static_image`` different from ``None`` stored already. If so, it sets the
-image as the *background image* of the camera via :meth:`.Camera.set_frame_to_background`,
-and otherwise it just resets the camera via :meth:`.Camera.reset`. The camera is then
-asked to capture the scene with a call to :meth:`.Camera.capture_mobjects`.
+First, the renderer prepares its Cairo image buffer. If a reusable ``static_image``
+is available, the renderer copies it into that buffer; otherwise it resets the buffer
+using the camera's background color or image. Background images are resized to match
+the buffer's dimensions.
 
-Things get a bit technical here, and at some point it is more efficient to
-delve into the implementation -- but here is a summary of what happens once the
-camera is asked to capture the scene:
+Things get a bit technical here, and at some point it is more efficient to delve into
+the implementation -- but the drawing process can be summarized as follows:
 
-- First, a flat list of mobjects is created (so submobjects get extracted from
-  their parents). This list is then processed in groups of the same type of
-  mobjects (e.g., a batch of vectorized mobjects, followed by a batch of image mobjects,
-  followed by more vectorized mobjects, etc. -- in many cases there will just be
-  one batch of vectorized mobjects).
-- Depending on the type of the currently processed batch, the camera uses dedicated
-  *display functions* to convert the :class:`.Mobject` Python object to
-  a NumPy array stored in the camera's ``pixel_array`` attribute.
-  The most important example in that context is the display function for
-  vectorized mobjects, :meth:`.Camera.display_multiple_vectorized_mobjects`,
-  or the more particular (in case you did not add a background image to your
-  :class:`.VMobject`), :meth:`.Camera.display_multiple_non_background_colored_vmobjects`.
-  This method first gets the current Cairo context, and then, for every (vectorized)
-  mobject in the batch, calls :meth:`.Camera.display_vectorized`. There,
-  the actual background stroke, fill, and then stroke of the mobject is
-  drawn onto the context. See :meth:`.Camera.apply_stroke` and
-  :meth:`.Camera.set_cairo_context_color` for more details -- but it does not get
-  much deeper than that, in the latter method the actual Bézier curves
-  determined by the points of the mobject are drawn; this is where the low-level
-  interaction with Cairo happens.
+- The camera supplies a flat, ordered list of visible mobjects and applies
+  view/projection and shading transformations. Its animatable ``frame`` describes the
+  region being viewed.
+- Private Cairo renderer helpers process consecutive batches of vectorized, point
+  cloud, and image mobjects without changing their draw order.
+- Vectorized mobjects are converted to Cairo paths and drawn with their background
+  stroke, fill, and foreground stroke. Point clouds and image mobjects are converted
+  to target pixel coordinates and composited by renderer helpers.
+- With a :class:`.MultiCamera`, the renderer draws each secondary camera's view into
+  a separate image buffer, excluding that camera's own display mobject.
+- The renderer then draws each of these images in the corresponding
+  :class:`.ImageMobjectFromCamera` in the primary view.
 
-After all batches have been processed, the camera has an image representation
-of the Scene at the current time stamp in form of a NumPy array stored in its
-``pixel_array`` attribute. The renderer then takes this array and passes it to
-its :class:`.SceneFileWriter`. This concludes one iteration of the render loop,
-and once the time progression has been processed completely, a final bit
-of cleanup is performed before the :meth:`.Scene.play_internal` call is completed.
+After drawing, :meth:`.CairoRenderer.get_frame` copies the rendered image into a
+top-left-origin, row-major (C-contiguous) ``uint8`` RGBA array, which the encoder passes to
+the :class:`.SceneFileWriter`. Then the manager advances the clock by one frame.
+If the animation has a stop condition, the manager checks it at this point,
+before starting the next iteration.
+
+**Which time does user code see?** Within each normal animation step,
+interpolation and updaters see the time at the start of that step. The stop
+condition sees the time after its frame interval. For example, a
+non-frozen 0.3-second animation starting at time 0, at 4 fps, takes two steps:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Animation offset
+     - ``Scene.time`` during interpolation and updaters
+     - ``Scene.time`` when checking the stop condition
+   * - 0 seconds
+     - 0 seconds
+     - 0.25 seconds
+   * - 0.25 seconds
+     - 0.25 seconds
+     - 0.5 seconds
+
+The two frames occupy 0.5 seconds, so the next play starts at time 0.5. A frozen
+wait of the same requested duration instead repeats one frame and advances by
+0.25 seconds. These rounding rules apply to both backends. The clock counts
+frames: the time is the number of frames played so far divided by the frame
+rate.
+
+After the last step, ``finish()`` and ``clean_up_from_scene()`` see the time at
+the end of the frames processed so far. This also applies when a stop condition
+ends a non-frozen wait early. We will return to those methods below.
 
 A TL;DR for the render loop, in the context of our toy example, reads as follows:
 
@@ -972,55 +1102,64 @@ A TL;DR for the render loop, in the context of our toy example, reads as follows
   state of the transformation animation to the desired time stamp (for example,
   at time stamp ``t = 45/30``, the animation is completed to a rate of
   ``alpha = 0.5``).
-- Then the scene asks the renderer to do its job. The renderer asks its camera
-  to capture the scene, the only mobject that needs to be processed at this point
-  is the main mobject attached to the transformation; the camera converts the
-  current state of the mobject to entries in a NumPy array. The renderer passes
-  this array to the file writer.
+- Then the encoder asks the renderer to draw the frame. The only mobject that
+  needs to be processed at this point is the main mobject attached to the
+  transformation. The camera supplies its view transform, while Cairo drawing
+  helpers draw the transformed square into the renderer's image buffer. The
+  encoder passes a copy of that buffer's RGBA pixels to the file writer, and the
+  manager advances the clock by one frame.
 - At the end of the loop, 90 frames have been passed to the file writer.
 
 Completing the render loop
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The last few steps in the :meth:`.Scene.play_internal` call are not too
-exciting: for every animation, the corresponding :meth:`.Animation.finish`
-and :meth:`.Animation.clean_up_from_scene` methods are called.
+The last few steps of the run loop are not too exciting: for every animation,
+the corresponding :meth:`.Animation.finish` and
+:meth:`.Animation.clean_up_from_scene` methods are called.
 
 .. NOTE::
 
   Note that as part of :meth:`.Animation.finish`, the :meth:`.Animation.interpolate`
   method is called with an argument of 1.0 -- you might have noticed already that
   the last frame of an animation can sometimes be a bit off or incomplete.
-  This is by current design! The last frame rendered in the render loop (and displayed
-  for a duration of ``1 / frame_rate`` seconds in the rendered video) corresponds to
-  the state of the animation ``1 / frame_rate`` seconds before it ends. To display
-  the final frame as well in the video, we would need to append another ``1 / frame_rate``
-  seconds to the video -- which would then mean that a 1 second rendered Manim video
-  would be slightly longer than 1 second. We decided against this at some point.
+  The render loop samples times strictly before the requested run time. When that
+  run time is a whole number of frame intervals, the last image shows the animation
+  one interval before its end. Appending the final state as another frame would
+  lengthen the video by ``1 / frame_rate`` seconds. The final interpolation updates
+  the mobject for the next animation without adding that extra frame.
 
-In the end, the time progression is closed (which completes the displayed progress bar)
-in the terminal. With the closing of the time progression, the
-:meth:`.Scene.play_internal` call is completed, and we return to the renderer,
-which now orders the :class:`.SceneFileWriter` to close the output container that has
-been opened for this animation: a partial movie file is written.
+Finally, the manager closes the time progression, completing the terminal's
+progress bar, and asks the :class:`.SceneFileWriter` to close the partial movie
+stream.
+This seals the corresponding encoding job so that it accepts no more frames. With
+the default ``max_inflight_encoders = 1``, the file writer immediately waits for
+the job and the partial movie file has been written when the call returns. With a
+higher value, the job can remain in flight while the next animation is rendered;
+the oldest jobs are joined as the configured limit is reached.
 
 This pretty much concludes the walkthrough of a :class:`.Scene.play` call,
 and actually there is not too much more to say for our toy example either: at
-this point, a partial movie file that represents playing the
-:class:`.ReplacementTransform` has been written. The initialization of
-the :class:`.Dot` happens analogous to the initialization of ``blue_circle``,
-which has been discussed above. The :meth:`.Mobject.add_updater` call literally
-just attaches a function to the ``updaters`` attribute of the ``small_dot``. And
-the remaining :meth:`.Scene.play` and :meth:`.Scene.wait` calls follow the
-exact same procedure as discussed in the render loop section above; each such call
-produces a corresponding partial movie file.
+this point, the encoding job for a partial movie file representing the
+:class:`.ReplacementTransform` has been sealed (and, with the default encoding
+configuration, the file has been written). The initialization of the
+:class:`.Dot` happens analogous to the initialization of ``blue_circle``, which
+has been discussed above. The :meth:`.Mobject.add_updater` call literally just
+attaches a function to the ``updaters`` attribute of the ``small_dot``. And the
+remaining :meth:`.Scene.play` and :meth:`.Scene.wait` calls follow the exact same
+procedure as discussed in the render loop section above; each such call produces
+a corresponding partial movie file.
 
-Once the :meth:`.Scene.construct` method has been fully processed (and thus all
-of the corresponding partial movie files have been written), the
-scene calls its cleanup method :meth:`.Scene.tear_down`, and then
-asks its renderer to finish the scene. The renderer, in turn, asks
-its scene file writer to wrap things up by calling :meth:`.SceneFileWriter.finish`,
-which triggers the combination of the partial movie files into the final product.
+Once the :meth:`.Scene.construct` method has been fully processed, the manager
+calls the scene's cleanup method :meth:`.Scene.tear_down`, followed by
+:meth:`.Manager.post_construct`. The manager asks the renderer to finish the
+scene, and the renderer in turn asks its scene file writer to wrap things up by
+calling :meth:`.SceneFileWriter.finish`. The file writer first waits for all
+remaining encoding jobs, then combines the completed partial movie files into the
+final product and records its path. If rendering aborts during a play instead, the
+manager asks the file writer to abort its encoding jobs; the incomplete current
+partial movie file is removed so that it cannot be mistaken for a valid cached
+result on a later render. Once output is finalized, the manager carries out any
+post-render presentation request from the immutable session specification.
 
 And there you go! This is a more or less detailed description of how Manim works
 under the hood. While we did not discuss every single line of code in detail

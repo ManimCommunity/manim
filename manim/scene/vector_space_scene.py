@@ -10,16 +10,16 @@ from typing import TYPE_CHECKING, Any, cast
 import numpy as np
 
 from manim.animation.creation import DrawBorderThenFill, Group
-from manim.camera.camera import Camera
 from manim.mobject.geometry.arc import Dot
 from manim.mobject.geometry.line import Arrow, Line, Vector
 from manim.mobject.geometry.polygram import Rectangle
 from manim.mobject.graphing.coordinate_systems import Axes, NumberPlane
 from manim.mobject.opengl.opengl_mobject import OpenGLMobject
 from manim.mobject.text.tex_mobject import MathTex, Tex
+from manim.renderer.cairo.camera import Camera
 from manim.utils.config_ops import update_dict_recursively
 
-from .. import config
+from .._config import config
 from ..animation.animation import Animation
 from ..animation.creation import Create, Write
 from ..animation.fading import FadeOut
@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from typing import Self
 
     from manim.typing import (
+        ManimTextLabel,
         MappingFunction,
         Point3D,
         Point3DLike,
@@ -301,13 +302,13 @@ class VectorScene(Scene):
     def get_vector_label(
         self,
         vector: Vector,
-        label: MathTex | str,
+        label: ManimTextLabel | str,
         at_tip: bool = False,
         direction: str = "left",
         rotate: bool = False,
         color: ParsableManimColor | None = None,
         label_scale_factor: float = LARGE_BUFF - 0.2,
-    ) -> MathTex:
+    ) -> ManimTextLabel:
         """
         Returns naming labels for the passed vector.
 
@@ -330,19 +331,18 @@ class VectorScene(Scene):
 
         Returns
         -------
-        MathTex
-            The MathTex of the label.
+        :class:`~.ManimTextLabel`
+            The rendered label mobject.
         """
-        if not isinstance(label, MathTex):
+        if isinstance(label, str):
             if len(label) == 1:
-                label = "\\vec{\\textbf{%s}}" % label  # noqa: UP031
+                label = rf"\vec{{\textbf{{{label}}}}}"
             label = MathTex(label)
             if color is None:
                 prepared_color: ParsableManimColor = vector.get_color()
             else:
                 prepared_color = color
             label.set_color(prepared_color)
-        assert isinstance(label, MathTex)
         label.scale(label_scale_factor)
         label.add_background_rectangle()
 
@@ -365,8 +365,12 @@ class VectorScene(Scene):
         return label
 
     def label_vector(
-        self, vector: Vector, label: MathTex | str, animate: bool = True, **kwargs: Any
-    ) -> MathTex:
+        self,
+        vector: Vector,
+        label: ManimTextLabel | str,
+        animate: bool = True,
+        **kwargs: Any,
+    ) -> ManimTextLabel:
         """
         Shortcut method for creating, and animating the addition of
         a label for the vector.
@@ -377,7 +381,7 @@ class VectorScene(Scene):
             The vector for which the label must be added.
 
         label
-            The MathTex/string of the label.
+            The rendered label mobject or the string used to create one.
 
         animate
             Whether or not to animate the labelling w/ Write
@@ -387,8 +391,8 @@ class VectorScene(Scene):
 
         Returns
         -------
-        :class:`~.MathTex`
-            The MathTex of the label.
+        :class:`~.ManimTextLabel`
+            The rendered label mobject.
         """
         mathtex_label = self.get_vector_label(vector, label, **kwargs)
         if animate:
@@ -567,8 +571,8 @@ class VectorScene(Scene):
                 vector = np.append(np.array(vector), 0.0)
         vector_cleaned: Vector3D = vector
 
-        x_max = int(config["frame_x_radius"] + abs(vector_cleaned[0]))
-        y_max = int(config["frame_y_radius"] + abs(vector_cleaned[1]))
+        x_max = int(config.frame_x_radius + abs(vector_cleaned[0]))
+        y_max = int(config.frame_y_radius + abs(vector_cleaned[1]))
         # TODO:
         # I think that this should be a VGroup instead of a VMobject.
         dots = VMobject(
@@ -673,8 +677,8 @@ class LinearTransformationScene(VectorScene):
         self.ghost_vectors = VGroup()
 
         self.foreground_plane_kwargs: dict[str, Any] = {
-            "x_range": np.array([-config["frame_width"], config["frame_width"], 1.0]),
-            "y_range": np.array([-config["frame_width"], config["frame_width"], 1.0]),
+            "x_range": np.array([-config.frame_width, config.frame_width, 1.0]),
+            "y_range": np.array([-config.frame_width, config.frame_width, 1.0]),
             "faded_line_ratio": 1,
         }
 
@@ -703,7 +707,7 @@ class LinearTransformationScene(VectorScene):
         self.foreground_mobjects: list[Mobject] = []
         self.transformable_mobjects: list[Mobject] = []
         self.moving_vectors: list[Mobject] = []
-        self.transformable_labels: list[MathTex] = []
+        self.transformable_labels: list[Any] = []
         self.moving_mobjects: list[Mobject] = []
 
         self.background_plane = NumberPlane(**self.background_plane_kwargs)
@@ -971,16 +975,17 @@ class LinearTransformationScene(VectorScene):
         """
         # TODO: Clear up types in this function. This is currently a mess.
         label_mob = self.label_vector(vector, label, **kwargs)
+        label_mob_any = cast(Any, label_mob)
         if new_label:
-            label_mob.target_text = new_label  # type: ignore[attr-defined]
+            label_mob_any.target_text = new_label
         else:
-            label_mob.target_text = (  # type: ignore[attr-defined]
+            label_mob_any.target_text = (
                 f"{transformation_name}({label_mob.get_tex_string()})"
             )
-        label_mob.vector = vector  # type: ignore[attr-defined]
-        label_mob.kwargs = kwargs  # type: ignore[attr-defined]
-        if "animate" in label_mob.kwargs:
-            label_mob.kwargs.pop("animate")
+        label_mob_any.vector = vector
+        label_mob_any.kwargs = kwargs
+        if "animate" in label_mob_any.kwargs:
+            label_mob_any.kwargs.pop("animate")
         self.transformable_labels.append(label_mob)
         return cast(MathTex, label_mob)
 
@@ -1149,11 +1154,12 @@ class LinearTransformationScene(VectorScene):
         for label in self.transformable_labels:
             # TODO: This location and lines 933 and 335 are the only locations in
             # the code where the target_text property is referenced.
-            target_text: MathTex | str = label.target_text  # type: ignore[assignment]
+            label_any = cast(Any, label)
+            target_text: MathTex | str = label_any.target_text
             label.target = self.get_vector_label(
-                label.vector.target,  # type: ignore[attr-defined]
+                label_any.vector.target,
                 target_text,
-                **label.kwargs,  # type: ignore[arg-type]
+                **label_any.kwargs,
             )
         return self.get_piece_movement(self.transformable_labels)
 

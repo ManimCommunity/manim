@@ -31,7 +31,7 @@ from manim.cli.render.ease_of_access_options import ease_of_access_options
 from manim.cli.render.global_options import global_options
 from manim.cli.render.output_options import output_options
 from manim.cli.render.render_options import render_options
-from manim.constants import EPILOG, RendererType
+from manim.constants import EPILOG
 from manim.utils.module_ops import scene_classes_from_file
 
 __all__ = ["render"]
@@ -57,6 +57,14 @@ class ClickArgs(Namespace):
         return str(self.__dict__)
 
 
+def _validate_scene_batch_output_name(scene_classes: list[type]) -> None:
+    if config.output_file and (config.write_all or len(scene_classes) != 1):
+        raise ValueError(
+            "--output_file can only be used when rendering exactly one scene. "
+            "Remove --write_all or select a single scene.",
+        )
+
+
 @cloup.command(
     context_settings=None,
     no_args_is_help=True,
@@ -64,6 +72,16 @@ class ClickArgs(Namespace):
 )
 @cloup.argument("file", type=cloup.Path(path_type=Path), required=True)
 @cloup.argument("scene_names", required=False, nargs=-1)
+@cloup.option(
+    "--timeline-output",
+    type=cloup.Path(path_type=Path, dir_okay=False),
+    help=(
+        "Save a timeline of the scene's play, wait, section, caption, and sound "
+        "calls of the render as JSON. Combine with --dry_run to write no media; "
+        "plays left out of the output (by -n or skipped sections) are marked as "
+        "skipped."
+    ),
+)
 @global_options
 @output_options
 @render_options
@@ -75,57 +93,44 @@ def render(**kwargs: Any) -> ClickArgs | dict[str, Any]:
 
     SCENES is an optional list of scenes in the file.
     """
-    if kwargs["save_as_gif"]:
-        logger.warning("--save_as_gif is deprecated, please use --format=gif instead!")
-        kwargs["format"] = "gif"
-
-    if kwargs["save_pngs"]:
-        logger.warning("--save_pngs is deprecated, please use --format=png instead!")
-        kwargs["format"] = "png"
-
-    if kwargs["show_in_file_browser"]:
-        logger.warning(
-            "The short form of show_in_file_browser is deprecated and will be moved to support --format.",
-        )
-
+    timeline_output = kwargs.pop("timeline_output", None)
+    if timeline_output is not None:
+        # User module/setup/construct code may change the process working directory.
+        timeline_output = timeline_output.absolute()
+    if timeline_output is not None and kwargs["jupyter"]:
+        raise cloup.UsageError("Use Manager.evaluate(capture_timeline=True) in Python.")
     click_args = ClickArgs(kwargs)
     if kwargs["jupyter"]:
         return click_args
 
     config.digest_args(click_args)
     file = Path(config.input_file)
-    if config.renderer == RendererType.OPENGL:
-        from manim.renderer.opengl_renderer import OpenGLRenderer
+    try:
+        if timeline_output is not None and timeline_output.resolve() == file.resolve():
+            raise ValueError("--timeline-output must not replace the input file.")
+        scene_classes = scene_classes_from_file(file)
+        _validate_scene_batch_output_name(scene_classes)
+        if timeline_output is not None and len(scene_classes) != 1:
+            raise ValueError("--timeline-output requires exactly one selected scene.")
 
-        try:
-            renderer = OpenGLRenderer()
-            keep_running = True
-            while keep_running:
-                for SceneClass in scene_classes_from_file(file):
-                    with tempconfig({}):
-                        scene = SceneClass(renderer)
-                        rerun = scene.render()
-                    if rerun or config["write_all"]:
-                        renderer.num_plays = 0
-                        continue
-                    else:
-                        keep_running = False
-                        break
-                if config["write_all"]:
-                    keep_running = False
-
-        except Exception:
-            error_console.print_exception()
-            sys.exit(1)
-    else:
-        for SceneClass in scene_classes_from_file(file):
-            try:
+        for SceneClass in scene_classes:
+            while True:
                 with tempconfig({}):
                     scene = SceneClass()
-                    scene.render()
-            except Exception:
-                error_console.print_exception()
-                sys.exit(1)
+                    # Reuse a manager created by the scene's constructor. The
+                    # with block also cleans up after custom render() overrides.
+                    with scene._get_manager() as manager:
+                        # Through Scene.render(), so that overrides still run;
+                        # the timeline is an extra output of the same render.
+                        manager.capture_timeline = timeline_output is not None
+                        rerun = scene.render()
+                    if timeline_output is not None and not rerun:
+                        manager.timeline.write(timeline_output)
+                if not rerun:
+                    break
+    except Exception:
+        error_console.print_exception()
+        sys.exit(1)
 
     if config.notify_outdated_version:
         manim_info_url = "https://pypi.org/pypi/manim/json"
