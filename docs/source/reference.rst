@@ -38,13 +38,10 @@ Cameras
 *******
 
 .. inheritance-diagram::
-   manim.camera.camera
-   manim.camera.mapping_camera
-   manim.camera.moving_camera
-   manim.camera.multi_camera
-   manim.camera.three_d_camera
+   manim.renderer.cairo.camera
+   manim.renderer.opengl.camera
    :parts: 1
-   :top-classes: manim.camera.camera.Camera, manim.mobject.mobject.Mobject
+   :top-classes: manim.renderer.cairo.camera.Camera, manim.mobject.mobject.Mobject, manim.mobject.opengl.opengl_mobject.OpenGLMobject
 
 Mobjects
 ********
@@ -76,6 +73,7 @@ Mobjects
    manim.mobject.text.numbers
    manim.mobject.text.tex_mobject
    manim.mobject.text.text_mobject
+   manim.mobject.text.typst_mobject
    manim.mobject.types.image_mobject
    manim.mobject.types.point_cloud_mobject
    manim.mobject.types.vectorized_mobject
@@ -108,5 +106,6 @@ Module Index
    reference_index/cameras
    reference_index/configuration
    reference_index/mobjects
+   reference_index/renderers
    reference_index/scenes
    reference_index/utilities_misc

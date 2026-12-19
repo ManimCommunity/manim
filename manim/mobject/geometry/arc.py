@@ -43,7 +43,7 @@ __all__ = [
     "TangentialArc",
 ]
 
-import itertools
+import itertools as it
 import warnings
 from typing import TYPE_CHECKING, Any, Self, cast
 
@@ -155,6 +155,7 @@ class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
         """Returns a tip that has been stylistically configured,
         but has not yet been given a position in space.
         """
+        # local import to avoid import cycle
         from manim.mobject.geometry.tips import ArrowTriangleFilledTip
 
         style: dict[str, Any] = {}
@@ -336,15 +337,16 @@ class Arc(TipableVMobject):
         self._failed_to_get_center: bool = False
         super().__init__(**kwargs)
 
-    def generate_points(self) -> None:
+    def generate_points(self) -> Self:
         self._set_pre_positioned_points()
         self.scale(self.radius, about_point=ORIGIN)
         self.shift(self.arc_center)
+        return self
 
     # Points are set a bit differently when rendering via OpenGL.
     # TODO: refactor Arc so that only one strategy for setting points
     # has to be used.
-    def init_points(self) -> None:
+    def init_points(self) -> Self:
         self.set_points(
             Arc._create_quadratic_bezier_points(
                 angle=self.angle,
@@ -354,6 +356,7 @@ class Arc(TipableVMobject):
         )
         self.scale(self.radius, about_point=ORIGIN)
         self.shift(self.arc_center)
+        return self
 
     @staticmethod
     def _create_quadratic_bezier_points(
@@ -501,10 +504,23 @@ class ArcBetweenPoints(Arc):
 
 
 class TangentialArc(ArcBetweenPoints):
-    """
-    Construct an arc that is tangent to two intersecting lines.
-    You can choose any of the 4 possible corner arcs via the `corner` tuple.
-    corner = (s1, s2) where each si is ±1 to control direction along each line.
+    """A tangential arc, that is, an arc tangent to two intersecting lines.
+
+    Use ``corner = (s1, s2)`` to choose one of the four possible corner arcs.
+    Each sign is ±1 and controls the direction along the corresponding line.
+
+    Parameters
+    ----------
+    line1
+        The first line.
+    line2
+        The second line.
+    radius
+        The radius of the arc.
+    corner
+        Choose which corner to draw, use one of (1, 1), (1, -1), (-1, 1) and (-1, -1).
+    kwargs
+        Additional arguments to be passed to :class:`Arc`
 
     Examples
     --------
@@ -596,6 +612,7 @@ class CurvedArrow(ArcBetweenPoints):
     def __init__(
         self, start_point: Point3DLike, end_point: Point3DLike, **kwargs: Any
     ) -> None:
+        # local import to avoid import cycle
         from manim.mobject.geometry.tips import ArrowTriangleFilledTip
 
         tip_shape = kwargs.pop("tip_shape", ArrowTriangleFilledTip)
@@ -609,6 +626,7 @@ class CurvedDoubleArrow(CurvedArrow):
     ) -> None:
         if "tip_shape_end" in kwargs:
             kwargs["tip_shape"] = kwargs.pop("tip_shape_end")
+        # local import to avoid import cycle
         from manim.mobject.geometry.tips import ArrowTriangleFilledTip
 
         tip_shape_start = kwargs.pop("tip_shape_start", ArrowTriangleFilledTip)
@@ -884,7 +902,8 @@ class LabeledDot(Dot):
         **kwargs: Any,
     ) -> None:
         if isinstance(label, str):
-            from manim import MathTex
+            # local import to avoid import cycle
+            from manim.mobject.text.tex_mobject import MathTex
 
             rendered_label: VMobject = MathTex(label, color=BLACK)
         else:
@@ -998,7 +1017,7 @@ class AnnularSector(Arc):
             **kwargs,
         )
 
-    def generate_points(self) -> None:
+    def generate_points(self) -> Self:
         inner_arc, outer_arc = (
             Arc(
                 start_angle=self.start_angle,
@@ -1013,9 +1032,11 @@ class AnnularSector(Arc):
         self.add_line_to(outer_arc.points[0])
         self.append_points(outer_arc.points)
         self.add_line_to(inner_arc.points[0])
+        return self
 
-    def init_points(self) -> None:
+    def init_points(self) -> Self:
         self.generate_points()
+        return self
 
 
 class Sector(AnnularSector):
@@ -1080,7 +1101,7 @@ class Annulus(Circle):
             fill_opacity=fill_opacity, stroke_width=stroke_width, color=color, **kwargs
         )
 
-    def generate_points(self) -> None:
+    def generate_points(self) -> Self:
         self.radius = self.outer_radius
         outer_circle = Circle(radius=self.outer_radius)
         inner_circle = Circle(radius=self.inner_radius)
@@ -1088,9 +1109,11 @@ class Annulus(Circle):
         self.append_points(outer_circle.points)
         self.append_points(inner_circle.points)
         self.shift(self.arc_center)
+        return self
 
-    def init_points(self) -> None:
+    def init_points(self) -> Self:
         self.generate_points()
+        return self
 
 
 class CubicBezier(VMobject, metaclass=ConvertToOpenGL):
@@ -1220,13 +1243,13 @@ class ArcPolygon(VMobject, metaclass=ConvertToOpenGL):
 
         if not arc_config:
             if radius:
-                all_arc_configs: Iterable[dict] = itertools.repeat(
+                all_arc_configs: Iterable[dict] = it.repeat(
                     {"radius": radius}, len(point_pairs)
                 )
             else:
-                all_arc_configs = itertools.repeat({"angle": angle}, len(point_pairs))
+                all_arc_configs = it.repeat({"angle": angle}, len(point_pairs))
         elif isinstance(arc_config, dict):
-            all_arc_configs = itertools.repeat(arc_config, len(point_pairs))
+            all_arc_configs = it.repeat(arc_config, len(point_pairs))
         else:
             assert len(arc_config) == n
             all_arc_configs = arc_config
@@ -1367,6 +1390,7 @@ class ArcPolygonFromArcs(VMobject, metaclass=ConvertToOpenGL):
         # This enables the use of ArcPolygonFromArcs.arcs as a convenience
         # because ArcPolygonFromArcs[0] returns itself, not the first Arc.
         self.arcs = [*arcs]
+        # local import to avoid import cycle
         from .line import Line
 
         for arc1, arc2 in adjacent_pairs(arcs):

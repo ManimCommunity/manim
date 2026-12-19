@@ -8,7 +8,7 @@ from typing import Any, Self
 
 import numpy as np
 
-from manim import config
+from manim._config import config
 from manim.constants import *
 from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 from manim.mobject.text.tex_mobject import MathTex, SingleStringMathTex, Tex
@@ -311,8 +311,9 @@ class DecimalNumber(VMobject, metaclass=ConvertToOpenGL):
     def get_value(self) -> float:
         return self.number
 
-    def increment_value(self, delta_t: float = 1) -> None:
+    def increment_value(self, delta_t: float = 1) -> Self:
         self.set_value(self.get_value() + delta_t)
+        return self
 
 
 class Integer(DecimalNumber):

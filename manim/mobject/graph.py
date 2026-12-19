@@ -10,18 +10,23 @@ __all__ = [
 import itertools as it
 from collections.abc import Hashable, Iterable, Sequence
 from copy import copy
-from typing import TYPE_CHECKING, Any, Literal, Protocol, cast
+from typing import TYPE_CHECKING, Any, Literal, Protocol, Self, cast
 
-import networkx as nx
 import numpy as np
+
+from manim.utils.importing import lazy_import
 
 if TYPE_CHECKING:
     from typing import TypeAlias
+
+    import networkx as nx
 
     from manim.scene.scene import Scene
     from manim.typing import Point3D, Point3DLike
 
     NxGraph: TypeAlias = nx.classes.graph.Graph | nx.classes.digraph.DiGraph
+else:
+    nx = lazy_import("networkx")
 
 from manim.animation.composition import AnimationGroup
 from manim.animation.creation import Create, Uncreate
@@ -31,7 +36,7 @@ from manim.mobject.mobject import Mobject, override_animate
 from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 from manim.mobject.opengl.opengl_mobject import OpenGLMobject
 from manim.mobject.text.tex_mobject import MathTex
-from manim.mobject.types.vectorized_mobject import VMobject
+from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils.color import BLACK
 
 
@@ -427,18 +432,20 @@ LayoutName = Literal[
     "tree",
 ]
 
-_layouts: dict[LayoutName, LayoutFunction] = {
-    "circular": cast(LayoutFunction, nx.layout.circular_layout),
-    "kamada_kawai": cast(LayoutFunction, nx.layout.kamada_kawai_layout),
-    "partite": cast(LayoutFunction, _partite_layout),
-    "planar": cast(LayoutFunction, nx.layout.planar_layout),
-    "random": cast(LayoutFunction, _random_layout),
-    "shell": cast(LayoutFunction, nx.layout.shell_layout),
-    "spectral": cast(LayoutFunction, nx.layout.spectral_layout),
-    "spiral": cast(LayoutFunction, nx.layout.spiral_layout),
-    "spring": cast(LayoutFunction, nx.layout.spring_layout),
-    "tree": cast(LayoutFunction, _tree_layout),
-}
+
+def _get_layouts() -> dict[LayoutName, LayoutFunction]:
+    return {
+        "circular": cast(LayoutFunction, nx.layout.circular_layout),
+        "kamada_kawai": cast(LayoutFunction, nx.layout.kamada_kawai_layout),
+        "partite": cast(LayoutFunction, _partite_layout),
+        "planar": cast(LayoutFunction, nx.layout.planar_layout),
+        "random": cast(LayoutFunction, _random_layout),
+        "shell": cast(LayoutFunction, nx.layout.shell_layout),
+        "spectral": cast(LayoutFunction, nx.layout.spectral_layout),
+        "spiral": cast(LayoutFunction, nx.layout.spiral_layout),
+        "spring": cast(LayoutFunction, nx.layout.spring_layout),
+        "tree": cast(LayoutFunction, _tree_layout),
+    }
 
 
 def _determine_graph_layout(
@@ -450,10 +457,16 @@ def _determine_graph_layout(
     if layout_config is None:
         layout_config = {}
 
+    _layouts = _get_layouts()
+
     if isinstance(layout, dict):
         return layout
     elif layout in _layouts:
         auto_layout = _layouts[layout](nx_graph, scale=layout_scale, **layout_config)
+
+        if not auto_layout:
+            return {}
+
         # NetworkX returns a dictionary of 3D points if the dimension
         # is specified to be 3. Otherwise, it returns a dictionary of
         # 2D points, so adjusting is required.
@@ -669,8 +682,30 @@ class GenericGraph(VMobject, metaclass=ConvertToOpenGL):
         """Helper method for populating the edges of the graph."""
         raise NotImplementedError("To be implemented in concrete subclasses")
 
-    def __getitem__(self: Graph, v: Hashable) -> Mobject:
-        return self.vertices[v]
+    def __getitem__(self: Graph, k: Hashable | tuple[Hashable, Hashable]) -> Mobject:
+        """Get a vertex or edge by its name/identifier.
+
+        Parameters
+        ----------
+        k
+            A vertex name (hashable) or an edge tuple ``(u, v)``.
+
+        Returns
+        -------
+        Mobject
+            The :class:`~.Mobject` corresponding to the given vertex or edge.
+
+        Raises
+        ------
+        KeyError
+            If ``k`` is not a valid vertex or edge.
+        """
+        if k in self.vertices:
+            return self.vertices[k]
+        elif k in self.edges:
+            return self.edges[k]
+        else:
+            raise ValueError(f"Could not find {k} in vertices or edges")
 
     def _create_vertex(
         self,
@@ -1140,7 +1175,7 @@ class GenericGraph(VMobject, metaclass=ConvertToOpenGL):
         self.remove(edge_mobject)
         return edge_mobject
 
-    def remove_edges(self, *edges: tuple[Hashable]):
+    def remove_edges(self, *edges: tuple[Hashable]) -> VGroup:
         """Remove several edges from the graph.
 
         Parameters
@@ -1342,6 +1377,11 @@ class Graph(GenericGraph):
                           g[2].animate.move_to([-1, 1, 0]),
                           g[3].animate.move_to([1, -1, 0]),
                           g[4].animate.move_to([-1, -1, 0]))
+                self.play(LaggedStart(Wiggle(g[(1, 2)]),
+                                      Wiggle(g[(2, 3)]),
+                                      Wiggle(g[(3, 4)]),
+                                      Wiggle(g[(1, 3)]),
+                                      Wiggle(g[(1, 4)])))
                 self.wait()
 
     There are several automatic positioning algorithms to choose from:
@@ -1490,9 +1530,9 @@ class Graph(GenericGraph):
     above, setting ``vertex_spacing`` overrides the specified value
     for ``layout_scale``, and as such it is harder to control the size
     of the mobject. However, we can adjust the captured frame and
-    zoom out by using a :class:`.MovingCameraScene`::
+    zoom out by moving the scene's camera::
 
-        class LargeTreeGeneration(MovingCameraScene):
+        class LargeTreeGeneration(Scene):
             DEPTH = 4
             CHILDREN_PER_VERTEX = 3
             LAYOUT_CONFIG = {"vertex_spacing": (0.5, 1)}
@@ -1549,7 +1589,7 @@ class Graph(GenericGraph):
             for (u, v) in edges
         }
 
-    def update_edges(self, graph):
+    def update_edges(self, graph) -> Self:
         for (u, v), edge in graph.edges.items():
             # Undirected graph has a Line edge
             edge.set_points_by_ends(
@@ -1558,6 +1598,7 @@ class Graph(GenericGraph):
                 buff=self._edge_config.get("buff", 0),
                 path_arc=self._edge_config.get("path_arc", 0),
             )
+        return self
 
     def __repr__(self: Graph) -> str:
         return f"Undirected graph on {len(self.vertices)} vertices and {len(self.edges)} edges"
@@ -1759,7 +1800,7 @@ class DiGraph(GenericGraph):
         for (u, v), edge in self.edges.items():
             edge.add_tip(**self._tip_config[(u, v)])
 
-    def update_edges(self, graph):
+    def update_edges(self, graph) -> Self:
         """Updates the edges to stick at their corresponding vertices.
 
         Arrow tips need to be repositioned since otherwise they can be
@@ -1776,6 +1817,7 @@ class DiGraph(GenericGraph):
                 path_arc=self._edge_config.get("path_arc", 0),
             )
             edge.add_tip(tip)
+        return self
 
     def __repr__(self: DiGraph) -> str:
         return f"Directed graph on {len(self.vertices)} vertices and {len(self.edges)} edges"
