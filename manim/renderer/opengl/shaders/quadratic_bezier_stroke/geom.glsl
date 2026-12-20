@@ -18,6 +18,8 @@ in vec3 next_bp[3];
 in vec3 v_global_unit_normal[3];
 
 in vec4 v_color[3];
+in float v_gradient[3];
+flat out float gradient_offset;
 in float v_stroke_width[3];
 
 out vec4 color;
@@ -251,6 +253,7 @@ void main() {
         uv_coords = (xy_to_uv * vec3(corners[i], 1.0)).xy;
         uv_stroke_width = scaled_strokes[index_map[i]] / scale_factor;
         color = v_color[index_map[i]];
+        gradient_offset = v_gradient[0];
         // Corners are already projected (flatten_points): screen coordinates,
         // w = 1, so the stroke's coordinates are interpolated on screen.
         gl_Position = vec4(

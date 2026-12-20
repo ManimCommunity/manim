@@ -25,7 +25,7 @@ import numpy as np
 
 from manim.renderer._paint import paint_colors, shows
 
-from ._path_buffers import Geometry, PathColors, concatenate, path_colors
+from ._path_buffers import Geometry, GradientTable, PathColors, PathPaints, concatenate
 from .shader import OVER, Shader
 
 if TYPE_CHECKING:
@@ -50,6 +50,7 @@ _VERTEX_DTYPE = [
     ("corner_uv", np.float32, (2,)),
     ("fill_all", np.float32),
     ("color", np.float32, (4,)),
+    ("gradient", np.float32),
 ]
 # Coverage is averaged over samples, which is what antialiases the edges.
 _REQUESTED_SAMPLES = 4
@@ -74,7 +75,7 @@ void main(){
 
 def pack(
     geometry: Sequence[Geometry],
-    colors: list[PathColors],
+    paints: PathPaints,
 ) -> VertexArray:
     """The two triangles per quadratic piece of several paths, built in one pass."""
     quads, counts, offsets = concatenate(geometry)
@@ -88,10 +89,9 @@ def pack(
     vertices["point"] = corners
     vertices["corner_uv"] = _CORNER_UV
     vertices["fill_all"] = _CORNER_FILL_ALL
-    vertices["color"] = path_colors(colors, corners.reshape(-1, 3), 6 * counts).reshape(
-        len(quads), 6, 4
-    )
-    return vertices.reshape(-1)
+    flat = vertices.reshape(-1)
+    paints.write(flat, 6 * counts)
+    return flat
 
 
 class WindingFill:
@@ -100,8 +100,9 @@ class WindingFill:
     The GPU resources follow the renderer's context and are released with it.
     """
 
-    def __init__(self, renderer: OpenGLRenderer) -> None:
+    def __init__(self, renderer: OpenGLRenderer, gradients: GradientTable) -> None:
         self._renderer = renderer
+        self._gradients = gradients
         self._size: tuple[int, int] | None = None
         self._accumulation: moderngl.Framebuffer | None = None
         self._accumulation_texture: moderngl.Texture | None = None
@@ -195,7 +196,8 @@ class WindingFill:
             colors.append(paint_colors(path.fill, path, camera._shaded_rgbas))
         if not filled:
             return
-        vertices = pack(filled, colors)
+        paints = PathPaints(target, filled, colors)
+        vertices = pack(filled, paints)
         renderer = self._renderer
         context = renderer.context
         self._ensure_buffers(target.size)
@@ -215,7 +217,7 @@ class WindingFill:
         try:
             array = context.vertex_array(
                 shader.shader_program,
-                [(buffer, "3f 2f 1f 4f", *(field[0] for field in _VERTEX_DTYPE))],
+                [(buffer, "3f 2f 1f 4f 1f", *(field[0] for field in _VERTEX_DTYPE))],
             )
             try:
                 # Coverage must add up rather than replace.
@@ -231,6 +233,9 @@ class WindingFill:
                 context.enable(moderngl.BLEND)
                 context.blend_equation = (moderngl.FUNC_ADD, moderngl.FUNC_ADD)
                 context.blend_func = (moderngl.ONE, moderngl.ONE)
+                shader.set_uniform(
+                    "gradient_table", self._gradients.bind(context, paints)
+                )
                 array.render(moderngl.TRIANGLES)
 
                 frame.use()

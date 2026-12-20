@@ -85,6 +85,7 @@ def test_render_opens_before_setup_and_close_retires_real_objects(
             *frame.color_attachments,
             frame.depth_attachment,
             program,
+            renderer._snapshot_drawing._gradients.texture,
             *(texture for _, texture in textures._current.values()),
         ]
         assert textures._current

@@ -37,7 +37,7 @@ from manim.renderer.snapshot import (
     RSolidColor,
 )
 
-from ._path_buffers import Geometry, PathColors, concatenate, path_colors
+from ._path_buffers import Geometry, GradientTable, PathColors, PathPaints, concatenate
 from ._winding_fill import WindingFill
 from .shader import OVER, Shader
 
@@ -85,8 +85,9 @@ _STROKE_DTYPE = [
     ("unit_normal", np.float32, (3,)),
     ("stroke_width", np.float32, (1,)),
     ("color", np.float32, (4,)),
+    ("gradient", np.float32),
 ]
-_STROKE_FORMAT = "3f 3f 3f 3f 1f 4f"
+_STROKE_FORMAT = "3f 3f 3f 3f 1f 4f 1f"
 _POINT_DTYPE = [("point", np.float32, (3,)), ("color", np.float32, (4,))]
 _MESH_DTYPE = np.dtype(
     [("point", "f4", 3), ("normal", "f4", 3), ("color", "f4", 4), ("uv", "f4", 2)]
@@ -359,12 +360,14 @@ class SnapshotDrawing:
     def __init__(self, renderer: OpenGLRenderer) -> None:
         self._renderer = renderer
         self._geometry = _GeometryCache()
-        self._fill = WindingFill(renderer)
+        self._gradients = GradientTable()
+        self._fill = WindingFill(renderer, self._gradients)
         self._textures = _TextureCache(renderer)
         self._normals = _NormalCache()
 
     def release(self) -> None:
         self._fill.release()
+        self._gradients.release()
         self._textures.release()
 
     def draw(
@@ -395,7 +398,9 @@ class SnapshotDrawing:
                 geo = next(geometry)
                 if shift is not None:
                     geo = geo._replace(
-                        quads=geo.quads + shift, box=geo.box + np.r_[shift, shift]
+                        quads=geo.quads + shift,
+                        box=geo.box + np.r_[shift, shift],
+                        shift=shift,
                     )
                 if kind != run_kind:
                     self._draw_paths(frame, run, run_geometry, run_kind)
@@ -697,7 +702,8 @@ class SnapshotDrawing:
             colors.append(paint_colors(stroke.paint, path, camera._shaded_rgbas))
         if not geometry:
             return
-        vertices = _stroke_vertices(geometry, widths, colors)
+        paints = PathPaints(target, geometry, colors)
+        vertices = _stroke_vertices(geometry, widths, paints)
         first: RPath = group.nodes[0].payload  # type: ignore[assignment]
         self._pass(
             target,
@@ -707,6 +713,7 @@ class SnapshotDrawing:
             moderngl.TRIANGLES,
             joint_type=float(first.stroke.joint.value),
             flat_stroke=0.0,
+            gradient_table=self._gradients.bind(self._renderer.context, paints),
         )
 
 
@@ -719,7 +726,7 @@ def _point_thickness(target: DrawTarget, stroke_width: float) -> float:
 def _stroke_vertices(
     geometry: list[Geometry],
     widths: list[float],
-    colors: list[PathColors],
+    paints: PathPaints,
 ) -> VertexArray:
     """Stroke shader input for the paths of one group, built in one pass."""
     quads, counts, offsets = concatenate(geometry)
@@ -735,7 +742,7 @@ def _stroke_vertices(
     vertices["next_point"] = quads[offset + (local + 1) % count].reshape(-1, 3)
     vertices["unit_normal"] = (0.0, 0.0, 1.0)
     vertices["stroke_width"] = np.repeat(widths, 3 * counts)[:, None]
-    vertices["color"] = path_colors(colors, points, 3 * counts)
+    paints.write(vertices, 3 * counts)
     return vertices
 
 
