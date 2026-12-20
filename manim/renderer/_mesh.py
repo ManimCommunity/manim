@@ -78,7 +78,10 @@ def face_colors(mesh: RMesh, faces: Face_Array) -> FloatRGBA_Array:
         x = np.clip((uv[:, 0] * width).astype(int), 0, width - 1)
         y = np.clip((uv[:, 1] * height).astype(int), 0, height - 1)
         colors = texture[y, x].astype(float) / 255
-        colors[:, 3] *= rgbas[:, 3].mean() if len(rgbas) != count else 1
+        # OpenGL multiplies texture alpha by interpolated vertex alpha.
+        # Cairo draws one color per face, so take the mean at its corners.
+        alpha = rgbas[:, 3]
+        colors[:, 3] *= alpha[faces].mean(axis=1) if len(rgbas) == count else alpha[0]
         return colors
     if len(rgbas) == count:
         return rgbas[faces].mean(axis=1)

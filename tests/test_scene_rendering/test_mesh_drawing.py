@@ -85,6 +85,30 @@ def _sphere(radius=2, resolution=(48, 24), **kwargs):
 
 
 @RENDERERS
+def test_texture_alpha_is_multiplied_by_each_faces_vertex_alpha(renderer: str) -> None:
+    def build():
+        # Disjoint triangles, sampled at their centroids. Cairo averages the
+        # three corner opacities; OpenGL interpolates them at each pixel.
+        points = [
+            [x + dx, y, 0] for x in (-4, 0, 4) for dx, y in ((-1, -1), (1, -1), (0, 2))
+        ]
+        mesh = MeshMobject(
+            np.array(points, dtype=float),
+            np.arange(9, dtype=np.int32).reshape(3, 3),
+            texture=np.array([[[255, 255, 255, 153]]], dtype=np.uint8),
+            uvs=np.zeros((9, 2)),
+            material=UnlitMaterial(),
+        )
+        colors = np.ones((9, 4))
+        colors[:, 3] = [0, 0, 0, 0, 0, 1, 1, 1, 1]
+        return [mesh.set_vertex_colors(colors)]
+
+    pixels, _ = _image(renderer, build)
+    for x, expected in ((-4, 0), (0, 0.2), (4, 0.6)):
+        np.testing.assert_allclose(_pixel(pixels, x, 0), expected, atol=0.02)
+
+
+@RENDERERS
 def test_texture_is_drawn_like_an_image(renderer: str) -> None:
     # u runs left to right across the image, v from its bottom to its top.
     texture = np.zeros((40, 60, 4), dtype=np.uint8)
