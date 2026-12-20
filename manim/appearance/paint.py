@@ -29,6 +29,7 @@ with it.
 from __future__ import annotations
 
 import itertools as it
+import math
 from collections.abc import Callable, Iterable, Sequence
 from typing import TYPE_CHECKING, Any, Literal, TypeAlias, overload
 
@@ -425,6 +426,30 @@ class LinearGradient(_StopPaint):
         return f"LinearGradient({colors}, direction={self._direction.tolist()})"
 
 
+def _sample_stops(stops: np.ndarray, t: np.ndarray) -> np.ndarray:
+    """Piecewise linear values at fractional positions along the gradient."""
+    position = np.clip(t, 0, 1) * (len(stops) - 1)
+    low = position.astype(int)
+    high = np.minimum(low + 1, len(stops) - 1)
+    fraction = (position - low)[:, None]
+    return (1 - fraction) * stops[low] + fraction * stops[high]
+
+
+def _align_stops(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Sample both gradients on an evenly spaced grid containing both sets of
+    knots. Bound the cost for large, relatively prime interval counts.
+    """
+    if len(a) == len(b) or min(len(a), len(b)) == 1:
+        return a, b  # A single stop broadcasts.
+    intervals = math.lcm(len(a) - 1, len(b) - 1)
+    length = min(intervals + 1, max(4097, len(a), len(b)))
+    t = np.linspace(0, 1, length)
+    return (
+        a if len(a) == length else _sample_stops(a, t),
+        b if len(b) == length else _sample_stops(b, t),
+    )
+
+
 def _stretched(array: np.ndarray, length: int) -> np.ndarray:
     """``array`` with its rows repeated to ``length`` rows, keeping their order (as
     ``stretch_array_to_length``).
@@ -458,8 +483,11 @@ def interpolate_paint(start: Paint, end: Paint, alpha: float) -> Paint:
     ``start.interpolate(end, alpha)`` (:meth:`Paint.interpolate`).
 
     Between two built-in color paints (:class:`SolidColor`, :class:`LinearGradient`)
-    the shorter list of stops is stretched to the longer one's length and the
-    colors are interpolated linearly; directions interpolate too, a
+    colors and opacities blend linearly at common positions along the gradient.
+    The common grid includes both sets of stops unless that would need more than
+    4096 intervals and more than either input, in which case it approximates
+    them on the larger of those grids. Opposite directions are aligned by
+    reversing one set of stops; otherwise directions interpolate linearly, a
     :class:`SolidColor` taking the other paint's direction. Two :class:`ColorField`
     paints with the same grid and corners interpolate their opacity. Any other pair
     keeps ``start`` until ``alpha`` reaches 1, where it is ``end``.
@@ -479,10 +507,6 @@ def _blend_stops(start: _StopPaint, end: Paint, alpha: float) -> Paint:
     if not isinstance(end, (SolidColor, LinearGradient)):
         return Paint.interpolate(start, end, alpha)
     a, b = start._rgbas, end._rgbas
-    length = max(len(a), len(b))
-    rgbas = (1 - alpha) * _stretched(a, length) + alpha * _stretched(b, length)
-    if length == 1:
-        return Paint._from_rgbas(rgbas)
     d0 = start._direction if isinstance(start, LinearGradient) else None
     d1 = end._direction if isinstance(end, LinearGradient) else None
     if d0 is None:
@@ -490,8 +514,13 @@ def _blend_stops(start: _StopPaint, end: Paint, alpha: float) -> Paint:
     elif d1 is None:
         direction = d0
     else:
+        # Reversing both the axis and its stops preserves the gradient and
+        # avoids shrinking opposite directions to zero during interpolation.
+        if d0 @ d1 < 0 and np.allclose(np.cross(d0, d1), 0):
+            d1, b = -d1, b[::-1]
         direction = (1 - alpha) * d0 + alpha * d1
-    return Paint._from_rgbas(rgbas, direction)
+    a, b = _align_stops(a, b)
+    return Paint._from_rgbas((1 - alpha) * a + alpha * b, direction)
 
 
 class VertexColors(Paint):
@@ -611,11 +640,7 @@ def sample_paint(paint: Paint, points: Point3D_Array) -> FloatRGBA_Array:
         axis = end - start
         length = float(axis @ axis)
         t = (points - start) @ axis / length if length > 0 else np.zeros(len(points))
-        stops = paint.rgbas
-        t = np.clip(t, 0, 1) * (len(stops) - 1)
-        index = np.minimum(t.astype(int), len(stops) - 2)
-        fraction = (t - index)[:, None]
-        return (1 - fraction) * stops[index] + fraction * stops[index + 1]
+        return _sample_stops(paint.rgbas, t)
     return np.repeat(np.asarray(paint.rgbas[:1]), len(points), axis=0)
 
 

@@ -57,9 +57,10 @@ so ``set_fill(SolidColor(RED))`` fills the circle.
             )
 
 :meth:`~.VMobject.rotate` turns the direction of a gradient with the mobject.
-Animations interpolate paints: a gradient fades into another one stop by stop,
-and paints with different numbers of stops are aligned first
-(:func:`.interpolate_paint`).
+Animations blend colors and opacities at matching positions along the gradient
+(:func:`.interpolate_paint`). When two gradients point in opposite directions,
+Manim reverses the second gradient's stops and direction together. For example,
+a red-to-blue gradient fading into its reverse is purple at the midpoint.
 
 A :class:`.MeshMobject` samples its fill at the vertices and its stroke at the
 centers of the faces when you assign a paint. Even a gradient or a color field

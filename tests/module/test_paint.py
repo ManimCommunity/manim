@@ -25,7 +25,7 @@ from manim import (
     Transform,
     interpolate_paint,
 )
-from manim.appearance.paint import Paint
+from manim.appearance.paint import Paint, sample_paint
 from manim.utils.color import ManimColor, ParsableManimColor
 from manim.utils.space_ops import rotate_vector
 from manim.utils.versioned_fields import field_version
@@ -89,11 +89,25 @@ def test_interpolation_keeps_the_paints_themselves() -> None:
     np.testing.assert_array_equal(middle.direction, RIGHT)
 
 
-def test_paints_of_unequal_length_are_stretched() -> None:
-    three = LinearGradient([RED, GREEN, BLUE], opacities=[0, 0.5, 1])
-    two = LinearGradient([BLUE, RED])
-    middle = interpolate_paint(two, three, 0.5)
-    assert len(middle.rgbas) == 3
+@pytest.mark.parametrize("alpha", [1e-6, 0.25, 0.5, 1 - 1e-6])
+def test_gradient_interpolation_preserves_both_sets_of_stops(alpha: float) -> None:
+    # The half-way stop of one gradient and thirds of the other must all survive.
+    a = LinearGradient([RED, GREEN, BLUE], [1, 0, 1], RIGHT)
+    b = LinearGradient([GREEN, RED, BLUE, GREEN], [0, 1, 0, 0.7], RIGHT)
+    points = np.linspace(-RIGHT, RIGHT, 61)
+    expected = (1 - alpha) * sample_paint(a, points) + alpha * sample_paint(b, points)
+    np.testing.assert_allclose(
+        sample_paint(interpolate_paint(a, b, alpha), points), expected, atol=1e-14
+    )
+
+
+def test_opposite_gradients_can_describe_the_same_paint() -> None:
+    start = LinearGradient([RED, GREEN, BLUE], [0, 1, 0.5], RIGHT)
+    end = LinearGradient([BLUE, GREEN, RED], [0.5, 1, 0], -RIGHT)
+    middle = interpolate_paint(start, end, 0.5)
+    assert isinstance(middle, LinearGradient)
+    np.testing.assert_array_equal(middle.direction, RIGHT)
+    np.testing.assert_allclose(middle.rgbas, start.rgbas)
 
 
 def test_a_geometry_only_transform_changes_no_paint_version() -> None:
