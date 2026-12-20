@@ -31,10 +31,14 @@ example, ``set_fill([255, 0, 0])`` gives red, while
 integers as separate colors, pass a paint explicitly, for example
 ``set_fill(LinearGradient([0, 127, 255]))``.
 
-Colors change only the colors and keep the opacity the mobject has: a new
-:class:`.Circle` has no fill, so ``set_fill(RED)`` leaves it transparent until an
-``opacity`` is given. A paint brings its own opacity (1 unless it says otherwise),
-so ``set_fill(SolidColor(RED))`` fills the circle.
+RGB colors keep the existing opacity: ``Circle().set_fill(RED)`` stays
+transparent. An RGBA color supplies its own alpha, so
+``set_fill((1.0, 0.0, 0.0, 0.5))`` gives a half-opaque red fill. This works
+stop by stop, including for eight-digit hex colors. Opaque :class:`.ManimColor`
+values such as ``RED`` count as RGB; use an RGBA tuple to explicitly set alpha
+to 1. A paint brings its own opacity, so ``set_fill(SolidColor(RED))`` fills
+the circle. In both constructors and setters, an explicit opacity overrides
+embedded alpha, even when the opacity is zero.
 
 .. note::
 

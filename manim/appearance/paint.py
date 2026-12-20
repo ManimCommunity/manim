@@ -39,7 +39,7 @@ from manim.constants import UL
 from manim.renderer.snapshot import RColorField, RLinearGradient, RSolidColor
 from manim.utils._path_points import path_anchors
 from manim.utils.color import BLACK, ManimColor, ParsableManimColor
-from manim.utils.color.core import _are_color_channels
+from manim.utils.color.core import _are_color_channels, re_hex
 
 if TYPE_CHECKING:
     from typing import Self
@@ -282,12 +282,45 @@ def _opacities_of(opacity: float | Sequence[float | None]) -> npt.NDArray[np.flo
     )
 
 
-def _rgbs_of(colors: Sequence[ParsableManimColor | None]) -> npt.NDArray[np.float64]:
-    """Colors as RGB rows; ``None`` stands for black."""
-    return np.array(
-        [ManimColor(c if c is not None else "#000000").to_rgb() for c in colors],
-        dtype=float,
-    )
+def _stop_rgba(color: ParsableManimColor | None) -> FloatRGBA:
+    """Parse one stop, including float32 arrays and mixed tuples like (1, 0, 0, .5)."""
+    if isinstance(color, (list, tuple, np.ndarray)):
+        channels = np.asarray(color)
+        if channels.dtype.kind == "f":
+            color = channels.astype(float, copy=False)
+    return ManimColor(color).to_rgba()
+
+
+def _has_alpha(color: ParsableManimColor | None) -> bool:
+    """Opaque ManimColor constants like RED count as RGB, not an opacity reset."""
+    if isinstance(color, (list, tuple, np.ndarray)):
+        return len(color) == 4 and _are_color_channels(color)
+    if isinstance(color, str):
+        match = re_hex.search(color)
+        return match is not None and len(match.group()) in (4, 8)
+    return isinstance(color, ManimColor) and bool(color.to_rgba()[3] != 1)
+
+
+def _recolor(
+    colors: Sequence[ParsableManimColor | None], previous: np.ndarray
+) -> FloatRGBA_Array:
+    """RGB keeps previous opacity, RGBA supplies its own, stop by stop."""
+    rgbas = np.array([_stop_rgba(color) for color in colors], dtype=float)
+    supplied = np.array([_has_alpha(color) for color in colors], dtype=bool)
+    if not supplied.any():
+        return _with_opacities(rgbas, previous)
+    if not supplied.all():
+        missing = np.linspace(0, 1, len(rgbas))[~supplied]
+        rgbas[~supplied, 3] = _sample_stops(previous[:, None], missing)[:, 0]
+    return rgbas
+
+
+def _with_opacities(rgbas: FloatRGBA_Array, opacities: np.ndarray) -> FloatRGBA_Array:
+    colors, alphas = _align_stops(rgbas[:, :3], opacities[:, None])
+    result = np.empty((max(len(colors), len(alphas)), 4))
+    result[:, :3] = colors
+    result[:, 3:] = alphas
+    return result
 
 
 class _StopPaint(Paint):
@@ -304,21 +337,11 @@ class _StopPaint(Paint):
         return self._rgbas
 
     def with_opacity(self, opacity: float | Sequence[float | None]) -> Paint:
-        rgbas = self._rgbas.copy()
-        opacities = _opacities_of(opacity)
-        if len(opacities) != len(rgbas) and len(opacities) > 1:
-            rgbas = _stretched(rgbas, max(len(rgbas), len(opacities)))
-            opacities = _stretched(opacities, len(rgbas))
-        rgbas[:, 3] = opacities
+        rgbas = _with_opacities(self._rgbas, _opacities_of(opacity))
         return Paint._from_rgbas(rgbas, getattr(self, "_direction", None))
 
     def with_colors(self, colors: Sequence[ParsableManimColor | None]) -> Paint:
-        rgbs = _rgbs_of(colors)
-        opacities = self._rgbas[:, 3]
-        length = max(len(rgbs), len(opacities))
-        rgbas = np.empty((length, 4))
-        rgbas[:, :3] = _stretched(rgbs, length)
-        rgbas[:, 3] = _stretched(opacities, length)
+        rgbas = _recolor(colors, self.opacities)
         return Paint._from_rgbas(rgbas, getattr(self, "_direction", None))
 
 
@@ -330,13 +353,15 @@ class SolidColor(_StopPaint):
     color
         The color.
     opacity
-        Its opacity, from 0 (invisible) to 1.
+        Its opacity, overriding the color's alpha. Defaults to that alpha or 1.
     """
 
     __slots__ = ()
 
-    def __init__(self, color: ParsableManimColor, opacity: float = 1.0) -> None:
-        rgba = ManimColor(color).to_rgba_with_alpha(float(opacity))
+    def __init__(self, color: ParsableManimColor, opacity: float | None = None) -> None:
+        rgba = _stop_rgba(color).copy()
+        if opacity is not None:
+            rgba[3] = opacity
         object.__setattr__(self, "_rgbas", _frozen_array(rgba, (1, 4)))
 
     @property
@@ -367,7 +392,7 @@ class LinearGradient(_StopPaint):
     colors
         Two or more colors.
     opacities
-        One opacity for all stops, or one per stop.
+        One opacity for all stops, or one per stop. Overrides the colors' alpha.
     direction
         The direction the colors change along.
     """
@@ -378,19 +403,16 @@ class LinearGradient(_StopPaint):
     def __init__(
         self,
         colors: Sequence[ParsableManimColor],
-        opacities: float | Sequence[float] = 1.0,
+        opacities: float | Sequence[float] | None = None,
         direction: Vector3DLike = UL,
     ) -> None:
         colors = list(colors)
         if len(colors) < 2:
             raise ValueError("A LinearGradient has two or more colors; use SolidColor.")
-        rgbs = np.array([ManimColor(c).to_rgb() for c in colors], dtype=float)
-        alphas = np.broadcast_to(np.asarray(opacities, dtype=float), (len(rgbs),))
-        object.__setattr__(
-            self,
-            "_rgbas",
-            _frozen_array(np.column_stack([rgbs, alphas]), (len(rgbs), 4)),
-        )
+        rgbas = np.array([_stop_rgba(c) for c in colors], dtype=float)
+        if opacities is not None:
+            rgbas[:, 3] = opacities
+        object.__setattr__(self, "_rgbas", _frozen_array(rgbas))
         object.__setattr__(self, "_direction", _frozen_array(direction, (3,)))
 
     @property
@@ -564,12 +586,9 @@ class VertexColors(Paint):
 
     def with_colors(self, colors: Sequence[ParsableManimColor | None]) -> Paint:
         """Colors replace the vertex colors: one color (of a list, the first) with
-        the most opaque vertex's opacity.
+        the most opaque vertex's opacity unless the color supplies its own.
         """
-        return SolidColor(
-            ManimColor(colors[0] if colors[0] is not None else "#000000"),
-            float(self._rgbas[:, 3].max()),
-        )
+        return Paint._from_rgbas(_recolor(colors[:1], np.array([self.opacities.max()])))
 
     def resolve(self, points: Point3D_Array) -> RPaint:
         raise TypeError(
@@ -599,7 +618,8 @@ def painted(
 
     ``color`` may be a paint (taken as it is), one color or a list (a gradient,
     along ``current``'s direction); ``None`` keeps the colors. ``opacity`` (one or
-    a list) changes only the opacities. The paint itself changes
+    a list) overrides embedded alpha. Without it, RGBA supplies the opacity
+    and RGB keeps the existing one. The paint itself changes
     (:meth:`Paint.with_colors`, :meth:`Paint.with_opacity`): a field keeps its grid
     when only the opacity changes, a paint of one's own stays one.
     """
@@ -844,10 +864,8 @@ class ColorField(Paint):
         return field
 
     def with_colors(self, colors: Sequence[ParsableManimColor | None]) -> Paint:
-        """Colors replace the field: a solid or a gradient with its opacity."""
-        rgbs = _rgbs_of(colors)
-        rgbas = np.column_stack([rgbs, np.full(len(rgbs), self._opacity)])
-        return Paint._from_rgbas(rgbas)
+        """RGB keeps the field opacity; RGBA supplies its own."""
+        return Paint._from_rgbas(_recolor(colors, np.array([self._opacity])))
 
     def same_grid(self, other: object) -> bool:
         """Whether ``other`` is a field with this grid (the same colors, in this

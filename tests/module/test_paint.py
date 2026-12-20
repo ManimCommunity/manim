@@ -101,6 +101,14 @@ def test_gradient_interpolation_preserves_both_sets_of_stops(alpha: float) -> No
     )
 
 
+def test_large_coprime_stop_counts_do_not_require_a_product_sized_grid() -> None:
+    a = LinearGradient([RED] * 1001, direction=RIGHT)
+    b = LinearGradient([BLUE] * 1002, direction=RIGHT)
+    middle = interpolate_paint(a, b, 0.5)
+    assert len(middle.rgbas) <= 4097
+    np.testing.assert_allclose(middle.rgbas[0], (a.rgbas[0] + b.rgbas[0]) / 2)
+
+
 def test_opposite_gradients_can_describe_the_same_paint() -> None:
     start = LinearGradient([RED, GREEN, BLUE], [0, 1, 0.5], RIGHT)
     end = LinearGradient([BLUE, GREEN, RED], [0.5, 1, 0], -RIGHT)
@@ -406,10 +414,14 @@ def test_mesh_uses_the_resolved_solid_or_field_instead_of_the_first_stop() -> No
             return self._paint.resolve(points)
 
     points = np.array([[-0.5, 0, 0], [0.5, 0, 0]])
-    for paint in (SolidColor(BLUE, 0.4), _field(0.7)):
-        np.testing.assert_allclose(
-            sample_paint(Wrapped(paint), points), sample_paint(paint, points)
-        )
+    np.testing.assert_allclose(
+        sample_paint(Wrapped(SolidColor("#ff0000", 0.4)), points),
+        [[1, 0, 0, 0.4], [1, 0, 0, 0.4]],
+    )
+    np.testing.assert_allclose(
+        sample_paint(Wrapped(_field(0.7)), points),
+        [[0.75, 0, 0.25, 0.7], [0.25, 0, 0.75, 0.7]],
+    )
 
 
 class _Radial(Paint):
@@ -663,6 +675,94 @@ def test_iterator_stops_reach_the_path_and_its_children() -> None:
 def test_an_rgba_tuple_is_one_color_with_its_opacity() -> None:
     square = Square().set_fill((1.0, 0.0, 0.0, 0.5))
     assert square.fill.colors == [ManimColor("#FF0000")]
+    assert square.fill.opacity == 0.5
+
+
+@pytest.mark.parametrize(
+    ("color", "alpha"),
+    [
+        ((1, 0, 0, 0.5), 0.5),
+        (np.array([1, 0, 0, 0.5], dtype=np.float32), 0.5),
+        ((255, 0, 0, 128), 128 / 255),
+        ("#ff000080", 128 / 255),
+        (ManimColor("#ff0000", alpha=0.5), 0.5),
+    ],
+)
+def test_embedded_alpha_and_explicit_opacity(
+    color: ParsableManimColor, alpha: float
+) -> None:
+    from manim import MeshMobject
+
+    np.testing.assert_allclose(SolidColor(color).rgbas, [[1, 0, 0, alpha]])
+    assert SolidColor(color, 0.1).opacity == 0.1
+    assert SolidColor(color).opacity == pytest.approx(alpha)
+    np.testing.assert_allclose(LinearGradient([color, BLUE]).opacities, [alpha, 1])
+    np.testing.assert_allclose(LinearGradient([color, BLUE], 0.4).opacities, 0.4)
+    for shape in (Square(), MeshMobject()):
+        shape.set_fill(RED, 0.2).set_fill(color)
+        assert shape.get_fill_opacity() == pytest.approx(alpha)
+        shape.set_stroke(color, opacity=0.3)
+        assert shape.get_stroke_opacity() == pytest.approx(0.3)
+        shape.set_fill(BLUE)
+        assert shape.get_fill_opacity() == pytest.approx(alpha)
+
+
+def test_mixed_rgb_and_rgba_stops_update_only_the_supplied_alphas() -> None:
+    square = Square().set_fill([RED, BLUE, GREEN], [0.3, 0.4, 0.5])
+    square.set_fill([BLUE, (1.0, 0.0, 0.0, 1.0), "#0000ff00"])
+    np.testing.assert_allclose(square.fill.opacities, [0.3, 1, 0])
+
+
+def test_constructor_opacity_overrides_embedded_alpha() -> None:
+    from manim import MeshMobject
+
+    rgba = (1.0, 0.0, 0.0, 0.5)
+    assert Square(color=rgba).get_fill_opacity() == 0.5
+    assert Square(color=(255, 0, 0)).get_fill_opacity() == 0
+    shared = Square(color="#ff000080", fill_opacity=0.25, stroke_opacity=0)
+    assert shared.get_fill_opacity() == 0.25
+    assert shared.get_stroke_opacity() == 0
+    assert Square(fill_color=rgba).get_fill_opacity() == 0.5
+    assert Square(fill_color=rgba, fill_opacity=0).get_fill_opacity() == 0
+    assert Square(stroke_color=rgba, stroke_opacity=1).get_stroke_opacity() == 1
+    assert MeshMobject(color=rgba).get_fill_opacity() == 0.5
+    assert MeshMobject(color=rgba, opacity=0.25).get_fill_opacity() == 0.25
+
+
+@pytest.mark.parametrize("renderer", ["cairo", "opengl"])
+def test_rgba_reaches_rendered_path_and_mesh(renderer: str) -> None:
+    from manim import ParametricSurface, Scene, UnlitMaterial, tempconfig
+
+    with tempconfig(
+        {"renderer": renderer, "dry_run": True, "pixel_width": 192, "pixel_height": 108}
+    ):
+        scene = Scene()
+        try:
+            rgba = (1.0, 0.0, 0.0, 0.5)
+            path = Square(stroke_width=0).set_fill(rgba).shift(-2 * RIGHT)
+            mesh = ParametricSurface(
+                lambda u, v: [u, v, 0],
+                u_range=(1, 3),
+                v_range=(-1, 1),
+                resolution=1,
+                material=UnlitMaterial(),
+            ).set_fill(rgba)
+            scene.add(path, mesh)
+            pixels = np.asarray(scene.get_image().convert("RGB"))
+            for column in (69, 123):
+                np.testing.assert_allclose(pixels[52, column], [128, 0, 0], atol=1)
+        finally:
+            scene.renderer.close()
+
+
+def test_opacity_and_rgb_updates_keep_intermediate_stops() -> None:
+    square = Square().set_fill(LinearGradient([RED, BLUE], direction=RIGHT))
+    square.set_fill(opacity=[0, 1, 0])
+    expected = (RED.to_rgb() + BLUE.to_rgb()) / 2
+    np.testing.assert_allclose(square.fill.rgbas[1, :3], expected)
+    square.set_fill([BLUE, RED])
+    np.testing.assert_allclose(square.fill.rgbas[1, :3], expected)
+    np.testing.assert_allclose(square.fill.opacities, [0, 1, 0])
 
 
 def test_a_list_of_rgb_tuples_is_a_gradient() -> None:

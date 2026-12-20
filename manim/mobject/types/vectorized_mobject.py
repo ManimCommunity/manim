@@ -22,6 +22,7 @@ from manim.appearance.material import Material, UnlitMaterial, interpolate_mater
 from manim.appearance.paint import (
     Paint,
     SolidColor,
+    _has_alpha,
     interpolate_paint,
     painted,
 )
@@ -42,6 +43,7 @@ from manim.utils.bezier import (
     proportions_along_bezier_curve_for_point,
 )
 from manim.utils.color import BLACK, WHITE, ManimColor, ParsableManimColor
+from manim.utils.color.core import _are_color_channels
 from manim.utils.iterables import (
     make_even,
     resize_array,
@@ -130,12 +132,12 @@ class VMobject(Mobject):
     def __init__(
         self,
         fill_color: ParsableManimColor | None = None,
-        fill_opacity: float = 0.0,
+        fill_opacity: float | None = None,
         stroke_color: ParsableManimColor | None = None,
-        stroke_opacity: float = 1.0,
+        stroke_opacity: float | None = None,
         stroke_width: float = DEFAULT_STROKE_WIDTH,
         background_stroke_color: ParsableManimColor | None = BLACK,
-        background_stroke_opacity: float = 1.0,
+        background_stroke_opacity: float | None = None,
         background_stroke_width: float = 0,
         joint_type: LineJointType | None = None,
         close_new_points: bool = False,
@@ -149,10 +151,25 @@ class VMobject(Mobject):
         cap_style: CapStyleType = CapStyleType.AUTO,
         **kwargs: Any,
     ):
-        # The paints: the mobject's color with these opacities (Mobject.__init__
-        # calls init_colors, which colors them; until then they are transparent).
-        self.fill = SolidColor(BLACK, fill_opacity)
-        self.stroke = SolidColor(BLACK, stroke_opacity)
+        # Mobject parses tuples as lists of colors and assigns self.color,
+        # which sets both paints. Separate a shared color's alpha first so
+        # it cannot overwrite an explicit fill or stroke opacity.
+        color = kwargs.get("color")
+        alpha = None
+        has_alpha = _has_alpha(color)
+        if has_alpha or (
+            isinstance(color, (tuple, list, np.ndarray)) and _are_color_channels(color)
+        ):
+            solid = SolidColor(color)
+            kwargs["color"] = solid.color
+            if has_alpha:
+                alpha = solid.opacity
+        self.fill = SolidColor(
+            BLACK, (alpha or 0.0) if fill_opacity is None else fill_opacity
+        )
+        self.stroke = SolidColor(
+            BLACK, alpha if stroke_opacity is None else stroke_opacity
+        )
         self.background_stroke = SolidColor(
             BLACK if background_stroke_color is None else background_stroke_color,
             background_stroke_opacity,
@@ -192,9 +209,9 @@ class VMobject(Mobject):
         #     stroke_color = kwargs["color"]
         # For the whole family, as assigning fill_color / stroke_color always did.
         if fill_color is not None:
-            self.set_fill(fill_color)
+            self.set_fill(fill_color, opacity=fill_opacity)
         if stroke_color is not None:
-            self.set_stroke(stroke_color)
+            self.set_stroke(stroke_color, opacity=stroke_opacity)
 
     def _assert_valid_submobjects(self, submobjects: Iterable[VMobject]) -> Self:
         return self._assert_valid_submobjects_internal(submobjects, VMobject)

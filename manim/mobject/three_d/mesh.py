@@ -173,14 +173,14 @@ class MeshMobject(Mobject):
         points: Point3D_Array | None = None,
         triangles: TriangleIndices_Array | None = None,
         color: ParsableManimColor = BLUE_D,
-        opacity: float = 1.0,
+        opacity: float | None = None,
         material: Material | None = None,
         depth_test: bool = True,
         texture: str | Path | PixelArray | None = None,
         uvs: UVLike_Array | None = None,
         stroke_color: ParsableManimColor = LIGHT_GREY,
         stroke_width: float = 0,
-        stroke_opacity: float = 1.0,
+        stroke_opacity: float | None = None,
         **kwargs: Any,
     ) -> None:
         self.triangles = np.zeros((0, 3)) if triangles is None else triangles
@@ -194,7 +194,7 @@ class MeshMobject(Mobject):
         self.texture = _load_texture(texture)
         self.material = PbrMaterial() if material is None else material
         self.depth_test = depth_test
-        super().__init__(color=color, **kwargs)
+        super().__init__(color=self.fill.colors[0], **kwargs)
         if points is not None:
             self.points = points
 
