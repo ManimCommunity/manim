@@ -368,6 +368,50 @@ def test_renderers_raise_for_snapshot_paints_they_do_not_know(renderer: str) -> 
             scene.renderer.close()
 
 
+@pytest.mark.parametrize("renderer", ["cairo", "opengl"])
+def test_mesh_samples_the_resolved_custom_paint(renderer: str) -> None:
+    from manim import ParametricSurface, Scene, UnlitMaterial, tempconfig
+
+    with tempconfig(
+        {"renderer": renderer, "dry_run": True, "pixel_width": 192, "pixel_height": 108}
+    ):
+        scene = Scene()
+        try:
+            surface = ParametricSurface(
+                lambda u, v: (u, v, 0),
+                u_range=(0, 4),
+                v_range=(-1, 1),
+                resolution=(16, 4),
+                material=UnlitMaterial(),
+            )
+            surface.set_fill(_Stripes(2)).shift(-2 * RIGHT)
+            scene.add(surface)
+            pixel = np.asarray(scene.get_image().convert("RGB"))[54, 110]
+            np.testing.assert_allclose(pixel, [0, 0, 255], atol=1)
+            np.testing.assert_allclose(
+                surface.rgbas[:, 2], np.clip((surface.points[:, 0] + 2) / 2, 0, 1)
+            )
+            with pytest.raises(TypeError, match="_Opaque"):
+                surface.set_fill(_Opaque())
+        finally:
+            scene.renderer.close()
+
+
+def test_mesh_uses_the_resolved_solid_or_field_instead_of_the_first_stop() -> None:
+    class Wrapped(Paint):
+        def __init__(self, paint: Paint) -> None:
+            object.__setattr__(self, "_paint", paint)
+
+        def resolve(self, points):
+            return self._paint.resolve(points)
+
+    points = np.array([[-0.5, 0, 0], [0.5, 0, 0]])
+    for paint in (SolidColor(BLUE, 0.4), _field(0.7)):
+        np.testing.assert_allclose(
+            sample_paint(Wrapped(paint), points), sample_paint(paint, points)
+        )
+
+
 class _Radial(Paint):
     """A paint of one's own that changes its opacity and colors itself."""
 

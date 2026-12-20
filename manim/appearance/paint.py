@@ -222,7 +222,8 @@ class Paint:
     def resolve(self, points: Point3D_Array) -> RPaint:
         """What renderers draw for this paint on a path with ``points`` (its own,
         in the scene): a snapshot paint (:data:`~.RPaint`). Called when the path's
-        snapshot is made.
+        snapshot is made. For a custom mesh paint, this is called at assignment
+        with the vertices or face centers instead of path control points.
 
         Subclasses override it; the built-in paints resolve to
         :class:`~.RSolidColor`, :class:`~.RLinearGradient` and
@@ -631,17 +632,55 @@ def sample_paint(paint: Paint, points: Point3D_Array) -> FloatRGBA_Array:
         return np.asarray(
             rgbas if len(rgbas) == len(points) else _stretched(rgbas, len(points))
         )
-    if isinstance(paint, ColorField):
-        return paint.sample(points)
-    if isinstance(paint, LinearGradient) and len(points):
+    if not len(points):
+        return np.empty((0, 4))
+    resolved: RPaint
+    if isinstance(paint, LinearGradient):
+        # Mesh positions are all samples, not cubic controls with handles.
         low, high = points.min(axis=0), points.max(axis=0)
         center, offset = (low + high) / 2, (high - low) / 2 * paint.direction
-        start, end = center - offset, center + offset
-        axis = end - start
+        resolved = RLinearGradient(center - offset, center + offset, paint.rgbas)
+    else:
+        resolved = paint.resolve(points)
+    if isinstance(resolved, RSolidColor):
+        return np.repeat(np.asarray(resolved.rgba)[None, :], len(points), axis=0)
+    if isinstance(resolved, RColorField):
+        return _sample_field(resolved, points)
+    if isinstance(resolved, RLinearGradient):
+        axis = resolved.end - resolved.start
         length = float(axis @ axis)
-        t = (points - start) @ axis / length if length > 0 else np.zeros(len(points))
-        return _sample_stops(paint.rgbas, t)
-    return np.repeat(np.asarray(paint.rgbas[:1]), len(points), axis=0)
+        t = (
+            (points - resolved.start) @ axis / length
+            if length > 0
+            else np.zeros(len(points))
+        )
+        return _sample_stops(resolved.rgbas, t)
+    raise TypeError(
+        f"Cannot sample {type(paint).__name__} on a mesh: resolve() returned "
+        f"{type(resolved).__name__}, not a supported snapshot paint."
+    )
+
+
+def _sample_field(field: RColorField, points: Point3D_Array) -> FloatRGBA_Array:
+    rows, columns = field.grid.shape[:2]
+    upper_left, upper_right, lower_left = field.corners
+    eu, ev = upper_right - upper_left, lower_left - upper_left
+    offset = points - upper_left
+    u = offset @ eu / (eu @ eu)
+    v = offset @ ev / (ev @ ev)
+    x = np.clip(u * columns - 0.5, 0, columns - 1)
+    y = np.clip(v * rows - 0.5, 0, rows - 1)
+    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
+    x1, y1 = np.minimum(x0 + 1, columns - 1), np.minimum(y0 + 1, rows - 1)
+    fx, fy = (x - x0)[:, None], (y - y0)[:, None]
+    premultiplied = np.array(field.grid)
+    premultiplied[..., :3] *= premultiplied[..., 3:4]
+    top = premultiplied[y0, x0] * (1 - fx) + premultiplied[y0, x1] * fx
+    bottom = premultiplied[y1, x0] * (1 - fx) + premultiplied[y1, x1] * fx
+    out = top * (1 - fy) + bottom * fy
+    alpha = out[:, 3:4]
+    rgb = np.where(alpha > 0, out[:, :3] / np.where(alpha > 0, alpha, 1), 0.0)
+    return np.concatenate([rgb, alpha * field.opacity], axis=1)
 
 
 class ColorField(Paint):
@@ -828,27 +867,9 @@ class ColorField(Paint):
         follows.
         """
         points = np.asarray(points, dtype=float).reshape(-1, 3)
-        rows, columns = self._grid.shape[:2]
-        upper_left, upper_right, lower_left = self._corners
-        eu, ev = upper_right - upper_left, lower_left - upper_left
-        offset = points - upper_left
-        u = offset @ eu / (eu @ eu)
-        v = offset @ ev / (ev @ ev)
-        x = np.clip(u * columns - 0.5, 0, columns - 1)
-        y = np.clip(v * rows - 0.5, 0, rows - 1)
-        x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int)
-        x1, y1 = np.minimum(x0 + 1, columns - 1), np.minimum(y0 + 1, rows - 1)
-        fx, fy = (x - x0)[:, None], (y - y0)[:, None]
-        premultiplied = np.array(self._grid)
-        premultiplied[..., :3] *= premultiplied[..., 3:4]
-        top = premultiplied[y0, x0] * (1 - fx) + premultiplied[y0, x1] * fx
-        bottom = premultiplied[y1, x0] * (1 - fx) + premultiplied[y1, x1] * fx
-        out = top * (1 - fy) + bottom * fy
-        alpha = out[:, 3:4]
-        rgb = np.where(alpha > 0, out[:, :3] / np.where(alpha > 0, alpha, 1), 0.0)
-        return np.concatenate([rgb, alpha * self._opacity], axis=1)
+        return _sample_field(self.resolve(points), points)
 
-    def resolve(self, points: Point3D_Array) -> RPaint:
+    def resolve(self, points: Point3D_Array) -> RColorField:
         # The grid is placed by its corners, not by the path's points.
         return RColorField(self._grid, self._corners, self._opacity, self._grid_id)
 

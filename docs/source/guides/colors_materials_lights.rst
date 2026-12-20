@@ -69,6 +69,10 @@ the same vertices. To sample again after moving the mesh, assign the paint
 again. You can also assign RGBA rows directly to ``rgbas`` or ``stroke_rgbas``;
 this replaces the corresponding paint with :class:`.VertexColors`.
 
+A custom paint's :meth:`.Paint.resolve` receives the positions to sample on a
+mesh. Return a solid, gradient or field snapshot just as for a path. Other
+snapshot types raise an error instead of using the paint's first color.
+
 Color fields
 ~~~~~~~~~~~~~
 
