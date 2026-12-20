@@ -1,4 +1,4 @@
 Animations
 ==========
 
-TODO
+An overview of animations.
