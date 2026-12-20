@@ -99,6 +99,7 @@ docs = [
     "sphinx-copybutton>=0.5.2",
     "sphinx-design>=0.6.1",
     "sphinx-reredirects>=0.1.5",
+    "sphinx-tabs>=3.5.0",
     "sphinxcontrib-programoutput>=0.18",
     "sphinxext-opengraph>=0.9.1",
     "typst>=0.14",
