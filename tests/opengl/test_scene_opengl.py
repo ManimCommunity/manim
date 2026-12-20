@@ -22,6 +22,17 @@ def test_scene_add_remove(using_opengl_renderer):
 
         # Check that Scene.add() returns the Scene (for chained calls)
         assert scene.add(OpenGLMobject()) is scene
+
+
+def test_scene_wait_keeps_scene_mobjects(using_opengl_renderer):
+    with tempconfig({"dry_run": True}):
+        scene = Scene()
+        mobject = OpenGLMobject()
+        scene.add(mobject)
+
+        scene.wait(0.5)
+
+        assert scene.mobjects == [mobject]
         to_remove = OpenGLMobject()
         scene = Scene()
         scene.add(to_remove)

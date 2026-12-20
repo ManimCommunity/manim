@@ -62,6 +62,20 @@ def test_scene_time(dry_run):
     assert pytest.approx(scene.time) == 7.5
 
 
+def test_scene_wait_and_pause_keep_scene_mobjects(dry_run):
+    scene = Scene()
+    square = Square()
+    scene.add(square)
+
+    scene.wait(0.5)
+    assert scene.mobjects == [square]
+    scene.pause(0.5)
+    assert scene.mobjects == [square]
+    scene.wait(0.5, frozen_frame=False)
+    assert scene.mobjects == [square]
+    assert scene.time == pytest.approx(1.5)
+
+
 def test_animation_group_moving_mobjects_preserve_z_index_order(dry_run):
     scene = Scene()
     left_circle = Circle().set_z_index(1)
