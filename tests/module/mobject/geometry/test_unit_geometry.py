@@ -11,12 +11,15 @@ from manim import (
     GREEN,
     LEFT,
     ORIGIN,
+    OUT,
     RIGHT,
     UP,
     Angle,
+    Arc,
     ArcBetweenPoints,
     BackgroundRectangle,
     Circle,
+    DoubleArrow,
     Line,
     Polygon,
     Polygram,
@@ -24,7 +27,9 @@ from manim import (
     Square,
     SurroundingRectangle,
     TangentialArc,
+    Vector,
 )
+from manim.utils.space_ops import normalize
 
 logger = logging.getLogger(__name__)
 
@@ -356,3 +361,84 @@ def test_round_corners_collinear_points_stays_finite():
         # The rounded corner is bounded by half the shorter adjacent edge, so
         # no coordinate should blow up beyond the original extent.
         assert np.max(np.abs(poly.points)) <= 1.0
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        ([-0.5, -0.6, -0.5], [0.5, -0.6, -0.5]),
+        ([0.6, -0.5, -0.5], [0.6, 0.5, -0.5]),
+        ([0.5, 0.6, -0.5], [0.5, 0.6, 0.5]),
+        ([0.5, 0.6, 0.5], [0.5, 0.6, -0.5]),
+        ([0.0, 0.0, 0.0], [1.0, 1.0, 1.0]),
+        ([1.0, -1.0, 2.0], [0.0, 1.0, -1.0]),
+    ],
+)
+def test_double_arrow_3d_tip_orientations(start, end):
+    # Regression test for https://github.com/ManimCommunity/manim/issues/2261
+    start_arr = np.array(start, dtype=float)
+    end_arr = np.array(end, dtype=float)
+    expected_dir = normalize(end_arr - start_arr)
+
+    arrow = DoubleArrow(start_arr, end_arr)
+
+    np.testing.assert_allclose(normalize(arrow.tip.vector), expected_dir, atol=1e-6)
+    np.testing.assert_allclose(
+        normalize(arrow.start_tip.vector), -expected_dir, atol=1e-6
+    )
+    np.testing.assert_allclose(arrow.points[0], arrow.start_tip.base, atol=1e-6)
+    np.testing.assert_allclose(arrow.points[-1], arrow.tip.base, atol=1e-6)
+
+
+def test_double_arrow_3d_repositioning_and_scaling():
+    arrow = DoubleArrow([0.5, 0.6, -0.5], [0.5, 0.6, 0.5])
+
+    arrow.scale(2)
+    np.testing.assert_allclose(normalize(arrow.tip.vector), OUT, atol=1e-6)
+    np.testing.assert_allclose(normalize(arrow.start_tip.vector), -OUT, atol=1e-6)
+
+    arrow.scale(-1)
+    np.testing.assert_allclose(normalize(arrow.tip.vector), -OUT, atol=1e-6)
+    np.testing.assert_allclose(normalize(arrow.start_tip.vector), OUT, atol=1e-6)
+
+    for new_start, new_end in [
+        (ORIGIN, np.array([1.0, 2.0, 1.0])),
+        (LEFT * 2, np.array([3.0, 2.0, -1.0])),
+        (np.array([0.0, 0.0, 1.0]), np.array([0.0, 0.0, -2.0])),
+    ]:
+        expected_dir = normalize(new_end - new_start)
+        arrow.put_start_and_end_on(new_start, new_end)
+        np.testing.assert_allclose(normalize(arrow.tip.vector), expected_dir, atol=1e-6)
+        np.testing.assert_allclose(
+            normalize(arrow.start_tip.vector), -expected_dir, atol=1e-6
+        )
+
+    # Ensure single-tip 3D Vector put_start_and_end_on stays accurate (#2148)
+    vec = Vector([1, 2, 1])
+    vec.put_start_and_end_on(LEFT * 2, [3, 2, -1])
+    expected_vec_dir = normalize(np.array([3.0, 2.0, -1.0]) - LEFT * 2)
+    np.testing.assert_allclose(normalize(vec.tip.vector), expected_vec_dir, atol=1e-6)
+
+
+def test_add_tip_reposition_existing_tip_and_3d_arc():
+    # Repositioning an already-oriented tip onto a new 3D direction (e.g. DiGraph.update_edges)
+    line = Line(ORIGIN, RIGHT)
+    line.add_tip()
+    tip = line.pop_tips()[0]
+    line.set_points_by_ends(ORIGIN, np.array([1.0, 1.0, 1.0]))
+    line.add_tip(tip)
+    np.testing.assert_allclose(
+        normalize(line.tip.vector), normalize(np.array([1.0, 1.0, 1.0])), atol=1e-6
+    )
+
+    # Adding both tips onto a 3D-rotated Arc
+    arc = Arc(radius=2.0, angle=np.pi / 2).rotate(np.pi / 3, axis=RIGHT)
+    end_tangent = normalize(arc.get_end() - arc.get_last_handle())
+    arc.add_tip()
+    np.testing.assert_allclose(normalize(arc.tip.vector), end_tangent, atol=1e-6)
+
+    start_tangent = normalize(arc.get_start() - arc.get_first_handle())
+    arc.add_tip(at_start=True)
+    np.testing.assert_allclose(
+        normalize(arc.start_tip.vector), start_tangent, atol=1e-6
+    )
