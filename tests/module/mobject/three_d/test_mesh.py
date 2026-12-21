@@ -32,7 +32,6 @@ from manim import (
     Line3D,
     ManimColor,
     MeshMobject,
-    ParametricSurface,
     PolygonFace,
     Prism,
     Sphere,
@@ -52,7 +51,7 @@ from manim.utils.versioned_fields import field_version
 
 
 def _saddle(resolution=(4, 3), **kwargs):
-    return ParametricSurface(
+    return Surface(
         lambda u, v: [u, v, u * v],
         u_range=[-1, 1],
         v_range=[0, 3],
@@ -111,7 +110,7 @@ def test_partial_surface_keeps_triangles_and_stops_at_the_given_proportion() -> 
 
 
 def test_partial_surface_requires_a_parametric_surface() -> None:
-    with pytest.raises(TypeError, match="ParametricSurface"):
+    with pytest.raises(TypeError, match="Surface"):
         _saddle().pointwise_become_partial(Square(), 0, 0.5)
 
 
@@ -328,7 +327,7 @@ def test_meshes_are_lit_by_default() -> None:
     ("shape", "default"), [(Sphere, (24, 12)), (Torus, (24, 24)), (Dot3D, (8, 8))]
 )
 def test_surface_resolution_defaults(
-    shape: type[Surface], default: tuple[int, int]
+    shape: Callable[..., Surface], default: tuple[int, int]
 ) -> None:
     assert inspect.signature(shape).parameters["resolution"].default == default
     assert shape().resolution == default
@@ -342,12 +341,52 @@ def test_surface_resolution_defaults(
 def test_parametric_surface_ranges_and_resolution_are_pairs(name: str) -> None:
     kwargs = {name: (0, 1, 2)}
     with pytest.raises(ValueError, match=f"{name} needs two values"):
-        ParametricSurface(lambda u, v: np.array([u, v, 0]), **kwargs)
-    surface = ParametricSurface(
+        Surface(lambda u, v: np.array([u, v, 0]), **kwargs)
+    surface = Surface(
         lambda u, v: np.array([u, v, 0]), u_range=[0, 2], resolution=[3, 4]
     )
     assert surface.u_range == (0, 2)
     assert surface.resolution == (3, 4)
+
+
+@pytest.mark.parametrize("name", ["points", "triangles", "uvs"])
+def test_surface_generates_its_own_grid(name: str) -> None:
+    with pytest.raises(TypeError, match=name):
+        _saddle(**{name: np.zeros((3, 3))})
+
+
+def test_surface_positional_styles_and_keyword_only_flat_shading() -> None:
+    surface = Surface(
+        lambda u, v: (u, v, 0),
+        (0, 2),
+        (0, 3),
+        (2, 3),
+        RED,
+        0.25,
+        False,
+        BLUE,
+        2,
+        0.75,
+        flat=True,
+    )
+    assert len(surface.points) == 4 * 2 * 3
+    assert surface.checkerboard_colors is False
+    assert surface.fill_color == RED
+    assert surface.fill_opacity == 0.25
+    assert surface.stroke_color == BLUE
+    assert surface.stroke_width == 2
+    assert surface.stroke_opacity == 0.75
+
+
+def test_surface_color_and_opacity_precedence() -> None:
+    black = _saddle(fill_color=RED, color=0)
+    np.testing.assert_array_equal(black.rgbas, [[0, 0, 0, 1]])
+    rgba = np.array([1.0, 0.0, 0.0, 0.25])
+    embedded = _saddle(color=rgba, stroke_color=rgba)
+    assert embedded.fill_opacity == embedded.stroke_opacity == 0.25
+    assert _saddle(fill_color=rgba, opacity=0).fill_opacity == 0
+    assert _saddle(color=rgba, opacity=0, fill_opacity=1).fill_opacity == 1
+    assert _saddle(opacity=1, fill_opacity=0).fill_opacity == 0
 
 
 def test_checkered_surface_colors_faces_by_value_at_their_outlines_middle() -> None:

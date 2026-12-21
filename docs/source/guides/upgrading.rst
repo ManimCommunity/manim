@@ -101,10 +101,9 @@ Removed classes
    * - ``OpenGLImageMobject``
      - :class:`.ImageMobject`
    * - ``OpenGLSurface``
-     - :class:`.ParametricSurface`, a smooth lit surface, or :class:`.Surface`,
-       its checkerboard-colored version
+     - :class:`.Surface`, smooth by default, or faceted with ``flat=True``
    * - ``OpenGLTexturedSurface``
-     - :class:`.ParametricSurface` with ``texture=``. One texture: the separate
+     - :class:`.Surface` with ``texture=``. One texture: the separate
        night-side texture is gone.
    * - ``OpenGLSurfaceMesh``
      - :meth:`.MeshMobject.get_wireframe`
@@ -130,7 +129,7 @@ Removed functions and options
   CLI flags.
 - Raw GPU meshes: ``Object3D``, ``Mesh`` and ``FullScreenQuad`` (from
   ``manim.opengl``), ``Scene.meshes`` and ``Scene.update_meshes``. Use
-  :class:`.MeshMobject` or :class:`.ParametricSurface`, which both renderers draw.
+  :class:`.MeshMobject` or :class:`.Surface`, which both renderers draw.
   Custom GLSL shaders in scenes are no longer supported.
 - The ``long_lines``, ``should_subdivide_sharp_curves`` and
   ``should_remove_null_curves`` arguments of :class:`.VMobjectFromSVGPath`, which
@@ -184,7 +183,7 @@ Surfaces are meshes
 :class:`.Surface` and the mobjects built on it (:class:`.Sphere`, :class:`.Dot3D`,
 :class:`.Torus`, :class:`.Cone`, :class:`.Cylinder`, :class:`.Line3D`,
 :class:`.Arrow3D`) used to be a :class:`.VGroup` of
-one :class:`.VMobject` per face. They are now :class:`.ParametricSurface` meshes,
+one :class:`.VMobject` per face. They are now :class:`.MeshMobject` instances,
 drawn as meshes on OpenGL and as sorted faces on Cairo:
 
 - Instead of passing ``resolution=None``, omit the argument for the default:
@@ -210,7 +209,8 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
 - Surfaces are smooth, in one color and without outlines by default: they used to
   have a ``[BLUE_D, BLUE_E]`` checkerboard and light grey outlines of width 0.5.
   ``checkerboard_colors=[BLUE_D, BLUE_E]`` and ``stroke_width=0.5`` give that look
-  back; with a checkerboard, each face is lit flat.
+  back. A checkerboard implies ``flat=True``; you can also use this setting
+  without a checkerboard to give each face its own vertices and flat shading.
 - :meth:`~.Surface.set_fill_by_value` colors the points of a smooth surface, so the
   colors blend across faces on OpenGL (Cairo draws each face in the mean color of
   its corners); on a surface with a checkerboard it colors each face.
@@ -222,7 +222,7 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
 - The sides of the faces are straight lines between the sampled points (they were
   slightly curved).
 - A surface can only be transformed into a mesh with the same triangles: a surface
-  of the same resolution and the same kind (smooth, or with a checkerboard). A
+  of the same resolution and the same kind (smooth or flat). A
   surface and a path cannot be transformed into each other. In contrast,
   :meth:`.Mobject.become` replaces a surface's geometry, including its triangles,
   so it also works between surfaces of different resolutions.
