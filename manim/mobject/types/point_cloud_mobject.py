@@ -26,6 +26,7 @@ from ...utils.color import (
     rgba_to_color,
 )
 from ...utils.iterables import stretch_array_to_length
+from ...utils.versioned_fields import Field
 
 __all__ = ["PMobject", "Mobject1D", "Mobject2D", "PGroup", "PointCloudDot", "Point"]
 
@@ -73,7 +74,11 @@ class PMobject(Mobject, metaclass=ConvertToOpenGL):
 
     """
 
-    def __init__(self, stroke_width: int = DEFAULT_STROKE_WIDTH, **kwargs: Any) -> None:
+    stroke_width: Field[float] = Field()
+
+    def __init__(
+        self, stroke_width: float = DEFAULT_STROKE_WIDTH, **kwargs: Any
+    ) -> None:
         self.stroke_width = stroke_width
         super().__init__(**kwargs)
 
@@ -115,14 +120,14 @@ class PMobject(Mobject, metaclass=ConvertToOpenGL):
         rgba = color_to_rgba(color)
         mobs = self.family_members_with_points() if family else [self]
         for mob in mobs:
-            mob.rgbas[:, :] = rgba
+            mob.rgbas = np.repeat([rgba], len(mob.rgbas), axis=0)
         self.color = ManimColor.parse(color)
         return self
 
-    def get_stroke_width(self) -> int:
+    def get_stroke_width(self) -> float:
         return self.stroke_width
 
-    def set_stroke_width(self, width: int, family: bool = True) -> Self:
+    def set_stroke_width(self, width: float, family: bool = True) -> Self:
         mobs = self.family_members_with_points() if family else [self]
         for mob in mobs:
             mob.stroke_width = width
@@ -361,7 +366,7 @@ class PointCloudDot(Mobject1D):
         self,
         center: Point3DLike = ORIGIN,
         radius: float = 2.0,
-        stroke_width: int = 2,
+        stroke_width: float = 2,
         density: int = DEFAULT_POINT_DENSITY_1D,
         color: ManimColor = PURE_YELLOW,
         **kwargs: Any,
