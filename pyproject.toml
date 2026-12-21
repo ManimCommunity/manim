@@ -85,6 +85,7 @@ dev = [
     "pytest-cov>=6.0.0",
     "pytest-xdist>=2.2,<3.0",
     "ruff>=0.14.7",
+    "scipy-stubs",
     "types-decorator>=5.1.8.20250121",
     "types-pillow>=10.2.0.20240822",
     "types-pygments>=2.19.0.20250107",

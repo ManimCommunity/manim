@@ -19,11 +19,11 @@ across the "surface" of the scene, and when the camera zooms in or out, you can
 think of it as the frame getting smaller or bigger (since less or more of the
 scene, respectively, will fit into the picture frame).
 
-Moving the Cairo camera
------------------------
+Moving the camera
+-----------------
 
-In the ordinary Cairo :class:`.Camera`, the frame is an actual mobject called
-``frame``. You can modify or animate this frame like any other mobject:
+The frame of a :class:`.Camera` is an actual mobject called ``frame``. You can
+modify or animate this frame like any other mobject:
 
 .. manim:: CameraExample
 
@@ -47,27 +47,18 @@ frame with the usual mobject operations:
             self.play(self.camera.frame.animate.shift(2 * RIGHT).scale(0.5))
             self.play(Restore(self.camera.frame))
 
-Moving the OpenGL camera
-------------------------
+To keep a mobject in place on screen while the camera moves, for example a title,
+call its :meth:`~.Mobject.fix_in_frame` method.
 
-With the OpenGL renderer, the camera itself is a mobject. Animate
-``self.camera`` directly to pan or zoom::
-
-    class OpenGLCameraExample(Scene):
-        def construct(self):
-            square = Square().shift(2 * RIGHT)
-            self.add(square)
-            self.play(self.camera.animate.move_to(square))
-            self.play(self.camera.animate.scale(0.5))
-
-Run this example with ``--renderer=opengl``. For orientation controls, see
-:class:`.OpenGLCamera` and :class:`.ThreeDScene`.
+For three-dimensional views, :class:`.ThreeDScene` uses a :class:`.ThreeDCamera`;
+see its orientation methods.
 
 Choosing a camera class
 -----------------------
 
-To select a different Cairo camera, pass ``camera_class`` to the scene's
-constructor. For example, :class:`.MultiCamera` supports picture-in-picture views::
+To select a different camera, pass ``camera_class`` to the scene's constructor.
+For example, :class:`.MultiCamera` supports picture-in-picture views (with the
+Cairo renderer)::
 
     class CustomCameraScene(Scene):
         def __init__(self, *, camera_class: type[Camera] = MultiCamera, **kwargs):
@@ -170,12 +161,11 @@ magnified region of the scene::
 Multiple camera views
 ---------------------
 
-The Cairo backend supports several camera views within one scene through
-:class:`.MultiCamera`. The primary camera draws the overall scene; each
-secondary camera supplies an image displayed by an
-:class:`.ImageMobjectFromCamera` mobject.
-During the execution of the scene, the renderer draws each camera's view into its
-display mobject. This API is not supported by the OpenGL backend.
+A scene can show several camera views through :class:`.MultiCamera`. The primary
+camera draws the overall scene; each secondary camera supplies an image displayed
+by an :class:`.ImageMobjectFromCamera` mobject. During the execution of the
+scene, the renderer draws each camera's view into its display mobject. Where
+another inset lies in a secondary camera's view, that view shows its background.
 
 There are two independent controls:
 
@@ -238,10 +228,8 @@ All cameras view the same scene contents. Each display and its border are exclud
 from their own camera's view. In the example, both detail cameras look below the
 insets, keeping the insets out of each other's views.
 
-For nested insets, use a :class:`.MultiCamera` as a secondary camera and register
-its displays there. Keep this hierarchy acyclic: camera registrations that form
-a cycle raise an error. Cameras registered at the same level are drawn in order;
-place their displays outside each other's views, as above, for independent insets.
+Place the displays outside each other's views, as above, for independent
+insets.
 
 To remove a view entirely, remove both its visible mobject and its registration::
 

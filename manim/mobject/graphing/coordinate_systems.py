@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, Self, TypeVar, overload
 import numpy as np
 
 from manim._config import config
+from manim.appearance.paint import LinearGradient
 from manim.constants import *
 from manim.mobject.geometry.arc import Circle, Dot
 from manim.mobject.geometry.line import Arrow, DashedLine, Line
@@ -27,8 +28,6 @@ from manim.mobject.graphing.functions import ImplicitFunction, ParametricFunctio
 from manim.mobject.graphing.number_line import NumberLine
 from manim.mobject.graphing.scale import LinearBase
 from manim.mobject.mobject import Mobject
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
-from manim.mobject.opengl.opengl_surface import OpenGLSurface
 from manim.mobject.text.tex_mobject import MathTex
 from manim.mobject.three_d.three_dimensions import Surface
 from manim.mobject.types.vectorized_mobject import (
@@ -787,11 +786,10 @@ class CoordinateSystem:
                             )
                             color_list.append(mob_color)
                             break
-            if config.renderer == RendererType.OPENGL:
-                graph.set_color(color_list)
-            else:
-                graph.set_stroke(color_list)
-                graph.set_sheen_direction(RIGHT)
+            graph.set_stroke(color_list)
+            # Colored along x.
+            if isinstance(graph.stroke, LinearGradient):
+                graph.stroke = graph.stroke.with_direction(RIGHT)
 
         return graph
 
@@ -944,7 +942,7 @@ class CoordinateSystem:
         ) = None,
         colorscale_axis: int = 2,
         **kwargs: Any,
-    ) -> Surface | OpenGLSurface:
+    ) -> Surface:
         """Generates a surface based on a function.
 
         Parameters
@@ -994,30 +992,18 @@ class CoordinateSystem:
                         )
                     self.add(axes, trig_plane)
         """
-        if config.renderer == RendererType.CAIRO:
-            surface = Surface(
-                lambda u, v: self.c2p(u, v, function(u, v)),
-                u_range=u_range,
-                v_range=v_range,
-                **kwargs,
-            )
-            if colorscale:
-                surface.set_fill_by_value(
-                    axes=self.copy(),
-                    colorscale=colorscale,
-                    axis=colorscale_axis,
-                )
-        elif config.renderer == RendererType.OPENGL:
-            surface = OpenGLSurface(
-                lambda u, v: self.c2p(u, v, function(u, v)),
-                u_range=u_range,
-                v_range=v_range,
+        surface = Surface(
+            lambda u, v: self.c2p(u, v, function(u, v)),
+            u_range=u_range,
+            v_range=v_range,
+            **kwargs,
+        )
+        if colorscale:
+            surface.set_fill_by_value(
                 axes=self.copy(),
                 colorscale=colorscale,
-                colorscale_axis=colorscale_axis,
-                **kwargs,
+                axis=colorscale_axis,
             )
-
         return surface
 
     def input_to_graph_point(
@@ -1873,7 +1859,7 @@ class CoordinateSystem:
     def _origin_shift(axis_range: Sequence[float]) -> float: ...
 
 
-class Axes(VGroup, CoordinateSystem, metaclass=ConvertToOpenGL):
+class Axes(VGroup, CoordinateSystem):
     """Creates a set of axes.
 
     Parameters
@@ -2434,11 +2420,7 @@ class ThreeDAxes(Axes):
         The direction of the normal.
     num_axis_pieces
         The number of pieces used to construct the axes.
-    light_source
-        The direction of the light source.
     depth
-        Currently non-functional.
-    gloss
         Currently non-functional.
     kwargs
         Additional arguments to be passed to :class:`Axes`.
@@ -2455,10 +2437,8 @@ class ThreeDAxes(Axes):
         z_axis_config: dict[str, Any] | None = None,
         z_normal: Vector3DLike = DOWN,
         num_axis_pieces: int = 20,
-        light_source: Point3DLike = 9 * DOWN + 7 * LEFT + 10 * OUT,
-        # opengl stuff (?)
+        # Unused. TODO: remove (kept so that existing calls keep working).
         depth: Any = None,
-        gloss: float = 0.5,
         **kwargs: dict[str, Any],
     ):
         super().__init__(
@@ -2481,8 +2461,6 @@ class ThreeDAxes(Axes):
 
         self.z_normal = z_normal
         self.num_axis_pieces = num_axis_pieces
-
-        self.light_source = np.array(light_source)
 
         self.dimension = 3
 
@@ -2512,30 +2490,15 @@ class ThreeDAxes(Axes):
         self.add(z_axis)
         self.z_axis = z_axis
 
-        if config.renderer == RendererType.CAIRO:
-            self._add_3d_pieces()
-            self._set_axis_shading()
+        self._add_3d_pieces()
 
     def _add_3d_pieces(self) -> None:
         for axis in self.axes:
             axis.pieces = VGroup(*axis.get_pieces(self.num_axis_pieces))
             axis.add(axis.pieces)
             axis.set_stroke(width=0, family=False)
-            axis.set_shade_in_3d(True)
-
-    def _set_axis_shading(self) -> None:
-        def make_func(axis):
-            vect = self.light_source
-            return lambda: (
-                axis.get_edge_center(-vect),
-                axis.get_edge_center(vect),
-            )
-
-        for axis in self:
-            for submob in axis.family_members_with_points():
-                submob.get_gradient_start_and_end_points = make_func(axis)
-                submob.get_unit_normal = lambda a: np.ones(3)
-                submob.set_sheen(0.2)
+            # Ordered by depth, unlit.
+            axis.set_sort_by_depth(True)
 
     def get_y_axis_label(
         self,
