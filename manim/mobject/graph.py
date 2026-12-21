@@ -32,9 +32,9 @@ from manim.animation.composition import AnimationGroup
 from manim.animation.creation import Create, Uncreate
 from manim.mobject.geometry.arc import Dot, LabeledDot
 from manim.mobject.geometry.line import Line
-from manim.mobject.mobject import Mobject, override_animate
+from manim.mobject.mobject import Group, Mobject, override_animate
 from manim.mobject.text.tex_mobject import MathTex
-from manim.mobject.types.vectorized_mobject import VGroup, VMobject
+from manim.mobject.types.vectorized_mobject import VGroup
 from manim.utils.color import BLACK
 
 
@@ -487,7 +487,7 @@ def _determine_graph_layout(
             ) from e
 
 
-class GenericGraph(VMobject):
+class GenericGraph(Group):
     """Abstract base class for graphs (that is, a collection of vertices
     connected with edges).
 
@@ -1000,8 +1000,8 @@ class GenericGraph(VMobject):
         ::
 
             >>> G = Graph([1, 2, 3], [(1, 2), (2, 3)])
-            >>> removed = G.remove_vertices(2, 3); removed
-            VGroup(Line, Line, Dot, Dot)
+            >>> removed = G.remove_vertices(2, 3); removed.submobjects
+            [Line, Line, Dot, Dot]
             >>> G
             Undirected graph on 1 vertices and 0 edges
 

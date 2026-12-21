@@ -173,8 +173,8 @@ class ManimColor:
             #     "you want. Created a copy of the passed ManimColor instead."
             # )
             self._internal_value = value._internal_value
-        elif isinstance(value, int):
-            self._internal_value = ManimColor._internal_from_integer(value, alpha)
+        elif isinstance(value, (int, np.integer)):
+            self._internal_value = ManimColor._internal_from_integer(int(value), alpha)
         elif isinstance(value, str):
             result = re_hex.search(value)
             if result is not None:
@@ -1224,6 +1224,21 @@ to a :class:`ManimColor` in Manim.
 
 
 ManimColorT = TypeVar("ManimColorT", bound=ManimColor)
+
+
+def _are_color_channels(values: Sequence[object] | np.ndarray) -> bool:
+    """Distinguish one RGB(A) value from a sequence of color stops.
+
+    Three or four integers in the byte range are channels. Larger integers
+    such as 0xFF0000 can only be packed colors.
+    """
+    if isinstance(values, np.ndarray) and values.ndim != 1:
+        return False
+    return len(values) in (3, 4) and all(
+        isinstance(c, (float, np.floating))
+        or (isinstance(c, (int, np.integer)) and 0 <= c <= 255)
+        for c in values
+    )
 
 
 def color_to_rgb(color: ParsableManimColor) -> FloatRGB:
