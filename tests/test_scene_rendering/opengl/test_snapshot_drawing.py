@@ -1,5 +1,7 @@
 """The OpenGL renderer draws the common mobject classes like the Cairo renderer."""
 
+from __future__ import annotations
+
 from collections.abc import Callable
 
 import numpy as np
@@ -156,6 +158,18 @@ def test_drawing_matches_cairo(
     # Within 5%: sub-pixel lines come out about 4% lighter than Cairo's.
     assert opengl.sum() == pytest.approx(cairo.sum(), rel=0.05)
     assert np.abs(opengl - cairo).mean() < 0.01
+
+
+def test_stroke_edges_round_off_at_both_endpoints() -> None:
+    line = Line(2.25 * LEFT, 2.25 * RIGHT, stroke_width=24)
+    coverage = _image("opengl", lambda: [line])[..., 0]
+
+    # At 27 pixels per unit the endpoints lie at x = 131.25 and 252.75.
+    # Just beyond each endpoint the edge is fainter than along the line:
+    # distance is measured to the endpoint, not to the infinite line.
+    for column in (130, 253):
+        for row in (104, 111):  # 3.5 pixels above and below the center
+            assert 0 < coverage[row, column] < coverage[row, 192]
 
 
 def _zoomed(scene):

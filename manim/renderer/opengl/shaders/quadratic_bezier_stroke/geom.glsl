@@ -24,19 +24,25 @@ in float v_stroke_width[3];
 
 out vec4 color;
 out float uv_stroke_width;
-out float uv_anti_alias_width;
+flat out float uv_anti_alias_width;
 
-out float has_prev;
-out float has_next;
-out float bevel_start;
-out float bevel_end;
-out float angle_from_prev;
-out float angle_to_next;
+flat out float has_prev;
+flat out float has_next;
+flat out float bevel_start;
+flat out float bevel_end;
+flat out float angle_from_prev;
+flat out float angle_to_next;
 
-out float bezier_degree;
+flat out float bezier_degree;
 
 out vec2 uv_coords;
-out vec2 uv_b2;
+flat out vec2 uv_b2;
+
+struct Joint {
+    bool present;
+    bool bevel;
+    float angle;
+};
 
 // Codes for joint types
 const float AUTO_JOINT = 0;
@@ -105,7 +111,8 @@ void create_joint(float angle, vec2 unit_tan, float buff,
 // This function is responsible for finding the corners of
 // a bounding region around the bezier curve, which can be
 // emitted as a triangle fan
-int get_corners(vec2 controls[3], int degree, float stroke_widths[3], out vec2 corners[5]){
+int get_corners(vec2 controls[3], int degree, float stroke_widths[3],
+                Joint start, Joint end, out vec2 corners[5]){
     vec2 p0 = controls[0];
     vec2 p1 = controls[1];
     vec2 p2 = controls[2];
@@ -125,8 +132,8 @@ int get_corners(vec2 controls[3], int degree, float stroke_widths[3], out vec2 c
     float aaw = anti_alias_width;
     float buff0 = 0.5 * stroke_widths[0] + aaw;
     float buff2 = 0.5 * stroke_widths[2] + aaw;
-    float aaw0 = (1 - has_prev) * aaw;
-    float aaw2 = (1 - has_next) * aaw;
+    float aaw0 = start.present ? 0.0 : aaw;
+    float aaw2 = end.present ? 0.0 : aaw;
 
     vec2 c0 = p0 - buff0 * p0_perp + aaw0 * v10;
     vec2 c1 = p0 + buff0 * p0_perp + aaw0 * v10;
@@ -134,8 +141,8 @@ int get_corners(vec2 controls[3], int degree, float stroke_widths[3], out vec2 c
     vec2 c3 = p2 - buff2 * p2_perp + aaw2 * v12;
 
     // Account for previous and next control points
-    if(has_prev > 0) create_joint(angle_from_prev, v01, buff0, c0, c0, c1, c1);
-    if(has_next > 0) create_joint(angle_to_next, v21, buff2, c3, c3, c2, c2);
+    if(start.present) create_joint(start.angle, v01, buff0, c0, c0, c1, c1);
+    if(end.present) create_joint(end.angle, v21, buff2, c3, c3, c2, c2);
 
     // Linear case is the simplest
     if(degree == 1){
@@ -153,46 +160,17 @@ int get_corners(vec2 controls[3], int degree, float stroke_widths[3], out vec2 c
 }
 
 
-void set_adjascent_info(vec2 c0, vec2 tangent,
-                        int degree,
-                        vec2 adj[3],
-                        out float bevel,
-                        out float angle
-                        ){
-    bool linear_adj = (angle_between_vectors(adj[1] - adj[0], adj[2] - adj[1]) < 1e-3);
-    angle = angle_between_vectors(c0 - adj[1], tangent);
-    // Decide on joint type
-    bool one_linear = (degree == 1 || linear_adj);
-    bool should_bevel = (
-        (joint_type == AUTO_JOINT && one_linear) ||
-        joint_type == BEVEL_JOINT
-    );
-    bevel = should_bevel ? 1.0 : 0.0;
-}
+Joint joint_at(vec2 controls[3], int degree, vec2 adj[3], bool at_start){
+    vec2 endpoint = at_start ? controls[0] : controls[2];
+    vec2 neighbor = at_start ? adj[2] : adj[0];
+    if(distance(neighbor, endpoint) >= 1e-6) return Joint(false, false, 0.0);
 
-
-void find_joint_info(vec2 controls[3], vec2 prev[3], vec2 next[3], int degree){
-    float tol = 1e-6;
-
-    // Made as floats not bools so they can be passed to the frag shader
-    has_prev = float(distance(prev[2], controls[0]) < tol);
-    has_next = float(distance(next[0], controls[2]) < tol);
-
-    if(bool(has_prev)){
-        vec2 tangent = controls[1] - controls[0];
-        set_adjascent_info(
-            controls[0], tangent, degree, prev,
-            bevel_start, angle_from_prev
-        );
-    }
-    if(bool(has_next)){
-        vec2 tangent = controls[1] - controls[2];
-        set_adjascent_info(
-            controls[2], tangent, degree, next,
-            bevel_end, angle_to_next
-        );
-        angle_to_next *= -1;
-    }
+    vec2 tangent = controls[1] - endpoint;
+    float angle = angle_between_vectors(endpoint - adj[1], tangent);
+    bool linear_adj = angle_between_vectors(adj[1] - adj[0], adj[2] - adj[1]) < 1e-3;
+    bool bevel = joint_type == BEVEL_JOINT ||
+        (joint_type == AUTO_JOINT && (degree == 1 || linear_adj));
+    return Joint(true, bevel, at_start ? angle : -angle);
 }
 
 
@@ -201,13 +179,14 @@ void main() {
     vec3 controls[3];
     vec3 prev[3];
     vec3 next[3];
-    bezier_degree = get_reduced_control_points(vec3[3](bp[0], bp[1], bp[2]), controls);
-    if(bezier_degree == 0.0) return;  // Null curve
+    int degree = int(get_reduced_control_points(
+        vec3[3](bp[0], bp[1], bp[2]), controls
+    ));
+    if(degree == 0) return;  // Null curve
     for(int i = 0; i < 3; i++){
         // At or behind the camera: the curve has no picture.
         if(clip_w(controls[i].z) <= 0.0) return;
     }
-    int degree = int(bezier_degree);
     get_reduced_control_points(vec3[3](prev_bp[0], prev_bp[1], prev_bp[2]), prev);
     get_reduced_control_points(vec3[3](next_bp[0], next_bp[1], next_bp[2]), next);
 
@@ -233,11 +212,14 @@ void main() {
     flatten_points(prev, flat_prev);
     flatten_points(next, flat_next);
 
-    find_joint_info(flat_controls, flat_prev, flat_next, degree);
+    Joint start = joint_at(flat_controls, degree, flat_prev, true);
+    Joint end = joint_at(flat_controls, degree, flat_next, false);
 
     // Corners of a bounding region around curve
     vec2 corners[5];
-    int n_corners = get_corners(flat_controls, degree, scaled_strokes, corners);
+    int n_corners = get_corners(
+        flat_controls, degree, scaled_strokes, start, end, corners
+    );
 
     int index_map[5] = int[5](0, 0, 1, 2, 2);
     if(n_corners == 4) index_map[2] = 2;
@@ -245,11 +227,20 @@ void main() {
     // Find uv conversion matrix
     mat3 xy_to_uv = get_xy_to_uv(flat_controls[0], flat_controls[1]);
     float scale_factor = length(flat_controls[1] - flat_controls[0]);
-    uv_anti_alias_width = anti_alias_width / scale_factor;
-    uv_b2 = (xy_to_uv * vec3(flat_controls[2], 1.0)).xy;
+    float aaw = anti_alias_width / scale_factor;
+    vec2 b2 = (xy_to_uv * vec3(flat_controls[2], 1.0)).xy;
 
-    // Emit each corner
+    // EmitVertex leaves all outputs undefined, even the flat ones.
     for(int i = 0; i < n_corners; i++){
+        bezier_degree = float(degree);
+        has_prev = float(start.present);
+        has_next = float(end.present);
+        bevel_start = float(start.bevel);
+        bevel_end = float(end.bevel);
+        angle_from_prev = start.angle;
+        angle_to_next = end.angle;
+        uv_anti_alias_width = aaw;
+        uv_b2 = b2;
         uv_coords = (xy_to_uv * vec3(corners[i], 1.0)).xy;
         uv_stroke_width = scaled_strokes[index_map[i]] / scale_factor;
         color = v_color[index_map[i]];

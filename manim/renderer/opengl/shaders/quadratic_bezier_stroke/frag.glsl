@@ -3,20 +3,20 @@
 #include ../include/camera_uniform_declarations.glsl
 
 in vec2 uv_coords;
-in vec2 uv_b2;
+flat in vec2 uv_b2;
 
 in float uv_stroke_width;
 in vec4 color;
-in float uv_anti_alias_width;
+flat in float uv_anti_alias_width;
 
-in float has_prev;
-in float has_next;
-in float bevel_start;
-in float bevel_end;
-in float angle_from_prev;
-in float angle_to_next;
+flat in float has_prev;
+flat in float has_next;
+flat in float bevel_start;
+flat in float bevel_end;
+flat in float angle_from_prev;
+flat in float angle_to_next;
 
-in float bezier_degree;
+flat in float bezier_degree;
 
 out vec4 frag_color;
 
