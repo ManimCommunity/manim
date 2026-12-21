@@ -6,6 +6,7 @@ __all__ = ["Mobject", "Group", "override_animate"]
 
 
 import copy
+import functools
 import inspect
 import itertools as it
 import math
@@ -22,7 +23,6 @@ from typing import TYPE_CHECKING, Any, ClassVar, cast
 import numpy as np
 
 from manim.data_structures import MethodWithArgs
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 
 from .._config import config, logger
 from ..constants import *
@@ -46,6 +46,7 @@ from ..utils.space_ops import angle_between_vectors, normalize, rotation_matrix
 from ..utils.versioned_fields import (
     ArrayField,
     Field,
+    check_assigned_fields,
     check_overridden_fields,
     copy_versions,
     is_immutable,
@@ -143,6 +144,31 @@ class _FixedOrientation:
         return _FixedOrientation(owner_copy, center_of=followed)
 
 
+def _checking_fields(
+    owner: type[Mobject], init: Callable[..., None]
+) -> Callable[..., None]:
+    """``init``, the ``__init__`` of ``owner``, run with
+    :func:`~.check_assigned_fields` when it finishes an object's construction: when
+    ``owner`` is the most derived class of the object that defines ``__init__``. So a
+    subclass may assign fields after calling ``super().__init__()``.
+    """
+
+    @functools.wraps(init)
+    def __init__(self: Mobject, *args: Any, **kwargs: Any) -> None:
+        init(self, *args, **kwargs)
+        cls: type = type(self)
+        if _init_owner(cls) is owner:
+            check_assigned_fields(self)
+
+    return __init__
+
+
+@functools.cache
+def _init_owner(cls: type) -> type:
+    """The most derived class of ``cls`` that defines ``__init__``."""
+    return next(k for k in cls.__mro__ if "__init__" in vars(k))
+
+
 class Mobject:
     """Mathematical Object: base class for objects that can be displayed on screen.
 
@@ -209,6 +235,9 @@ class Mobject:
 
         cls.animation_overrides = {}
         cls._add_intrinsic_animation_overrides()
+        if "__init__" in cls.__dict__:
+            # An __init__ that leaves a field unassigned raises when it returns.
+            cls.__init__ = _checking_fields(cls, cls.__dict__["__init__"])
         cls._original__init__ = cls.__init__
 
     def __init__(
@@ -633,12 +662,8 @@ class Mobject:
         at ``index`` (following the semantics of :meth:`list.insert`). Mobjects that
         are already present are moved to the new position instead of being duplicated.
         """
-        # TODO: The logic of adding/inserting submobjects is inconsistent with that of
-        # OpenGLMobjects. Mobjects *do* move already-present submobjects if they are
-        # reinserted, and input is deduplicated by keeping the *last* (rightmost)
-        # occurrence of an element, while OpenGLMobjects *don't* move already-present
-        # submobjects and they deduplicate input by keeping the *first* occurrence.
-        # This behavior should be made consistent when technically possible.
+        # Already-present submobjects move when reinserted, and input is deduplicated
+        # by keeping the *last* (rightmost) occurrence of an element.
 
         self._assert_valid_submobjects(mobjects)
 
@@ -1841,7 +1866,6 @@ class Mobject:
     # Note, much of these are now redundant with default behavior of
     # above methods
 
-    # TODO: name is inconsistent with OpenGLMobject.apply_points_function()
     def apply_points_function_about_point(
         self,
         func: MultiMappingFunction,
@@ -2808,6 +2832,7 @@ class Mobject:
         result: list[Mobject] = [self] if len(self.points) > 0 else []
         return result + self.submobjects
 
+    # TODO: remove ``recurse`` (unused; kept so that existing calls keep working).
     def get_family(self, recurse: bool = True) -> list[Mobject]:
         """Lists all mobjects in the hierarchy (family) of the given mobject,
         including the mobject itself and all its submobjects recursively.
@@ -2815,7 +2840,7 @@ class Mobject:
         Parameters
         ----------
         recurse
-            Just for consistency with get_family method in OpenGLMobject.
+            Unused; all members of the family are returned.
 
         Returns
         -------
@@ -3306,7 +3331,7 @@ class Mobject:
             self.align_points(mobject)
         # Recurse
         for m1, m2 in zip(self.submobjects, mobject.submobjects, strict=True):
-            m1.align_data(m2)
+            m1.align_data(m2, skip_point_alignment=skip_point_alignment)
         return self
 
     def get_point_mobject(self, center: Point3DLike | None = None) -> Point:
@@ -3591,8 +3616,7 @@ class Mobject:
 
         self.align_data(mobject, skip_point_alignment=True)
         for sm1, sm2 in zip(self.get_family(), mobject.get_family(), strict=True):
-            sm1.points = np.array(sm2.points)
-            sm1.interpolate_color(sm1, sm2, 1)
+            sm1._become(sm2, match_style=True)
         return self
 
     def match_points(self, mobject: Mobject, copy_submobjects: bool = True) -> Self:
@@ -3613,8 +3637,14 @@ class Mobject:
                     self.wait(0.5)
         """
         for sm1, sm2 in zip(self.get_family(), mobject.get_family(), strict=False):
-            sm1.points = np.array(sm2.points)
+            sm1._become(sm2, match_style=False)
         return self
+
+    def _become(self, mobject: Mobject, *, match_style: bool) -> None:
+        """Take one family member's geometry and, for become, its appearance."""
+        self.points = mobject.points
+        if match_style:
+            self.interpolate_color(self, mobject, 1)
 
     def _throw_error_if_no_points(self) -> None:
         if self.has_no_points():
@@ -3764,7 +3794,11 @@ class Mobject:
         return self
 
 
-class Group(Mobject, metaclass=ConvertToOpenGL):
+# __init_subclass__ wraps the __init__ of subclasses; Mobject's own is wrapped here.
+Mobject.__init__ = _checking_fields(Mobject, Mobject.__init__)
+
+
+class Group(Mobject):
     """Groups together multiple :class:`Mobjects <.Mobject>`.
 
     Notes
