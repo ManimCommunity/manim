@@ -49,12 +49,6 @@ if TYPE_CHECKING:
     )
 
 
-#: Default steps of a :class:`Sphere` around its axis and from pole to pole.
-_SPHERE_RESOLUTION = (24, 12)
-#: Default steps of a :class:`Torus` around its axis and around its tube.
-_TORUS_RESOLUTION = (24, 24)
-
-
 class ThreeDVMobject(VMobject):
     u_index: int
     v_index: int
@@ -350,8 +344,8 @@ class Sphere(Surface):
     radius
         The radius of the :class:`Sphere`.
     resolution
-        The number of samples taken of the :class:`Sphere`. A tuple can be used
-        to define different resolutions for ``u`` and ``v`` respectively.
+        Number of steps in ``u`` and ``v``, or one integer for both.
+        By default, 24 steps around the axis and 12 from pole to pole.
     u_range
         The range of the ``u`` variable: ``(u_min, u_max)``.
     v_range
@@ -432,13 +426,11 @@ class Sphere(Surface):
         self,
         center: Point3DLike = ORIGIN,
         radius: float = 1,
-        resolution: int | Sequence[int] | None = None,
+        resolution: int | Sequence[int] = (24, 12),
         u_range: tuple[float, float] = (0, TAU),
         v_range: tuple[float, float] = (0, PI),
         **kwargs: Any,
     ) -> None:
-        resolution = resolution if resolution is not None else _SPHERE_RESOLUTION
-
         self.radius = radius
 
         super().__init__(
@@ -476,8 +468,8 @@ class Dot3D(Sphere):
     color
         The color of the :class:`Dot3D`.
     resolution
-        The number of samples taken of the :class:`Dot3D`. A tuple can be
-        used to define different resolutions for ``u`` and ``v`` respectively.
+        Number of steps in ``u`` and ``v``, or one integer for both.
+        By default, 8 steps around the axis and 8 from pole to pole.
 
     Examples
     --------
@@ -501,7 +493,7 @@ class Dot3D(Sphere):
         point: Point3D = ORIGIN,
         radius: float = DEFAULT_DOT_RADIUS,
         color: ParsableManimColor = WHITE,
-        resolution: int | tuple[int, int] | None = (8, 8),
+        resolution: int | Sequence[int] = (8, 8),
         **kwargs: Any,
     ) -> None:
         super().__init__(center=point, radius=radius, resolution=resolution, **kwargs)
@@ -1247,8 +1239,8 @@ class Torus(Surface):
     v_range
         The range of the ``v`` variable: ``(v_min, v_max)``.
     resolution
-        The number of samples taken of the :class:`Torus`. A tuple can be
-        used to define different resolutions for ``u`` and ``v`` respectively.
+        Number of steps in ``u`` and ``v``, or one integer for both.
+        By default, 24 steps around the ring and 24 around its tube.
 
     Examples
     --------
@@ -1269,11 +1261,9 @@ class Torus(Surface):
         minor_radius: float = 1,
         u_range: tuple[float, float] = (0, TAU),
         v_range: tuple[float, float] = (0, TAU),
-        resolution: int | tuple[int, int] | None = None,
+        resolution: int | Sequence[int] = (24, 24),
         **kwargs: Any,
     ) -> None:
-        resolution = resolution if resolution is not None else _TORUS_RESOLUTION
-
         self.R = major_radius
         self.r = minor_radius
         super().__init__(

@@ -1,3 +1,6 @@
+from __future__ import annotations
+
+import inspect
 from collections.abc import Callable
 
 import numpy as np
@@ -319,6 +322,20 @@ def test_there_and_back_ends_on_the_start_material() -> None:
 
 def test_meshes_are_lit_by_default() -> None:
     assert _saddle().material == PbrMaterial()
+
+
+@pytest.mark.parametrize(
+    ("shape", "default"), [(Sphere, (24, 12)), (Torus, (24, 24)), (Dot3D, (8, 8))]
+)
+def test_surface_resolution_defaults(
+    shape: type[Surface], default: tuple[int, int]
+) -> None:
+    assert inspect.signature(shape).parameters["resolution"].default == default
+    assert shape().resolution == default
+    assert shape(resolution=6).resolution == (6, 6)
+    assert shape(resolution=(6, 4)).resolution == (6, 4)
+    with pytest.raises(TypeError):
+        shape(resolution=None)
 
 
 @pytest.mark.parametrize("name", ["u_range", "v_range", "resolution"])

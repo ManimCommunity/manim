@@ -173,8 +173,7 @@ Things that look different
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 - :class:`.Sphere` and :class:`.Torus` have the same default resolution on both
-  renderers; on OpenGL it used to be much finer. Use :class:`.ParametricSurface`
-  for smooth spheres.
+  renderers; on OpenGL it used to be much finer.
 - Under :class:`.ThreeDScene`, lines and other paths are drawn in the order they
   are added, as with Cairo; only :class:`.MeshMobject` takes part in the depth
   test.
@@ -188,6 +187,10 @@ Surfaces are meshes
 one :class:`.VMobject` per face. They are now :class:`.ParametricSurface` meshes,
 drawn as meshes on OpenGL and as sorted faces on Cairo:
 
+- Instead of passing ``resolution=None``, omit the argument for the default:
+  ``(24, 12)`` for :class:`.Sphere`, ``(24, 24)`` for :class:`.Torus` and ``(8, 8)``
+  for :class:`.Dot3D`. To use the sphere's resolution for a dot, pass
+  ``Dot3D(resolution=(24, 12))`` explicitly.
 - The faces are not submobjects anymore: ``surface[i]``, iterating over a surface
   and ``list_of_faces`` are gone. Color faces with
   :meth:`~.Surface.set_fill_by_checkerboard`, :meth:`~.Surface.set_fill_by_value`
