@@ -182,7 +182,7 @@ class ThreeDScene(Scene):
             The polar angle the camera should move around. Defaults
             to the current phi angle.
         origin_theta
-            The azimutal angle the camera should move around. Defaults
+            The azimuthal angle the camera should move around. Defaults
             to the current theta angle.
         """
         if origin_theta is None:

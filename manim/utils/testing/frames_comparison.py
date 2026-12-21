@@ -162,7 +162,7 @@ def frames_comparison(
         return wrapper
 
     # Case where the decorator is called with and without parentheses.
-    # If func is None, callabl(None) returns False
+    # If func is None, callable(None) returns False
     if callable(func):
         return decorator_maker(func)
     return decorator_maker

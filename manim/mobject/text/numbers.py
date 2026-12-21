@@ -351,7 +351,7 @@ class Variable(VMobject, metaclass=ConvertToOpenGL):
     var
         The initial value you need to keep track of and display.
     label
-        The label for your variable. Raw strings are convertex to :class:`~.MathTex` objects.
+        The label for your variable. Raw strings are converted to :class:`~.MathTex` objects.
     var_type
         The class used for displaying the number. Defaults to :class:`DecimalNumber`.
     num_decimal_places
