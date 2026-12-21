@@ -6,6 +6,7 @@ __all__ = ["Mobject", "Group", "override_animate"]
 
 
 import copy
+import functools
 import inspect
 import itertools as it
 import math
@@ -17,14 +18,14 @@ from collections.abc import Callable, Iterable, Iterator, MutableSet, Sequence
 from contextlib import suppress
 from functools import partialmethod, reduce
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast, overload
 
 import numpy as np
 
 from manim.data_structures import MethodWithArgs
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 
 from .._config import config, logger
+from ..appearance.paint import Paint
 from ..constants import *
 from ..utils.color import (
     BLACK,
@@ -38,15 +39,26 @@ from ..utils.color import (
 from ..utils.exceptions import MultiAnimationOverrideException
 from ..utils.iterables import (
     list_difference_update,
+    make_even,
     remove_list_redundancies,
 )
 from ..utils.paths import straight_path
 from ..utils.simple_functions import clip
 from ..utils.space_ops import angle_between_vectors, normalize, rotation_matrix
+from ..utils.versioned_fields import (
+    ArrayField,
+    Field,
+    check_assigned_fields,
+    check_overridden_fields,
+    copy_versions,
+    is_immutable,
+    restore_fields,
+)
 
 if TYPE_CHECKING:
     from typing import Self, TypeAlias
 
+    import numpy.typing as npt
     from PIL import Image
 
     from manim.mobject.types.point_cloud_mobject import Point
@@ -65,12 +77,101 @@ if TYPE_CHECKING:
     )
 
     from ..animation.animation import Animation
-    from ..renderer.cairo.camera import Camera
+    from ..appearance.material import Material
+    from ..camera import Camera
+    from ..renderer.protocol import RendererFactory
 
 
 _TimeBasedUpdater: TypeAlias = Callable[["Mobject", float], object]
 _NonTimeBasedUpdater: TypeAlias = Callable[["Mobject"], object]
 _Updater: TypeAlias = _NonTimeBasedUpdater | _TimeBasedUpdater
+
+
+_UIDS = it.count(1)
+
+
+class _FixedOrientation:
+    """How a mobject with a fixed orientation is placed: by the point it keeps
+    facing the camera from (see :meth:`Mobject.fix_orientation`).
+
+    One of:
+
+    - ``center_of``: the center of a mobject, followed as it moves (the mobject
+      itself, or the group it was fixed with);
+    - ``point``: a point that does not move (``use_static_center_func``);
+    - ``func``: a function giving the point (``center_func``).
+
+    A copy behaves as the copied object: the center of a mobject copied along (a
+    whole group) becomes the center of that mobject's copy, and the center of a
+    mobject not copied along (a member copied alone) becomes the copy's own center.
+    Points and functions stay as they are.
+    """
+
+    __slots__ = ("center_of", "func", "owner", "point")
+
+    def __init__(
+        self,
+        owner: Mobject,
+        *,
+        center_of: Mobject | None = None,
+        point: Point3D | None = None,
+        func: Callable[[], Point3D] | None = None,
+    ) -> None:
+        #: The mobject this anchor places: a copy of it decides what the copy follows.
+        self.owner = owner
+        self.center_of = center_of
+        self.point = point
+        self.func = func
+
+    def anchor(self) -> Point3D:
+        """The point the mobject faces the camera from, now."""
+        if self.center_of is not None:
+            return self.center_of.get_center()
+        if self.point is not None:
+            return self.point
+        assert self.func is not None
+        return self.func()
+
+    def _hash_state(self) -> dict[str, Any]:
+        """Include the mobject we follow, even if it is not a scene root.
+
+        The play cache numbers repeated references, so a group can refer back
+        to this member without hashing it a second time.
+        """
+        return {"point": self.point, "func": self.func, "center_of": self.center_of}
+
+    def __deepcopy__(self, clone_from_id: dict[int, Any]) -> _FixedOrientation:
+        # Mobject.__deepcopy__ registers the copy before copying attributes.
+        owner_copy = clone_from_id.get(id(self.owner), self.owner)
+        if self.center_of is None:
+            return _FixedOrientation(owner_copy, point=self.point, func=self.func)
+        followed = clone_from_id.get(id(self.center_of), owner_copy)
+        return _FixedOrientation(owner_copy, center_of=followed)
+
+
+def _checking_fields(
+    owner: type[Mobject], init: Callable[..., None]
+) -> Callable[..., None]:
+    """``init``, the ``__init__`` of ``owner``, run with
+    :func:`~.check_assigned_fields` when it finishes an object's construction: when
+    ``owner`` is the most derived class of the object that defines ``__init__``. So a
+    subclass may assign fields after calling ``super().__init__()``.
+    """
+
+    @functools.wraps(init)
+    def __init__(self: Mobject, *args: Any, **kwargs: Any) -> None:
+        init(self, *args, **kwargs)
+        cls: type = type(self)
+        if _init_owner(cls) is owner:
+            check_assigned_fields(self)
+
+    return __init__
+
+
+@functools.cache
+def _init_owner(cls: type) -> type:
+    """The most derived class of ``cls`` that defines ``__init__``."""
+    return next(k for k in cls.__mro__ if "__init__" in vars(k))
 
 
 class Mobject:
@@ -84,14 +185,41 @@ class Mobject:
     ----------
     submobjects : List[:class:`Mobject`]
         The contained objects.
+    uid : :class:`int`
+        Identifies the mobject within the running process; copies get a new one.
     points : :class:`numpy.ndarray`
-        The points of the objects.
+        The points of the objects. The array is read-only: to change the points,
+        assign a new array.
 
         .. seealso::
 
             :class:`~.VMobject`
 
     """
+
+    points: ArrayField[Point3D_Array] = ArrayField(np.float64)
+    z_index: Field[float] = Field()
+    #: Whether the mobject is drawn as if the camera were at its default position
+    #: (see :meth:`fix_in_frame`).
+    is_fixed_in_frame: Field[bool] = Field()
+    # ``None``, or how the mobject keeps facing the camera (see
+    # :meth:`fix_orientation`).
+    _fixed_orientation: Field[_FixedOrientation | None] = Field()
+    #: Whether the mobject is drawn from its fields alone. A class that draws from
+    #: other state (computed pixels, another camera's view) sets this to ``False``,
+    #: and renderers then draw it anew every frame. A subclass that overrides one of
+    #: :attr:`_snapshot_methods` without setting this flag itself is taken as
+    #: drawing from other state.
+    _drawn_from_fields: ClassVar[bool] = True
+    #: The methods a render snapshot of the mobject calls (see
+    #: :mod:`manim.renderer.extract`), such as ``get_pixel_array`` of images.
+    _snapshot_methods: ClassVar[tuple[str, ...]] = ()
+    # uid depends on construction order; versions on edit history.
+    _hash_excluded_attributes = frozenset({"uid", "_field_versions"})
+
+    #: Attributes whose values are never modified after construction, so copies of
+    #: the mobject share them instead of copying them.
+    _shared_on_copy: ClassVar[frozenset[str]] = frozenset()
 
     original_id: str
     _original__init__: Callable[..., None]
@@ -103,9 +231,18 @@ class Mobject:
     @classmethod
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
+        check_overridden_fields(cls)
+        if "_drawn_from_fields" not in cls.__dict__ and any(
+            name in cls.__dict__ for name in cls._snapshot_methods
+        ):
+            # What it overrides may compute what is drawn: draw it anew every frame.
+            cls._drawn_from_fields = False
 
         cls.animation_overrides = {}
         cls._add_intrinsic_animation_overrides()
+        if "__init__" in cls.__dict__:
+            # An __init__ that leaves a field unassigned raises when it returns.
+            cls.__init__ = _checking_fields(cls, cls.__dict__["__init__"])
         cls._original__init__ = cls.__init__
 
     def __init__(
@@ -116,10 +253,13 @@ class Mobject:
         target: Mobject | None = None,
         z_index: float = 0,
     ):
+        self.uid = next(_UIDS)
         self.name = self.__class__.__name__ if name is None else name
         self.dim = dim
         self.target = target
         self.z_index = z_index
+        self.is_fixed_in_frame = False
+        self._fixed_orientation = None
         self.point_hash = None
         self.submobjects: list[Mobject] = []
         self.updaters: list[_Updater] = []
@@ -460,9 +600,40 @@ class Mobject:
         cls = self.__class__
         result = cls.__new__(cls)
         clone_from_id[id(self)] = result
+        attributes = result.__dict__
+        shared = cls._shared_on_copy
+        # Values that cannot change are shared with the copy (see is_immutable),
+        # and so are the attributes a class lists in _shared_on_copy.
+        # Writing to __dict__ directly keeps field versions.
         for k, v in self.__dict__.items():
-            setattr(result, k, copy.deepcopy(v, clone_from_id))
+            # Paints are values that cannot change either.
+            if k in shared or is_immutable(v) or isinstance(v, Paint):
+                attributes[k] = v
+            elif k != "_field_versions":
+                attributes[k] = copy.deepcopy(v, clone_from_id)
+        copy_versions(self, result)
         result.original_id = str(id(self))
+        result.uid = next(_UIDS)
+        return result
+
+    def __setstate__(
+        self, state: dict[str, Any] | tuple[dict[str, Any], dict[str, Any]]
+    ) -> None:
+        # Pickle includes a second dictionary for subclasses with slots.
+        if isinstance(state, tuple):
+            state, slots = state
+            for name, value in slots.items():
+                setattr(self, name, value)
+        vars(self).update(state)
+        self.uid = next(_UIDS)
+        restore_fields(self)
+
+    def __copy__(self) -> Self:
+        cls = self.__class__
+        result = cls.__new__(cls)
+        result.__dict__.update(self.__dict__)
+        copy_versions(self, result)
+        result.uid = next(_UIDS)
         return result
 
     def __repr__(self) -> str:
@@ -497,12 +668,8 @@ class Mobject:
         at ``index`` (following the semantics of :meth:`list.insert`). Mobjects that
         are already present are moved to the new position instead of being duplicated.
         """
-        # TODO: The logic of adding/inserting submobjects is inconsistent with that of
-        # OpenGLMobjects. Mobjects *do* move already-present submobjects if they are
-        # reinserted, and input is deduplicated by keeping the *last* (rightmost)
-        # occurrence of an element, while OpenGLMobjects *don't* move already-present
-        # submobjects and they deduplicate input by keeping the *first* occurrence.
-        # This behavior should be made consistent when technically possible.
+        # Already-present submobjects move when reinserted, and input is deduplicated
+        # by keeping the *last* (rightmost) occurrence of an element.
 
         self._assert_valid_submobjects(mobjects)
 
@@ -1006,25 +1173,40 @@ class Mobject:
         return self
 
     # Displaying
-    def get_image(self, camera: Camera | None = None) -> Image.Image:
-        """Draw this mobject and its submobjects using Cairo and return a PIL image.
+    def get_image(
+        self,
+        camera: Camera | None = None,
+        renderer: str | RendererType | RendererFactory | None = None,
+    ) -> Image.Image:
+        """Draw this mobject and its submobjects and return a PIL image.
 
-        Pass a ``camera`` to select the view, or omit it to create a default
-        :class:`.Camera`. To use a scene's current view, pass ``camera=scene.camera``.
+        Parameters
+        ----------
+        camera
+            The view to draw; by default a new :class:`.Camera`. To use a scene's
+            current view, pass ``camera=scene.camera``.
+        renderer
+            The renderer to draw with: a name (``"cairo"``, ``"opengl"``), a
+            :class:`.RendererType` or a renderer factory, as for :class:`.Scene`. By
+            default the one ``config.renderer`` names. For an image of a whole scene
+            with the renderer it renders with, use :meth:`.Scene.get_image`.
         """
-        # local import to avoid import cycle
-        from manim.renderer.cairo import CairoRenderer
-        from manim.renderer.cairo.camera import Camera
+        from PIL import Image
 
-        with CairoRenderer(camera=Camera() if camera is None else camera) as renderer:
-            renderer.render_mobjects([self])
-            return renderer.get_image()
+        # Drawing is composed above the mobjects (manim.renderer.backends).
+        from manim.renderer.backends import image_of
 
-    def show(self, camera: Camera | None = None) -> None:
+        return Image.fromarray(image_of([self], camera, renderer))
+
+    def show(
+        self,
+        camera: Camera | None = None,
+        renderer: str | RendererType | RendererFactory | None = None,
+    ) -> None:
         """Draw this mobject as :meth:`get_image` does and open the image in PIL's
         image viewer.
         """
-        self.get_image(camera=camera).show()
+        self.get_image(camera=camera, renderer=renderer).show()
 
     def save_image(self, name: str | None = None) -> None:
         """Saves an image of only this :class:`Mobject` at its position to a png
@@ -1420,8 +1602,7 @@ class Mobject:
         """
         total_vector = reduce(op.add, vectors)
         for mob in self.family_members_with_points():
-            mob.points = mob.points.astype("float")
-            mob.points += total_vector
+            mob.points = mob.points + total_vector
 
         return self
 
@@ -1477,6 +1658,16 @@ class Mobject:
             lambda points: scale_factor * points, about_point, about_edge
         )
         return self
+
+    def _scale_stroke_widths(self, factor: float) -> None:
+        for mob in self.get_family():
+            mob._scale_own_stroke(factor)
+
+    def _scale_own_stroke(self, factor: float) -> None:
+        """Scale only this member's outline, if it has one.
+
+        A point cloud's stroke width, for example, is a dot size, not an outline.
+        """
 
     def rotate_about_origin(self, angle: float, axis: Vector3DLike = OUT) -> Self:
         """Rotates the :class:`~.Mobject` about the ORIGIN, which is at [0,0,0]."""
@@ -1549,10 +1740,24 @@ class Mobject:
 
         """
         rot_matrix = rotation_matrix(angle, axis)
+        self._transform_paints(rot_matrix)
         self.apply_points_function_about_point(
             lambda points: np.dot(points, rot_matrix.T), about_point, about_edge
         )
         return self
+
+    def _transform_paints(self, matrix: MatrixMN) -> None:
+        """Carry the colors of the family that have a direction along the linear
+        map ``matrix`` (3x3), as part of :meth:`rotate`, :meth:`stretch` and
+        :meth:`apply_matrix` (see :meth:`.Paint.transformed`).
+        """
+        for mob in self.get_family():
+            mob._transform_own_paints(matrix)
+
+    def _transform_own_paints(self, matrix: MatrixMN) -> None:
+        """Carry this mobject's own colors along ``matrix``; mobjects with paints
+        override this.
+        """
 
     def flip(
         self,
@@ -1593,6 +1798,9 @@ class Mobject:
             points[:, dim] *= factor
             return points
 
+        stretching = np.identity(3)
+        stretching[dim, dim] = factor
+        self._transform_paints(stretching)
         self.apply_points_function_about_point(func, about_point, about_edge)
         return self
 
@@ -1640,6 +1848,7 @@ class Mobject:
         full_matrix = np.identity(self.dim)
         matrix = np.array(matrix)
         full_matrix[: matrix.shape[0], : matrix.shape[1]] = matrix
+        self._transform_paints(full_matrix)
         self.apply_points_function_about_point(
             lambda points: np.dot(points, full_matrix.T), about_point, about_edge
         )
@@ -1706,7 +1915,6 @@ class Mobject:
     # Note, much of these are now redundant with default behavior of
     # above methods
 
-    # TODO: name is inconsistent with OpenGLMobject.apply_points_function()
     def apply_points_function_about_point(
         self,
         func: MultiMappingFunction,
@@ -1720,9 +1928,7 @@ class Mobject:
         # Make a copy to prevent mutation of the original array if about_point is a view
         about_point = np.array(about_point, copy=True)
         for mob in self.family_members_with_points():
-            mob.points -= about_point
-            mob.points = func(mob.points)
-            mob.points += about_point
+            mob.points = func(mob.points - about_point) + about_point
         return self
 
     def pose_at_angle(self, **kwargs: Any) -> Self:
@@ -2385,24 +2591,53 @@ class Mobject:
     def get_num_points(self) -> int:
         return len(self.points)
 
+    @overload
     def get_extremum_along_dim(
-        self, points: Point3DLike_Array | None = None, dim: int = 0, key: int = 0
-    ) -> float:
+        self, points: Point3DLike_Array | None = None, dim: int = 0, key: float = 0
+    ) -> float: ...
+
+    @overload
+    def get_extremum_along_dim(
+        self,
+        points: Point3DLike_Array | None,
+        dim: Sequence[int],
+        key: npt.ArrayLike = 0,
+    ) -> npt.NDArray[np.float64]: ...
+
+    @overload
+    def get_extremum_along_dim(
+        self,
+        *,
+        dim: Sequence[int],
+        key: npt.ArrayLike = 0,
+    ) -> npt.NDArray[np.float64]: ...
+
+    def get_extremum_along_dim(
+        self,
+        points: Point3DLike_Array | None = None,
+        dim: int | Sequence[int] = 0,
+        key: float | npt.ArrayLike = 0,
+    ) -> float | npt.NDArray[np.float64]:
+        """The lowest (``key < 0``), highest (``key > 0``) or middle (``key == 0``)
+        coordinate ``dim`` of ``points`` (by default, the points defining the
+        boundary of the mobject).
+
+        ``dim`` and ``key`` may be sequences of the same length: the extrema along
+        each of those dimensions, as an array (how :meth:`get_critical_point` asks
+        for all of them at once).
+        """
         np_points: Point3D_Array = (
             self.get_points_defining_boundary()
             if points is None
             else np.asarray(points)
         )
         values = np_points[:, dim]
-        if key < 0:
-            rv: float = np.min(values)
-            return rv
-        elif key == 0:
-            rv = (np.min(values) + np.max(values)) / 2
-            return rv
-        else:
-            rv = np.max(values)
-            return rv
+        low, high = values.min(axis=0), values.max(axis=0)
+        keys = np.asarray(key)
+        extrema = np.where(keys < 0, low, np.where(keys > 0, high, (low + high) / 2))
+        if np.ndim(dim) == 0:
+            return float(extrema)
+        return extrema
 
     def get_critical_point(self, direction: Vector3DLike) -> Point3D:
         """Picture a box bounding the :class:`~.Mobject`.  Such a box has
@@ -2419,17 +2654,12 @@ class Mobject:
             max_y_3 = sample.get_extremum_along_dim(dim=1, key=1)
 
         """
-        result = np.zeros(self.dim)
         all_points = self.get_points_defining_boundary()
         if len(all_points) == 0:
-            return result
-        for dim in range(self.dim):
-            result[dim] = self.get_extremum_along_dim(
-                all_points,
-                dim=dim,
-                key=np.array(direction[dim]),
-            )
-        return result
+            return np.zeros(self.dim)
+        return self.get_extremum_along_dim(
+            all_points, dim=range(self.dim), key=np.asarray(direction)[: self.dim]
+        )
 
     # Pseudonyms for more general get_critical_point method
 
@@ -2555,11 +2785,6 @@ class Mobject:
             )
         )
 
-    def get_z_index_reference_point(self) -> Point3D:
-        # TODO, better place to define default z_index_group?
-        z_index_group = getattr(self, "z_index_group", self)
-        return z_index_group.get_center()
-
     def has_points(self) -> bool:
         """Check if :class:`~.Mobject` contains points."""
         return len(self.points) > 0
@@ -2676,6 +2901,7 @@ class Mobject:
         result: list[Mobject] = [self] if len(self.points) > 0 else []
         return result + self.submobjects
 
+    # TODO: remove ``recurse`` (unused; kept so that existing calls keep working).
     def get_family(self, recurse: bool = True) -> list[Mobject]:
         """Lists all mobjects in the hierarchy (family) of the given mobject,
         including the mobject itself and all its submobjects recursively.
@@ -2683,7 +2909,7 @@ class Mobject:
         Parameters
         ----------
         recurse
-            Just for consistency with get_family method in OpenGLMobject.
+            Unused; all members of the family are returned.
 
         Returns
         -------
@@ -3174,7 +3400,7 @@ class Mobject:
             self.align_points(mobject)
         # Recurse
         for m1, m2 in zip(self.submobjects, mobject.submobjects, strict=True):
-            m1.align_data(m2)
+            m1.align_data(m2, skip_point_alignment=skip_point_alignment)
         return self
 
     def get_point_mobject(self, center: Point3DLike | None = None) -> Point:
@@ -3459,8 +3685,7 @@ class Mobject:
 
         self.align_data(mobject, skip_point_alignment=True)
         for sm1, sm2 in zip(self.get_family(), mobject.get_family(), strict=True):
-            sm1.points = np.array(sm2.points)
-            sm1.interpolate_color(sm1, sm2, 1)
+            sm1._become(sm2, match_style=True)
         return self
 
     def match_points(self, mobject: Mobject, copy_submobjects: bool = True) -> Self:
@@ -3481,8 +3706,14 @@ class Mobject:
                     self.wait(0.5)
         """
         for sm1, sm2 in zip(self.get_family(), mobject.get_family(), strict=False):
-            sm1.points = np.array(sm2.points)
+            sm1._become(sm2, match_style=False)
         return self
+
+    def _become(self, mobject: Mobject, *, match_style: bool) -> None:
+        """Take one family member's geometry and, for become, its appearance."""
+        self.points = mobject.points
+        if match_style:
+            self.interpolate_color(self, mobject, 1)
 
     def _throw_error_if_no_points(self) -> None:
         if self.has_no_points():
@@ -3536,10 +3767,87 @@ class Mobject:
                     self.add(tex)
                     self.add(circle)
         """
-        if family:
-            for submob in self.submobjects:
-                submob.set_z_index(z_index_value, family=family)
-        self.z_index = z_index_value
+        for mob in self.get_family() if family else [self]:
+            mob.z_index = z_index_value
+        return self
+
+    def fix_in_frame(self, family: bool = True) -> Self:
+        """Keep the mobject (and, with ``family``, its family) in place on screen
+        when the camera moves.
+
+        They are drawn as if the camera were at its default position: centered at
+        the origin, with the default frame size, without rotation or zoom. Useful
+        for titles and labels in scenes with a moving or rotating camera.
+
+        See Also
+        --------
+        :meth:`unfix_from_frame`, :meth:`.ThreeDScene.add_fixed_in_frame_mobjects`
+        """
+        for mob in self.get_family() if family else [self]:
+            mob.is_fixed_in_frame = True
+        return self
+
+    def unfix_from_frame(self, family: bool = True) -> Self:
+        """Undo :meth:`fix_in_frame` for the mobject (and, with ``family``, its
+        family).
+        """
+        for mob in self.get_family() if family else [self]:
+            mob.is_fixed_in_frame = False
+        return self
+
+    def fix_orientation(
+        self,
+        *,
+        center_func: Callable[[], Point3D] | None = None,
+        use_static_center_func: bool = False,
+        family: bool = True,
+    ) -> Self:
+        """Keep the mobject (and, with ``family``, its family) facing the camera
+        when it rotates.
+
+        The mobject moves with the point returned by ``center_func`` (by default its
+        current center) but is not rotated with the scene.
+
+        A copy keeps facing the camera as the copied object does: the copy of a
+        mobject (or of a whole group) follows its own center, also when a member of
+        a group is copied alone; a static center or a ``center_func`` is kept as it
+        is.
+
+        Parameters
+        ----------
+        center_func
+            The function returning the point the mobject moves with.
+        use_static_center_func
+            Without ``center_func``: use the center at the time of this call instead
+            of following the mobject's center.
+        family
+            Whether the mobject's family faces the camera too.
+
+        See Also
+        --------
+        :meth:`unfix_orientation`, :meth:`.ThreeDScene.add_fixed_orientation_mobjects`
+        """
+        point = self.get_center() if use_static_center_func else None
+        for mob in self.get_family() if family else [self]:
+            if center_func is not None:
+                mob._fixed_orientation = _FixedOrientation(mob, func=center_func)
+            elif point is not None:
+                mob._fixed_orientation = _FixedOrientation(mob, point=point)
+            else:
+                mob._fixed_orientation = _FixedOrientation(mob, center_of=self)
+        return self
+
+    @property
+    def has_fixed_orientation(self) -> bool:
+        """Whether the mobject keeps facing the camera (see :meth:`fix_orientation`)."""
+        return self._fixed_orientation is not None
+
+    def unfix_orientation(self, family: bool = True) -> Self:
+        """Undo :meth:`fix_orientation` for the mobject (and, with ``family``, its
+        family).
+        """
+        for mob in self.get_family() if family else [self]:
+            mob._fixed_orientation = None
         return self
 
     def set_z_index_by_z_Point3D(self) -> Self:
@@ -3555,8 +3863,55 @@ class Mobject:
         return self
 
 
-class Group(Mobject, metaclass=ConvertToOpenGL):
+# __init_subclass__ wraps the __init__ of subclasses; Mobject's own is wrapped here.
+Mobject.__init__ = _checking_fields(Mobject, Mobject.__init__)
+
+
+def _supports(mobject: Mobject, method: str) -> bool:
+    """Whether the class of ``mobject`` defines ``method``. The ``get_*`` and
+    ``set_*`` methods :meth:`Mobject.__getattr__` makes up do not count.
+    """
+    return callable(getattr(type(mobject), method, None))
+
+
+def _parts_supporting(mobject: Mobject, method: str) -> list[Mobject]:
+    """The submobjects of ``mobject`` that support ``method``, looking into the
+    submobjects of those that do not (a nested group of plain mobjects).
+    """
+    found: list[Mobject] = []
+    for submob in mobject.submobjects:
+        if _supports(submob, method):
+            found.append(submob)
+        else:
+            found.extend(_parts_supporting(submob, method))
+    return found
+
+
+def _match_submobject_styles(submobjects: list[Mobject], other: Mobject) -> None:
+    """Give ``submobjects`` the styles of ``other``'s submobjects, paired as well as
+    possible, or the style of ``other`` if it has none. Submobjects without
+    ``match_style`` (images) are left as they are.
+    """
+    if not submobjects:
+        return
+    others = other.submobjects or [other]
+    for sm1, sm2 in zip(*make_even(submobjects, others), strict=True):
+        if _supports(sm1, "match_style"):
+            sm1.match_style(sm2)
+
+
+class Group(Mobject):
     """Groups together multiple :class:`Mobjects <.Mobject>`.
+
+    The styling methods of a group (:meth:`set_fill`, :meth:`set_stroke`,
+    :meth:`set_style`, :meth:`match_style`, :meth:`set_opacity`, and
+    :meth:`~.Mobject.set_color` and :meth:`~.Mobject.fade`) apply to its members.
+    :meth:`set_fill` and its siblings reach the members whose class has the method,
+    and the members of nested mobjects that do not; other members (an image has no
+    outline) are left as they are. A group with points but no member to style
+    raises a :class:`TypeError`. The getters (:meth:`get_fill_color` and its
+    siblings) give the value of the first member with the method, preferring one
+    with points.
 
     Notes
     -----
@@ -3568,6 +3923,136 @@ class Group(Mobject, metaclass=ConvertToOpenGL):
     def __init__(self, *mobjects: Any, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.add(*mobjects)
+
+    def interpolate_color(
+        self, mobject1: Mobject, mobject2: Mobject, alpha: float
+    ) -> Self:
+        # A group has no appearance of its own. Each member of its family
+        # takes care of its own colors, also in become() and restore().
+        return self
+
+    def _call_parts(self, method: str, *args: Any, **kwargs: Any) -> Self:
+        """Call ``method`` on the members that support it (see the class
+        description). Raises if members with points have none.
+        """
+        parts = _parts_supporting(self, method)
+        if not parts and self.family_members_with_points():
+            raise TypeError(
+                f"{type(self).__name__}.{method}: none of the members of this group "
+                f"have {method}."
+            )
+        # Every member must see the same stops, even for a generator.
+        args = tuple(list(arg) if isinstance(arg, Iterator) else arg for arg in args)
+        for part in parts:
+            getattr(part, method)(*args, **kwargs)
+        return self
+
+    def _first_part(self, method: str) -> Mobject:
+        """The first member that supports ``method``, preferring one with points."""
+        parts = _parts_supporting(self, method)
+        if not parts:
+            raise TypeError(
+                f"{type(self).__name__}.{method}: none of the members of this group "
+                f"have {method}."
+            )
+        return next(
+            (part for part in parts if part.family_members_with_points()), parts[0]
+        )
+
+    def set_fill(
+        self,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | Paint | None = None,
+        opacity: float | Iterable[float] | None = None,
+        family: bool = True,
+    ) -> Self:
+        """Set the fill color and opacity of the members (see the class
+        description). ``family`` is passed on to them.
+        """
+        return self._call_parts("set_fill", color, opacity, family=family)
+
+    def set_stroke(
+        self,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | Paint | None = None,
+        width: float | None = None,
+        opacity: float | Iterable[float] | None = None,
+        background: bool = False,
+        family: bool = True,
+    ) -> Self:
+        """Set the outline color, width and opacity of the members (see the class
+        description). ``family`` is passed on to them.
+        """
+        return self._call_parts(
+            "set_stroke", color, width, opacity, background=background, family=family
+        )
+
+    def set_style(self, family: bool = True, **style: Any) -> Self:
+        """Set the fill and outline of the members, as :meth:`get_style` gives them
+        (see the class description).
+        """
+        return self._call_parts("set_style", family=family, **style)
+
+    def get_style(self, simple: bool = False) -> dict[str, Any]:
+        """The style of the first member that takes one (has :meth:`set_style`), as
+        :meth:`set_style` takes it.
+        """
+        style: dict[str, Any] = self._first_part("set_style").get_style(simple)
+        return style
+
+    def match_style(self, mobject: Mobject, family: bool = True) -> Self:
+        """Give the members the styles of ``mobject``'s submobjects, paired as well
+        as possible, or the style of ``mobject`` if it has no submobjects. A group
+        has no style of its own: without ``family``, nothing changes.
+        """
+        if family:
+            _match_submobject_styles(self.submobjects, mobject)
+        return self
+
+    def set_opacity(self, opacity: float, family: bool = True) -> Self:
+        """Set the opacity of the members (see the class description)."""
+        return self._call_parts("set_opacity", opacity, family=family)
+
+    def set_material(self, material: Material, family: bool = True) -> Self:
+        """Set how the members are lit (see the class description; images and
+        point clouds have no material).
+        """
+        return self._call_parts("set_material", material, family=family)
+
+    def scale(
+        self,
+        scale_factor: float,
+        scale_stroke: bool = False,
+        *,
+        about_point: Point3DLike | None = None,
+        about_edge: Vector3DLike | None = None,
+    ) -> Self:
+        """Scale the size by a factor (see :meth:`.Mobject.scale`). With
+        ``scale_stroke``, the outlines of the members scale too, as for
+        :meth:`.VMobject.scale`.
+        """
+        if scale_stroke:
+            self._scale_stroke_widths(abs(scale_factor))
+        return super().scale(
+            scale_factor, about_point=about_point, about_edge=about_edge
+        )
+
+    def get_fill_color(self) -> ManimColor | None:
+        color: ManimColor | None = self._first_part("get_fill_color").get_fill_color()
+        return color
+
+    def get_fill_opacity(self) -> float:
+        return float(self._first_part("get_fill_opacity").get_fill_opacity())
+
+    def get_stroke_color(self) -> ManimColor | None:
+        color: ManimColor | None = self._first_part(
+            "get_stroke_color"
+        ).get_stroke_color()
+        return color
+
+    def get_stroke_width(self) -> float:
+        return float(self._first_part("get_stroke_width").get_stroke_width())
+
+    def get_stroke_opacity(self) -> float:
+        return float(self._first_part("get_stroke_opacity").get_stroke_opacity())
 
 
 class _AnimationBuilder:

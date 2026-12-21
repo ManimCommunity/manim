@@ -2,53 +2,55 @@
 
 from __future__ import annotations
 
+from collections.abc import Hashable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeAlias
 
 import cairo
 import numpy as np
 from PIL import Image
 
+from manim.renderer._reuse import Generations
+from manim.renderer._view import view_transform_center
+from manim.renderer.protocol import CapabilityError
 from manim.utils.color import color_to_int_rgba
 from manim.utils.images import get_full_raster_image_path
 
 if TYPE_CHECKING:
+    from manim.appearance.paint import GridId
+    from manim.renderer.protocol import CameraState, RenderConfig
+    from manim.renderer.snapshot import RColorField
     from manim.typing import RGBAPixelArray
 
-    from .camera import Camera
+
+#: The view: the context matrix's ``xx``, ``yy``, ``x0`` and ``y0``.
+View = tuple[float, float, float, float]
+
+#: What a target's background is made from: the image, or the color with its opacity.
+BackgroundKey: TypeAlias = tuple[str | None, tuple[float, float, float, float]]
+
+
+def background_key(config: RenderConfig) -> BackgroundKey:
+    """What the background of a frame with ``config`` is made from; frames with equal
+    keys start from the same pixels.
+    """
+    return (
+        config.background_image,
+        tuple(config.background_color.to_rgba_with_alpha(config.background_opacity)),
+    )
 
 
 @dataclass(frozen=True, slots=True)
 class _CairoRasterSettings:
-    """Immutable dimensions and scaling used by one Cairo raster target."""
+    """The size of one Cairo raster target."""
 
     pixel_width: int
     pixel_height: int
-    base_pixel_width: int
-    base_pixel_height: int
-    cairo_line_width_multiple: float = 0.01
 
     def __post_init__(self) -> None:
-        if (
-            min(
-                self.pixel_width,
-                self.pixel_height,
-                self.base_pixel_width,
-                self.base_pixel_height,
-            )
-            <= 0
-        ):
+        if min(self.pixel_width, self.pixel_height) <= 0:
             raise ValueError("Cairo raster dimensions must be positive.")
-
-    def resized(self, *, pixel_width: int, pixel_height: int) -> _CairoRasterSettings:
-        return _CairoRasterSettings(
-            pixel_width=pixel_width,
-            pixel_height=pixel_height,
-            base_pixel_width=self.base_pixel_width,
-            base_pixel_height=self.base_pixel_height,
-            cairo_line_width_multiple=self.cairo_line_width_multiple,
-        )
 
 
 def _rgba_image(
@@ -90,6 +92,42 @@ class _ImageFiles:
         self._images.clear()
 
 
+class _PathCache:
+    """Cairo paths by node key, replayed while the node keeps its key.
+
+    Entries live for two generations: a path drawn in one frame is kept for the next,
+    and dropped if it was not drawn again.
+
+    Cairo stores paths in device space with 1/256 pixel resolution, so a path recorded
+    under one view and replayed under another is rounded twice. A path is therefore
+    only replayed under the same view.
+    """
+
+    def __init__(self) -> None:
+        self._current: dict[Hashable, tuple[View, cairo.Path]] = {}
+        self._previous: dict[Hashable, tuple[View, cairo.Path]] = {}
+
+    def next_generation(self) -> None:
+        self._previous, self._current = self._current, {}
+
+    def get(self, key: Hashable, view: View) -> cairo.Path | None:
+        entry = self._current.get(key)
+        if entry is None:
+            entry = self._previous.pop(key, None)
+            if entry is None:
+                return None
+            self._current[key] = entry
+        cached_view, path = entry
+        return path if cached_view == view else None
+
+    def put(self, key: Hashable, view: View, path: cairo.Path) -> None:
+        self._current[key] = (view, path)
+
+    def clear(self) -> None:
+        self._current.clear()
+        self._previous.clear()
+
+
 class _CairoRenderTarget:
     """Own one top-left-origin RGBA target and its PyCairo context."""
 
@@ -103,11 +141,16 @@ class _CairoRenderTarget:
             (settings.pixel_height, settings.pixel_width, 4),
             dtype=np.uint8,
         )
-        self._background_key: tuple[object, ...] | None = None
+        self._current_background: BackgroundKey | None = None
         self._background = np.zeros_like(self._pixels)
         self._context_key: tuple[float, ...] | None = None
         self._context: cairo.Context | None = None
-        self._scratch_target: _CairoRenderTarget | None = None
+        #: Patterns of color fields, by grid id and corners (with their pixels),
+        #: kept while they are drawn in consecutive frames.
+        self.field_patterns: Generations[
+            tuple[GridId, bytes], tuple[cairo.SurfacePattern, np.ndarray]
+        ] = Generations()
+        self.path_cache = _PathCache()
         self._closed = False
 
     def _ensure_open(self) -> None:
@@ -119,48 +162,32 @@ class _CairoRenderTarget:
         self._ensure_open()
         return self._pixels
 
-    def _camera_background_key(self, camera: Camera) -> tuple[object, ...]:
-        return (
-            camera.background_image,
-            tuple(
-                camera.background_color.to_rgba_with_alpha(
-                    camera.background_opacity,
-                ),
-            ),
-        )
-
     @property
     def _size(self) -> tuple[int, int]:
         return self.settings.pixel_width, self.settings.pixel_height
 
-    def _load_background(self, camera: Camera) -> RGBAPixelArray:
-        if camera.background_image is None:
+    def _load_background(self, config: RenderConfig) -> RGBAPixelArray:
+        if config.background_image is None:
             background = np.empty_like(self._pixels)
             background[:, :] = color_to_int_rgba(
-                camera.background_color,
-                camera.background_opacity,
+                config.background_color,
+                config.background_opacity,
             )
             return background
-        return self.image_files.get(camera.background_image, self._size)
+        return self.image_files.get(config.background_image, self._size)
 
-    def reset(self, camera: Camera) -> None:
+    def reset(self, config: RenderConfig) -> None:
+        """Fill the target with the background of ``config``."""
         self._ensure_open()
-        key = self._camera_background_key(camera)
-        if key != self._background_key:
-            self._background = self._load_background(camera)
-            self._background_key = key
+        key = background_key(config)
+        if key != self._current_background:
+            self._background = self._load_background(config)
+            self._current_background = key
         np.copyto(self._pixels, self._background)
 
     def clear(self) -> None:
         """Clear this target to transparent black without allocating an array."""
         self.pixels.fill(0)
-
-    def get_scratch_target(self) -> _CairoRenderTarget:
-        """Return a reusable same-sized target for intermediate composition."""
-        self._ensure_open()
-        if self._scratch_target is None:
-            self._scratch_target = _CairoRenderTarget(self.settings, self.image_files)
-        return self._scratch_target
 
     def set_pixels(self, pixels: RGBAPixelArray) -> None:
         self._ensure_open()
@@ -173,10 +200,10 @@ class _CairoRenderTarget:
             raise TypeError("Cairo target pixels must use uint8.")
         np.copyto(self._pixels, pixels)
 
-    def get_context(self, camera: Camera) -> cairo.Context:
+    def get_context(self, camera: CameraState) -> cairo.Context:
         self._ensure_open()
         settings = self.settings
-        center = camera.get_view_transform_center()
+        center = view_transform_center(camera)
         view_key = (
             float(center[0]),
             float(center[1]),
@@ -209,12 +236,50 @@ class _CairoRenderTarget:
         self._context_key = view_key
         return context
 
-    def get_background_image(self, image: Image.Image | Path | str) -> RGBAPixelArray:
-        """The pixels of a vectorized mobject's background image at this target's
-        size (read-only for files, which are cached).
+    def field_pattern(self, field: RColorField) -> cairo.SurfacePattern:
+        """The grid of a color field as a premultiplied pattern placed in scene
+        coordinates, made once per grid and corners.
+
+        Raises
+        ------
+        CapabilityError
+            If the field does not lie in a plane parallel to the frame.
         """
-        self._ensure_open()
-        return self.image_files.get(image, self._size)
+        corners = np.asarray(field.corners, dtype=float)
+        key = (field.grid_id, corners.tobytes())
+        entry = self.field_patterns.get(key)
+        if entry is not None:
+            return entry[0]
+        upper_left, upper_right, lower_left = corners
+        if not np.allclose(corners[:, 2], upper_left[2]):
+            raise CapabilityError(
+                "The Cairo renderer draws color fields only in a plane parallel to "
+                "the frame."
+            )
+        grid = np.asarray(field.grid, dtype=float)
+        rows, columns = grid.shape[:2]
+        alpha = grid[..., 3:4]
+        # The byte order of the target's pixels, which are read back as they are.
+        data = np.ascontiguousarray(
+            np.round(np.concatenate([grid[..., :3] * alpha, alpha], axis=-1) * 255),
+            dtype=np.uint8,
+        )
+        surface = cairo.ImageSurface.create_for_data(
+            data.data, cairo.FORMAT_ARGB32, columns, rows
+        )
+        pattern = cairo.SurfacePattern(surface)
+        pattern.set_filter(cairo.Filter.BILINEAR)
+        pattern.set_extend(cairo.Extend.PAD)
+        # Scene (x, y) -> texel (column, row): the inverse of the placement.
+        eu = (upper_right - upper_left)[:2] / columns
+        ev = (lower_left - upper_left)[:2] / rows
+        placement = cairo.Matrix(
+            eu[0], eu[1], ev[0], ev[1], upper_left[0], upper_left[1]
+        )
+        placement.invert()
+        pattern.set_matrix(placement)
+        self.field_patterns.put(key, (pattern, data))
+        return pattern
 
     def read_pixels(self) -> RGBAPixelArray:
         return self.pixels.copy()
@@ -225,9 +290,8 @@ class _CairoRenderTarget:
         self._closed = True
         self._context = None
         self._context_key = None
-        if self._scratch_target is not None:
-            self._scratch_target.close()
-            self._scratch_target = None
-        self._background_key = None
+        self.field_patterns.clear()
+        self.path_cache.clear()
+        self._current_background = None
         self._pixels = np.empty((0, 0, 4), dtype=np.uint8)
         self._background = self._pixels

@@ -83,17 +83,16 @@ import numpy as np
 
 if TYPE_CHECKING:
     from manim.mobject.text.text_mobject import Text
+    from manim.mobject.three_d.mesh import MeshMobject
     from manim.scene.scene import Scene
 
 from manim.constants import RIGHT, TAU
-from manim.mobject.opengl.opengl_surface import OpenGLSurface
-from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
 from manim.utils.color import ManimColor
 
 from .._config import config
 from ..animation.animation import Animation
 from ..animation.composition import Succession
-from ..mobject.mobject import Group, Mobject
+from ..mobject.mobject import Group, Mobject, _supports
 from ..mobject.types.vectorized_mobject import VMobject
 from ..utils.bezier import integer_interpolate
 from ..utils.rate_functions import double_smooth, linear
@@ -115,11 +114,16 @@ class ShowPartial(Animation):
 
     def __init__(
         self,
-        mobject: VMobject | OpenGLVMobject | OpenGLSurface | None,
+        mobject: VMobject | MeshMobject | None,
         **kwargs,
     ):
-        pointwise = getattr(mobject, "pointwise_become_partial", None)
-        if not callable(pointwise):
+        # Each part with points is drawn in part (a group itself has none): paths,
+        # meshes and point clouds can be. A mobject without points is checked itself.
+        parts = [] if mobject is None else mobject.family_members_with_points()
+        if not all(
+            callable(getattr(part, "pointwise_become_partial", None))
+            for part in parts or [mobject]
+        ):
             raise TypeError(f"{self.__class__.__name__} only works for VMobjects.")
         super().__init__(mobject, **kwargs)
 
@@ -166,7 +170,7 @@ class Create(ShowPartial):
 
     def __init__(
         self,
-        mobject: VMobject | OpenGLVMobject | OpenGLSurface,
+        mobject: VMobject | MeshMobject,
         lag_ratio: float = 1.0,
         introducer: bool = True,
         **kwargs,
@@ -196,7 +200,7 @@ class Uncreate(Create):
 
     def __init__(
         self,
-        mobject: VMobject | OpenGLVMobject,
+        mobject: VMobject,
         reverse_rate_function: bool = True,
         remover: bool = True,
         **kwargs,
@@ -224,7 +228,7 @@ class DrawBorderThenFill(Animation):
 
     def __init__(
         self,
-        vmobject: VMobject | OpenGLVMobject,
+        vmobject: VMobject,
         run_time: float = 2,
         rate_func: Callable[[float], float] = double_smooth,
         stroke_width: float = 2,
@@ -232,7 +236,6 @@ class DrawBorderThenFill(Animation):
         introducer: bool = True,
         **kwargs,
     ) -> None:
-        self._typecheck_input(vmobject)
         super().__init__(
             vmobject,
             run_time=run_time,
@@ -244,10 +247,18 @@ class DrawBorderThenFill(Animation):
         self.stroke_color = stroke_color
         self.outline = self.get_outline()
 
-    def _typecheck_input(self, vmobject: VMobject | OpenGLVMobject) -> None:
-        if not isinstance(vmobject, (VMobject, OpenGLVMobject)):
+    def _typecheck_input(self, mobject: Mobject | None) -> None:
+        # The outline is drawn in part and styled: each part with points must have
+        # set_stroke and match_style (a path or a mesh). A mobject without points
+        # (an empty Text) is checked itself.
+        parts = [] if mobject is None else mobject.family_members_with_points()
+        if mobject is None or not all(
+            _supports(part, "set_stroke") and _supports(part, "match_style")
+            for part in parts or [mobject]
+        ):
             raise TypeError(
-                f"{self.__class__.__name__} only works for vectorized Mobjects"
+                f"{self.__class__.__name__} only works for vectorized Mobjects, "
+                "meshes, and groups of them"
             )
 
     def begin(self) -> None:
@@ -256,12 +267,12 @@ class DrawBorderThenFill(Animation):
 
     def get_outline(self) -> Mobject:
         outline = self.mobject.copy()
-        outline.set_fill(opacity=0)
         for sm in outline.family_members_with_points():
+            sm.set_fill(opacity=0, family=False)
             sm.set_stroke(color=self.get_stroke_color(sm), width=self.stroke_width)
         return outline
 
-    def get_stroke_color(self, vmobject: VMobject | OpenGLVMobject) -> ManimColor:
+    def get_stroke_color(self, vmobject: VMobject) -> ManimColor:
         if self.stroke_color:
             return self.stroke_color
         elif vmobject.get_stroke_width() > 0:
@@ -317,7 +328,7 @@ class Write(DrawBorderThenFill):
 
     def __init__(
         self,
-        vmobject: VMobject | OpenGLVMobject,
+        vmobject: VMobject,
         rate_func: Callable[[float], float] = linear,
         reverse: bool = False,
         **kwargs,
@@ -343,7 +354,7 @@ class Write(DrawBorderThenFill):
 
     def _set_default_config_from_length(
         self,
-        vmobject: VMobject | OpenGLVMobject,
+        vmobject: VMobject,
         run_time: float | None,
         lag_ratio: float | None,
     ) -> tuple[float, float]:

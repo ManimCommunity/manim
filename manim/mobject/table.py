@@ -68,7 +68,7 @@ __all__ = [
 
 import itertools as it
 from collections.abc import Callable, Iterable, Sequence
-from typing import Any
+from typing import Any, cast
 
 from manim.mobject.geometry.line import Line
 from manim.mobject.geometry.polygram import Polygon
@@ -83,7 +83,6 @@ from ..animation.creation import Create, Write
 from ..animation.fading import FadeIn
 from ..mobject.types.vectorized_mobject import VGroup, VMobject
 from ..utils.color import BLACK, PURE_YELLOW, ManimColor, ParsableManimColor
-from .utils import get_vectorized_mobject_class
 
 
 class Table(VGroup):
@@ -344,8 +343,7 @@ class Table(VGroup):
                     mob_table.insert(0, col_labels)
                 else:
                     # Placeholder to use arrange_in_grid if top_left_entry is not set.
-                    # Import OpenGLVMobject to work with --renderer=opengl
-                    dummy_mobject = get_vectorized_mobject_class()()
+                    dummy_mobject = VMobject()
                     col_labels = [dummy_mobject] + self.col_labels
                     mob_table.insert(0, col_labels)
             else:
@@ -632,10 +630,10 @@ class Table(VGroup):
                 and self.top_left_entry is None
             ):
                 index = len(self.mob_table[0]) * (pos[0] - 1) + pos[1] - 2
-                return self.elements[index]
+                return cast(VMobject, self.elements[index])
             else:
                 index = len(self.mob_table[0]) * (pos[0] - 1) + pos[1] - 1
-                return self.elements[index]
+                return cast(VMobject, self.elements[index])
         else:
             return self.elements
 
@@ -680,7 +678,7 @@ class Table(VGroup):
         """
         if pos is not None:
             index = self.col_dim * (pos[0] - 1) + pos[1] - 1
-            return self.elements_without_labels[index]
+            return cast(VMobject, self.elements_without_labels[index])
         else:
             return self.elements_without_labels
 
