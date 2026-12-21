@@ -5,9 +5,13 @@ import pytest
 
 from manim import (
     BLUE,
+    BLUE_D,
+    GREEN,
     ORIGIN,
+    PI,
     RED,
     RIGHT,
+    UL,
     UP,
     WHITE,
     Arrow3D,
@@ -22,6 +26,8 @@ from manim import (
     FadeIn,
     Group,
     Indicate,
+    Line3D,
+    ManimColor,
     MeshMobject,
     ParametricSurface,
     PolygonFace,
@@ -31,13 +37,14 @@ from manim import (
     Surface,
     Tetrahedron,
     ThreeDAxes,
+    Torus,
     Transform,
     VGroup,
     VMobject,
     Write,
 )
 from manim.appearance.material import PbrMaterial, UnlitMaterial
-from manim.utils.color import ManimColor
+from manim.utils.space_ops import rotate_vector
 from manim.utils.versioned_fields import field_version
 
 
@@ -239,11 +246,12 @@ def test_interpolating_equal_colors_keeps_their_version() -> None:
     end = start.copy().shift([1, 0, 0])
     mesh = start.copy()
     mesh.interpolate(start, end, 0.3)
-    version = field_version(mesh, "rgbas")
+    version = field_version(mesh, "_fill")
+    assert version > 0
 
     mesh.interpolate(start, end, 0.6)
 
-    assert field_version(mesh, "rgbas") == version
+    assert field_version(mesh, "_fill") == version
 
 
 def test_interpolating_equal_outlines_keeps_their_versions() -> None:
@@ -251,13 +259,14 @@ def test_interpolating_equal_outlines_keeps_their_versions() -> None:
     end = start.copy().shift([1, 0, 0])
     mesh = start.copy()
     mesh.interpolate(start, end, 0.2)
-    versions = [field_version(mesh, name) for name in ("stroke_rgbas", "stroke_width")]
+    versions = [field_version(mesh, name) for name in ("_stroke", "stroke_width")]
+    assert all(versions)
 
     mesh.interpolate(start, end, 0.6)
 
     assert mesh.stroke_width == 3.7
     assert versions == [
-        field_version(mesh, name) for name in ("stroke_rgbas", "stroke_width")
+        field_version(mesh, name) for name in ("_stroke", "stroke_width")
     ]
 
 
@@ -324,13 +333,14 @@ def test_parametric_surface_ranges_and_resolution_are_pairs(name: str) -> None:
     assert surface.resolution == (3, 4)
 
 
-def test_surface_colors_faces_by_value_at_their_outlines_middle() -> None:
+def test_checkered_surface_colors_faces_by_value_at_their_outlines_middle() -> None:
     axes = ThreeDAxes(x_range=[0, 4], y_range=[0, 4], z_range=[0, 4])
     surface = Surface(
         lambda u, v: axes.c2p(u, v, u * v / 4),
         u_range=[0, 4],
         v_range=[0, 4],
         resolution=4,
+        checkerboard_colors=[RED, BLUE],
     )
     # Halfway around a face's outline, as get_midpoint of the face as a path.
     for corners, point in zip(
@@ -362,6 +372,24 @@ def test_coloring_a_smooth_surface_by_value_keeps_where_it_was_moved() -> None:
     surface.set_fill_by_value(axes, [(RED, 0), (WHITE, 4)], axis=2)
 
     np.testing.assert_allclose(surface.get_center(), center)
+
+
+def test_surfaces_are_smooth_and_without_outlines_unless_asked() -> None:
+    smooth = Surface(lambda u, v: [u, v, 0], resolution=4)
+    checkered = Surface(
+        lambda u, v: [u, v, 0], resolution=4, checkerboard_colors=[RED, BLUE]
+    )
+
+    assert not smooth.flat
+    assert len(smooth.points) == 5 * 5
+    assert smooth.stroke_width == 0
+    assert smooth.fill_color == ManimColor(BLUE_D)
+    assert checkered.flat
+    assert len(checkered.points) == 4 * 4 * 4
+    for solid in (Sphere(), Torus(), Cylinder(), Cone(), Dot3D()):
+        for part in _meshes(solid):
+            assert not part.flat
+            assert part.stroke_width == 0
 
 
 def test_vector_groups_hold_paths_and_groups_hold_meshes() -> None:
@@ -423,18 +451,144 @@ def test_every_styling_method_works_on_groups_with_meshes(
         played.finish()
 
 
-def test_surfaces_without_a_checkerboard_are_smooth() -> None:
-    smooth = Surface(lambda u, v: [u, v, 0], resolution=4, checkerboard_colors=False)
-    checkered = Surface(lambda u, v: [u, v, 0], resolution=4)
+def test_a_mesh_takes_the_paints_of_a_style_and_colors_its_vertices_with_them() -> None:
+    # Review of #5178 (GniLudio): meshes took the first stop of a gradient and the
+    # mean of a color field. They keep the paints, as paths do, and sample them at
+    # their vertices (fill) and face middles (outlines).
+    gradient = Square().set_fill([RED, BLUE], 0.5).set_stroke([WHITE, BLUE], 2)
+    sphere = Sphere(resolution=(8, 4)).match_style(gradient)
+    assert sphere.fill == gradient.fill
+    assert sphere.stroke == gradient.stroke
+    assert sphere.stroke_width == 2
+    # The colors run from near red to near blue across the vertices.
+    red, blue = (np.array(ManimColor(c).to_rgb()) for c in (RED, BLUE))
+    distances = np.linalg.norm(sphere.rgbas[:, None, :3] - [red, blue], axis=2)
+    assert distances[:, 0].min() < 0.2
+    assert distances[:, 1].min() < 0.2
+    assert distances[:, 0].max() > 0.4  # not one color: the gradient is sampled
+    np.testing.assert_allclose(sphere.rgbas[:, 3], 0.5)
+    assert len(np.unique(sphere.stroke_rgbas[:, :3].round(6), axis=0)) > 2
+    assert sphere.get_style()["fill"] == gradient.fill
+    # A color field colors each vertex with the field's color where it is.
+    from manim.appearance import ColorField
 
-    assert not smooth.flat
-    assert len(smooth.points) == 5 * 5
-    assert checkered.flat
-    assert len(checkered.points) == 4 * 4 * 4
+    field = ColorField.from_function(
+        lambda p: (1.0, 0.0, 0.0) if p[0] < 0 else (0.0, 0.0, 1.0),
+        (-2, 2),
+        (-2, 2),
+        (2, 1),
+    )
+    sphere.set_fill(field)
+    left = sphere.points[:, 0] < -0.5
+    right = sphere.points[:, 0] > 0.5
+    # (Bilinear between the two texels: redder on the left, bluer on the right.)
+    assert (sphere.rgbas[left, 0] > sphere.rgbas[left, 2]).all()
+    assert (sphere.rgbas[right, 2] > sphere.rgbas[right, 0]).all()
+    # set_style and a group's set_fill give meshes the same paints as paths.
+    sphere = Sphere(resolution=(8, 4)).set_style(**gradient.get_style())
+    assert sphere.fill == gradient.fill
+    group = Group(Square(), Sphere(resolution=(8, 4)))
+    group.set_fill([BLUE, RED]).set_stroke([RED, BLUE])
+    # The colors are the group's; each keeps its own opacity (0 for a square).
+    for name in ("fill", "stroke"):
+        path, mesh = (getattr(mob, name) for mob in group)
+        assert type(mesh) is type(path)
+        np.testing.assert_allclose(mesh.rgbas[:, :3], path.rgbas[:, :3])
+
+
+@pytest.mark.parametrize("fade", [0.0, 0.5, None])
+def test_opacity_does_not_repaint_a_moved_mesh(fade: float | None) -> None:
+    from manim import PI, LinearGradient
+
+    gradient = LinearGradient([RED, BLUE], direction=RIGHT)
+    mesh = _saddle().set_fill(gradient).set_stroke(gradient, width=2)
+    vertices, outlines = mesh.rgbas, mesh.stroke_rgbas
+    mesh.rotate(PI)
+    if fade is None:
+        mesh.set_opacity(0.3)
+    else:
+        mesh.fade(fade)
+    for before, after in ((vertices, mesh.rgbas), (outlines, mesh.stroke_rgbas)):
+        np.testing.assert_array_equal(after[:, :3], before[:, :3])
+        np.testing.assert_allclose(after[:, 3], 0.3 if fade is None else 1 - fade)
+
+
+def test_mesh_paint_and_sample_assignments_agree_with_the_drawing() -> None:
+    from manim import SolidColor
+    from manim.renderer.extract import Extractor
+
+    mesh = _saddle(stroke_width=2)
+    extractor = Extractor()
+    before = extractor.extract([mesh])[0]
+    mesh.fill = SolidColor(RED)
+    filled = extractor.extract([mesh])[0]
+    assert filled.versions["rgbas"] != before.versions["rgbas"]
+    assert filled.versions["stroke"] == before.versions["stroke"]
+    mesh.stroke = SolidColor(WHITE)
+    node = extractor.extract([mesh])[0]
+    assert node.versions["stroke"] != filled.versions["stroke"]
+    assert node.versions["rgbas"] == filled.versions["rgbas"]
+    assert mesh.get_color() == RED
+    np.testing.assert_array_equal(node.payload.rgbas, mesh.fill.rgbas)
+    np.testing.assert_array_equal(node.payload.stroke_rgbas, mesh.stroke.rgbas)
+    mesh.rgbas = np.tile(BLUE.to_rgba(), (len(mesh.points), 1))
+    mesh.stroke_rgbas = np.tile(RED.to_rgba(), (len(mesh.get_faces()), 1))
+    mesh.fade(0.5)
+    assert mesh.fill_color == BLUE
+    assert mesh.stroke_color == RED
+
+
+def test_opacity_stops_are_sampled_at_the_original_vertices() -> None:
+    from manim import PI
+
+    mesh = _saddle().set_fill(RED).set_stroke(WHITE)
+    mesh.set_fill(opacity=[0, 1]).set_stroke(opacity=[1, 0])
+    assert len(mesh.rgbas) == len(mesh.points)
+    assert len(mesh.stroke_rgbas) == len(mesh.get_faces())
+    expected = mesh.rgbas, mesh.stroke_rgbas
+    mesh.rotate(PI).fade(1)
+    mesh.set_fill(opacity=[0, 1]).set_stroke(opacity=[1, 0])
+    np.testing.assert_allclose(mesh.rgbas, expected[0])
+    np.testing.assert_allclose(mesh.stroke_rgbas, expected[1])
+
+
+def test_smooth_surface_colors_its_points_by_value() -> None:
+    axes = ThreeDAxes(x_range=[0, 4], y_range=[0, 4], z_range=[0, 4])
+    surface = Surface(
+        lambda u, v: axes.c2p(u, v, u * v / 4),
+        u_range=[0, 4],
+        v_range=[0, 4],
+        resolution=4,
+    )
+    surface.set_fill_by_value(axes, [(RED, 0), (WHITE, 4)], axis=2)
+
+    # Still smooth: one color per point, blended across the faces.
+    assert not surface.flat
+    values = axes.point_to_coords(surface.points)[:, 2] / 4
+    expected = (1 - values[:, None]) * RED.to_rgb() + values[:, None] * WHITE.to_rgb()
+    np.testing.assert_allclose(surface.rgbas[:, :3], expected, atol=1e-9)
+    # Each face's outline takes the color halfway around it.
+    values = axes.point_to_coords(surface._face_middles())[:, 2] / 4
+    expected = (1 - values[:, None]) * RED.to_rgb() + values[:, None] * WHITE.to_rgb()
+    np.testing.assert_allclose(surface.stroke_rgbas[:, :3], expected, atol=1e-9)
+
+
+def test_lines_in_space_are_white_as_lines_are() -> None:
+    assert {part.fill_color for part in _meshes(Line3D())} == {ManimColor(WHITE)}
+    assert {part.fill_color for part in _meshes(Line3D(color=RED))} == {ManimColor(RED)}
+    # Review of #5178 (GniLudio): fill_color and a checkerboard are taken too.
+    assert {part.fill_color for part in _meshes(Line3D(fill_color=RED))} == {
+        ManimColor(RED)
+    }
+    checkered = Line3D(checkerboard_colors=[RED, BLUE])
+    colors = {ManimColor(rgba[:3]) for rgba in np.asarray(checkered.rgbas)}
+    assert colors == {ManimColor(RED), ManimColor(BLUE)}
 
 
 def test_partial_surfaces_show_whole_faces_with_their_outlines() -> None:
-    surface = Surface(lambda u, v: [u, v, 0], resolution=4)
+    surface = Surface(
+        lambda u, v: [u, v, 0], resolution=4, checkerboard_colors=[RED, BLUE]
+    )
     surface.set_fill_by_value(
         ThreeDAxes(x_range=[0, 1], y_range=[0, 1], z_range=[0, 1]), [RED, WHITE], axis=0
     )
@@ -444,13 +598,12 @@ def test_partial_surfaces_show_whole_faces_with_their_outlines() -> None:
     np.testing.assert_array_equal(partial.stroke_rgbas, surface.stroke_rgbas[:8])
 
 
-def test_groups_with_meshes_can_be_rotated() -> None:
-    group = Group(Square(), Sphere())
+def test_groups_with_meshes_can_be_rotated_and_recolored() -> None:
+    group = Group(Square().set_fill([RED, BLUE], opacity=1), Sphere())
 
-    group.rotate(1.0)
-    group[0].set_sheen_direction(UP)
+    group.rotate(PI / 2).set_color(GREEN)
 
-    np.testing.assert_allclose(group[0].sheen_direction, UP)
+    np.testing.assert_allclose(group[0].fill.direction, rotate_vector(UL, PI / 2))
 
 
 SOLIDS_WITH_PARTS = {
@@ -637,7 +790,12 @@ def test_face_colors_follow_the_faces_whatever_their_corners() -> None:
 
 
 def test_surfaces_color_each_face_by_value_and_by_checkerboard() -> None:
-    surface = Surface(lambda u, v: [u, v, u], u_range=[0, 1], v_range=[0, 1])
+    surface = Surface(
+        lambda u, v: [u, v, u],
+        u_range=[0, 1],
+        v_range=[0, 1],
+        checkerboard_colors=[BLUE, WHITE],
+    )
     axes = ThreeDAxes(x_range=[0, 1], y_range=[0, 1], z_range=[0, 1])
     surface.set_fill_by_value(axes, [RED, WHITE], axis=0)
     faces = surface.get_faces()
@@ -678,10 +836,9 @@ def test_the_defaults_of_polyhedron_faces_are_in_default_faces_config() -> None:
     assert face.stroke_color.to_hex() == RED.to_hex()
 
 
-def test_unknown_face_options_raise_and_shade_in_3d_warns(
-    manim_caplog: pytest.LogCaptureFixture,
-) -> None:
+def test_unknown_face_options_raise() -> None:
     with pytest.raises(TypeError, match="unknown face option.*'bogus'"):
         Tetrahedron(faces_config={"bogus": 1})
-    Tetrahedron(faces_config={"shade_in_3d": False})
-    assert "shade_in_3d has no effect" in manim_caplog.text
+    # shade_in_3d is gone on this branch (materials and depth ordering).
+    with pytest.raises(TypeError, match="unknown face option.*'shade_in_3d'"):
+        Tetrahedron(faces_config={"shade_in_3d": False})

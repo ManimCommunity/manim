@@ -47,6 +47,9 @@ def _image(renderer, mobjects, scene_class=Scene, **orientation):
             scene.add(*mobjects())
             pixels = np.asarray(scene.get_image().convert("RGB"), dtype=float) / 255
             camera = scene.camera
+            # Where the scene's light is (a ThreeDScene's), for the tests.
+            light = getattr(scene, "light", None)
+            camera.light_position = None if light is None else light.position.copy()
         finally:
             scene.renderer.close()
     return pixels, camera
@@ -184,7 +187,7 @@ def test_meshes_are_lit_from_the_light_source(renderer: str) -> None:
     )
 
     # Seen from the camera, the light is above the sphere in this direction.
-    light = camera.project_point(camera.light_source.get_center())[:2]
+    light = camera.project_point(camera.light_position)[:2]
     toward = 1.5 * light / np.linalg.norm(light)
     lit, unlit = _pixel(pixels, *toward), _pixel(pixels, *-toward)
 
@@ -207,10 +210,19 @@ def test_meshes_are_not_lit_under_a_flat_camera(renderer: str) -> None:
     np.testing.assert_allclose(_pixel(pixels, 0, 0), [1, 0, 0], atol=0.01)
 
 
+def _scene_light(camera):
+    """The scene's light where ``_image`` found it, as renderers get it."""
+    from manim.constants import DEFAULT_LIGHT_INTENSITY
+    from manim.renderer.protocol import LightState
+
+    return LightState(camera.light_position, (1.0, 1.0, 1.0), DEFAULT_LIGHT_INTENSITY)
+
+
 def test_the_mesh_shader_shades_as_the_lighting_function(
     using_opengl_renderer: None,
 ) -> None:
-    from manim.renderer._lighting import AMBIENT, LightData, shade
+    from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
+    from manim.renderer._lighting import shade
 
     material = PbrMaterial(roughness=0.4, metallic=0.3)
     plane = ParametricSurface(
@@ -228,7 +240,7 @@ def test_the_mesh_shader_shades_as_the_lighting_function(
     # The centre of the plane is drawn at the centre of the frame.
     rotation = camera.get_rotation_matrix()
     eye = camera.frame_center + rotation.T @ [0, 0, camera.get_focal_distance()]
-    light = LightData(camera.light_source.get_center())
+    light = _scene_light(camera)
     expected = shade(
         np.array([plane.rgbas[0, :3]]),
         np.array([[0.0, 0.0, 1.0]]),
@@ -244,7 +256,8 @@ def test_the_mesh_shader_shades_as_the_lighting_function(
 def test_the_mesh_shader_draws_the_highlight_of_the_lighting_function(
     using_opengl_renderer: None,
 ) -> None:
-    from manim.renderer._lighting import AMBIENT, LightData, shade
+    from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
+    from manim.renderer._lighting import shade
 
     material = PbrMaterial(roughness=0.3, metallic=0.0)
     plane = ParametricSurface(
@@ -258,7 +271,7 @@ def test_the_mesh_shader_draws_the_highlight_of_the_lighting_function(
     pixels, camera = _image("opengl", lambda: [plane], ThreeDScene)
     # Seen straight from above: the highlight is where the half vector is the normal.
     eye = camera.frame_center + [0, 0, camera.get_focal_distance()]
-    light = LightData(camera.light_source.get_center())
+    light = _scene_light(camera)
     xs = np.linspace(-5, 5, 11)
     points = np.array([[x, y, 0.0] for x in xs for y in np.linspace(-3, 3, 7)])
     expected = shade(
@@ -287,7 +300,7 @@ def test_rough_meshes_have_no_holes_on_their_dark_side(
         phi=60 * DEGREES,
         theta=30 * DEGREES,
     )
-    light = camera.project_point(camera.light_source.get_center())[:2]
+    light = camera.project_point(camera.light_position)[:2]
     away = -light / np.linalg.norm(light)
     for radius in (0.5, 1.0, 1.5, 1.8):
         assert _pixel(pixels, *(radius * away)).sum() > 0.3
@@ -295,7 +308,8 @@ def test_rough_meshes_have_no_holes_on_their_dark_side(
 
 @RENDERERS
 def test_faces_are_lit_as_the_lighting_function(renderer: str) -> None:
-    from manim.renderer._lighting import AMBIENT, LightData, shade
+    from manim.constants import DEFAULT_AMBIENT_LIGHT as AMBIENT
+    from manim.renderer._lighting import shade
 
     material = PbrMaterial(roughness=0.4, metallic=0.3)
     plane = ParametricSurface(
@@ -317,7 +331,7 @@ def test_faces_are_lit_as_the_lighting_function(renderer: str) -> None:
         np.array([[0.0, 0.0, 1.0]]),
         np.zeros((1, 3)),
         eye,
-        [LightData(camera.light_source.get_center())],
+        [_scene_light(camera)],
         AMBIENT,
         material,
     )
@@ -450,7 +464,7 @@ def test_face_outlines_look_alike_on_both_renderers(
 def test_meshes_are_sorted_with_3d_paths(renderer: str) -> None:
     # Added before the plane, but in front of it: drawn after it.
     square = Square(2, fill_opacity=1, color=PURE_RED).shift(OUT)
-    square.set_shade_in_3d(True)
+    square.set_sort_by_depth(True)
     plane = _plane(0, PURE_BLUE)
 
     pixels, _ = _image(renderer, lambda: [square, plane], ThreeDScene)

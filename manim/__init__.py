@@ -51,6 +51,7 @@ from .mobject.graphing.functions import *
 from .mobject.graphing.number_line import *
 from .mobject.graphing.probability import *
 from .mobject.graphing.scale import *
+from .mobject.light import *
 from .mobject.logo import *
 from .mobject.matrix import *
 from .mobject.mobject import *
@@ -64,7 +65,6 @@ from .mobject.text.text_mobject import *
 from .mobject.text.typst_mobject import *
 from .mobject.three_d.mesh import *
 from .mobject.three_d.polyhedra import *
-from .mobject.three_d.three_d_utils import *
 from .mobject.three_d.three_dimensions import *
 from .mobject.types.image_mobject import *
 from .mobject.types.point_cloud_mobject import *

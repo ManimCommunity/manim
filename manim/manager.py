@@ -732,7 +732,9 @@ class Manager(Generic[SceneT]):
         if self._frame_builder is None:
             self._frame_builder = FrameBuilder(*self.session_spec.pixel_size)
         scene = self.scene
-        return self._frame_builder.build(scene.camera, scene.mobjects)
+        return self._frame_builder.build(
+            scene.camera, scene.mobjects, ambient_light=scene.ambient_light
+        )
 
     def setup(self) -> None:
         """Run the managed scene's :meth:`~manim.scene.scene.Scene.setup` hook."""

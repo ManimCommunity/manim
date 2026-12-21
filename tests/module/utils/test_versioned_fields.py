@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy
 import itertools as it
 import pickle
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
@@ -24,8 +24,11 @@ from manim.utils.versioned_fields import ArrayField, Field, field_version
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from typing import Any
 
     from manim.typing import Point3D_Array
+
+from typing import TypeVar
 
 T = TypeVar("T")
 
@@ -213,11 +216,11 @@ def test_unpickled_fields_use_the_receiving_process_clock(
         assert field_version(restored, "points") > before
 
 
-def test_style_and_pixel_arrays_are_read_only() -> None:
+def test_paint_and_pixel_arrays_are_read_only() -> None:
     square = Square().set_fill(opacity=1)
     image = ImageMobject(np.zeros((2, 2, 4), dtype=np.uint8))
 
-    for array in (square.fill_rgbas, square.stroke_rgbas, image.pixel_array):
+    for array in (square.fill.rgbas, square.stroke.rgbas, image.pixel_array):
         with pytest.raises(ValueError, match="read-only"):
             array[0] = 1
 
@@ -264,17 +267,17 @@ def test_svg_paths_share_their_parsed_path() -> None:
 
 
 def test_animation_steps_that_change_nothing_keep_versions() -> None:
-    # A transform to a moved copy: the colors are the same arrays at both ends,
-    # and keep their version over the whole animation.
+    # A transform to a moved copy: the paint is the same at both ends, and keeps
+    # its version over the whole animation.
     start = Square().set_color(RED)
     end = start.copy().shift(RIGHT)
     moving = start.copy()
 
     moving.interpolate(start, end, 0.3)
-    version = field_version(moving, "fill_rgbas")
+    version = field_version(moving, "fill")
     for alpha in (0.5, 0.8, 1):
         moving.interpolate(start, end, alpha)
-    assert field_version(moving, "fill_rgbas") == version
+    assert field_version(moving, "fill") == version
 
     moving.stroke_width = 2.5
     version = field_version(moving, "stroke_width")
@@ -320,7 +323,7 @@ def test_an_interpolated_value_cannot_be_written_through() -> None:
     ("change", "changed"),
     [
         (lambda m: m.shift(RIGHT), {"points"}),
-        (lambda m: m.set_color(BLUE), {"fill_rgbas", "stroke_rgbas"}),
+        (lambda m: m.set_color(BLUE), {"fill", "stroke"}),
     ],
     ids=["moved", "recolored"],
 )
