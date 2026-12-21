@@ -17,7 +17,7 @@ __all__ = [
 ]
 
 from collections.abc import Callable, Iterable, Sequence
-from typing import TYPE_CHECKING, Any, Literal, Self, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
 
 import numpy as np
 
@@ -35,6 +35,7 @@ from manim.utils.color import (
     WHITE,
     ManimColor,
     ParsableManimColor,
+    color_to_rgba,
 )
 from manim.utils.space_ops import normalize, perpendicular_bisector, z_to_vector
 
@@ -90,8 +91,8 @@ class Surface(MeshMobject):
     default).
     Neighbouring faces share corners, so the surface is lit smoothly and colors
     given per point (:meth:`set_fill_by_value`) blend across faces. With
-    ``flat=True`` or ``checkerboard_colors``, each face has its own corners
-    and is lit flat. Set ``stroke_width`` to outline the faces.
+    ``flat=True``, each face has its own corners and is lit flat. Set
+    ``stroke_width`` to outline the faces.
 
     Parameters
     ----------
@@ -105,14 +106,10 @@ class Surface(MeshMobject):
         Number of steps in ``u`` and ``v``, or one integer for both.
         For example, ``(2, 3)`` gives six quadrilateral faces.
     fill_color
-        The color of the :class:`Surface`. Ignored if ``checkerboard_colors``
-        is set.
+        The color of the :class:`Surface`.
     fill_opacity
         The opacity of the :class:`Surface`, from 0 being fully transparent
         to 1 being fully opaque. Defaults to the color's alpha, or 1.
-    checkerboard_colors
-        The colors of alternating faces, for example ``[BLUE_D, BLUE_E]``, or
-        ``False`` (the default) for ``fill_color`` throughout.
     stroke_color
         Color of the outline of each face of :class:`Surface`.
     stroke_width
@@ -122,7 +119,7 @@ class Surface(MeshMobject):
         Opacity of the outline of each face of :class:`Surface`.
     flat
         Give each quad its own vertices for flat shading and per-face colors.
-        A checkerboard implies this setting.
+        :meth:`set_fill_by_checkerboard` does this automatically.
     color
         Fill color. Overrides ``fill_color`` when supplied.
     opacity
@@ -161,11 +158,10 @@ class Surface(MeshMobject):
         resolution: int | Sequence[int] = 32,
         fill_color: ParsableManimColor = BLUE_D,
         fill_opacity: float | None = None,
-        checkerboard_colors: Iterable[ParsableManimColor] | Literal[False] = False,
+        *,
         stroke_color: ParsableManimColor = LIGHT_GREY,
         stroke_width: float = 0,
         stroke_opacity: float | None = None,
-        *,
         flat: bool = False,
         color: ParsableManimColor | None = None,
         opacity: float | None = None,
@@ -182,9 +178,7 @@ class Surface(MeshMobject):
             if isinstance(resolution, int)
             else _pair(resolution, "resolution")
         )
-        palette = () if checkerboard_colors is False else tuple(checkerboard_colors)
-        self.checkerboard_colors: list[ManimColor] | Literal[False] = False
-        self.flat = flat or bool(palette)
+        self.flat = flat
         super().__init__(
             color=color if color is not None else fill_color,
             opacity=fill_opacity if fill_opacity is not None else opacity,
@@ -193,8 +187,6 @@ class Surface(MeshMobject):
             stroke_opacity=stroke_opacity,
             **kwargs,
         )
-        if palette:
-            self.set_fill_by_checkerboard(*palette)
 
     def set_color(
         self,
@@ -214,11 +206,6 @@ class Surface(MeshMobject):
             self.flat = mobject.flat
             self.u_range = mobject.u_range
             self.v_range = mobject.v_range
-            self.checkerboard_colors = (
-                list(mobject.checkerboard_colors)
-                if mobject.checkerboard_colors
-                else False
-            )
 
     def generate_points(self) -> Self:
         nu, nv = self.resolution
@@ -279,19 +266,19 @@ class Surface(MeshMobject):
 
         A smooth surface gets :attr:`flat` quads through its current points.
         """
-        palette = [ManimColor(color) for color in colors or (BLUE_D, BLUE_E)]
+        alpha = self.rgbas[:, 3].max() if opacity is None else opacity
+        palette = np.array(
+            [color_to_rgba(color, alpha) for color in colors or (BLUE_D, BLUE_E)]
+        )
         if not self.flat:
             # From the surface as it is now (it may have been moved or deformed),
             # not from ``func``.
             grid = self._grid()
             self.flat = True
             self._build(grid)
-        self.checkerboard_colors = palette
-        alpha = self.rgbas[:, 3].max() if opacity is None else opacity
-        rgbas = np.array([color.to_rgba_with_alpha(alpha) for color in palette])
         nu, nv = self.resolution
         indices = np.add.outer(np.arange(nu), np.arange(nv)) % len(palette)
-        return self.set_face_colors(rgbas[indices.ravel()])
+        return self.set_face_colors(palette[indices.ravel()])
 
     def pointwise_become_partial(self, mobject: Mobject, a: float, b: float) -> Self:
         """Show the part of ``mobject`` from proportion ``a`` to ``b``.
@@ -784,8 +771,6 @@ class Cone(Surface):
         The azimuthal angle to start and end at.
     u_min
         The radius at the apex.
-    checkerboard_colors
-        Show checkerboard grid texture on the cone.
 
     Examples
     --------
@@ -808,7 +793,6 @@ class Cone(Surface):
         show_base: bool = False,
         v_range: tuple[float, float] = (0, TAU),
         u_min: float = 0,
-        checkerboard_colors: Iterable[ParsableManimColor] | Literal[False] = False,
         **kwargs: Any,
     ) -> None:
         self.direction = np.array(direction)
@@ -818,7 +802,6 @@ class Cone(Surface):
             self.func,
             v_range=v_range,
             u_range=(u_min, np.sqrt(base_radius**2 + height**2)),
-            checkerboard_colors=checkerboard_colors,
             **kwargs,
         )
         # used for rotations
@@ -1079,8 +1062,7 @@ class Line3D(Cylinder):
     thickness
         The thickness of the line.
     color
-        The color of the line; white, as for :class:`.Line`, unless ``fill_color``
-        or ``checkerboard_colors`` is given.
+        White, as for :class:`.Line`, unless ``fill_color`` is given.
     resolution
         The resolution of the line.
         By default this value is the number of points the line will sampled at.
@@ -1108,12 +1090,7 @@ class Line3D(Cylinder):
         resolution: int | tuple[int, int] = 24,
         **kwargs: Any,
     ):
-        # White, as Line, unless a fill color or a checkerboard is given.
-        if (
-            color is None
-            and "fill_color" not in kwargs
-            and not kwargs.get("checkerboard_colors")
-        ):
+        if color is None and "fill_color" not in kwargs:
             color = WHITE
         self.thickness = thickness
         self.resolution: tuple[int, int] = (

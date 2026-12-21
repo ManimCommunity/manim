@@ -94,29 +94,25 @@ def test_checkerboard_alternates_between_neighbouring_quads() -> None:
 
 def test_value_coloring_depends_on_the_grid_not_how_it_became_flat() -> None:
     axes = ThreeDAxes(x_range=[-2, 2])
-    palette = [RED, BLUE]
     options = {"fill_opacity": 0.25, "stroke_opacity": 0.75}
-    checkered = _saddle(checkerboard_colors=iter(palette), **options)
-    recolored = _saddle(**options).set_fill_by_checkerboard(*palette)
+    checkered = _saddle(**options).set_fill_by_checkerboard(RED, BLUE)
     flat = _saddle(flat=True, **options)
-    np.testing.assert_array_equal(recolored.rgbas, checkered.rgbas)
-    for surface in (checkered, recolored, flat):
+    for surface in (checkered, flat):
         surface.set_fill_by_value(axes, colors=[RED, WHITE], axis=0)
-        np.testing.assert_array_equal(surface.rgbas, checkered.rgbas)
-        np.testing.assert_array_equal(surface.stroke_rgbas, checkered.stroke_rgbas)
         assert np.all(surface.rgbas[:, 3] == 0.25)
         assert np.all(surface.stroke_rgbas[:, 3] == 0.75)
+    np.testing.assert_array_equal(flat.rgbas, checkered.rgbas)
+    np.testing.assert_array_equal(flat.stroke_rgbas, checkered.stroke_rgbas)
 
 
-def test_checkerboard_palette_follows_recoloring_and_replacement() -> None:
-    surface = _saddle(checkerboard_colors=[RED, WHITE])
+def test_checkerboard_recolors_a_flat_grid_without_rebuilding_it() -> None:
+    surface = _saddle(resolution=(2, 2), flat=True)
     points = surface.points
-    surface.set_fill_by_checkerboard(BLUE, GREEN)
+    surface.set_fill_by_checkerboard(BLUE, GREEN, opacity=0.25)
     assert surface.points is points
-    assert surface.checkerboard_colors == [BLUE, GREEN]
-    other = _saddle().become(surface)
-    assert other.checkerboard_colors == [BLUE, GREEN]
-    assert other.checkerboard_colors is not surface.checkerboard_colors
+    expected = [color.to_rgb() for color in (BLUE, GREEN, GREEN, BLUE)]
+    np.testing.assert_array_equal(surface.rgbas[::4, :3], expected)
+    assert np.all(surface.rgbas[:, 3] == 0.25)
 
 
 def test_color_by_xyz_func_maps_values_onto_the_colorscale() -> None:
@@ -181,10 +177,9 @@ def test_redrawing_a_group_can_replace_its_mesh_topology() -> None:
     resolution = 4
 
     def build() -> Group:
-        surface = Sphere(
-            resolution=(resolution, resolution),
-            checkerboard_colors=[RED, BLUE] if resolution == 2 else False,
-        )
+        surface = Sphere(resolution=resolution)
+        if resolution == 2:
+            surface.set_fill_by_checkerboard(RED, BLUE)
         return Group(
             surface.set_stroke(RED if resolution == 2 else BLUE, width=resolution)
         )
@@ -195,7 +190,7 @@ def test_redrawing_a_group_can_replace_its_mesh_topology() -> None:
     group.update(0.1)
     target = build()[0]
     assert group[0] is sphere
-    assert sphere.checkerboard_colors == target.checkerboard_colors
+    np.testing.assert_array_equal(sphere.rgbas, target.rgbas)
     np.testing.assert_array_equal(sphere.faces, target.faces)
     np.testing.assert_array_equal(sphere.triangles, target.triangles)
     np.testing.assert_array_equal(sphere.stroke_rgbas, target.stroke_rgbas)
@@ -382,7 +377,15 @@ def test_surface_generates_its_own_grid(name: str) -> None:
         _saddle(**{name: np.zeros((3, 3))})
 
 
-def test_surface_positional_styles_and_keyword_only_flat_shading() -> None:
+def test_surface_rejects_the_old_checkerboard_argument() -> None:
+    with pytest.raises(TypeError, match="checkerboard_colors"):
+        _saddle(checkerboard_colors=[RED, BLUE])
+    # Don't interpret the former seventh argument as a stroke color.
+    with pytest.raises(TypeError):
+        Surface(lambda u, v: (u, v, 0), (0, 1), (0, 1), 2, RED, 1, False)
+
+
+def test_surface_positional_fill_and_keyword_only_stroke() -> None:
     surface = Surface(
         lambda u, v: (u, v, 0),
         (0, 2),
@@ -390,14 +393,12 @@ def test_surface_positional_styles_and_keyword_only_flat_shading() -> None:
         (2, 3),
         RED,
         0.25,
-        False,
-        BLUE,
-        2,
-        0.75,
+        stroke_color=BLUE,
+        stroke_width=2,
+        stroke_opacity=0.75,
         flat=True,
     )
     assert len(surface.points) == 4 * 2 * 3
-    assert surface.checkerboard_colors is False
     assert surface.fill_color == RED
     assert surface.fill_opacity == 0.25
     assert surface.stroke_color == BLUE
@@ -423,8 +424,7 @@ def test_checkered_surface_colors_faces_by_value_at_their_outlines_middle() -> N
         u_range=[0, 4],
         v_range=[0, 4],
         resolution=4,
-        checkerboard_colors=[RED, BLUE],
-    )
+    ).set_fill_by_checkerboard(RED, BLUE)
     # Halfway around a face's outline, as get_midpoint of the face as a path.
     for corners, point in zip(
         surface.points[surface.get_faces()], surface._face_middles(), strict=True
@@ -448,7 +448,6 @@ def test_coloring_a_smooth_surface_by_value_keeps_where_it_was_moved() -> None:
         u_range=[0, 4],
         v_range=[0, 4],
         resolution=4,
-        checkerboard_colors=False,
     ).shift(2 * UP)
     center = surface.get_center()
 
@@ -459,9 +458,7 @@ def test_coloring_a_smooth_surface_by_value_keeps_where_it_was_moved() -> None:
 
 def test_surfaces_are_smooth_and_without_outlines_unless_asked() -> None:
     smooth = Surface(lambda u, v: [u, v, 0], resolution=4)
-    checkered = Surface(
-        lambda u, v: [u, v, 0], resolution=4, checkerboard_colors=[RED, BLUE]
-    )
+    checkered = smooth.copy().set_fill_by_checkerboard()
 
     assert not smooth.flat
     assert len(smooth.points) == 5 * 5
@@ -659,19 +656,17 @@ def test_smooth_surface_colors_its_points_by_value() -> None:
 def test_lines_in_space_are_white_as_lines_are() -> None:
     assert {part.fill_color for part in _meshes(Line3D())} == {ManimColor(WHITE)}
     assert {part.fill_color for part in _meshes(Line3D(color=RED))} == {ManimColor(RED)}
-    # Review of #5178 (GniLudio): fill_color and a checkerboard are taken too.
     assert {part.fill_color for part in _meshes(Line3D(fill_color=RED))} == {
         ManimColor(RED)
     }
-    checkered = Line3D(checkerboard_colors=[RED, BLUE])
+    checkered = Line3D().set_fill_by_checkerboard(RED, BLUE)
+    assert checkered.base_top.fill_color == checkered.base_bottom.fill_color == WHITE
     colors = {ManimColor(rgba[:3]) for rgba in np.asarray(checkered.rgbas)}
     assert colors == {ManimColor(RED), ManimColor(BLUE)}
 
 
 def test_partial_surfaces_show_whole_faces_with_their_outlines() -> None:
-    surface = Surface(
-        lambda u, v: [u, v, 0], resolution=4, checkerboard_colors=[RED, BLUE]
-    )
+    surface = Surface(lambda u, v: [u, v, 0], resolution=4, flat=True)
     surface.set_fill_by_value(
         ThreeDAxes(x_range=[0, 1], y_range=[0, 1], z_range=[0, 1]), [RED, WHITE], axis=0
     )
@@ -888,7 +883,7 @@ def test_surfaces_color_each_face_by_value_and_by_checkerboard() -> None:
         lambda u, v: [u, v, u],
         u_range=[0, 1],
         v_range=[0, 1],
-        checkerboard_colors=[BLUE, WHITE],
+        flat=True,
     )
     axes = ThreeDAxes(x_range=[0, 1], y_range=[0, 1], z_range=[0, 1])
     surface.set_fill_by_value(axes, [RED, WHITE], axis=0)

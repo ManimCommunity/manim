@@ -208,9 +208,14 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
   surfaces are not shaded.
 - Surfaces are smooth, in one color and without outlines by default: they used to
   have a ``[BLUE_D, BLUE_E]`` checkerboard and light grey outlines of width 0.5.
-  ``checkerboard_colors=[BLUE_D, BLUE_E]`` and ``stroke_width=0.5`` give that look
-  back. A checkerboard implies ``flat=True``; you can also use this setting
-  without a checkerboard to give each face its own vertices and flat shading.
+  Use ``Surface(func, stroke_width=0.5).set_fill_by_checkerboard()`` to get
+  that look back.
+- Replace ``checkerboard_colors=[RED, BLUE]`` with
+  ``.set_fill_by_checkerboard(RED, BLUE)`` after construction. Omit
+  ``checkerboard_colors=False``. Pass ``stroke_color``, ``stroke_width`` and
+  ``stroke_opacity`` by keyword. The method colors the surface, not its end caps.
+  A checkerboard gives each face its own vertices and flat shading; use
+  ``flat=True`` for flat shading without a checkerboard.
 - :meth:`~.Surface.set_fill_by_value` colors the points of a smooth surface, so the
   colors blend across faces on OpenGL (Cairo draws each face in the mean color of
   its corners). On a flat surface it colors each face, with or without a
