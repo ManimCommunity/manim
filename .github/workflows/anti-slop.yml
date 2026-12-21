@@ -140,7 +140,7 @@ jobs:
             renovate[bot]
             github-actions[bot]
           exempt-users: ""
-          exempt-author-association: "OWNER,MEMBER,COLLABORATOR"
+          exempt-author-association: ""
           exempt-label: "exempt"
           exempt-pr-label: ""
           exempt-all-milestones: false
