@@ -92,6 +92,33 @@ def test_checkerboard_alternates_between_neighbouring_quads() -> None:
     np.testing.assert_array_equal(is_red, np.add.outer(range(4), range(3)) % 2 == 0)
 
 
+def test_value_coloring_depends_on_the_grid_not_how_it_became_flat() -> None:
+    axes = ThreeDAxes(x_range=[-2, 2])
+    palette = [RED, BLUE]
+    options = {"fill_opacity": 0.25, "stroke_opacity": 0.75}
+    checkered = _saddle(checkerboard_colors=iter(palette), **options)
+    recolored = _saddle(**options).set_fill_by_checkerboard(*palette)
+    flat = _saddle(flat=True, **options)
+    np.testing.assert_array_equal(recolored.rgbas, checkered.rgbas)
+    for surface in (checkered, recolored, flat):
+        surface.set_fill_by_value(axes, colors=[RED, WHITE], axis=0)
+        np.testing.assert_array_equal(surface.rgbas, checkered.rgbas)
+        np.testing.assert_array_equal(surface.stroke_rgbas, checkered.stroke_rgbas)
+        assert np.all(surface.rgbas[:, 3] == 0.25)
+        assert np.all(surface.stroke_rgbas[:, 3] == 0.75)
+
+
+def test_checkerboard_palette_follows_recoloring_and_replacement() -> None:
+    surface = _saddle(checkerboard_colors=[RED, WHITE])
+    points = surface.points
+    surface.set_fill_by_checkerboard(BLUE, GREEN)
+    assert surface.points is points
+    assert surface.checkerboard_colors == [BLUE, GREEN]
+    other = _saddle().become(surface)
+    assert other.checkerboard_colors == [BLUE, GREEN]
+    assert other.checkerboard_colors is not surface.checkerboard_colors
+
+
 def test_color_by_xyz_func_maps_values_onto_the_colorscale() -> None:
     surface = _saddle().set_color_by_xyz_func(lambda p: p[:, 2], [BLUE, WHITE], 0, 3)
 
@@ -745,10 +772,21 @@ def test_polyhedron_faces_follow_their_vertices_and_keep_their_style() -> None:
     )
 
 
+def test_set_color_without_family_leaves_both_cap_paints_alone() -> None:
+    cylinder = Cylinder()
+    caps = (cylinder.base_top, cylinder.base_bottom)
+    before = [(cap.fill, cap.stroke) for cap in caps]
+    cylinder.set_color(RED, family=False)
+    assert cylinder.fill_color == cylinder.stroke_color == RED
+    for cap, (fill, stroke) in zip(caps, before, strict=True):
+        assert cap.fill is fill
+        assert cap.stroke is stroke
+
+
 def test_set_color_with_an_alpha_reaches_the_caps_of_a_cylinder() -> None:
     cylinder = Cylinder().set_color(RED, 0.3)
     for cap in (cylinder.base_top, cylinder.base_bottom):
-        assert cap.fill_color == RED
+        assert cap.fill_color == cap.stroke_color == RED
         assert cap.fill_opacity == pytest.approx(0.3)
 
 

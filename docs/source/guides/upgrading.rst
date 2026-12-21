@@ -213,7 +213,8 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
   without a checkerboard to give each face its own vertices and flat shading.
 - :meth:`~.Surface.set_fill_by_value` colors the points of a smooth surface, so the
   colors blend across faces on OpenGL (Cairo draws each face in the mean color of
-  its corners); on a surface with a checkerboard it colors each face.
+  its corners). On a flat surface it colors each face, with or without a
+  checkerboard.
 - :class:`.Line3D` is white by default, as :class:`.Line` and :class:`.Arrow3D`
   are; it was the blue of the surface.
 - The end caps of :class:`.Cylinder` (``base_top``, ``base_bottom``) and the base of

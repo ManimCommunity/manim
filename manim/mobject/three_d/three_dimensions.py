@@ -16,7 +16,6 @@ __all__ = [
     "Torus",
 ]
 
-import itertools as it
 from collections.abc import Callable, Iterable, Sequence
 from typing import TYPE_CHECKING, Any, Literal, Self, TypeVar, cast
 
@@ -36,7 +35,6 @@ from manim.utils.color import (
     WHITE,
     ManimColor,
     ParsableManimColor,
-    color_to_rgba,
 )
 from manim.utils.space_ops import normalize, perpendicular_bisector, z_to_vector
 
@@ -184,12 +182,9 @@ class Surface(MeshMobject):
             if isinstance(resolution, int)
             else _pair(resolution, "resolution")
         )
-        self.checkerboard_colors: list[ManimColor] | Literal[False] = (
-            False
-            if checkerboard_colors is False
-            else [ManimColor(c) for c in checkerboard_colors]
-        )
-        self.flat = flat or bool(self.checkerboard_colors)
+        palette = () if checkerboard_colors is False else tuple(checkerboard_colors)
+        self.checkerboard_colors: list[ManimColor] | Literal[False] = False
+        self.flat = flat or bool(palette)
         super().__init__(
             color=color if color is not None else fill_color,
             opacity=fill_opacity if fill_opacity is not None else opacity,
@@ -198,8 +193,8 @@ class Surface(MeshMobject):
             stroke_opacity=stroke_opacity,
             **kwargs,
         )
-        if self.checkerboard_colors:
-            self.set_fill_by_checkerboard(*self.checkerboard_colors)
+        if palette:
+            self.set_fill_by_checkerboard(*palette)
 
     def set_color(
         self,
@@ -208,8 +203,7 @@ class Surface(MeshMobject):
         family: bool = True,
     ) -> Self:
         """Color the faces and their outlines."""
-        super().set_color(color, alpha, family)
-        return self.set_stroke(color)
+        return super().set_color(color, alpha, family)
 
     def _become(self, mobject: Mobject, *, match_style: bool) -> None:
         if not isinstance(mobject, Surface):
@@ -285,20 +279,19 @@ class Surface(MeshMobject):
 
         A smooth surface gets :attr:`flat` quads through its current points.
         """
+        palette = [ManimColor(color) for color in colors or (BLUE_D, BLUE_E)]
         if not self.flat:
             # From the surface as it is now (it may have been moved or deformed),
             # not from ``func``.
             grid = self._grid()
             self.flat = True
             self._build(grid)
-        colors = colors or (BLUE_D, BLUE_E)
+        self.checkerboard_colors = palette
         alpha = self.rgbas[:, 3].max() if opacity is None else opacity
+        rgbas = np.array([color.to_rgba_with_alpha(alpha) for color in palette])
         nu, nv = self.resolution
-        pattern = [
-            color_to_rgba(colors[(i + j) % len(colors)], alpha)
-            for i, j in it.product(range(nu), range(nv))
-        ]
-        return self.set_face_colors(pattern)
+        indices = np.add.outer(np.arange(nu), np.arange(nv)) % len(palette)
+        return self.set_face_colors(rgbas[indices.ravel()])
 
     def pointwise_become_partial(self, mobject: Mobject, a: float, b: float) -> Self:
         """Show the part of ``mobject`` from proportion ``a`` to ``b``.
@@ -412,8 +405,8 @@ class Surface(MeshMobject):
         """Color the surface by the value of its points along an axis, so the
         colors blend smoothly across faces.
 
-        A surface with a checkerboard is colored face by face instead: each face
-        by the value of the point halfway around its outline.
+        A flat surface (including a checkerboard) is colored face by face
+        instead, using the point halfway around each face's outline.
 
         Parameters
         ----------
@@ -493,17 +486,13 @@ class Surface(MeshMobject):
             )
             return np.concatenate((rgb, np.full((len(rgb), 1), opacity)), axis=1)
 
-        if self.checkerboard_colors:
-            # One color per face, on corners of its own (the surface is flat).
-            fills = colors_at(self._face_middles())
-            self.set_face_colors(fills)
+        # The outlines and the faces of a flat grid share a sample location.
+        face_colors = colors_at(self._face_middles())
+        if self.flat:
+            self.set_face_colors(face_colors)
         else:
-            fills = colors_at(self.points)
-            # Each face's outline takes the color halfway around it.
-            fills_of_faces = colors_at(self._face_middles())
-            self.set_vertex_colors(fills)
-            fills = fills_of_faces
-        strokes = fills.copy()
+            self.set_vertex_colors(colors_at(self.points))
+        strokes = face_colors.copy()
         strokes[:, 3] = self.stroke_opacity
         return self.set_outline_colors(strokes)
 
