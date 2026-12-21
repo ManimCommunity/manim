@@ -62,7 +62,7 @@ class _BooleanOps(VMobject, metaclass=ConvertToOpenGL):
 
     def _convert_vmobject_to_skia_path(self, vmobject: VMobject) -> SkiaPath:
         """Converts a :class:`~.VMobject` to SkiaPath. This method only works for
-        cairo renderer because it treats the points as Cubic beizer curves.
+        the Cairo renderer because it treats the points as cubic Bézier curves.
 
         Parameters
         ----------
