@@ -6,7 +6,7 @@ Learn more about the process in our contributing guidelines at
 https://docs.manim.community/en/latest/contributing.html
 -->
 
-## What is changed and why?
+## What has changed and why?
 
 <!--
 Give us a short and concise explanation:
