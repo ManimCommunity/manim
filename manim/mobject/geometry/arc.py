@@ -3,7 +3,6 @@ r"""Mobjects that are curved.
 Examples
 --------
 .. manim:: UsefulAnnotations
-    :hide_levels: 1
     :save_last_frame:
 
     class UsefulAnnotations(Scene):
@@ -311,7 +310,6 @@ class Arc(TipableVMobject):
     A simple arc of angle Pi.
 
     .. manim:: ArcExample
-        :hide_levels: 1
         :save_last_frame:
 
         class ArcExample(Scene):
@@ -451,7 +449,6 @@ class ArcBetweenPoints(Arc):
     Example
     -------
     .. manim:: ArcBetweenPointsExample
-      :hide_levels: 1
 
       class ArcBetweenPointsExample(Scene):
           def construct(self):
@@ -527,7 +524,6 @@ class TangentialArc(ArcBetweenPoints):
     Examples
     --------
     .. manim:: TangentialArcExample
-        :hide_levels: 1
         :save_last_frame:
 
         class TangentialArcExample(Scene):
@@ -543,7 +539,6 @@ class TangentialArc(ArcBetweenPoints):
     The following example shows all four possible corner configurations:
 
     .. manim:: TangentialArcCorners
-        :hide_levels: 1
         :save_last_frame:
 
         class TangentialArcCorners(Scene):
@@ -649,7 +644,6 @@ class Circle(Arc):
     Examples
     --------
     .. manim:: CircleExample
-        :hide_levels: 1
         :save_last_frame:
 
         class CircleExample(Scene):
@@ -698,7 +692,6 @@ class Circle(Arc):
         Examples
         --------
         .. manim:: CircleSurround
-            :hide_levels: 1
             :save_last_frame:
 
             class CircleSurround(Scene):
@@ -745,7 +738,6 @@ class Circle(Arc):
         Examples
         --------
         .. manim:: PointAtAngleExample
-            :hide_levels: 1
             :save_last_frame:
 
             class PointAtAngleExample(Scene):
@@ -773,7 +765,6 @@ class Circle(Arc):
         Example
         -------
         .. manim:: CircleFromPointsExample
-            :hide_levels: 1
             :save_last_frame:
 
             class CircleFromPointsExample(Scene):
@@ -816,7 +807,6 @@ class Dot(Circle):
     Examples
     --------
     .. manim:: DotExample
-        :hide_levels: 1
         :save_last_frame:
 
         class DotExample(Scene):
@@ -884,7 +874,6 @@ class LabeledDot(Dot):
     Examples
     --------
     .. manim:: SeveralLabeledDots
-        :hide_levels: 1
         :save_last_frame:
 
         class SeveralLabeledDots(Scene):
@@ -940,7 +929,6 @@ class Ellipse(Circle):
     Examples
     --------
     .. manim:: EllipseExample
-        :hide_levels: 1
         :save_last_frame:
 
         class EllipseExample(Scene):
@@ -981,7 +969,6 @@ class AnnularSector(Arc):
     Examples
     --------
     .. manim:: AnnularSectorExample
-        :hide_levels: 1
         :save_last_frame:
 
         class AnnularSectorExample(Scene):
@@ -1054,7 +1041,6 @@ class Sector(AnnularSector):
     Examples
     --------
     .. manim:: ExampleSector
-        :hide_levels: 1
         :save_last_frame:
 
         class ExampleSector(Scene):
@@ -1085,7 +1071,6 @@ class Annulus(Circle):
     Examples
     --------
     .. manim:: AnnulusExample
-        :hide_levels: 1
         :save_last_frame:
 
         class AnnulusExample(Scene):
@@ -1133,7 +1118,6 @@ class CubicBezier(VMobject, metaclass=ConvertToOpenGL):
     Example
     -------
     .. manim:: BezierSplineExample
-        :hide_levels: 1
         :save_last_frame:
 
         class BezierSplineExample(Scene):
@@ -1222,7 +1206,6 @@ class ArcPolygon(VMobject, metaclass=ConvertToOpenGL):
     Examples
     --------
     .. manim:: SeveralArcPolygons
-        :hide_levels: 1
 
         class SeveralArcPolygons(Scene):
             def construct(self):
@@ -1353,7 +1336,6 @@ class ArcPolygonFromArcs(VMobject, metaclass=ConvertToOpenGL):
     need to be drawn, in which case they can be passed as invisible.
 
     .. manim:: ArcPolygonExample
-        :hide_levels: 1
 
         class ArcPolygonExample(Scene):
             def construct(self):
@@ -1374,7 +1356,6 @@ class ArcPolygonFromArcs(VMobject, metaclass=ConvertToOpenGL):
     arcs are drawn. This can be used to easily debug arcs or to highlight them.
 
     .. manim:: ArcPolygonExample2
-        :hide_levels: 1
 
         class ArcPolygonExample2(Scene):
             def construct(self):

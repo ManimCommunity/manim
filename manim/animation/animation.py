@@ -80,7 +80,6 @@ class Animation:
     --------
 
     .. manim:: LagRatios
-        :hide_levels: 1
 
         class LagRatios(Scene):
             def construct(self):
@@ -520,7 +519,6 @@ class Animation:
         --------
 
         .. manim:: ChangeDefaultAnimation
-            :hide_levels: 1
 
             class ChangeDefaultAnimation(Scene):
                 def construct(self):
@@ -660,7 +658,6 @@ class Add(Animation):
     --------
 
     .. manim:: DefaultAddScene
-        :hide_levels: 1
 
         class DefaultAddScene(Scene):
             def construct(self):
@@ -684,7 +681,6 @@ class Add(Animation):
                 self.wait()
 
     .. manim:: AddWithRunTimeScene
-        :hide_levels: 1
 
         class AddWithRunTimeScene(Scene):
             def construct(self):
