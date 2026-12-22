@@ -23,6 +23,7 @@ import numpy as np
 
 from manim._config import logger
 from manim.appearance.material import Material, PbrMaterial
+from manim.appearance.paint import LinearGradient, Paint, SolidColor
 from manim.constants import *
 from manim.mobject.mobject import *
 from manim.mobject.three_d.mesh import MeshMobject, PolygonFace
@@ -109,7 +110,9 @@ class Surface(MeshMobject):
         The color of the :class:`Surface`, by default ``color``, or ``BLUE_D``.
     fill_opacity
         The opacity of the :class:`Surface`, from 0 being fully transparent
-        to 1 being fully opaque. Defaults to the color's alpha, or 1.
+        to 1 being fully opaque. Defaults to the color's alpha, or 1. Several
+        opacities are the stops of a gradient across the surface, as
+        :meth:`.MeshMobject.set_fill` takes them.
     stroke_color
         Color of the outline of each face of :class:`Surface`, by default ``color``,
         or ``LIGHT_GREY``.
@@ -117,7 +120,8 @@ class Surface(MeshMobject):
         Width of the outline of each face of :class:`Surface`; 0 (the default)
         for no outlines.
     stroke_opacity
-        Opacity of the outline of each face of :class:`Surface`.
+        Opacity of the outline of each face of :class:`Surface`, or several, as for
+        ``fill_opacity``.
     flat
         Give each quad its own vertices for flat shading and per-face colors.
         :meth:`set_fill_by_checkerboard` does this automatically.
@@ -154,11 +158,17 @@ class Surface(MeshMobject):
         v_range: Sequence[float] = (0, 1),
         resolution: int | Sequence[int] = 32,
         *,
-        fill_color: ParsableManimColor | None = None,
-        fill_opacity: float | None = None,
-        stroke_color: ParsableManimColor | None = None,
+        fill_color: ParsableManimColor
+        | Iterable[ParsableManimColor]
+        | Paint
+        | None = None,
+        fill_opacity: float | Iterable[float] | None = None,
+        stroke_color: ParsableManimColor
+        | Iterable[ParsableManimColor]
+        | Paint
+        | None = None,
         stroke_width: float = 0,
-        stroke_opacity: float | None = None,
+        stroke_opacity: float | Iterable[float] | None = None,
         flat: bool = False,
         **kwargs: Any,
     ) -> None:
@@ -378,8 +388,9 @@ class Surface(MeshMobject):
             u_range=(0, radius),
             v_range=(0, TAU),
             resolution=(1, self.resolution[1]),
-            fill_color=self.fill_color,
-            fill_opacity=self.fill_opacity,
+            fill_color=self.fill
+            if isinstance(self.fill, LinearGradient)
+            else SolidColor(self.fill_color, self.fill_opacity),
             material=self.material,
             stroke_color=self.stroke_color,
             stroke_width=0,
