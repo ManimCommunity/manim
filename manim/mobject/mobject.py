@@ -2780,7 +2780,7 @@ class Mobject(Generic[M]):
     def proportion_from_point(self, point: Point3DLike) -> float:
         raise NotImplementedError("Please override in a child class.")
 
-    def get_pieces(self, n_pieces: float) -> Group:
+    def get_pieces(self, n_pieces: float) -> Group[Self]:
         template = self.copy()
         template.submobjects = []
         alphas = np.linspace(0, 1, n_pieces + 1)

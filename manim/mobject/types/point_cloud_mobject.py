@@ -42,7 +42,7 @@ if TYPE_CHECKING:
     )
 
 
-class PMobject(Mobject):
+class PMobject(Mobject["PMobject"]):
     """A disc made of a cloud of Dots
 
     Examples
@@ -310,7 +310,7 @@ class PGroup(PMobject):
 
     """
 
-    def __init__(self, *pmobs: Any, **kwargs: Any) -> None:
+    def __init__(self, *pmobs: PMobject, **kwargs: Any) -> None:
         if not all(isinstance(m, PMobject) for m in pmobs):
             raise ValueError(
                 "All submobjects must be of type PMobject",

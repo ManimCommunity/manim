@@ -508,7 +508,7 @@ class Dot3D(Sphere):
         self.set_color(color)
 
 
-class Cube(Group):
+class Cube(Group[PolygonFace]):
     """A three-dimensional cube.
 
     Parameters

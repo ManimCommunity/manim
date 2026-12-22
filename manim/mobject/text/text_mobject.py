@@ -61,7 +61,7 @@ import re
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import manimpango
 import numpy as np
@@ -111,7 +111,7 @@ def remove_invisible_chars(mobject: VMobject) -> VMobject:
     return mobject_without_dots
 
 
-class Paragraph(VGroup):
+class Paragraph(VGroup[VGroup]):
     r"""Display a paragraph of text.
 
     For a given :class:`.Paragraph` ``par``, the attribute ``par.chars`` is a
@@ -176,7 +176,7 @@ class Paragraph(VGroup):
         if self.alignment:
             self._set_all_lines_alignments(self.alignment)
 
-    def _gen_chars(self, lines_str_list: list) -> VGroup:
+    def _gen_chars(self, lines_str_list: list) -> VGroup[VGroup]:
         """Function to convert a list of plain strings to a VGroup of VGroups of chars.
 
         Parameters
@@ -190,7 +190,7 @@ class Paragraph(VGroup):
             The generated 2d-VGroup of chars.
         """
         char_index_counter = 0
-        chars = self.get_group_class()()
+        chars = cast("VGroup[VGroup]", self.get_group_class()())
         for line_no in range(len(lines_str_list)):
             line_str = lines_str_list[line_no]
             # Count all the characters in line_str

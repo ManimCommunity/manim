@@ -280,7 +280,7 @@ class Matrix(VMobject):
         self.add(l_bracket, r_bracket)
         return self
 
-    def get_columns(self) -> VGroup:
+    def get_columns(self) -> VGroup[VGroup]:
         r"""Return columns of the matrix as VGroups.
 
         Returns
@@ -337,7 +337,7 @@ class Matrix(VMobject):
             column.set_color(color)
         return self
 
-    def get_rows(self) -> VGroup:
+    def get_rows(self) -> VGroup[VGroup]:
         r"""Return rows of the matrix as VGroups.
 
         Returns
@@ -437,7 +437,7 @@ class Matrix(VMobject):
         """
         return self.elements
 
-    def get_brackets(self) -> VGroup:
+    def get_brackets(self) -> VGroup[MathTex]:
         r"""Return the bracket mobjects.
 
         Returns
