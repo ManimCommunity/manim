@@ -13,7 +13,6 @@ from isosurfaces import plot_isoline
 
 from manim._config import config
 from manim.mobject.graphing.scale import LinearBase, _ScaleBase
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 from manim.mobject.types.vectorized_mobject import VMobject
 
 if TYPE_CHECKING:
@@ -25,7 +24,7 @@ if TYPE_CHECKING:
 from manim.utils.color import PURE_YELLOW
 
 
-class ParametricFunction(VMobject, metaclass=ConvertToOpenGL):
+class ParametricFunction(VMobject):
     """A parametric curve.
 
     Parameters
@@ -64,7 +63,6 @@ class ParametricFunction(VMobject, metaclass=ConvertToOpenGL):
                 self.add(func.scale(3))
 
     .. manim:: ThreeDParametricSpring
-        :hide_levels: 1
         :save_last_frame:
 
         class ThreeDParametricSpring(ThreeDScene):
@@ -75,7 +73,7 @@ class ParametricFunction(VMobject, metaclass=ConvertToOpenGL):
                         1.2 * np.sin(u),
                         u * 0.05
                     ), color=RED, t_range = (-3*TAU, 5*TAU, 0.01)
-                ).set_shade_in_3d(True)
+                ).set_sort_by_depth(True)
                 axes = ThreeDAxes()
                 self.add(axes, curve1)
                 self.set_camera_orientation(phi=80 * DEGREES, theta=-60 * DEGREES)
@@ -86,8 +84,6 @@ class ParametricFunction(VMobject, metaclass=ConvertToOpenGL):
         of the discontinuities manually. See the following example for guidance.
 
     .. manim:: DiscontinuousExample
-        :title: Example: Discontinuous
-        :hide_levels: 1
         :save_last_frame:
 
         class DiscontinuousExample(Scene):
@@ -183,10 +179,6 @@ class ParametricFunction(VMobject, metaclass=ConvertToOpenGL):
             self.make_smooth()
         return self
 
-    def init_points(self) -> Self:
-        self.generate_points()
-        return self
-
 
 class FunctionGraph(ParametricFunction):
     """A :class:`ParametricFunction` that spans the length of the scene by default.
@@ -194,7 +186,6 @@ class FunctionGraph(ParametricFunction):
     Examples
     --------
     .. manim:: ExampleFunctionGraph
-        :hide_levels: 1
         :save_last_frame:
 
         class ExampleFunctionGraph(Scene):
@@ -226,7 +217,7 @@ class FunctionGraph(ParametricFunction):
         **kwargs: Any,
     ) -> None:
         if x_range is None:
-            x_range = (-config["frame_x_radius"], config["frame_x_radius"])
+            x_range = (-config.frame_x_radius, config.frame_x_radius)
 
         self.x_range = x_range
         self.parametric_function: Callable[[float], Point3D] = lambda t: np.array(
@@ -242,7 +233,7 @@ class FunctionGraph(ParametricFunction):
         return self.parametric_function(x)
 
 
-class ImplicitFunction(VMobject, metaclass=ConvertToOpenGL):
+class ImplicitFunction(VMobject):
     def __init__(
         self,
         func: Callable[[float, float], float],
@@ -285,8 +276,6 @@ class ImplicitFunction(VMobject, metaclass=ConvertToOpenGL):
         Examples
         --------
         .. manim:: ImplicitFunctionExample
-            :title: Example: ImplicitFunction
-            :hide_levels: 1
             :save_last_frame:
 
             class ImplicitFunctionExample(Scene):
@@ -332,8 +321,4 @@ class ImplicitFunction(VMobject, metaclass=ConvertToOpenGL):
             self.add_points_as_corners(curve[1:])
         if self.use_smoothing:
             self.make_smooth()
-        return self
-
-    def init_points(self) -> Self:
-        self.generate_points()
         return self

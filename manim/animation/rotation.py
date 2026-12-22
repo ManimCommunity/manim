@@ -14,7 +14,6 @@ from ..utils.rate_functions import linear
 
 if TYPE_CHECKING:
     from ..mobject.mobject import Mobject
-    from ..mobject.opengl.opengl_mobject import OpenGLMobject
     from ..typing import Point3DLike, Vector3DLike
 
 
@@ -47,7 +46,6 @@ class Rotating(Animation):
     Examples
     --------
     .. manim:: RotatingDemo
-        :hide_levels: 1
 
         class RotatingDemo(Scene):
             def construct(self):
@@ -65,7 +63,6 @@ class Rotating(Animation):
                 self.play(vg.animate.move_to(ORIGIN))
 
     .. manim:: RotatingDifferentAxis
-        :hide_levels: 1
 
         class RotatingDifferentAxis(ThreeDScene):
             def construct(self):
@@ -135,7 +132,6 @@ class Rotate(Transform):
     Examples
     --------
     .. manim:: UsingRotate
-        :hide_levels: 1
 
         class UsingRotate(Scene):
             def construct(self):
@@ -176,7 +172,7 @@ class Rotate(Transform):
             self.about_point = mobject.get_center()
         super().__init__(mobject, path_arc_centers=self.about_point, **kwargs)
 
-    def create_target(self) -> Mobject | OpenGLMobject:
+    def create_target(self) -> Mobject:
         target = self.mobject.copy()
         target.rotate(
             self.angle,

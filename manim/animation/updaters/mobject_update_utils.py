@@ -22,7 +22,6 @@ import numpy as np
 
 from manim.constants import DEGREES, RIGHT
 from manim.mobject.mobject import Mobject
-from manim.opengl import OpenGLMobject
 from manim.utils.space_ops import normalize
 
 if TYPE_CHECKING:
@@ -35,7 +34,7 @@ M = TypeVar("M", bound=Mobject)
 def assert_is_mobject_method(method: Callable) -> None:
     assert inspect.ismethod(method)
     mobject = method.__self__
-    assert isinstance(mobject, (Mobject, OpenGLMobject))
+    assert isinstance(mobject, Mobject)
 
 
 def always(method: Callable, *args, **kwargs) -> Mobject:
@@ -81,7 +80,6 @@ def always_redraw(func: Callable[[], M]) -> M:
     --------
 
     .. manim:: TangentAnimation
-        :hide_levels: 1
 
         class TangentAnimation(Scene):
             def construct(self):
@@ -131,7 +129,6 @@ def always_shift(
     --------
 
     .. manim:: ShiftingSquare
-        :hide_levels: 1
 
         class ShiftingSquare(Scene):
             def construct(self):
@@ -167,7 +164,6 @@ def always_rotate(mobject: M, rate: float = 20 * DEGREES, **kwargs) -> M:
     --------
 
     .. manim:: SpinningTriangle
-        :hide_levels: 1
 
         class SpinningTriangle(Scene):
             def construct(self):
@@ -200,7 +196,6 @@ def turn_animation_into_updater(
     --------
 
     .. manim:: WelcomeToManim
-        :hide_levels: 1
 
         class WelcomeToManim(Scene):
             def construct(self):

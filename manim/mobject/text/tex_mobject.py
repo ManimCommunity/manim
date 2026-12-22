@@ -38,8 +38,6 @@ from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils.tex import TexTemplate
 from manim.utils.tex_file_writing import tex_to_svg_file
 
-from ..opengl.opengl_compatibility import ConvertToOpenGL
-
 MATHTEX_SUBSTRING = "substring"
 
 
@@ -89,10 +87,6 @@ class SingleStringMathTex(SVGMobject):
             stroke_width=stroke_width,
             height=height,
             color=color,
-            path_string_config={
-                "should_subdivide_sharp_curves": True,
-                "should_remove_null_curves": True,
-            },
             **kwargs,
         )
         self.init_colors()
@@ -217,10 +211,7 @@ class SingleStringMathTex(SVGMobject):
             if submobject.color != BLACK:
                 continue
             submobject.color = self.color
-            if config.renderer == RendererType.OPENGL:
-                submobject.init_colors()
-            elif config.renderer == RendererType.CAIRO:
-                submobject.init_colors(propagate_colors=propagate_colors)
+            submobject.init_colors(propagate_colors=propagate_colors)
         return self
 
 
@@ -230,7 +221,6 @@ class MathTex(SingleStringMathTex):
     Examples
     --------
     .. manim:: Formula
-        :hide_levels: 1
         :save_last_frame:
 
         class Formula(Scene):
@@ -605,7 +595,7 @@ class MathTex(SingleStringMathTex):
         return self
 
 
-class MathTexPart(VMobject, metaclass=ConvertToOpenGL):
+class MathTexPart(VMobject):
     tex_string: str
 
     def __repr__(self) -> str:
@@ -664,8 +654,6 @@ class BulletedList(Tex):
     --------
 
     .. manim:: BulletedListExample
-        :title: Example: BulletedList
-        :hide_levels: 1
         :save_last_frame:
 
         class BulletedListExample(Scene):
@@ -728,7 +716,6 @@ class Title(Tex):
     Examples
     --------
     .. manim:: TitleExample
-        :title: Example: Title
         :save_last_frame:
 
         import manim

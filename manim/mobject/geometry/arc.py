@@ -3,7 +3,6 @@ r"""Mobjects that are curved.
 Examples
 --------
 .. manim:: UsefulAnnotations
-    :hide_levels: 1
     :save_last_frame:
 
     class UsefulAnnotations(Scene):
@@ -44,14 +43,13 @@ __all__ = [
     "TangentialArc",
 ]
 
-import itertools
+import itertools as it
 import warnings
 from typing import TYPE_CHECKING, Any, Self, cast
 
 import numpy as np
 
 from manim.constants import *
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils.color import BLACK, BLUE, RED, WHITE, ParsableManimColor
 from manim.utils.iterables import adjacent_pairs
@@ -75,12 +73,11 @@ if TYPE_CHECKING:
     from manim.typing import (
         Point3D,
         Point3DLike,
-        QuadraticSpline,
         Vector3DLike,
     )
 
 
-class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
+class TipableVMobject(VMobject):
     """Meant for shared functionality between Arc and Line.
     Functionality can be classified broadly into these groups:
 
@@ -267,8 +264,8 @@ class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
         if len(tips) == 0:
             raise Exception("tip not found")
         else:
-            tip: VMobject = tips[0]
-            return tip
+            # Tips are VMobjects; a VGroup may hold meshes too.
+            return cast(VMobject, tips[0])
 
     def get_default_tip_length(self) -> float:
         return self.tip_length
@@ -312,8 +309,6 @@ class Arc(TipableVMobject):
     A simple arc of angle Pi.
 
     .. manim:: ArcExample
-        :title: Example: Arc
-        :hide_levels: 1
         :save_last_frame:
 
         class ArcExample(Scene):
@@ -345,44 +340,6 @@ class Arc(TipableVMobject):
         self.scale(self.radius, about_point=ORIGIN)
         self.shift(self.arc_center)
         return self
-
-    # Points are set a bit differently when rendering via OpenGL.
-    # TODO: refactor Arc so that only one strategy for setting points
-    # has to be used.
-    def init_points(self) -> Self:
-        self.set_points(
-            Arc._create_quadratic_bezier_points(
-                angle=self.angle,
-                start_angle=self.start_angle,
-                n_components=self.num_components,
-            ),
-        )
-        self.scale(self.radius, about_point=ORIGIN)
-        self.shift(self.arc_center)
-        return self
-
-    @staticmethod
-    def _create_quadratic_bezier_points(
-        angle: float, start_angle: float = 0, n_components: int = 8
-    ) -> QuadraticSpline:
-        samples = np.array(
-            [
-                [np.cos(a), np.sin(a), 0]
-                for a in np.linspace(
-                    start_angle,
-                    start_angle + angle,
-                    2 * n_components + 1,
-                )
-            ],
-        )
-        theta = angle / n_components
-        samples[1::2] /= np.cos(theta / 2)
-
-        points = np.zeros((3 * n_components, 3))
-        points[0::3] = samples[0:-1:2]
-        points[1::3] = samples[1::2]
-        points[2::3] = samples[2::2]
-        return points
 
     def _set_pre_positioned_points(self) -> None:
         anchors = np.array(
@@ -453,8 +410,6 @@ class ArcBetweenPoints(Arc):
     Example
     -------
     .. manim:: ArcBetweenPointsExample
-      :title: Example: ArcBetweenPoints
-      :hide_levels: 1
 
       class ArcBetweenPointsExample(Scene):
           def construct(self):
@@ -530,8 +485,6 @@ class TangentialArc(ArcBetweenPoints):
     Examples
     --------
     .. manim:: TangentialArcExample
-        :title: Example: TangentialArc
-        :hide_levels: 1
         :save_last_frame:
 
         class TangentialArcExample(Scene):
@@ -547,7 +500,6 @@ class TangentialArc(ArcBetweenPoints):
     The following example shows all four possible corner configurations:
 
     .. manim:: TangentialArcCorners
-        :hide_levels: 1
         :save_last_frame:
 
         class TangentialArcCorners(Scene):
@@ -655,8 +607,6 @@ class Circle(Arc):
     Examples
     --------
     .. manim:: CircleExample
-        :title: Example: Circle
-        :hide_levels: 1
         :save_last_frame:
 
         class CircleExample(Scene):
@@ -705,7 +655,6 @@ class Circle(Arc):
         Examples
         --------
         .. manim:: CircleSurround
-            :hide_levels: 1
             :save_last_frame:
 
             class CircleSurround(Scene):
@@ -752,8 +701,6 @@ class Circle(Arc):
         Examples
         --------
         .. manim:: PointAtAngleExample
-            :title: Example: PointAtAngle
-            :hide_levels: 1
             :save_last_frame:
 
             class PointAtAngleExample(Scene):
@@ -781,8 +728,6 @@ class Circle(Arc):
         Example
         -------
         .. manim:: CircleFromPointsExample
-            :title: Example: CircleFromPoints
-            :hide_levels: 1
             :save_last_frame:
 
             class CircleFromPointsExample(Scene):
@@ -825,8 +770,6 @@ class Dot(Circle):
     Examples
     --------
     .. manim:: DotExample
-        :title: Example: Dot
-        :hide_levels: 1
         :save_last_frame:
 
         class DotExample(Scene):
@@ -894,7 +837,6 @@ class LabeledDot(Dot):
     Examples
     --------
     .. manim:: SeveralLabeledDots
-        :hide_levels: 1
         :save_last_frame:
 
         class SeveralLabeledDots(Scene):
@@ -951,8 +893,6 @@ class Ellipse(Circle):
     Examples
     --------
     .. manim:: EllipseExample
-        :title: Example: Ellipse
-        :hide_levels: 1
         :save_last_frame:
 
         class EllipseExample(Scene):
@@ -993,8 +933,6 @@ class AnnularSector(Arc):
     Examples
     --------
     .. manim:: AnnularSectorExample
-        :title: Example: AnnularSector
-        :hide_levels: 1
         :save_last_frame:
 
         class AnnularSectorExample(Scene):
@@ -1056,10 +994,6 @@ class AnnularSector(Arc):
         self.add_line_to(inner_arc.points[0])
         return self
 
-    def init_points(self) -> Self:
-        self.generate_points()
-        return self
-
 
 class Sector(AnnularSector):
     """A sector of a circle.
@@ -1067,7 +1001,6 @@ class Sector(AnnularSector):
     Examples
     --------
     .. manim:: ExampleSector
-        :hide_levels: 1
         :save_last_frame:
 
         class ExampleSector(Scene):
@@ -1098,8 +1031,6 @@ class Annulus(Circle):
     Examples
     --------
     .. manim:: AnnulusExample
-        :title: Example: Annulus
-        :hide_levels: 1
         :save_last_frame:
 
         class AnnulusExample(Scene):
@@ -1136,19 +1067,13 @@ class Annulus(Circle):
         self.shift(self.arc_center)
         return self
 
-    def init_points(self) -> Self:
-        self.generate_points()
-        return self
 
-
-class CubicBezier(VMobject, metaclass=ConvertToOpenGL):
+class CubicBezier(VMobject):
     """A cubic Bézier curve.
 
     Example
     -------
     .. manim:: BezierSplineExample
-        :title: Example: BezierSpline
-        :hide_levels: 1
         :save_last_frame:
 
         class BezierSplineExample(Scene):
@@ -1178,7 +1103,7 @@ class CubicBezier(VMobject, metaclass=ConvertToOpenGL):
         self.add_cubic_bezier_curve(start_anchor, start_handle, end_handle, end_anchor)
 
 
-class ArcPolygon(VMobject, metaclass=ConvertToOpenGL):
+class ArcPolygon(VMobject):
     """A generalized polygon allowing for points to be connected with arcs.
 
     This version tries to stick close to the way :class:`Polygon` is used. Points
@@ -1237,7 +1162,6 @@ class ArcPolygon(VMobject, metaclass=ConvertToOpenGL):
     Examples
     --------
     .. manim:: SeveralArcPolygons
-        :hide_levels: 1
 
         class SeveralArcPolygons(Scene):
             def construct(self):
@@ -1271,13 +1195,13 @@ class ArcPolygon(VMobject, metaclass=ConvertToOpenGL):
 
         if not arc_config:
             if radius:
-                all_arc_configs: Iterable[dict] = itertools.repeat(
+                all_arc_configs: Iterable[dict] = it.repeat(
                     {"radius": radius}, len(point_pairs)
                 )
             else:
-                all_arc_configs = itertools.repeat({"angle": angle}, len(point_pairs))
+                all_arc_configs = it.repeat({"angle": angle}, len(point_pairs))
         elif isinstance(arc_config, dict):
-            all_arc_configs = itertools.repeat(arc_config, len(point_pairs))
+            all_arc_configs = it.repeat(arc_config, len(point_pairs))
         else:
             assert len(arc_config) == n
             all_arc_configs = arc_config
@@ -1300,7 +1224,7 @@ class ArcPolygon(VMobject, metaclass=ConvertToOpenGL):
         self.arcs = arcs
 
 
-class ArcPolygonFromArcs(VMobject, metaclass=ConvertToOpenGL):
+class ArcPolygonFromArcs(VMobject):
     """A generalized polygon allowing for points to be connected with arcs.
 
     This version takes in pre-defined arcs to generate the arcpolygon and introduces
@@ -1368,8 +1292,6 @@ class ArcPolygonFromArcs(VMobject, metaclass=ConvertToOpenGL):
     need to be drawn, in which case they can be passed as invisible.
 
     .. manim:: ArcPolygonExample
-        :title: Example: ArcPolygon
-        :hide_levels: 1
 
         class ArcPolygonExample(Scene):
             def construct(self):
@@ -1390,7 +1312,6 @@ class ArcPolygonFromArcs(VMobject, metaclass=ConvertToOpenGL):
     arcs are drawn. This can be used to easily debug arcs or to highlight them.
 
     .. manim:: ArcPolygonExample2
-        :hide_levels: 1
 
         class ArcPolygonExample2(Scene):
             def construct(self):

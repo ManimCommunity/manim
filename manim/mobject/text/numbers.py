@@ -8,9 +8,7 @@ from typing import Any, Self
 
 import numpy as np
 
-from manim._config import config
 from manim.constants import *
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 from manim.mobject.text.tex_mobject import MathTex, SingleStringMathTex, Tex
 from manim.mobject.text.text_mobject import Text
 from manim.mobject.types.vectorized_mobject import VMobject
@@ -20,7 +18,7 @@ from manim.typing import Vector3DLike
 string_to_mob_map: dict[str, SingleStringMathTex] = {}
 
 
-class DecimalNumber(VMobject, metaclass=ConvertToOpenGL):
+class DecimalNumber(VMobject):
     r"""An mobject representing a decimal number.
 
     Parameters
@@ -55,7 +53,6 @@ class DecimalNumber(VMobject, metaclass=ConvertToOpenGL):
     --------
 
     .. manim:: MovingSquareWithUpdaters
-        :hide_levels: 1
 
         class MovingSquareWithUpdaters(Scene):
             def construct(self):
@@ -298,13 +295,11 @@ class DecimalNumber(VMobject, metaclass=ConvertToOpenGL):
         for sm1, sm2 in zip(self.submobjects, old_submobjects, strict=False):
             sm1.match_style(sm2)
 
-        if config.renderer == RendererType.CAIRO:
-            for mob in old_family:
-                # Dumb hack...due to how scene handles families
-                # of animated mobjects
-                # for compatibility with updaters to not leave first number in place while updating,
-                # not needed with opengl renderer
-                mob.points[:] = 0
+        for mob in old_family:
+            # Dumb hack...due to how scene handles families
+            # of animated mobjects
+            # for compatibility with updaters to not leave first number in place while updating
+            mob.points = np.zeros_like(mob.points)
 
         self.init_colors()
         return self
@@ -324,8 +319,6 @@ class Integer(DecimalNumber):
     --------
 
     .. manim:: IntegerExample
-        :title: Example: Integer
-        :hide_levels: 1
         :save_last_frame:
 
         class IntegerExample(Scene):
@@ -345,7 +338,7 @@ class Integer(DecimalNumber):
         return int(np.round(super().get_value()))
 
 
-class Variable(VMobject, metaclass=ConvertToOpenGL):
+class Variable(VMobject):
     """A class for displaying text that shows "label = value" with
     the value continuously updated from a :class:`~.ValueTracker`.
 
@@ -354,7 +347,7 @@ class Variable(VMobject, metaclass=ConvertToOpenGL):
     var
         The initial value you need to keep track of and display.
     label
-        The label for your variable. Raw strings are convertex to :class:`~.MathTex` objects.
+        The label for your variable. Raw strings are converted to :class:`~.MathTex` objects.
     var_type
         The class used for displaying the number. Defaults to :class:`DecimalNumber`.
     num_decimal_places
@@ -386,7 +379,6 @@ class Variable(VMobject, metaclass=ConvertToOpenGL):
         on_screen_int_var = Variable(int_var, "{a}_{i}", var_type=Integer)
 
     .. manim:: VariablesWithValueTracker
-        :hide_levels: 1
 
         class VariablesWithValueTracker(Scene):
             def construct(self):
@@ -432,8 +424,6 @@ class Variable(VMobject, metaclass=ConvertToOpenGL):
                 self.wait()
 
     .. manim:: VariableExample
-        :title: Example: Variable
-        :hide_levels: 1
 
         class VariableExample(Scene):
             def construct(self):

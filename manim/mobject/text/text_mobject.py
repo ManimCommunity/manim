@@ -16,7 +16,6 @@ Examples
 --------
 
 .. manim:: HelloWorld
-    :hide_levels: 1
     :save_last_frame:
 
     class HelloWorld(Scene):
@@ -25,7 +24,6 @@ Examples
             self.add(text)
 
 .. manim:: TextAlignment
-    :hide_levels: 1
     :save_last_frame:
 
     class TextAlignment(Scene):
@@ -58,10 +56,10 @@ __all__ = ["Text", "Paragraph", "MarkupText", "register_font"]
 
 import copy
 import hashlib
+import itertools as it
 import re
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
-from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -351,7 +349,6 @@ class Text(SVGMobject):
     ---------
 
     .. manim:: Example1Text
-        :hide_levels: 1
         :save_last_frame:
 
         class Example1Text(Scene):
@@ -360,8 +357,6 @@ class Text(SVGMobject):
                 self.add(text)
 
     .. manim:: TextColorExample
-        :title: Example: TextColor
-        :hide_levels: 1
         :save_last_frame:
 
         class TextColorExample(Scene):
@@ -371,8 +366,6 @@ class Text(SVGMobject):
                 self.add(text1, text2)
 
     .. manim:: TextItalicAndBoldExample
-        :title: Example: TextItalicAndBold
-        :hide_levels: 1
         :save_last_frame:
 
         class TextItalicAndBoldExample(Scene):
@@ -392,7 +385,6 @@ class Text(SVGMobject):
                 Group(*self.mobjects).arrange(DOWN, buff=.8).set(height=config.frame_height-LARGE_BUFF)
 
     .. manim:: TextMoreCustomization
-            :hide_levels: 1
             :save_last_frame:
 
             class TextMoreCustomization(Scene):
@@ -408,7 +400,6 @@ class Text(SVGMobject):
     characters is easily possible:
 
     .. manim:: MultipleFonts
-        :hide_levels: 1
         :save_last_frame:
 
         class MultipleFonts(Scene):
@@ -430,7 +421,6 @@ class Text(SVGMobject):
 
 
     .. manim:: PangoRender
-        :hide_levels: 1
         :quality: low
 
         class PangoRender(Scene):
@@ -581,30 +571,16 @@ class Text(SVGMobject):
             # new numpy arrays every time a point or fixing line
             # is added (which is O(n^2) for numpy arrays).
             closed_curve_points: list[Point3D] = []
-            # OpenGL has points be part of quadratic Bezier curves;
-            # Cairo uses cubic Bezier curves.
-            if nppc == 3:  # RendererType.OPENGL
 
-                def add_line_to(end: Point3D) -> None:
-                    nonlocal closed_curve_points
-                    start = closed_curve_points[-1]
-                    closed_curve_points += [
-                        start,
-                        (start + end) / 2,
-                        end,
-                    ]
-
-            else:  # RendererType.CAIRO
-
-                def add_line_to(end: Point3D) -> None:
-                    nonlocal closed_curve_points
-                    start = closed_curve_points[-1]
-                    closed_curve_points += [
-                        start,
-                        (start + start + end) / 3,
-                        (start + end + end) / 3,
-                        end,
-                    ]
+            def add_line_to(end: Point3D) -> None:
+                nonlocal closed_curve_points
+                start = closed_curve_points[-1]
+                closed_curve_points += [
+                    start,
+                    (start + start + end) / 3,
+                    (start + end + end) / 3,
+                    end,
+                ]
 
             for index, point in enumerate(points):
                 closed_curve_points.append(point)
@@ -743,7 +719,7 @@ class Text(SVGMobject):
         default_args: dict[str, Iterable[str]],
     ) -> list[TextSetting]:
         settings = []
-        t2xwords = set(chain(*([*t2x.keys()] for t2x, _ in t2xs)))
+        t2xwords = set(it.chain(*([*t2x.keys()] for t2x, _ in t2xs)))
         for word in t2xwords:
             setting_args = {
                 arg: str(t2x[word]) if word in t2x else default_args[arg]
@@ -877,10 +853,7 @@ class Text(SVGMobject):
         return svg_file
 
     def init_colors(self, propagate_colors: bool = True) -> Self:
-        if config.renderer == RendererType.OPENGL:
-            super().init_colors()
-        elif config.renderer == RendererType.CAIRO:
-            super().init_colors(propagate_colors=propagate_colors)
+        super().init_colors(propagate_colors=propagate_colors)
         return self
 
 
@@ -903,8 +876,6 @@ class MarkupText(SVGMobject):
     and it can be used with :class:`~.MarkupText` as
 
     .. manim:: MarkupExample
-        :title: Example: Markup
-        :hide_levels: 1
         :save_last_frame:
 
         class MarkupExample(Scene):
@@ -915,8 +886,6 @@ class MarkupText(SVGMobject):
     A more elaborate example would be:
 
     .. manim:: MarkupElaborateExample
-        :title: Example: MarkupElaborate
-        :hide_levels: 1
         :save_last_frame:
 
         class MarkupElaborateExample(Scene):
@@ -1031,8 +1000,6 @@ class MarkupText(SVGMobject):
     ---------
 
     .. manim:: BasicMarkupExample
-        :title: Example: BasicMarkup
-        :hide_levels: 1
         :save_last_frame:
 
         class BasicMarkupExample(Scene):
@@ -1048,8 +1015,6 @@ class MarkupText(SVGMobject):
                 self.add(group)
 
     .. manim:: ColorExample
-        :title: Example: Color
-        :hide_levels: 1
         :save_last_frame:
 
         class ColorExample(Scene):
@@ -1078,8 +1043,6 @@ class MarkupText(SVGMobject):
                 self.add(group)
 
     .. manim:: UnderlineExample
-        :title: Example: Underline
-        :hide_levels: 1
         :save_last_frame:
 
         class UnderlineExample(Scene):
@@ -1103,8 +1066,6 @@ class MarkupText(SVGMobject):
                 self.add(group)
 
     .. manim:: FontExample
-        :title: Example: Font
-        :hide_levels: 1
         :save_last_frame:
 
         class FontExample(Scene):
@@ -1121,8 +1082,6 @@ class MarkupText(SVGMobject):
                 self.add(group)
 
     .. manim:: NewlineExample
-        :title: Example: Newline
-        :hide_levels: 1
         :save_last_frame:
 
         class NewlineExample(Scene):
@@ -1131,8 +1090,6 @@ class MarkupText(SVGMobject):
                 self.add(text)
 
     .. manim:: NoLigaturesExample
-        :title: Example: NoLigatures
-        :hide_levels: 1
         :save_last_frame:
 
         class NoLigaturesExample(Scene):
@@ -1147,7 +1104,6 @@ class MarkupText(SVGMobject):
     characters is easily possible:
 
     .. manim:: MultiLanguage
-        :hide_levels: 1
         :save_last_frame:
 
         class MultiLanguage(Scene):
@@ -1166,7 +1122,6 @@ class MarkupText(SVGMobject):
     You can justify the text by passing :attr:`justify` parameter.
 
     .. manim:: JustifyText
-        :hide_levels: 1
 
         class JustifyText(Scene):
             def construct(self):
@@ -1309,30 +1264,16 @@ class MarkupText(SVGMobject):
             # new numpy arrays every time a point or fixing line
             # is added (which is O(n^2) for numpy arrays).
             closed_curve_points: list[Point3D] = []
-            # OpenGL has points be part of quadratic Bezier curves;
-            # Cairo uses cubic Bezier curves.
-            if nppc == 3:  # RendererType.OPENGL
 
-                def add_line_to(end: Point3D) -> None:
-                    nonlocal closed_curve_points
-                    start = closed_curve_points[-1]
-                    closed_curve_points += [
-                        start,
-                        (start + end) / 2,
-                        end,
-                    ]
-
-            else:  # RendererType.CAIRO
-
-                def add_line_to(end: Point3D) -> None:
-                    nonlocal closed_curve_points
-                    start = closed_curve_points[-1]
-                    closed_curve_points += [
-                        start,
-                        (start + start + end) / 3,
-                        (start + end + end) / 3,
-                        end,
-                    ]
+            def add_line_to(end: Point3D) -> None:
+                nonlocal closed_curve_points
+                start = closed_curve_points[-1]
+                closed_curve_points += [
+                    start,
+                    (start + start + end) / 3,
+                    (start + end + end) / 3,
+                    end,
+                ]
 
             for index, point in enumerate(points):
                 closed_curve_points.append(point)

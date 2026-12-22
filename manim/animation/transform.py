@@ -34,16 +34,13 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from manim.data_structures import MethodWithArgs
-from manim.mobject.opengl.opengl_mobject import OpenGLGroup, OpenGLMobject
 
-from .._config import config
 from ..animation.animation import Animation
 from ..constants import (
     DEFAULT_POINTWISE_FUNCTION_RUN_TIME,
     DEGREES,
     ORIGIN,
     OUT,
-    RendererType,
 )
 from ..mobject.mobject import Group, Mobject
 from ..mobject.types.vectorized_mobject import VGroup
@@ -205,13 +202,10 @@ class Transform(Animation):
         self.target_copy = self.target_mobject.copy()
         # Note, this potentially changes the structure
         # of both mobject and target_mobject
-        if config.renderer == RendererType.OPENGL:
-            self.mobject.align_data_and_family(self.target_copy)
-        else:
-            self.mobject.align_data(self.target_copy)
+        self.mobject.align_data(self.target_copy)
         super().begin()
 
-    def create_target(self) -> Mobject | OpenGLMobject:
+    def create_target(self) -> Mobject:
         # Has no meaningful effect here, but may be useful
         # in subclasses
         return self.target_mobject
@@ -235,8 +229,6 @@ class Transform(Animation):
             self.starting_mobject,
             self.target_copy,
         ]
-        if config.renderer == RendererType.OPENGL:
-            return zip(*(mob.get_family() for mob in mobs), strict=True)
         return zip(*(mob.family_members_with_points() for mob in mobs), strict=True)
 
     def interpolate_submobject(
@@ -266,7 +258,6 @@ class ReplacementTransform(Transform):
     --------
 
     .. manim:: ReplacementTransformOrTransform
-        :hide_levels: 1
         :quality: low
 
         class ReplacementTransformOrTransform(Scene):
@@ -326,8 +317,6 @@ class ClockwiseTransform(Transform):
     --------
 
     .. manim:: ClockwiseExample
-        :title: Example: Clockwise
-        :hide_levels: 1
 
         class ClockwiseExample(Scene):
             def construct(self):
@@ -368,7 +357,6 @@ class CounterclockwiseTransform(Transform):
     --------
 
     .. manim:: CounterclockwiseTransform_vs_Transform
-        :hide_levels: 1
 
         class CounterclockwiseTransform_vs_Transform(Scene):
             def construct(self):
@@ -419,8 +407,6 @@ class MoveToTarget(Transform):
     --------
 
     .. manim:: MoveToTargetExample
-        :title: Example: MoveToTarget
-        :hide_levels: 1
 
         class MoveToTargetExample(Scene):
             def construct(self):
@@ -490,7 +476,7 @@ class ApplyMethod(Transform):
                 "Whoops, looks like you accidentally invoked "
                 "the method you want to animate",
             )
-        assert isinstance(method.__self__, (Mobject, OpenGLMobject))
+        assert isinstance(method.__self__, Mobject)
 
     def create_target(self) -> Mobject:
         method = self.method
@@ -513,7 +499,6 @@ class ApplyPointwiseFunction(ApplyMethod):
     --------
 
     .. manim:: WarpSquare
-        :hide_levels: 1
         :quality: low
 
         class WarpSquare(Scene):
@@ -555,8 +540,6 @@ class FadeToColor(ApplyMethod):
     --------
 
     .. manim:: FadeToColorExample
-        :title: Example: FadeToColor
-        :hide_levels: 1
 
         class FadeToColorExample(Scene):
             def construct(self):
@@ -575,8 +558,6 @@ class ScaleInPlace(ApplyMethod):
     --------
 
     .. manim:: ScaleInPlaceExample
-        :title: Example: ScaleInPlace
-        :hide_levels: 1
 
         class ScaleInPlaceExample(Scene):
             def construct(self):
@@ -595,8 +576,6 @@ class ShrinkToCenter(ScaleInPlace):
     --------
 
     .. manim:: ShrinkToCenterExample
-        :title: Example: ShrinkToCenter
-        :hide_levels: 1
 
         class ShrinkToCenterExample(Scene):
             def construct(self):
@@ -617,8 +596,6 @@ class Restore(ApplyMethod):
     --------
 
     .. manim:: RestoreExample
-        :title: Example: Restore
-        :hide_levels: 1
 
         class RestoreExample(Scene):
             def construct(self):
@@ -643,7 +620,7 @@ class ApplyFunction(Transform):
 
     def create_target(self) -> Any:
         target = self.function(self.mobject.copy())
-        if not isinstance(target, (Mobject, OpenGLMobject)):
+        if not isinstance(target, Mobject):
             raise TypeError(
                 "Functions passed to ApplyFunction must return object of type Mobject",
             )
@@ -668,8 +645,6 @@ class ApplyMatrix(ApplyPointwiseFunction):
     --------
 
     .. manim:: ApplyMatrixExample
-        :title: Example: ApplyMatrix
-        :hide_levels: 1
 
         class ApplyMatrixExample(Scene):
             def construct(self):
@@ -851,7 +826,6 @@ class FadeTransform(Transform):
     --------
 
     .. manim:: DifferentFadeTransforms
-        :hide_levels: 1
 
         class DifferentFadeTransforms(Scene):
             def construct(self):
@@ -883,10 +857,7 @@ class FadeTransform(Transform):
         self.stretch = stretch
         self.dim_to_match = dim_to_match
         mobject.save_state()
-        if config.renderer == RendererType.OPENGL:
-            group = OpenGLGroup(mobject, target_mobject.copy())
-        else:
-            group = Group(mobject, target_mobject.copy())
+        group = Group(mobject, target_mobject.copy())
         super().__init__(group, **kwargs)
 
     def begin(self):
@@ -944,7 +915,6 @@ class FadeTransformPieces(FadeTransform):
     Examples
     --------
     .. manim:: FadeTransformSubmobjects
-        :hide_levels: 1
 
         class FadeTransformSubmobjects(Scene):
             def construct(self):

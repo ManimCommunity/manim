@@ -18,13 +18,10 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 
-from manim._config import config
 from manim.constants import *
 from manim.mobject.geometry.arc import Arc, ArcBetweenPoints, Dot, TipableVMobject
 from manim.mobject.geometry.tips import ArrowTip, ArrowTriangleFilledTip
 from manim.mobject.mobject import Mobject
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
 from manim.mobject.types.vectorized_mobject import DashedVMobject, VGroup, VMobject
 from manim.utils.color import WHITE
 from manim.utils.space_ops import angle_of_vector, line_intersection, normalize
@@ -81,8 +78,6 @@ class Line(TipableVMobject):
     Examples
     --------
     .. manim:: LineExample
-        :title: Example: Line
-        :hide_levels: 1
         :save_last_frame:
 
         class LineExample(Scene):
@@ -149,10 +144,6 @@ class Line(TipableVMobject):
         self._account_for_buff(buff, path_arc)
         return self
 
-    def init_points(self) -> Self:
-        self.generate_points()
-        return self
-
     def _account_for_buff(self, buff: float, path_arc: float) -> None:
         if buff <= 0:
             return
@@ -192,7 +183,7 @@ class Line(TipableVMobject):
         direction
             The direction.
         """
-        if isinstance(mob_or_point, (Mobject, OpenGLMobject)):
+        if isinstance(mob_or_point, Mobject):
             mob = mob_or_point
             if direction is None:
                 return mob.get_center()
@@ -202,7 +193,7 @@ class Line(TipableVMobject):
 
     def set_path_arc(self, new_value: float) -> Self:
         self.path_arc = new_value
-        self.init_points()
+        self.generate_points()
         return self
 
     def put_start_and_end_on(
@@ -215,8 +206,6 @@ class Line(TipableVMobject):
         Examples
         --------
         .. manim:: LineExample
-            :title: Example: Line
-            :hide_levels: 1
 
             class LineExample(Scene):
                 def construct(self):
@@ -304,8 +293,6 @@ class DashedLine(Line):
     Examples
     --------
     .. manim:: DashedLineExample
-        :title: Example: DashedLine
-        :hide_levels: 1
         :save_last_frame:
 
         class DashedLineExample(Scene):
@@ -439,8 +426,6 @@ class TangentLine(Line):
     Examples
     --------
     .. manim:: TangentLineExample
-        :title: Example: TangentLine
-        :hide_levels: 1
         :save_last_frame:
 
         class TangentLineExample(Scene):
@@ -470,7 +455,7 @@ class TangentLine(Line):
         self.scale(self.length / self.get_length())
 
 
-class Elbow(VMobject, metaclass=ConvertToOpenGL):
+class Elbow(VMobject):
     """Two lines that create a right angle about each other: L-shape.
 
     Parameters
@@ -488,8 +473,6 @@ class Elbow(VMobject, metaclass=ConvertToOpenGL):
     Examples
     --------
     .. manim:: ElbowExample
-        :title: Example: Elbow
-        :hide_levels: 1
         :save_last_frame:
 
         class ElbowExample(Scene):
@@ -536,7 +519,6 @@ class Arrow(Line):
     Examples
     --------
     .. manim:: ArrowExample
-        :title: Example: Arrow
         :save_last_frame:
 
         from manim.mobject.geometry.tips import ArrowSquareTip
@@ -561,8 +543,6 @@ class Arrow(Line):
 
 
     .. manim:: ArrowExample
-        :title: Example: Arrow
-        :hide_levels: 1
         :save_last_frame:
 
         class ArrowExample(Scene):
@@ -707,20 +687,10 @@ class Arrow(Line):
     def _set_stroke_width_from_length(self) -> Self:
         """Sets stroke width based on length."""
         max_ratio = self.max_stroke_width_to_length_ratio
-        if config.renderer == RendererType.OPENGL:
-            # Mypy does not recognize that the self object in this case
-            # is a OpenGLVMobject and that the set_stroke method is
-            # defined here:
-            # mobject/opengl/opengl_vectorized_mobject.py#L248
-            self.set_stroke(  # type: ignore[call-arg]
-                width=min(self.initial_stroke_width, max_ratio * self.get_length()),
-                recurse=False,
-            )
-        else:
-            self.set_stroke(
-                width=min(self.initial_stroke_width, max_ratio * self.get_length()),
-                family=False,
-            )
+        self.set_stroke(
+            width=min(self.initial_stroke_width, max_ratio * self.get_length()),
+            family=False,
+        )
         return self
 
 
@@ -744,8 +714,6 @@ class Vector(Arrow):
     Examples
     --------
     .. manim:: VectorExample
-        :title: Example: Vector
-        :hide_levels: 1
         :save_last_frame:
 
         class VectorExample(Scene):
@@ -796,7 +764,6 @@ class Vector(Arrow):
         Examples
         --------
         .. manim:: VectorCoordinateLabel
-            :hide_levels: 1
             :save_last_frame:
 
             class VectorCoordinateLabel(Scene):
@@ -850,7 +817,6 @@ class DoubleArrow(Arrow):
     Examples
     --------
     .. manim:: DoubleArrowExample
-        :title: Example: DoubleArrow
         :save_last_frame:
 
         from manim.mobject.geometry.tips import ArrowCircleFilledTip
@@ -864,7 +830,6 @@ class DoubleArrow(Arrow):
 
 
     .. manim:: DoubleArrowExample2
-        :hide_levels: 1
         :save_last_frame:
 
         class DoubleArrowExample2(Scene):
@@ -887,7 +852,7 @@ class DoubleArrow(Arrow):
         self.add_tip(at_start=True, tip_shape=tip_shape_start)
 
 
-class Angle(VMobject, metaclass=ConvertToOpenGL):
+class Angle(VMobject):
     """A circular arc or elbow-type mobject representing an angle of two lines.
 
     Parameters
@@ -929,8 +894,6 @@ class Angle(VMobject, metaclass=ConvertToOpenGL):
     all 8 possible angles defined by two lines.
 
     .. manim:: RightArcAngleExample
-        :title: Example: RightArcAngle
-        :hide_levels: 1
         :save_last_frame:
 
         class RightArcAngleExample(Scene):
@@ -951,8 +914,6 @@ class Angle(VMobject, metaclass=ConvertToOpenGL):
                 self.add(plots)
 
     .. manim:: AngleExample
-        :title: Example: Angle
-        :hide_levels: 1
         :save_last_frame:
 
         class AngleExample(Scene):
@@ -977,7 +938,6 @@ class Angle(VMobject, metaclass=ConvertToOpenGL):
                 self.add(plots)
 
     .. manim:: FilledAngle
-        :hide_levels: 1
         :save_last_frame:
 
         class FilledAngle(Scene):
@@ -1152,8 +1112,6 @@ class Angle(VMobject, metaclass=ConvertToOpenGL):
         --------
 
         .. manim:: GetValueExample
-            :title: Example: GetValue
-            :hide_levels: 1
             :save_last_frame:
 
             class GetValueExample(Scene):
@@ -1200,8 +1158,6 @@ class Angle(VMobject, metaclass=ConvertToOpenGL):
         Examples
         --------
         .. manim:: AngleFromThreePointsExample
-            :title: Example: AngleFromThreePoints
-            :hide_levels: 1
             :save_last_frame:
 
             class AngleFromThreePointsExample(Scene):
@@ -1230,8 +1186,6 @@ class RightAngle(Angle):
     Examples
     --------
     .. manim:: RightAngleExample
-        :title: Example: RightAngle
-        :hide_levels: 1
         :save_last_frame:
 
         class RightAngleExample(Scene):

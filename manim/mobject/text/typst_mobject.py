@@ -20,8 +20,6 @@ Basic text and math
 ^^^^^^^^^^^^^^^^^^^
 
 .. manim:: TypstTextReferenceExample
-    :title: Example: TypstTextReference
-    :hide_levels: 1
     :save_last_frame:
     :ref_classes: Typst
 
@@ -35,8 +33,6 @@ Basic text and math
             self.add(text)
 
 .. manim:: MathTypstReferenceExample
-    :title: Example: MathTypstReference
-    :hide_levels: 1
     :save_last_frame:
     :ref_classes: MathTypst
 
@@ -64,8 +60,6 @@ There are two common ways to create selectable groups:
    Typst source, for example with ``#box[body] <label>``.
 
 .. manim:: TypstLabelSelectionExample
-    :title: Example: TypstLabelSelection
-    :hide_levels: 1
     :save_last_frame:
     :ref_classes: Typst
     :ref_methods: Typst.select
@@ -88,8 +82,6 @@ There are two common ways to create selectable groups:
             self.add(text)
 
 .. manim:: MathTypstSelectionExample
-    :title: Example: MathTypstSelection
-    :hide_levels: 1
     :save_last_frame:
     :ref_classes: MathTypst
     :ref_methods: Typst.select
@@ -140,7 +132,7 @@ import numpy as np
 import svgelements as se
 
 from manim._config import config
-from manim.constants import DEFAULT_FONT_SIZE, SCALE_FACTOR_PER_FONT_POINT, RendererType
+from manim.constants import DEFAULT_FONT_SIZE, SCALE_FACTOR_PER_FONT_POINT
 from manim.mobject.svg.svg_mobject import SVGMobject
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils.color import BLACK, ParsableManimColor
@@ -324,8 +316,6 @@ class Typst(SVGMobject):
     Examples
     --------
     .. manim:: TypstExample
-        :title: Example: Typst
-        :hide_levels: 1
         :ref_classes: Typst
 
         class TypstExample(Scene):
@@ -334,8 +324,6 @@ class Typst(SVGMobject):
                 self.play(Write(formula))
 
     .. manim:: TypstTextExample
-        :title: Example: TypstText
-        :hide_levels: 1
         :save_last_frame:
         :ref_classes: Typst
 
@@ -390,10 +378,6 @@ class Typst(SVGMobject):
             stroke_width=stroke_width,
             height=height,
             color=color,
-            path_string_config={
-                "should_subdivide_sharp_curves": True,
-                "should_remove_null_curves": True,
-            },
             **kwargs,
         )
         self._rebuild_label_aliases()
@@ -720,8 +704,6 @@ class Typst(SVGMobject):
         Examples
         --------
         .. manim:: TypstSelectExample
-            :title: Example: TypstSelect
-            :hide_levels: 1
             :save_last_frame:
             :ref_classes: MathTypst
             :ref_methods: Typst.select
@@ -767,10 +749,7 @@ class Typst(SVGMobject):
             if submobject.color != BLACK:
                 continue
             submobject.color = self.color
-            if config.renderer == RendererType.OPENGL:
-                submobject.init_colors()
-            elif config.renderer == RendererType.CAIRO:
-                submobject.init_colors(propagate_colors=propagate_colors)
+            submobject.init_colors(propagate_colors=propagate_colors)
         return self
 
 
@@ -806,7 +785,6 @@ class MathTypst(Typst):
     Examples
     --------
     .. manim:: DisplayMath
-        :hide_levels: 1
         :save_last_frame:
         :ref_classes: MathTypst
 
@@ -816,7 +794,6 @@ class MathTypst(Typst):
                 self.add(eq)
 
     .. manim:: GroupedMath
-        :hide_levels: 1
         :save_last_frame:
         :ref_classes: MathTypst
         :ref_methods: Typst.select

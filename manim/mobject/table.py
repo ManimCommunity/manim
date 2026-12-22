@@ -4,7 +4,6 @@ Examples
 --------
 
 .. manim:: TableExamples
-    :hide_levels: 1
     :save_last_frame:
 
     class TableExamples(Scene):
@@ -69,7 +68,7 @@ __all__ = [
 
 import itertools as it
 from collections.abc import Callable, Iterable, Sequence
-from typing import Any
+from typing import Any, cast
 
 from manim.mobject.geometry.line import Line
 from manim.mobject.geometry.polygram import Polygon
@@ -84,7 +83,6 @@ from ..animation.creation import Create, Write
 from ..animation.fading import FadeIn
 from ..mobject.types.vectorized_mobject import VGroup, VMobject
 from ..utils.color import BLACK, PURE_YELLOW, ManimColor, ParsableManimColor
-from .utils import get_vectorized_mobject_class
 
 
 class Table(VGroup):
@@ -133,7 +131,6 @@ class Table(VGroup):
     --------
 
     .. manim:: TableExamples
-        :hide_levels: 1
         :save_last_frame:
 
         class TableExamples(Scene):
@@ -171,8 +168,6 @@ class Table(VGroup):
                 self.add(g)
 
     .. manim:: BackgroundRectanglesExample
-        :title: Example: BackgroundRectangles
-        :hide_levels: 1
         :save_last_frame:
 
         class BackgroundRectanglesExample(Scene):
@@ -348,8 +343,7 @@ class Table(VGroup):
                     mob_table.insert(0, col_labels)
                 else:
                     # Placeholder to use arrange_in_grid if top_left_entry is not set.
-                    # Import OpenGLVMobject to work with --renderer=opengl
-                    dummy_mobject = get_vectorized_mobject_class()()
+                    dummy_mobject = VMobject()
                     col_labels = [dummy_mobject] + self.col_labels
                     mob_table.insert(0, col_labels)
             else:
@@ -436,8 +430,6 @@ class Table(VGroup):
         --------
 
         .. manim:: GetHorizontalLinesExample
-            :title: Example: GetHorizontalLines
-            :hide_levels: 1
             :save_last_frame:
 
             class GetHorizontalLinesExample(Scene):
@@ -464,8 +456,6 @@ class Table(VGroup):
         --------
 
         .. manim:: GetVerticalLinesExample
-            :title: Example: GetVerticalLines
-            :hide_levels: 1
             :save_last_frame:
 
             class GetVerticalLinesExample(Scene):
@@ -492,8 +482,6 @@ class Table(VGroup):
         --------
 
         .. manim:: GetColumnsExample
-            :title: Example: GetColumns
-            :hide_levels: 1
             :save_last_frame:
 
             class GetColumnsExample(Scene):
@@ -525,8 +513,6 @@ class Table(VGroup):
         --------
 
         .. manim:: GetRowsExample
-            :title: Example: GetRows
-            :hide_levels: 1
             :save_last_frame:
 
             class GetRowsExample(Scene):
@@ -553,8 +539,6 @@ class Table(VGroup):
         --------
 
         .. manim:: SetColumnColorsExample
-            :title: Example: SetColumnColors
-            :hide_levels: 1
             :save_last_frame:
 
             class SetColumnColorsExample(Scene):
@@ -584,8 +568,6 @@ class Table(VGroup):
         --------
 
         .. manim:: SetRowColorsExample
-            :title: Example: SetRowColors
-            :hide_levels: 1
             :save_last_frame:
 
             class SetRowColorsExample(Scene):
@@ -626,8 +608,6 @@ class Table(VGroup):
         --------
 
         .. manim:: GetEntriesExample
-            :title: Example: GetEntries
-            :hide_levels: 1
             :save_last_frame:
 
             class GetEntriesExample(Scene):
@@ -650,10 +630,10 @@ class Table(VGroup):
                 and self.top_left_entry is None
             ):
                 index = len(self.mob_table[0]) * (pos[0] - 1) + pos[1] - 2
-                return self.elements[index]
+                return cast(VMobject, self.elements[index])
             else:
                 index = len(self.mob_table[0]) * (pos[0] - 1) + pos[1] - 1
-                return self.elements[index]
+                return cast(VMobject, self.elements[index])
         else:
             return self.elements
 
@@ -680,8 +660,6 @@ class Table(VGroup):
         --------
 
         .. manim:: GetEntriesWithoutLabelsExample
-            :title: Example: GetEntriesWithoutLabels
-            :hide_levels: 1
             :save_last_frame:
 
             class GetEntriesWithoutLabelsExample(Scene):
@@ -700,7 +678,7 @@ class Table(VGroup):
         """
         if pos is not None:
             index = self.col_dim * (pos[0] - 1) + pos[1] - 1
-            return self.elements_without_labels[index]
+            return cast(VMobject, self.elements_without_labels[index])
         else:
             return self.elements_without_labels
 
@@ -716,8 +694,6 @@ class Table(VGroup):
         --------
 
         .. manim:: GetRowLabelsExample
-            :title: Example: GetRowLabels
-            :hide_levels: 1
             :save_last_frame:
 
             class GetRowLabelsExample(Scene):
@@ -748,8 +724,6 @@ class Table(VGroup):
         --------
 
         .. manim:: GetColLabelsExample
-            :title: Example: GetColLabels
-            :hide_levels: 1
             :save_last_frame:
 
             class GetColLabelsExample(Scene):
@@ -780,8 +754,6 @@ class Table(VGroup):
         --------
 
         .. manim:: GetLabelsExample
-            :title: Example: GetLabels
-            :hide_levels: 1
             :save_last_frame:
 
             class GetLabelsExample(Scene):
@@ -831,8 +803,6 @@ class Table(VGroup):
         --------
 
         .. manim:: GetCellExample
-            :title: Example: GetCell
-            :hide_levels: 1
             :save_last_frame:
 
             class GetCellExample(Scene):
@@ -892,8 +862,6 @@ class Table(VGroup):
         --------
 
         .. manim:: GetHighlightedCellExample
-            :title: Example: GetHighlightedCell
-            :hide_levels: 1
             :save_last_frame:
 
             class GetHighlightedCellExample(Scene):
@@ -933,8 +901,6 @@ class Table(VGroup):
         --------
 
         .. manim:: AddHighlightedCellExample
-            :title: Example: AddHighlightedCell
-            :hide_levels: 1
             :save_last_frame:
 
             class AddHighlightedCellExample(Scene):
@@ -988,8 +954,6 @@ class Table(VGroup):
         --------
 
         .. manim:: CreateTableExample
-            :title: Example: CreateTable
-            :hide_levels: 1
 
             class CreateTableExample(Scene):
                 def construct(self):
@@ -1047,8 +1011,6 @@ class MathTable(Table):
     --------
 
     .. manim:: MathTableExample
-        :title: Example: MathTable
-        :hide_levels: 1
         :save_last_frame:
 
         class MathTableExample(Scene):
@@ -1097,8 +1059,6 @@ class MobjectTable(Table):
     --------
 
     .. manim:: MobjectTableExample
-        :title: Example: MobjectTable
-        :hide_levels: 1
         :save_last_frame:
 
         class MobjectTableExample(Scene):
@@ -1151,8 +1111,6 @@ class IntegerTable(Table):
     --------
 
     .. manim:: IntegerTableExample
-        :title: Example: IntegerTable
-        :hide_levels: 1
         :save_last_frame:
 
         class IntegerTableExample(Scene):
@@ -1203,8 +1161,6 @@ class DecimalTable(Table):
     --------
 
     .. manim:: DecimalTableExample
-        :title: Example: DecimalTable
-        :hide_levels: 1
         :save_last_frame:
 
         class DecimalTableExample(Scene):

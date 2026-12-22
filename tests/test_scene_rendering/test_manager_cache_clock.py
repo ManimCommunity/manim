@@ -1,5 +1,6 @@
 """Real segment reuse must preserve the engine time visible to user code."""
 
+from pathlib import Path
 from unittest.mock import Mock
 
 import av
@@ -51,7 +52,7 @@ def test_time_dependent_cache_and_fractional_downstream_epochs(tmp_path, backend
         cold.render()
         reference = decoded_frames(cold.manager.file_writer.final_file_path)
         assert cold.time == 2
-        assert len(set(cold.renderer.animations_hashes)) == 4
+        assert len(set(cold._get_manager().animations_hashes)) == 4
         assert len(reference) == 8
         assert not np.array_equal(reference[4], reference[6])
 
@@ -216,6 +217,51 @@ class _SplitPlay(Scene):
         self.play(square.animate.shift(UP), run_time=0.5)
 
 
+def test_fixed_orientation_cache_tracks_the_group_being_followed(
+    tmp_path: Path,
+) -> None:
+    from manim import DEGREES, LEFT, Dot, Group, ThreeDScene
+
+    class Label(ThreeDScene):
+        follow_left = True
+
+        def construct(self) -> None:
+            self.set_camera_orientation(phi=55 * DEGREES, theta=20 * DEGREES)
+            label = Square(fill_opacity=1)
+            left, right = Dot(4 * LEFT), Dot(4 * RIGHT)
+            self.add(label, left, right)
+            # Same three scene roots, but the label follows a different center.
+            other = left if self.follow_left else right
+            Group(label, other).fix_orientation()
+            other.unfix_orientation()
+            self.wait(1)
+
+    def render(left: bool) -> np.ndarray:
+        scene = Label()
+        scene.follow_left = left
+        scene.render()
+        return decoded_frames(scene._get_manager().file_writer.final_file_path)[0]
+
+    with tempconfig(
+        {
+            "renderer": "cairo",
+            "format": "mp4",
+            "media_dir": str(tmp_path),
+            "frame_rate": 4,
+            "pixel_width": 128,
+            "pixel_height": 72,
+            "disable_caching": False,
+            "progress_bar": "none",
+        }
+    ):
+        left = render(True)
+        right = render(False)
+        with tempconfig({"disable_caching": True}):
+            reference = render(False)
+    assert not np.array_equal(left, reference)
+    np.testing.assert_array_equal(right, reference)
+
+
 def test_plays_at_the_same_time_reuse_segments_whatever_came_before(tmp_path):
     with tempconfig(
         {
@@ -234,4 +280,124 @@ def test_plays_at_the_same_time_reuse_segments_whatever_came_before(tmp_path):
         second.split = True
         second.render()
     # The last play starts at the same time, after one play or after two.
-    assert first.renderer.animations_hashes[-1] == second.renderer.animations_hashes[-1]
+    assert (
+        first._get_manager().animations_hashes[-1]
+        == second._get_manager().animations_hashes[-1]
+    )
+
+
+def test_repeating_a_different_paint_changes_the_cached_movie(tmp_path: Path) -> None:
+    from manim import BLUE, RED
+
+    class Palette(Scene):
+        last = RED
+
+        def construct(self) -> None:
+            for i, color in enumerate((RED, BLUE, self.last)):
+                self.add(
+                    Square(fill_opacity=1).set_fill(color).shift((i - 1) * 3 * RIGHT)
+                )
+            self.wait(1)
+
+    def render(blue: bool) -> np.ndarray:
+        scene = Palette()
+        scene.last = BLUE if blue else RED
+        scene.render()
+        return decoded_frames(scene._get_manager().file_writer.final_file_path)[0]
+
+    with tempconfig(
+        {
+            "renderer": "cairo",
+            "format": "mp4",
+            "media_dir": str(tmp_path),
+            "frame_rate": 4,
+            "pixel_width": 64,
+            "pixel_height": 32,
+            "disable_caching": False,
+            "progress_bar": "none",
+        }
+    ):
+        red = render(False)
+        blue = render(True)
+        with tempconfig({"disable_caching": True}):
+            reference = render(True)
+    assert not np.array_equal(red, reference)
+    np.testing.assert_array_equal(blue, reference)
+
+
+def test_a_scene_updater_can_change_the_movie(tmp_path: Path) -> None:
+    class MovingSquare(Scene):
+        direction = 1
+
+        def construct(self) -> None:
+            square = Square(fill_opacity=1)
+            self.add(square)
+            self.add_updater(lambda dt: square.shift(self.direction * 3 * dt * RIGHT))
+            self.wait(1)
+
+    def render(direction: int) -> np.ndarray:
+        scene = MovingSquare()
+        scene.direction = direction
+        scene.render()
+        return decoded_frames(scene._get_manager().file_writer.final_file_path)[-1]
+
+    with tempconfig(
+        {
+            "renderer": "cairo",
+            "format": "mp4",
+            "media_dir": str(tmp_path),
+            "frame_rate": 4,
+            "pixel_width": 64,
+            "pixel_height": 32,
+            "disable_caching": False,
+            "progress_bar": "none",
+        }
+    ):
+        right = render(1)
+        left = render(-1)
+        with tempconfig({"disable_caching": True}):
+            reference = render(-1)
+    assert not np.array_equal(right, reference)
+    np.testing.assert_array_equal(left, reference)
+
+
+def test_plays_cached_under_another_drawing_version_are_not_reused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Raising the drawing version makes earlier movies stale."""
+    import manim._run.cache as cache_module
+
+    def run():
+        scene = TimeDrivenScene()
+        writer = scene._get_manager().file_writer
+        hits = []
+        lookup = writer.is_already_cached
+
+        def cached(key):
+            result = lookup(key)
+            hits.append(result)
+            return result
+
+        writer.is_already_cached = cached
+        scene.render()
+        return hits
+
+    with tempconfig(
+        {
+            "renderer": "cairo",
+            "format": "mp4",
+            "media_dir": str(tmp_path),
+            "frame_rate": 4,
+            "pixel_width": 64,
+            "pixel_height": 32,
+            "live_preview": False,
+            "disable_caching": False,
+            "progress_bar": "none",
+        }
+    ):
+        assert not any(run())
+        assert all(run())
+        monkeypatch.setattr(
+            cache_module, "_DRAWING_VERSION", cache_module._DRAWING_VERSION + 1
+        )
+        assert not any(run())

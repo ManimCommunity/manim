@@ -8,7 +8,6 @@ from collections.abc import Callable, Sequence
 from typing import Any, Self
 
 from manim.mobject.mobject import Mobject
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils.color import (
     BLUE_B,
@@ -27,8 +26,6 @@ class AnimatedBoundary(VGroup):
     Examples
     --------
     .. manim:: AnimatedBoundaryExample
-        :title: Example: AnimatedBoundary
-        :hide_levels: 1
 
         class AnimatedBoundaryExample(Scene):
             def construct(self):
@@ -104,7 +101,7 @@ class AnimatedBoundary(VGroup):
         return self
 
 
-class TracedPath(VMobject, metaclass=ConvertToOpenGL):
+class TracedPath(VMobject):
     """Traces the path of a point returned by a function call.
 
     Parameters
@@ -122,8 +119,6 @@ class TracedPath(VMobject, metaclass=ConvertToOpenGL):
     Examples
     --------
     .. manim:: TracedPathExample
-        :title: Example: TracedPath
-        :hide_levels: 1
 
         class TracedPathExample(Scene):
             def construct(self):
@@ -136,8 +131,6 @@ class TracedPath(VMobject, metaclass=ConvertToOpenGL):
                 self.play(rolling_circle.animate.shift(8*RIGHT), run_time=4, rate_func=linear)
 
     .. manim:: DissipatingPathExample
-        :title: Example: DissipatingPath
-        :hide_levels: 1
 
         class DissipatingPathExample(Scene):
             def construct(self):

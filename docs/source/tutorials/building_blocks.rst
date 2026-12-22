@@ -61,7 +61,8 @@ screen, simply call the :meth:`~.Scene.remove` method from the containing
 :class:`.Scene`.
 
 .. manim:: CreatingMobjects
-    :hide_levels: 1
+    :title: None
+    :hide_levels: 2
 
     class CreatingMobjects(Scene):
         def construct(self):
@@ -80,7 +81,8 @@ some mobjects to it.  This script generates a static picture that displays a
 circle, a square, and a triangle:
 
 .. manim:: Shapes
-    :hide_levels: 1
+    :title: None
+    :hide_levels: 2
 
     class Shapes(Scene):
         def construct(self):
@@ -112,7 +114,8 @@ There are many other possible ways to place mobjects on the screen, for example
 ``MobjectPlacement`` uses all three.
 
 .. manim:: MobjectPlacement
-    :hide_levels: 1
+    :title: None
+    :hide_levels: 2
 
     class MobjectPlacement(Scene):
         def construct(self):
@@ -160,7 +163,8 @@ Styling mobjects
 The following scene changes the default aesthetics of the mobjects.
 
 .. manim:: MobjectStyling
-    :hide_levels: 1
+    :title: None
+    :hide_levels: 2
 
     class MobjectStyling(Scene):
         def construct(self):
@@ -176,17 +180,17 @@ The following scene changes the default aesthetics of the mobjects.
             self.wait(1)
 
 This scene uses two of the main functions that change the visual style of a
-mobject: :meth:`.set_stroke` and :meth:`.set_fill`.  The former changes the
-visual style of the mobject's border while the latter changes the style of the
+mobject: :meth:`~.VMobject.set_stroke` and :meth:`~.VMobject.set_fill`.  The former
+changes the visual style of the mobject's border while the latter changes the style of the
 interior.  By default, most mobjects have a fully transparent interior so you
 must specify the ``opacity`` parameter to display the color.  An
 opacity of ``1.0`` means fully opaque, while ``0.0`` means fully transparent.
 
-Only instances of :class:`.VMobject` implement :meth:`.set_stroke` and
-:meth:`.set_fill`.  Instances of :class:`.Mobject` implement
+Only instances of :class:`.VMobject` implement :meth:`~.VMobject.set_stroke` and
+:meth:`~.VMobject.set_fill`.  Instances of :class:`.Mobject` implement
 :meth:`.~Mobject.set_color` instead.  The vast majority of pre-defined classes
 are derived from :class:`.VMobject` so it is usually safe to assume that you
-have access to :meth:`.set_stroke` and :meth:`.set_fill`.
+have access to :meth:`~.VMobject.set_stroke` and :meth:`~.VMobject.set_fill`.
 
 
 Mobject on-screen order
@@ -196,7 +200,8 @@ The next scene is exactly the same as the ``MobjectStyling`` scene from the
 previous section, except for exactly one line.
 
 .. manim:: MobjectZOrder
-    :hide_levels: 1
+    :title: None
+    :hide_levels: 2
 
     class MobjectZOrder(Scene):
         def construct(self):
@@ -229,7 +234,8 @@ At the heart of manim is animation.  Generally, you can add an animation to
 your scene by calling the :meth:`~.Scene.play` method.
 
 .. manim:: SomeAnimations
-    :hide_levels: 1
+    :title: None
+    :hide_levels: 2
 
     class SomeAnimations(Scene):
         def construct(self):
@@ -264,9 +270,9 @@ method that changes a mobject's property can be used as an animation, through
 the use of :meth:`.animate`.
 
 .. manim:: AnimateExample
-    :title: Example: Animate
-    :hide_levels: 1
     :ref_classes: Animation
+    :title: None
+    :hide_levels: 2
 
     class AnimateExample(Scene):
         def construct(self):
@@ -292,7 +298,8 @@ By default, any animation passed to :meth:`play` lasts for exactly one second.
 Use the :code:`run_time` argument to control the duration.
 
 .. manim:: RunTime
-    :hide_levels: 1
+    :title: None
+    :hide_levels: 2
 
     class RunTime(Scene):
         def construct(self):
@@ -346,9 +353,9 @@ Once you set the calculated value for the :class:`~.DecimalNumber`, you are done
 Once you have defined your ``Count`` animation, you can play it in your :class:`~.Scene` for any duration you want for any :class:`~.DecimalNumber` with any rate function.
 
 .. manim:: CountingScene
-    :title: Example: Counting
     :ref_classes: Animation DecimalNumber
     :ref_methods: Animation.interpolate_mobject Scene.play
+    :title: None
 
     class Count(Animation):
         def __init__(self, number: DecimalNumber, start: float, end: float, **kwargs) -> None:
@@ -389,8 +396,6 @@ e.g. by methods like :meth:`~.Mobject.get_center` , :meth:`~.Mobject.get_top`
 and :meth:`~.Mobject.get_start`. Here is an example of some important coordinates:
 
 .. manim:: MobjectExample
-    :title: Example: Mobject
-    :hide_levels: 1
     :save_last_frame:
 
     class MobjectExample(Scene):
@@ -421,7 +426,8 @@ Transforming mobjects into other mobjects
 It is also possible to transform a mobject into another mobject like this:
 
 .. manim:: ExampleTransform
-    :hide_levels: 1
+    :title: None
+    :hide_levels: 3
 
     class ExampleTransform(Scene):
         def construct(self):
@@ -439,7 +445,8 @@ Here it might help to use the `flip` function and reposition the points via the
 function of numpy:
 
 .. manim:: ExampleRotation
-    :hide_levels: 1
+    :title: None
+    :hide_levels: 3
 
     class ExampleRotation(Scene):
         def construct(self):

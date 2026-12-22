@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from manim.mobject.mobject import Mobject
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 from manim.utils.paths import straight_path
 
 if TYPE_CHECKING:
@@ -18,7 +17,7 @@ if TYPE_CHECKING:
     from manim.typing import PathFuncType
 
 
-class ValueTracker(Mobject, metaclass=ConvertToOpenGL):
+class ValueTracker(Mobject):
     """A mobject that can be used for tracking (real-valued) parameters.
     Useful for animating parameter changes.
 
@@ -32,8 +31,6 @@ class ValueTracker(Mobject, metaclass=ConvertToOpenGL):
     Examples
     --------
     .. manim:: ValueTrackerExample
-        :title: Example: ValueTracker
-        :hide_levels: 1
 
         class ValueTrackerExample(Scene):
             def construct(self):
@@ -65,8 +62,6 @@ class ValueTracker(Mobject, metaclass=ConvertToOpenGL):
         ValueTracker is added to the scene by ``add``
 
     .. manim:: ValueTrackerExample
-        :title: Example: ValueTracker
-        :hide_levels: 1
 
         class ValueTrackerExample(Scene):
             def construct(self):
@@ -91,7 +86,9 @@ class ValueTracker(Mobject, metaclass=ConvertToOpenGL):
 
     def set_value(self, value: float) -> Self:
         """Sets a new scalar value to the ValueTracker."""
-        self.points[0, 0] = value
+        points = self.points.copy()
+        points[0, 0] = value
+        self.points = points
         return self
 
     def increment_value(self, d_value: float) -> Self:
@@ -219,8 +216,6 @@ class ComplexValueTracker(ValueTracker):
     Examples
     --------
     .. manim:: ComplexValueTrackerExample
-        :title: Example: ComplexValueTracker
-        :hide_levels: 1
 
         class ComplexValueTrackerExample(Scene):
             def construct(self):
@@ -244,5 +239,7 @@ class ComplexValueTracker(ValueTracker):
     def set_value(self, value: complex | float) -> Self:
         """Sets a new complex value to the ComplexValueTracker."""
         z = complex(value)
-        self.points[0, :2] = (z.real, z.imag)
+        points = self.points.copy()
+        points[0, :2] = (z.real, z.imag)
+        self.points = points
         return self

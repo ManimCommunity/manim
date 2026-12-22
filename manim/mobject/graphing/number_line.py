@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from manim.mobject.mobject import Mobject
-from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
 
 __all__ = ["NumberLine", "UnitInterval"]
 
@@ -97,8 +96,6 @@ class NumberLine(Line):
     Examples
     --------
     .. manim:: NumberLineExample
-        :title: Example: NumberLine
-        :hide_levels: 1
         :save_last_frame:
 
         class NumberLineExample(Scene):
@@ -179,8 +176,8 @@ class NumberLine(Line):
 
         if x_range is None:
             x_range = [
-                round(-config["frame_x_radius"]),
-                round(config["frame_x_radius"]),
+                round(-config.frame_x_radius),
+                round(config.frame_x_radius),
                 1,
             ]
         elif len(x_range) == 2:
@@ -337,7 +334,7 @@ class NumberLine(Line):
         Returns
         -------
         np.ndarray
-            A numpy array of floats represnting values along the number line.
+            A NumPy array of floats representing values along the number line.
         """
         x_min, x_max, x_step = self.x_range
         if not self.include_tip:
@@ -670,7 +667,7 @@ class NumberLine(Line):
         :class:`~.VMobject`
             The label.
         """
-        if isinstance(label_tex, (VMobject, OpenGLVMobject)):
+        if isinstance(label_tex, VMobject):
             return label_tex
         if label_constructor is None:
             label_constructor = self.label_constructor

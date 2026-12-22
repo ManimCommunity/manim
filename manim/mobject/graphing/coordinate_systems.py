@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, Self, TypeVar, overload
 import numpy as np
 
 from manim._config import config
+from manim.appearance.paint import LinearGradient
 from manim.constants import *
 from manim.mobject.geometry.arc import Circle, Dot
 from manim.mobject.geometry.line import Arrow, DashedLine, Line
@@ -27,8 +28,6 @@ from manim.mobject.graphing.functions import ImplicitFunction, ParametricFunctio
 from manim.mobject.graphing.number_line import NumberLine
 from manim.mobject.graphing.scale import LinearBase
 from manim.mobject.mobject import Mobject
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
-from manim.mobject.opengl.opengl_surface import OpenGLSurface
 from manim.mobject.text.tex_mobject import MathTex
 from manim.mobject.three_d.three_dimensions import Surface
 from manim.mobject.types.vectorized_mobject import (
@@ -75,8 +74,6 @@ class CoordinateSystem:
     Examples
     --------
     .. manim:: CoordSysExample
-        :title: Example: CoordSys
-        :hide_levels: 1
         :save_last_frame:
 
         class CoordSysExample(Scene):
@@ -134,8 +131,8 @@ class CoordinateSystem:
         default_step = 1
         if x_range is None:
             x_range = [
-                round(-config["frame_x_radius"]),
-                round(config["frame_x_radius"]),
+                round(-config.frame_x_radius),
+                round(config.frame_x_radius),
                 default_step,
             ]
         elif len(x_range) == 2:
@@ -143,8 +140,8 @@ class CoordinateSystem:
 
         if y_range is None:
             y_range = [
-                round(-config["frame_y_radius"]),
-                round(config["frame_y_radius"]),
+                round(-config.frame_y_radius),
+                round(config.frame_y_radius),
                 default_step,
             ]
         elif len(y_range) == 2:
@@ -184,8 +181,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: PolarToPointExample
-            :title: Example: PolarToPoint
-            :hide_levels: 1
             :ref_classes: PolarPlane Vector
             :save_last_frame:
 
@@ -293,8 +288,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: GetXAxisLabelExample
-            :title: Example: GetXAxisLabel
-            :hide_levels: 1
             :save_last_frame:
 
             class GetXAxisLabelExample(Scene):
@@ -338,8 +331,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: GetYAxisLabelExample
-            :title: Example: GetYAxisLabel
-            :hide_levels: 1
             :save_last_frame:
 
             class GetYAxisLabelExample(Scene):
@@ -556,8 +547,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: GetVerticalLineExample
-            :title: Example: GetVerticalLine
-            :hide_levels: 1
             :save_last_frame:
 
             class GetVerticalLineExample(Scene):
@@ -592,8 +581,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: GetHorizontalLineExample
-            :title: Example: GetHorizontalLine
-            :hide_levels: 1
             :save_last_frame:
 
             class GetHorizontalLineExample(Scene):
@@ -631,8 +618,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: GetLinesToPointExample
-            :title: Example: GetLinesToPoint
-            :hide_levels: 1
             :save_last_frame:
 
             class GetLinesToPointExample(Scene):
@@ -696,8 +681,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: PlotExample
-            :title: Example: Plot
-            :hide_levels: 1
             :save_last_frame:
 
             class PlotExample(Scene):
@@ -803,11 +786,10 @@ class CoordinateSystem:
                             )
                             color_list.append(mob_color)
                             break
-            if config.renderer == RendererType.OPENGL:
-                graph.set_color(color_list)
-            else:
-                graph.set_stroke(color_list)
-                graph.set_sheen_direction(RIGHT)
+            graph.set_stroke(color_list)
+            # Colored along x.
+            if isinstance(graph.stroke, LinearGradient):
+                graph.stroke = graph.stroke.with_direction(RIGHT)
 
         return graph
 
@@ -834,8 +816,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: ImplicitExample
-            :title: Example: Implicit
-            :hide_levels: 1
             :save_last_frame:
 
             class ImplicitExample(Scene):
@@ -884,8 +864,6 @@ class CoordinateSystem:
         Example
         -------
         .. manim:: ParametricCurveExample
-            :title: Example: ParametricCurve
-            :hide_levels: 1
             :save_last_frame:
 
             class ParametricCurveExample(Scene):
@@ -933,8 +911,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: PolarGraphExample
-            :title: Example: PolarGraph
-            :hide_levels: 1
             :ref_classes: PolarPlane
             :save_last_frame:
 
@@ -966,7 +942,7 @@ class CoordinateSystem:
         ) = None,
         colorscale_axis: int = 2,
         **kwargs: Any,
-    ) -> Surface | OpenGLSurface:
+    ) -> Surface:
         """Generates a surface based on a function.
 
         Parameters
@@ -995,8 +971,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: PlotSurfaceExample
-            :title: Example: PlotSurface
-            :hide_levels: 1
             :save_last_frame:
 
             class PlotSurfaceExample(ThreeDScene):
@@ -1018,30 +992,18 @@ class CoordinateSystem:
                         )
                     self.add(axes, trig_plane)
         """
-        if config.renderer == RendererType.CAIRO:
-            surface = Surface(
-                lambda u, v: self.c2p(u, v, function(u, v)),
-                u_range=u_range,
-                v_range=v_range,
-                **kwargs,
-            )
-            if colorscale:
-                surface.set_fill_by_value(
-                    axes=self.copy(),
-                    colorscale=colorscale,
-                    axis=colorscale_axis,
-                )
-        elif config.renderer == RendererType.OPENGL:
-            surface = OpenGLSurface(
-                lambda u, v: self.c2p(u, v, function(u, v)),
-                u_range=u_range,
-                v_range=v_range,
+        surface = Surface(
+            lambda u, v: self.c2p(u, v, function(u, v)),
+            u_range=u_range,
+            v_range=v_range,
+            **kwargs,
+        )
+        if colorscale:
+            surface.set_fill_by_value(
                 axes=self.copy(),
                 colorscale=colorscale,
-                colorscale_axis=colorscale_axis,
-                **kwargs,
+                axis=colorscale_axis,
             )
-
         return surface
 
     def input_to_graph_point(
@@ -1071,8 +1033,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: InputToGraphPointExample
-            :title: Example: InputToGraphPoint
-            :hide_levels: 1
             :save_last_frame:
 
             class InputToGraphPointExample(Scene):
@@ -1170,8 +1130,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: GetGraphLabelExample
-            :title: Example: GetGraphLabel
-            :hide_levels: 1
             :save_last_frame:
 
             class GetGraphLabelExample(Scene):
@@ -1198,7 +1156,7 @@ class CoordinateSystem:
             # Search from right to left
             for x in np.linspace(self.x_range[1], self.x_range[0], 100):
                 point = self.input_to_graph_point(x, graph)
-                if point[1] < config["frame_y_radius"]:
+                if point[1] < config.frame_y_radius:
                     break
         else:
             point = self.input_to_graph_point(x_val, graph)
@@ -1268,8 +1226,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: GetRiemannRectanglesExample
-            :title: Example: GetRiemannRectangles
-            :hide_levels: 1
             :save_last_frame:
 
             class GetRiemannRectanglesExample(Scene):
@@ -1418,8 +1374,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: GetAreaExample
-            :title: Example: GetArea
-            :hide_levels: 1
             :save_last_frame:
 
             class GetAreaExample(Scene):
@@ -1559,8 +1513,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: DerivativeGraphExample
-            :title: Example: DerivativeGraph
-            :hide_levels: 1
             :save_last_frame:
 
             class DerivativeGraphExample(Scene):
@@ -1622,8 +1574,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: AntiderivativeExample
-            :title: Example: Antiderivative
-            :hide_levels: 1
             :save_last_frame:
 
             class AntiderivativeExample(Scene):
@@ -1694,8 +1644,6 @@ class CoordinateSystem:
         Examples
         --------
          .. manim:: GetSecantSlopeGroupExample
-            :title: Example: GetSecantSlopeGroup
-            :hide_levels: 1
             :save_last_frame:
 
             class GetSecantSlopeGroupExample(Scene):
@@ -1798,7 +1746,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: GetVerticalLinesToGraph
-            :hide_levels: 1
             :save_last_frame:
 
             class GetVerticalLinesToGraph(Scene):
@@ -1867,8 +1814,6 @@ class CoordinateSystem:
         Examples
         --------
         .. manim:: TLabelExample
-            :title: Example: TLabel
-            :hide_levels: 1
             :save_last_frame:
 
             class TLabelExample(Scene):
@@ -1914,7 +1859,7 @@ class CoordinateSystem:
     def _origin_shift(axis_range: Sequence[float]) -> float: ...
 
 
-class Axes(VGroup, CoordinateSystem, metaclass=ConvertToOpenGL):
+class Axes(VGroup, CoordinateSystem):
     """Creates a set of axes.
 
     Parameters
@@ -1941,8 +1886,6 @@ class Axes(VGroup, CoordinateSystem, metaclass=ConvertToOpenGL):
     Examples
     --------
     .. manim:: LogScalingExample
-        :title: Example: LogScaling
-        :hide_levels: 1
         :save_last_frame:
 
         class LogScalingExample(Scene):
@@ -1963,7 +1906,6 @@ class Axes(VGroup, CoordinateSystem, metaclass=ConvertToOpenGL):
     mobjects that represent the axes:
 
     .. manim:: AxesWithDifferentTips
-        :hide_levels: 1
         :save_last_frame:
 
         class AxesWithDifferentTips(Scene):
@@ -2172,8 +2114,6 @@ class Axes(VGroup, CoordinateSystem, metaclass=ConvertToOpenGL):
             array([0.86, 0.  , 0.  ])
 
         .. manim:: CoordsToPointExample
-            :title: Example: CoordsToPoint
-            :hide_levels: 1
             :save_last_frame:
 
             class CoordsToPointExample(Scene):
@@ -2268,8 +2208,6 @@ class Axes(VGroup, CoordinateSystem, metaclass=ConvertToOpenGL):
 
 
         .. manim:: PointToCoordsExample
-            :title: Example: PointToCoords
-            :hide_levels: 1
             :save_last_frame:
 
             class PointToCoordsExample(Scene):
@@ -2333,8 +2271,6 @@ class Axes(VGroup, CoordinateSystem, metaclass=ConvertToOpenGL):
         Examples
         --------
         .. manim:: GetAxisLabelsExample
-            :title: Example: GetAxisLabels
-            :hide_levels: 1
             :save_last_frame:
 
             class GetAxisLabelsExample(Scene):
@@ -2396,8 +2332,6 @@ class Axes(VGroup, CoordinateSystem, metaclass=ConvertToOpenGL):
         Examples
         --------
         .. manim:: LineGraphExample
-            :title: Example: LineGraph
-            :hide_levels: 1
             :save_last_frame:
 
             class LineGraphExample(Scene):
@@ -2486,11 +2420,7 @@ class ThreeDAxes(Axes):
         The direction of the normal.
     num_axis_pieces
         The number of pieces used to construct the axes.
-    light_source
-        The direction of the light source.
     depth
-        Currently non-functional.
-    gloss
         Currently non-functional.
     kwargs
         Additional arguments to be passed to :class:`Axes`.
@@ -2507,10 +2437,8 @@ class ThreeDAxes(Axes):
         z_axis_config: dict[str, Any] | None = None,
         z_normal: Vector3DLike = DOWN,
         num_axis_pieces: int = 20,
-        light_source: Point3DLike = 9 * DOWN + 7 * LEFT + 10 * OUT,
-        # opengl stuff (?)
+        # Unused. TODO: remove (kept so that existing calls keep working).
         depth: Any = None,
-        gloss: float = 0.5,
         **kwargs: dict[str, Any],
     ):
         super().__init__(
@@ -2533,8 +2461,6 @@ class ThreeDAxes(Axes):
 
         self.z_normal = z_normal
         self.num_axis_pieces = num_axis_pieces
-
-        self.light_source = np.array(light_source)
 
         self.dimension = 3
 
@@ -2564,30 +2490,15 @@ class ThreeDAxes(Axes):
         self.add(z_axis)
         self.z_axis = z_axis
 
-        if config.renderer == RendererType.CAIRO:
-            self._add_3d_pieces()
-            self._set_axis_shading()
+        self._add_3d_pieces()
 
     def _add_3d_pieces(self) -> None:
         for axis in self.axes:
             axis.pieces = VGroup(*axis.get_pieces(self.num_axis_pieces))
             axis.add(axis.pieces)
             axis.set_stroke(width=0, family=False)
-            axis.set_shade_in_3d(True)
-
-    def _set_axis_shading(self) -> None:
-        def make_func(axis):
-            vect = self.light_source
-            return lambda: (
-                axis.get_edge_center(-vect),
-                axis.get_edge_center(vect),
-            )
-
-        for axis in self:
-            for submob in axis.family_members_with_points():
-                submob.get_gradient_start_and_end_points = make_func(axis)
-                submob.get_unit_normal = lambda a: np.ones(3)
-                submob.set_sheen(0.2)
+            # Ordered by depth, unlit.
+            axis.set_sort_by_depth(True)
 
     def get_y_axis_label(
         self,
@@ -2624,8 +2535,6 @@ class ThreeDAxes(Axes):
         Examples
         --------
         .. manim:: GetYAxisLabelExample
-            :title: Example: GetYAxisLabel
-            :hide_levels: 1
             :save_last_frame:
 
             class GetYAxisLabelExample(ThreeDScene):
@@ -2676,8 +2585,6 @@ class ThreeDAxes(Axes):
         Examples
         --------
         .. manim:: GetZAxisLabelExample
-            :title: Example: GetZAxisLabel
-            :hide_levels: 1
             :save_last_frame:
 
             class GetZAxisLabelExample(ThreeDScene):
@@ -2729,8 +2636,6 @@ class ThreeDAxes(Axes):
         Examples
         --------
         .. manim:: GetAxisLabelsExample
-            :title: Example: GetAxisLabels
-            :hide_levels: 1
             :save_last_frame:
 
             class GetAxisLabelsExample(ThreeDScene):
@@ -2782,8 +2687,6 @@ class NumberPlane(Axes):
     Examples
     --------
     .. manim:: NumberPlaneExample
-        :title: Example: NumberPlane
-        :hide_levels: 1
         :save_last_frame:
 
         class NumberPlaneExample(Scene):
@@ -2798,7 +2701,6 @@ class NumberPlane(Axes):
                 self.add(number_plane)
 
     .. manim:: NumberPlaneScaled
-        :hide_levels: 1
         :save_last_frame:
 
         class NumberPlaneScaled(Scene):
@@ -2823,13 +2725,13 @@ class NumberPlane(Axes):
     def __init__(
         self,
         x_range: Sequence[float] | None = (
-            -config["frame_x_radius"],
-            config["frame_x_radius"],
+            -config.frame_x_radius,
+            config.frame_x_radius,
             1,
         ),
         y_range: Sequence[float] | None = (
-            -config["frame_y_radius"],
-            config["frame_y_radius"],
+            -config.frame_y_radius,
+            config.frame_y_radius,
             1,
         ),
         x_length: float | None = None,
@@ -3077,8 +2979,6 @@ class PolarPlane(Axes):
     Examples
     --------
     .. manim:: PolarPlaneExample
-        :title: Example: PolarPlane
-        :hide_levels: 1
         :ref_classes: PolarPlane
         :save_last_frame:
 
@@ -3095,7 +2995,7 @@ class PolarPlane(Axes):
 
     def __init__(
         self,
-        radius_max: float = config["frame_y_radius"],
+        radius_max: float = config.frame_y_radius,
         size: float | None = None,
         radius_step: float = 1,
         azimuth_step: float | None = None,
@@ -3446,8 +3346,6 @@ class ComplexPlane(NumberPlane):
     Examples
     --------
     .. manim:: ComplexPlaneExample
-        :title: Example: ComplexPlane
-        :hide_levels: 1
         :save_last_frame:
         :ref_classes: Dot MathTex
 

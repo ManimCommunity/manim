@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import contextlib
-import copy
+import dataclasses
 import functools
 import hashlib
 import inspect
 import json
 import weakref
 import zlib
-from collections.abc import Callable, Hashable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from time import perf_counter
 from types import FunctionType, MappingProxyType, MethodType, ModuleType
 from typing import TYPE_CHECKING, Any, overload
@@ -18,12 +18,12 @@ from typing import TYPE_CHECKING, Any, overload
 import numpy as np
 
 from manim._config import config, logger
+from manim.appearance.paint import ColorField, Paint
 
 if TYPE_CHECKING:
     from manim.animation.animation import Animation
+    from manim.camera import Camera
     from manim.mobject.mobject import Mobject
-    from manim.renderer.cairo.camera import Camera
-    from manim.renderer.opengl.camera import OpenGLCamera
     from manim.scene.scene import Scene
 
 __all__ = ["KEYS_TO_FILTER_OUT", "get_hash_from_play_call", "get_json"]
@@ -98,15 +98,6 @@ _derived_attribute_cache: weakref.WeakKeyDictionary[type, frozenset[str]] = (
 )
 
 
-def invalidate_derived_attribute_names() -> None:
-    """Forget the collected names, so that they are collected again.
-
-    :meth:`ManimConfig.renderer` calls this after it changes the base classes of
-    mobject classes, because the names of their subclasses can change too.
-    """
-    _derived_attribute_cache.clear()
-
-
 def _derived_attribute_names(klass: type) -> frozenset[str]:
     """Return the attribute names of a class that the cache key leaves out.
 
@@ -119,9 +110,7 @@ def _derived_attribute_names(klass: type) -> frozenset[str]:
     - every :class:`functools.cached_property`;
     - every name listed in ``_hash_excluded_attributes``.
 
-    The result is kept per class until :func:`invalidate_derived_attribute_names`
-    clears it. Changing ``config.renderer`` does this, because it changes the base
-    classes of existing mobject classes.
+    The result is memoized per class.
     """
     cached = _derived_attribute_cache.get(klass)
     if cached is not None:
@@ -141,144 +130,44 @@ def _derived_attribute_names(klass: type) -> frozenset[str]:
 
 
 class _Memoizer:
-    """Implements the memoization logic to optimize the hashing procedure and prevent
-    the circular references within iterable processed.
+    """Number objects in traversal order for one serialization.
 
-    Keeps a record of all the processed objects, and handle the logic to return a place
-    holder instead of the original object if the object has already been processed
-    by the hashing logic (i.e, recursively checked, converted to JSON, etc..).
-
-    This class uses two signatures functions to keep a track of processed objects :
-    hash or id. Whenever possible, hash is used to ensure a broader object
-    content-equality detection.
+    A repeated reference must say *which* earlier object it points to:
+    [red, blue, red] and [red, blue, blue] need different play keys. Use
+    identity, not hash equality, to detect repeats and cycles. Only the
+    traversal numbers go into the key, never process-local addresses.
     """
 
-    # Can be changed to whatever string to help debugging the JSON generation.
-    ALREADY_PROCESSED_PLACEHOLDER = "AP"
     THRESHOLD_WARNING = 170_000
 
     def __init__(self) -> None:
-        self._already_processed: set[tuple[str, int]] = set()
-        # Keep tracked objects alive for this serialization operation. CPython can
-        # otherwise reuse a transient object's address before encoding has completed;
-        # this also matters for objects whose hash is derived from their identity.
+        self._numbers: dict[int, int] = {}
+        # In particular, keep transient closure dictionaries alive so their
+        # addresses cannot be reused during the traversal.
         self._keep_alive: dict[int, Any] = {}
 
-    def check_already_processed_decorator(self, is_method: bool = False) -> Callable:
-        """Decorator to handle the arguments that goes through the decorated function.
-        Returns the value of ALREADY_PROCESSED_PLACEHOLDER if the obj has been processed,
-        or lets the decorated function call go ahead.
-
-        Parameters
-        ----------
-        is_method
-            Whether the function passed is a method, by default False.
-        """
-
-        def layer(func: Callable[[Any], Any]) -> Callable:
-            # NOTE : There is probably a better way to separate both case when func is
-            # a method or a function.
-            if is_method:
-                return lambda obj_self, obj: self._handle_already_processed(
-                    obj,
-                    default_function=lambda obj: func(obj_self, obj),
-                )
-            return lambda obj: self._handle_already_processed(
-                obj, default_function=func
-            )
-
-        return layer
-
     def check_already_processed(self, obj: Any) -> Any:
-        """Checks if obj has been already processed. Returns itself if it has not been,
-        or the value of ALREADY_PROCESSED_PLACEHOLDER if it has.
-        Marks the object as processed in the second case.
-
-        Parameters
-        ----------
-        obj
-            The object to check.
-
-        Returns
-        -------
-        Any
-            Either the object itself or the placeholder.
-        """
-        # When the object is not memoized, we return the object itself.
-        return self._handle_already_processed(obj, lambda x: x)
-
-    def mark_as_processed(self, obj: Any) -> None:
-        """Marks an object as processed.
-
-        Parameters
-        ----------
-        obj
-            The object to mark as processed.
-        """
-        self._handle_already_processed(obj, lambda x: x)
-        self._return(obj, id, lambda x: x, memoizing=False)
-
-    def _handle_already_processed(
-        self,
-        obj: Any,
-        default_function: Callable[[Any], Any],
-    ) -> str | Any:
-        if isinstance(
-            obj,
-            (
-                int,
-                float,
-                str,
-                complex,
-            ),
-        ) and obj not in [None, self.ALREADY_PROCESSED_PLACEHOLDER]:
-            # It makes no sense (and it'd slower) to memoize objects of these primitive
-            # types.  Hence, we simply return the object.
+        """Return the object on first encounter, a numbered reference thereafter."""
+        if obj is None or isinstance(obj, (int, float, str, complex)):
             return obj
-        if isinstance(obj, Hashable):
-            try:
-                return self._return(obj, hash, default_function)
-            except TypeError:
-                # In case of an error with the hash (eg an object is marked as hashable
-                # but contains a non hashable within it)
-                # Fallback to use the built-in function id instead.
-                pass
-        return self._return(obj, id, default_function)
-
-    def _return(
-        self,
-        obj: Any,
-        obj_to_membership_sign: Callable[[Any], int],
-        default_func: Callable[[Any], Any],
-        memoizing: bool = True,
-    ) -> str | Any:
-        # hash() values and id() addresses are both raw ints that share no meaning, so entries are tagged with
-        # their signature kind: in an untagged set, a hash() value that numerically equals a recorded id() address
-        # (or vice versa) collapses a never-processed object to the placeholder.
-        sign_kind = "h" if obj_to_membership_sign is hash else "i"
-        signature = obj_to_membership_sign(obj)
-        obj_membership_sign = (sign_kind, signature)
-        if obj_membership_sign in self._already_processed:
-            return self.ALREADY_PROCESSED_PLACEHOLDER
-        if memoizing:
-            if (
-                not config.disable_caching_warning
-                and len(self._already_processed) == self.THRESHOLD_WARNING
-            ):
-                logger.warning(
-                    "It looks like the scene contains a lot of sub-mobjects. Caching "
-                    "is sometimes not suited to handle such large scenes, you might "
-                    "consider disabling caching with --disable_caching to potentially "
-                    "speed up the rendering process.",
-                )
-                logger.warning(
-                    "You can disable this warning by setting disable_caching_warning "
-                    "to True in your config file.",
-                )
-
-            self._already_processed.add(obj_membership_sign)
-            self._keep_alive.setdefault(id(obj), obj)
-        return default_func(obj)
+        identity = id(obj)
+        if identity in self._numbers:
+            return {"$ref": self._numbers[identity]}
+        number = len(self._numbers)
+        if not config.disable_caching_warning and number == self.THRESHOLD_WARNING:
+            logger.warning(
+                "It looks like the scene contains a lot of sub-mobjects. Caching "
+                "is sometimes not suited to handle such large scenes, you might "
+                "consider disabling caching with --disable_caching to potentially "
+                "speed up the rendering process.",
+            )
+            logger.warning(
+                "You can disable this warning by setting disable_caching_warning "
+                "to True in your config file.",
+            )
+        self._numbers[identity] = number
+        self._keep_alive[identity] = obj
+        return obj
 
 
 class _CustomEncoder(json.JSONEncoder):
@@ -320,7 +209,14 @@ class _CustomEncoder(json.JSONEncoder):
             (MethodType, FunctionType),
         ):
             cvars = inspect.getclosurevars(obj)
-            cvardict = {**copy.copy(cvars.globals), **copy.copy(cvars.nonlocals)}
+            # Sorted by name: getclosurevars collects the globals in a set, whose
+            # order changes with the hash seed of each process, and so would keys.
+            cvardict = dict(
+                sorted(
+                    {**cvars.globals, **cvars.nonlocals}.items(),
+                    key=lambda item: item[0],
+                )
+            )
             for i in list(cvardict):
                 # NOTE : All module types objects are removed, because otherwise it
                 # throws ValueError: Circular reference detected if not. TODO
@@ -335,6 +231,21 @@ class _CustomEncoder(json.JSONEncoder):
                 # See https://github.com/ManimCommunity/manim/pull/402.
                 code = ""
             return self._cleaned_iterable({"code": code, "nonlocals": cvardict})
+        elif isinstance(obj, ColorField):
+            # The content, never the process-local grid id.
+            return {
+                "paint": "ColorField",
+                "grid": _hash_ndarray(obj.grid),
+                "corners": _hash_ndarray(obj.corners),
+                "opacity": obj.opacity,
+            }
+        elif isinstance(obj, Paint):
+            # Immutable values: hash what they hold (Paint._value_state: the slots
+            # of every class and a __dict__), so paints of one's own hash by their
+            # values too.
+            return self._cleaned_iterable(
+                {"paint": type(obj).__qualname__, **obj._value_state()}
+            )
         elif isinstance(obj, np.ndarray):
             if obj.__class__ is not np.ndarray or obj.dtype.hasobject:
                 if obj.size > 1000:
@@ -342,6 +253,18 @@ class _CustomEncoder(json.JSONEncoder):
                     return f"TRUNCATED ARRAY: {repr(obj)}"
                 return repr(obj)
             return _hash_ndarray(obj)
+        elif dataclasses.is_dataclass(obj) and not hasattr(obj, "__dict__"):
+            # Slotted dataclasses (materials) have no __dict__: hash their fields,
+            # with the type, so that two values that differ are two keys.
+            return self._cleaned_iterable(
+                {
+                    "type": type(obj).__qualname__,
+                    **{
+                        field.name: getattr(obj, field.name)
+                        for field in dataclasses.fields(obj)
+                    },
+                }
+            )
         elif hasattr(obj, "__dict__"):
             temp = obj.__dict__
             derived = _derived_attribute_names(type(obj))
@@ -354,6 +277,9 @@ class _CustomEncoder(json.JSONEncoder):
             return self._cleaned_iterable(temp)
         elif isinstance(obj, np.uint8):
             return int(obj)
+        elif hasattr(obj, "_hash_state"):
+            # Objects without a __dict__ (slots) that say what they are keyed by.
+            return self._cleaned_iterable(obj._hash_state())
         # Serialize it with only the type of the object. You can change this to whatever string when debugging the serialization process.
         return str(type(obj))
 
@@ -367,7 +293,7 @@ class _CustomEncoder(json.JSONEncoder):
         """Check for circular reference at each iterable that will go through the JSONEncoder, as well as key of the wrong format.
 
         If a key with a bad format is found (i.e not a int, string, or float), it gets replaced by its hash using the same process implemented here.
-        If a circular reference is found within the iterable, it will be replaced by the value of ALREADY_PROCESSED_PLACEHOLDER.
+        Repeated objects, including circular references, become numbered references.
 
         Parameters
         ----------
@@ -394,11 +320,11 @@ class _CustomEncoder(json.JSONEncoder):
         def _iter_check_dict(dct: dict[Any, Any]) -> dict[Any, Any]:
             processed_dict = {}
             for k, v in dct.items():
-                v = self._memoizer.check_already_processed(v)
                 if k in KEYS_TO_FILTER_OUT and not (
                     self.include_pixel_array and k == "pixel_array"
                 ):
                     continue
+                v = self._memoizer.check_already_processed(v)
                 # We check if the k is of the right format (supported by JSON)
                 if not isinstance(k, (str, int, float, bool)) and k is not None:
                     k_new = _key_to_hash(k)
@@ -433,7 +359,7 @@ class _CustomEncoder(json.JSONEncoder):
         :class:`str`
            The object encoder with the standard json process.
         """
-        self._memoizer.mark_as_processed(obj)
+        obj = self._memoizer.check_already_processed(obj)
         if isinstance(obj, (dict, list, tuple)):
             return super().encode(self._cleaned_iterable(obj))
         return super().encode(obj)
@@ -471,7 +397,7 @@ def get_json(obj: Any, *, include_pixel_array: bool = False) -> str:
 
 def get_hash_from_play_call(
     scene_object: Scene,
-    camera_object: Camera | OpenGLCamera,
+    camera_object: Camera,
     animations_list: Iterable[Animation],
     current_mobjects_list: Iterable[Mobject],
     *,
@@ -506,15 +432,15 @@ def get_hash_from_play_call(
     :class:`str`
         A filename-safe digest of all visual cache inputs.
     """
-    if backend not in {"cairo", "opengl"}:
-        raise ValueError(f"Unsupported cache backend: {backend}")
+    if not backend:
+        raise ValueError("A backend name is required for cache identity.")
     if not encoder_fingerprint:
         raise ValueError("An encoder fingerprint is required for cache identity.")
 
     logger.debug("Hashing ...")
     t_start = perf_counter()
     memoizer = _Memoizer()
-    memoizer.mark_as_processed(scene_object)
+    memoizer.check_already_processed(scene_object)
     camera_json = _get_json(camera_object, memoizer)
     animations_list_json = [
         _get_json(animation, memoizer, include_pixel_array=True)

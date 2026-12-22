@@ -4,7 +4,6 @@ Examples
 --------
 
 .. manim:: Indications
-    :hide_levels: 1
 
     class Indications(Scene):
         def construct(self):
@@ -41,7 +40,7 @@ __all__ = [
 ]
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any, Self, cast
 
 import numpy as np
 
@@ -49,7 +48,6 @@ from manim.mobject.geometry.arc import Circle, Dot
 from manim.mobject.geometry.line import Line
 from manim.mobject.geometry.polygram import Rectangle
 from manim.mobject.geometry.shape_matchers import SurroundingRectangle
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
 
 from .._config import config
 from ..animation.animation import Animation
@@ -89,7 +87,6 @@ class FocusOn(Transform):
     Examples
     --------
     .. manim:: UsingFocusOn
-        :hide_levels: 1
 
         class UsingFocusOn(Scene):
             def construct(self):
@@ -145,7 +142,6 @@ class Indicate(Transform):
     Examples
     --------
     .. manim:: UsingIndicate
-        :hide_levels: 1
 
         class UsingIndicate(Scene):
             def construct(self):
@@ -166,7 +162,7 @@ class Indicate(Transform):
         self.scale_factor = scale_factor
         super().__init__(mobject, rate_func=rate_func, **kwargs)
 
-    def create_target(self) -> Mobject | OpenGLMobject:
+    def create_target(self) -> Mobject:
         target = self.mobject.copy()
         target.scale(self.scale_factor)
         target.set_color(self.color)
@@ -200,7 +196,6 @@ class Flash(AnimationGroup):
     Examples
     --------
     .. manim:: UsingFlash
-        :hide_levels: 1
 
         class UsingFlash(Scene):
             def construct(self):
@@ -210,7 +205,6 @@ class Flash(AnimationGroup):
                 self.wait()
 
     .. manim:: FlashOnCircle
-        :hide_levels: 1
 
         class FlashOnCircle(Scene):
             def construct(self):
@@ -269,7 +263,7 @@ class Flash(AnimationGroup):
     def create_line_anims(self) -> Iterable[ShowPassingFlash]:
         return [
             ShowPassingFlash(
-                line,
+                cast(VMobject, line),
                 time_width=self.time_width,
                 run_time=self.run_time,
                 **self.animation_config,
@@ -291,7 +285,6 @@ class ShowPassingFlash(ShowPartial):
     Examples
     --------
     .. manim:: TimeWidthValues
-        :hide_levels: 1
 
         class TimeWidthValues(Scene):
             def construct(self):
@@ -387,7 +380,6 @@ class ApplyWave(Homotopy):
     --------
 
     .. manim:: ApplyingWaves
-        :hide_levels: 1
 
         class ApplyingWaves(Scene):
             def construct(self):
@@ -518,7 +510,6 @@ class Wiggle(Animation):
     --------
 
     .. manim:: ApplyingWaves
-        :hide_levels: 1
 
         class ApplyingWaves(Scene):
             def construct(self):
@@ -566,7 +557,7 @@ class Wiggle(Animation):
         starting_submobject: Mobject,
         alpha: float,
     ) -> Self:
-        submobject.points[:, :] = starting_submobject.points
+        submobject.points = starting_submobject.points
         submobject.scale(
             interpolate(1, self.scale_value, there_and_back(alpha)),
             about_point=self.get_scale_about_point(),
@@ -607,7 +598,6 @@ class Circumscribe(Succession):
     --------
 
     .. manim:: UsingCircumscribe
-        :hide_levels: 1
 
         class UsingCircumscribe(Scene):
             def construct(self):
@@ -698,8 +688,6 @@ class Blink(Succession):
     --------
 
     .. manim:: BlinkingExample
-        :title: Example: Blinking
-        :hide_levels: 1
 
         class BlinkingExample(Scene):
             def construct(self):
