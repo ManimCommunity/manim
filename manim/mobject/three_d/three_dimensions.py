@@ -170,7 +170,7 @@ class Surface(MeshMobject):
         for name in ("points", "triangles", "uvs"):
             if name in kwargs:
                 raise TypeError(f"Surface generates its own {name}.")
-        self.func = func
+        self._func = func
         self.u_range: tuple[float, float] = _pair(u_range, "u_range")
         self.v_range: tuple[float, float] = _pair(v_range, "v_range")
         self.resolution: tuple[int, int] = (
@@ -207,11 +207,17 @@ class Surface(MeshMobject):
             self.u_range = mobject.u_range
             self.v_range = mobject.v_range
 
+    def func(self, u: float, v: float) -> Point3DLike:
+        """The point of the surface at the parameters ``(u, v)``, as the function
+        passed to the constructor gives it.
+        """
+        return self._func(u, v)
+
     def generate_points(self) -> Self:
         nu, nv = self.resolution
         us = np.linspace(*self.u_range, nu + 1)
         vs = np.linspace(*self.v_range, nv + 1)
-        grid = np.array([[self.func(u, v) for v in vs] for u in us], dtype=float)
+        grid = np.array([[self._func(u, v) for v in vs] for u in us], dtype=float)
         return self._build(grid)
 
     def _build(self, grid: Point3DGrid) -> Self:

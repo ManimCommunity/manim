@@ -371,6 +371,17 @@ def test_parametric_surface_ranges_and_resolution_are_pairs(name: str) -> None:
     assert surface.resolution == (3, 4)
 
 
+def test_surface_func_is_a_method_that_copies_rebind() -> None:
+    np.testing.assert_array_equal(_saddle().func(0.5, 2), [0.5, 2, 1])
+    sphere = Sphere()
+    assert "func" not in vars(sphere)
+    larger = sphere.copy()
+    larger.radius = 3
+    larger.generate_points()
+    assert larger.width == pytest.approx(6)
+    assert sphere.width == pytest.approx(2)
+
+
 @pytest.mark.parametrize("name", ["points", "triangles", "uvs"])
 def test_surface_generates_its_own_grid(name: str) -> None:
     with pytest.raises(TypeError, match=name):
