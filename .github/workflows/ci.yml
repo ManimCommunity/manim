@@ -52,10 +52,9 @@ jobs:
 
       - name: Install system dependencies (Linux)
         if: runner.os == 'Linux'
-        uses: awalsh128/cache-apt-pkgs-action@latest
-        with:
-          packages: python3-opengl libpango1.0-dev xvfb freeglut3-dev
-          version: 1.0
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-opengl libpango1.0-dev xvfb freeglut3-dev
 
       - name: Install Texlive (Linux)
         if: runner.os == 'Linux'
