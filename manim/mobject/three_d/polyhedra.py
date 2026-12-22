@@ -50,7 +50,6 @@ class Polyhedron(VGroup):
     To understand how to create a custom polyhedra, let's use the example of a rather simple one - a square pyramid.
 
     .. manim:: SquarePyramidScene
-        :title: Example: SquarePyramid
         :hide_levels: 1
         :save_last_frame:
 
@@ -175,7 +174,6 @@ class Tetrahedron(Polyhedron):
     --------
 
     .. manim:: TetrahedronScene
-        :title: Example: Tetrahedron
         :hide_levels: 1
         :save_last_frame:
 
@@ -212,7 +210,6 @@ class Octahedron(Polyhedron):
     --------
 
     .. manim:: OctahedronScene
-        :title: Example: Octahedron
         :hide_levels: 1
         :save_last_frame:
 
@@ -260,7 +257,6 @@ class Icosahedron(Polyhedron):
     --------
 
     .. manim:: IcosahedronScene
-        :title: Example: Icosahedron
         :hide_levels: 1
         :save_last_frame:
 
@@ -327,7 +323,6 @@ class Dodecahedron(Polyhedron):
     --------
 
     .. manim:: DodecahedronScene
-        :title: Example: Dodecahedron
         :hide_levels: 1
         :save_last_frame:
 
@@ -398,7 +393,6 @@ class ConvexHull3D(Polyhedron):
     Examples
     --------
     .. manim:: ConvexHull3DExample
-        :title: Example: ConvexHull3D
         :hide_levels: 1
         :save_last_frame:
         :quality: high
