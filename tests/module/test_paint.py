@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 import numpy as np
 import pytest
@@ -14,6 +14,7 @@ from manim import (
     BLUE,
     DOWN,
     GREEN,
+    LEFT,
     PI,
     RED,
     RIGHT,
@@ -751,6 +752,58 @@ def test_rgba_reaches_rendered_path_and_mesh(renderer: str) -> None:
             pixels = np.asarray(scene.get_image().convert("RGB"))
             for column in (69, 123):
                 np.testing.assert_allclose(pixels[52, column], [128, 0, 0], atol=1)
+        finally:
+            scene.renderer.close()
+
+
+@pytest.mark.parametrize("name", ["fill", "stroke", "background_stroke"])
+@pytest.mark.parametrize(
+    "make", [list, tuple, np.array, iter], ids=["list", "tuple", "array", "iterator"]
+)
+def test_constructor_takes_one_opacity_per_stop(
+    name: str, make: Callable[[list[float]], Iterable[float]]
+) -> None:
+    # Regression of #5178: VMobject(stroke_opacity=[0, 1]) raised a ValueError.
+    square = Square(**{f"{name}_opacity": make([0, 0.5, 1])})
+    np.testing.assert_allclose(getattr(square, name).opacities, [0, 0.5, 1])
+    # With a color as well, which is set after the opacities.
+    square = Square(**{f"{name}_color": RED, f"{name}_opacity": make([0, 0.5, 1])})
+    assert getattr(square, name) == LinearGradient([RED] * 3, [0, 0.5, 1])
+
+
+def test_constructor_opacities_are_the_ones_of_the_setters() -> None:
+    rgba = (1.0, 0.0, 0.0, 0.5)
+    square = Square(color=rgba, fill_opacity=[0, 1])
+    assert square.fill == LinearGradient(["#FF0000"] * 2, [0, 1])
+    assert square.stroke == SolidColor("#FF0000", 0.5)
+    square = Square(stroke_color=[RED, BLUE], stroke_opacity=[0, 1])
+    assert square.stroke == Square().set_stroke([RED, BLUE], opacity=[0, 1]).stroke
+    assert Square(fill_opacity=[0.5]).fill == Square(fill_opacity=0.5).fill
+
+
+@pytest.mark.parametrize("renderer", ["cairo", "opengl"])
+def test_traced_path_with_opacity_stops_fades_along_its_direction(
+    renderer: str,
+) -> None:
+    # The DissipatingPathExample in the docstring of TracedPath.
+    from manim import Dot, Scene, TracedPath, tempconfig
+
+    with tempconfig(
+        {"renderer": renderer, "dry_run": True, "pixel_width": 192, "pixel_height": 108}
+    ):
+        scene = Scene()
+        try:
+            dot = Dot(3 * RIGHT)
+            path = TracedPath(dot.get_center, stroke_width=20, stroke_opacity=[0, 1])
+            path.update(0)
+            dot.move_to(3 * LEFT)
+            path.update(0)
+            scene.add(path)
+            pixels = np.asarray(scene.get_image().convert("L")).astype(int)
+            # The stops run along UL: transparent on the right, opaque on the left.
+            columns = np.array([60, 80, 96, 112, 132])
+            x = (columns + 0.5 - 96) / 108 * 8  # the frame is 8 units high
+            np.testing.assert_allclose(pixels[54, columns], 255 * (3 - x) / 6, atol=2)
         finally:
             scene.renderer.close()
 
