@@ -366,7 +366,7 @@ _TEMPLATE = jinja2.Template(
 {% elif format == "mp4" %}
 .. raw:: html
 
-    <video class="manim-video" controls loop {{ " autoplay " if autoplay }} src="{{ uri }}" alt="{{ clsname }}"></video>
+    <video class="manim-video" controls loop {{ "autoplay" if autoplay else 'preload="none"' | safe }} src="{{ uri }}" alt="{{ clsname }}"></video>
 
 {% else %}
 .. raw:: html
