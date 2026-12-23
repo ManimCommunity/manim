@@ -18,6 +18,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: AddTextLetterByLetterScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: AddTextLetterByLetter
@@ -33,6 +34,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: AddTextWordByWordScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: AddTextWordByWord
@@ -48,6 +50,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: AnimationGroupScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: AnimationGroup
@@ -66,6 +69,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ApplyComplexFunctionScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ApplyComplexFunction
@@ -84,6 +88,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ApplyFunctionScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ApplyFunction
@@ -102,6 +107,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ApplyMatrixScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ApplyMatrix
@@ -120,6 +126,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ApplyMethodScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ApplyMethod
@@ -138,6 +145,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ApplyPointwiseFunctionScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ApplyPointwiseFunction
@@ -156,6 +164,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ApplyWaveScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ApplyWave
@@ -171,6 +180,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: BlinkScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Blink
@@ -189,6 +199,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: BroadcastScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Broadcast
@@ -206,6 +217,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ChangeDecimalToValueScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ChangeDecimalToValue
@@ -224,6 +236,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ChangeSpeedScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ChangeSpeed
@@ -242,6 +255,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ChangingDecimalScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ChangingDecimal
@@ -260,6 +274,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: CircumscribeScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Circumscribe
@@ -276,6 +291,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ClockwiseTransformScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ClockwiseTransform
@@ -294,6 +310,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ComplexHomotopyScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ComplexHomotopy
@@ -312,6 +329,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: CounterclockwiseTransformScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: CounterclockwiseTransform
@@ -330,6 +348,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: CreateScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Create
@@ -345,6 +364,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: CyclicReplaceScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: CyclicReplace
@@ -364,6 +384,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: DrawBorderThenFillScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: DrawBorderThenFill
@@ -381,6 +402,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: FadeInScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: FadeIn
@@ -399,6 +421,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: FadeOutScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: FadeOut
@@ -417,6 +440,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: FadeToColorScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: FadeToColor
@@ -435,6 +459,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: FadeTransformScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: FadeTransform
@@ -453,6 +478,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: FadeTransformPiecesScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: FadeTransformPieces
@@ -471,6 +497,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: FlashScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Flash
@@ -491,6 +518,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: FocusOnScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: FocusOn
@@ -508,6 +536,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: GrowArrowScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: GrowArrow
@@ -523,6 +552,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: GrowFromCenterScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: GrowFromCenter
@@ -538,6 +568,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: GrowFromEdgeScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: GrowFromEdge
@@ -556,6 +587,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: GrowFromPointScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: GrowFromPoint
@@ -574,6 +606,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: HomotopyScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Homotopy
@@ -592,6 +625,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: IndicateScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Indicate
@@ -607,6 +641,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: LaggedStartScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: LaggedStart
@@ -625,6 +660,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: LaggedStartMapScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: LaggedStartMap
@@ -644,6 +680,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: MaintainPositionRelativeToScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: MaintainPositionRelativeTo
@@ -662,6 +699,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: MoveAlongPathScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: MoveAlongPath
@@ -682,6 +720,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: MoveToTargetScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: MoveToTarget
@@ -700,6 +739,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: PhaseFlowScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: PhaseFlow
@@ -718,6 +758,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: RemoveTextLetterByLetterScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: RemoveTextLetterByLetter
@@ -733,6 +774,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ReplacementTransformScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ReplacementTransform
@@ -751,6 +793,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: RestoreScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Restore
@@ -770,6 +813,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: RotateScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Rotate
@@ -788,6 +832,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: RotatingScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Rotating
@@ -807,6 +852,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ScaleInPlaceScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ScaleInPlace
@@ -825,6 +871,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ShowIncreasingSubsetsScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ShowIncreasingSubsets
@@ -840,6 +887,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ShowPassingFlashScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ShowPassingFlash
@@ -858,6 +906,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ShowPassingFlashWithThinningStrokeWidthScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ShowPassingFlashWithThinningStrokeWidth
@@ -876,6 +925,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ShowSubmobjectsOneByOneScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ShowSubmobjectsOneByOne
@@ -891,6 +941,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: ShrinkToCenterScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: ShrinkToCenter
@@ -906,6 +957,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: SpinInFromNothingScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: SpinInFromNothing
@@ -921,6 +973,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: SpiralInScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: SpiralIn
@@ -938,6 +991,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: SuccessionScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Succession
@@ -955,6 +1009,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: SwapScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Swap
@@ -973,6 +1028,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: TransformScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Transform
@@ -991,6 +1047,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: TransformFromCopyScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: TransformFromCopy
@@ -1011,6 +1068,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: TransformMatchingShapesScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: TransformMatchingShapes
@@ -1029,6 +1087,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: TransformMatchingTexScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: TransformMatchingTex
@@ -1047,6 +1106,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: TypeWithCursorScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: TypeWithCursor
@@ -1069,6 +1129,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: UncreateScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Uncreate
@@ -1084,6 +1145,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: UntypeWithCursorScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: UntypeWithCursor
@@ -1107,6 +1169,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: UnwriteScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Unwrite
@@ -1122,6 +1185,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: UpdateFromAlphaFuncScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: UpdateFromAlphaFunc
@@ -1140,6 +1204,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: UpdateFromFuncScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: UpdateFromFunc
@@ -1158,6 +1223,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: WiggleScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Wiggle
@@ -1173,6 +1239,7 @@ An overview of animations.
         :class-body: sd-p-1
 
         .. manim:: WriteScene
+            :no_autoplay:
             :hide_levels: 3
             :title: None
             :ref_classes: Write
