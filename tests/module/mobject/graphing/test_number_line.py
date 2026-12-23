@@ -181,6 +181,9 @@ def test_custom_labels_decimal_number_config_without_num_decimal_places(
     """
     captured_decimal_places = []
 
+    class _DummyLabel(VMobject):
+        font_size: float = 0
+
     class _RecordingScale(_ScaleBase):
         def __init__(self):
             super().__init__(custom_labels=True)
@@ -193,7 +196,7 @@ def test_custom_labels_decimal_number_config_without_num_decimal_places(
 
         def get_custom_labels(self, val_range, unit_decimal_places=0, **kwargs):
             captured_decimal_places.append(unit_decimal_places)
-            return [VMobject() for _ in val_range]
+            return [_DummyLabel() for _ in val_range]
 
     config_dict = dict(decimal_number_config)
     original_config = dict(config_dict)
