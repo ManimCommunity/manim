@@ -39,7 +39,7 @@ An overview of mobjects.
 
         .. manim:: AnimatedBoundaryScene
             :no_autoplay:
-            :hide_levels: 3
+            :hide_levels: 2
             :title: None
             :ref_classes: AnimatedBoundary
 
