@@ -374,10 +374,12 @@ class ManimConfig(MutableMapping):
 
         """
         if isinstance(obj, ManimConfig):
-            renderer = obj.renderer
+            # Unset options must clear their old values, but some setters
+            # (e.g. verbosity) reject None.
             self._d.update(obj._d)
-            if renderer is not None:
-                self.renderer = renderer
+            for key, value in obj._d.items():
+                if value is not None:
+                    self[key] = value
             if obj.tex_template:
                 self.tex_template = obj.tex_template
 
