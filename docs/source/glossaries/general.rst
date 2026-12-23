@@ -203,11 +203,6 @@ An overview of important topics, concepts and terms.
 
         A mobject without an appearance that combines other mobjects into one.
 
-        .. note::
-            The primary difference to other mobjects, which also can contain
-            submobjects, is that a group narrows the type of the submobjects, which
-            allows for better type analysis (autocomplete, syntax highlighting, etc.).
-
     Interpolation
 
         Determining intermediate values between a start and an end value.
@@ -303,7 +298,7 @@ An overview of important topics, concepts and terms.
         A function to interpolate between 0 and 1.
 
         .. note::
-            See :mod:`rate functions <.rate_functions>` for common rate functions.
+            See :mod:`.rate_functions` for common rate functions.
 
     Submobject
 
@@ -317,15 +312,12 @@ An overview of important topics, concepts and terms.
 
         A function that is called once every frame.
 
-        .. note::
-            It is most commonly used to adjust mobjects based on some other data.
-
     Value Tracker
 
         A mobject without visual representation that stores a value.
 
         .. note::
-            A value tracker is most commonly used with :meth:`.always_redraw` or other
+            Value trackers are commonly used with :meth:`.always_redraw` or other
             updaters.
 
         .. manim:: ValueTrackerScene

@@ -25,12 +25,12 @@ An overview of mobjects.
 
             class AngleScene(Scene):
                 def construct(self) -> None:
+                    line1 = Line((-3, -2, 0), (3, -2, 0))
+                    line2 = Line((-3, -2, 0), (2, 2, 0))
                     self.add(
-                        Angle(
-                            Line((-3, -2, 0), (3, -2, 0)),
-                            Line((-3, -2, 0), (2, 2, 0)),
-                            radius=2,
-                        )
+                        line1,
+                        line2,
+                        Angle(line1, line2, radius=2),
                     )
 
     .. grid-item-card:: AnnotationDot
@@ -1995,12 +1995,12 @@ An overview of mobjects.
 
             class RightAngleScene(Scene):
                 def construct(self) -> None:
+                    line1 = Line((-3, -2, 0), (3, -2, 0))
+                    line2 = Line((-3, -2, 0), (-3, 3, 0))
                     self.add(
-                        RightAngle(
-                            Line((-3, -2, 0), (3, -2, 0)),
-                            Line((-3, -2, 0), (-3, 3, 0)),
-                            length=1,
-                        ),
+                        line1,
+                        line2,
+                        RightAngle(line1, line2, length=1),
                     )
 
     .. grid-item-card:: RoundedRectangle
