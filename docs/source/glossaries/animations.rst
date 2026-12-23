@@ -13,6 +13,25 @@ An overview of animations.
 .. grid:: 1 1 1 2
     :gutter: 3 3 3 3
 
+    .. grid-item-card:: Add
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: AddScene
+            :no_autoplay:
+            :hide_levels: 3
+            :title: None
+            :ref_classes: Add
+
+            class AddScene(Scene):
+                def construct(self) -> None:
+                    self.play(
+                        Succession(
+                            Add(Square().shift(2 * LEFT), run_time=0.5),
+                            Add(Circle().shift(2 * RIGHT), run_time=0.5),
+                        )
+                    )
+
     .. grid-item-card:: AddTextLetterByLetter
         :class-title: sd-text-center
         :class-body: sd-p-1
@@ -1216,6 +1235,26 @@ An overview of animations.
                     self.play(
                         square.animate.shift(2 * RIGHT),
                         UpdateFromFunc(dot, lambda mobject: mobject.move_to(square)),
+                    )
+
+    .. grid-item-card:: Wait
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: WaitScene
+            :no_autoplay:
+            :hide_levels: 3
+            :title: None
+            :ref_classes: Wait
+
+            class WaitScene(Scene):
+                def construct(self) -> None:
+                    self.play(
+                        Succession(
+                            Create(Square().shift(2 * LEFT)),
+                            Wait(1),
+                            Create(Circle().shift(2 * RIGHT)),
+                        )
                     )
 
     .. grid-item-card:: Wiggle

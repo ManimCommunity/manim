@@ -33,6 +33,28 @@ An overview of mobjects.
                         Angle(line1, line2, radius=2),
                     )
 
+    .. grid-item-card:: AnimatedBoundary
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: AnimatedBoundaryScene
+            :no_autoplay:
+            :hide_levels: 3
+            :title: None
+            :ref_classes: AnimatedBoundary
+
+            class AnimatedBoundaryScene(Scene):
+                def construct(self) -> None:
+                    self.add(
+                        AnimatedBoundary(
+                            Square(side_length=4),
+                            colors=[RED, GREEN, BLUE],
+                            max_stroke_width=10,
+                            cycle_rate=1,
+                        )
+                    )
+                    self.wait(3)
+
     .. grid-item-card:: AnnotationDot
         :class-title: sd-text-center
         :class-body: sd-p-1
@@ -593,6 +615,24 @@ An overview of mobjects.
                             y_range=(-3, 3, 1),
                         )
                     )
+
+    .. grid-item-card:: ComplexValueTracker
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: ComplexValueTrackerScene
+            :no_autoplay:
+            :hide_levels: 2
+            :title: None
+            :ref_classes: ComplexValueTracker
+
+            class ComplexValueTrackerScene(Scene):
+                def construct(self) -> None:
+                    tracker = ComplexValueTracker(2 + 1j)
+                    dot = Dot(radius=0.2, color=YELLOW)
+                    dot.add_updater(lambda mobject: mobject.move_to(tracker.points[0]))
+                    self.add(ComplexPlane(), dot)
+                    self.play(tracker.animate.set_value(-2 - 1j))
 
     .. grid-item-card:: Cone
         :class-title: sd-text-center
@@ -1234,6 +1274,26 @@ An overview of mobjects.
                         )
                     )
 
+    .. grid-item-card:: ImageMobjectFromCamera
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: ImageMobjectFromCameraScene
+            :save_last_frame:
+            :title: None
+            :ref_classes: ImageMobjectFromCamera
+
+            class ImageMobjectFromCameraScene(ZoomedScene):
+                def construct(self) -> None:
+                    camera = Camera()
+                    camera.frame.scale(0.3).move_to(3 * LEFT)
+                    view = ImageMobjectFromCamera(camera).add_display_frame()
+                    self.camera.add_image_mobject_from_camera(view)
+                    self.add(
+                        Star(color=YELLOW).move_to(3 * LEFT),
+                        view.shift(3 * RIGHT),
+                    )
+
     .. grid-item-card:: ImplicitFunction
         :class-title: sd-text-center
         :class-body: sd-p-1
@@ -1597,6 +1657,41 @@ An overview of mobjects.
                         ).scale(2)
                     )
 
+    .. grid-item-card:: MeshMobject
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: MeshMobjectScene
+            :save_last_frame:
+            :hide_levels: 3
+            :title: None
+            :ref_classes: MeshMobject
+
+            class MeshMobjectScene(ThreeDScene):
+                def construct(self) -> None:
+                    self.set_camera_orientation(phi=75 * DEGREES, theta=30 * DEGREES)
+                    self.add(
+                        MeshMobject(
+                            points=np.array(
+                                [
+                                    (2, 2, -1),
+                                    (-2, 2, -1),
+                                    (0, -2, -1),
+                                    (0, 0, 2),
+                                ]
+                            ),
+                            triangles=np.array(
+                                [
+                                    (0, 2, 1),
+                                    (0, 1, 3),
+                                    (1, 2, 3),
+                                    (2, 0, 3),
+                                ]
+                            ),
+                            stroke_width=2,
+                        )
+                    )
+
     .. grid-item-card:: Mobject1D
         :class-title: sd-text-center
         :class-body: sd-p-1
@@ -1616,6 +1711,30 @@ An overview of mobjects.
                         ).add_line(
                             (-4, -1, 0),
                             (4, 1, 0),
+                        )
+                    )
+
+    .. grid-item-card:: Mobject2D
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: Mobject2DScene
+            :save_last_frame:
+            :hide_levels: 3
+            :title: None
+            :ref_classes: Mobject2D
+
+            class Mobject2DScene(Scene):
+                def construct(self) -> None:
+                    self.add(
+                        Mobject2D(
+                            stroke_width=8,
+                        ).add_points(
+                            [
+                                (x, y, 0)
+                                for x in np.linspace(-3, 3, 25)
+                                for y in np.linspace(-2, 2, 17)
+                            ]
                         )
                     )
 
@@ -1759,6 +1878,27 @@ An overview of mobjects.
                         )
                     )
 
+    .. grid-item-card:: ParametricSurface
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: ParametricSurfaceScene
+            :save_last_frame:
+            :hide_levels: 3
+            :title: None
+            :ref_classes: ParametricSurface
+
+            class ParametricSurfaceScene(ThreeDScene):
+                def construct(self) -> None:
+                    self.set_camera_orientation(phi=75 * DEGREES, theta=30 * DEGREES)
+                    self.add(
+                        ParametricSurface(
+                            lambda u, v: (u, v, (u**2 - v**2) / 4),
+                            u_range=(-2, 2),
+                            v_range=(-2, 2),
+                        )
+                    )
+
     .. grid-item-card:: PGroup
         :class-title: sd-text-center
         :class-body: sd-p-1
@@ -1798,6 +1938,26 @@ An overview of mobjects.
                         )
                     )
 
+    .. grid-item-card:: Point
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: PointScene
+            :save_last_frame:
+            :hide_levels: 3
+            :title: None
+            :ref_classes: Point
+
+            class PointScene(Scene):
+                def construct(self) -> None:
+                    self.add(
+                        Point(
+                            location=(0, 0, 0),
+                            color=YELLOW,
+                            stroke_width=50,
+                        )
+                    )
+
     .. grid-item-card:: PointCloudDot
         :class-title: sd-text-center
         :class-body: sd-p-1
@@ -1814,6 +1974,29 @@ An overview of mobjects.
                         PointCloudDot(
                             radius=2.5,
                         )
+                    )
+
+    .. grid-item-card:: PointLight
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: PointLightScene
+            :save_last_frame:
+            :hide_levels: 3
+            :title: None
+            :ref_classes: PointLight
+
+            class PointLightScene(ThreeDScene):
+                def construct(self) -> None:
+                    self.set_camera_orientation(phi=75 * DEGREES, theta=30 * DEGREES)
+                    self.remove(self.light)
+                    self.add(
+                        Sphere(radius=2, fill_color=WHITE),
+                        PointLight(
+                            position=(4, 4, 2),
+                            color=ORANGE,
+                            intensity=100,
+                        ),
                     )
 
     .. grid-item-card:: PolarPlane
@@ -1852,6 +2035,28 @@ An overview of mobjects.
                             (3, -2, 0),
                             (2, 2, 0),
                             (-2, 3, 0),
+                        )
+                    )
+
+    .. grid-item-card:: PolygonFace
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: PolygonFaceScene
+            :save_last_frame:
+            :hide_levels: 3
+            :title: None
+            :ref_classes: PolygonFace
+
+            class PolygonFaceScene(ThreeDScene):
+                def construct(self) -> None:
+                    self.set_camera_orientation(phi=75 * DEGREES, theta=30 * DEGREES)
+                    self.add(
+                        PolygonFace(
+                            (2, -2, -1),
+                            (2, 2, -1),
+                            (-2, 2, 1),
+                            (-2, -2, 1),
                         )
                     )
 
@@ -2404,6 +2609,33 @@ An overview of mobjects.
                         )
                     )
 
+    .. grid-item-card:: ThreeDVMobject
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: ThreeDVMobjectScene
+            :save_last_frame:
+            :hide_levels: 3
+            :title: None
+            :ref_classes: ThreeDVMobject
+
+            class ThreeDVMobjectScene(ThreeDScene):
+                def construct(self) -> None:
+                    self.set_camera_orientation(phi=75 * DEGREES, theta=30 * DEGREES)
+                    self.add(
+                        ThreeDVMobject(
+                            fill_color=BLUE,
+                            fill_opacity=1,
+                        ).set_points_as_corners(
+                            [
+                                (2, -2, -1),
+                                (2, 2, -1),
+                                (-2, 0, 2),
+                                (2, -2, -1),
+                            ]
+                        )
+                    )
+
     .. grid-item-card:: TipableVMobject
         :class-title: sd-text-center
         :class-body: sd-p-1
@@ -2468,6 +2700,29 @@ An overview of mobjects.
                             minor_radius=1,
                         )
                     )
+
+    .. grid-item-card:: TracedPath
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: TracedPathScene
+            :no_autoplay:
+            :hide_levels: 2
+            :title: None
+            :ref_classes: TracedPath
+
+            class TracedPathScene(Scene):
+                def construct(self) -> None:
+                    dot = Dot(2 * LEFT, radius=0.2, color=YELLOW)
+                    self.add(
+                        dot,
+                        TracedPath(
+                            dot.get_center,
+                            stroke_width=8,
+                            stroke_color=BLUE,
+                        ),
+                    )
+                    self.play(dot.animate(path_arc=PI).shift(4 * RIGHT))
 
     .. grid-item-card:: Triangle
         :class-title: sd-text-center
@@ -2563,6 +2818,24 @@ An overview of mobjects.
                         )
                     )
 
+    .. grid-item-card:: ValueTracker
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: ValueTrackerScene
+            :no_autoplay:
+            :hide_levels: 2
+            :title: None
+            :ref_classes: ValueTracker
+
+            class ValueTrackerScene(Scene):
+                def construct(self) -> None:
+                    tracker = ValueTracker(0)
+                    number = DecimalNumber(0, font_size=144)
+                    number.add_updater(lambda mobject: mobject.set_value(tracker.get_value()))
+                    self.add(number)
+                    self.play(tracker.animate.set_value(100))
+
     .. grid-item-card:: Variable
         :class-title: sd-text-center
         :class-body: sd-p-1
@@ -2622,6 +2895,43 @@ An overview of mobjects.
                     self.add(
                         Vector(
                             (3, 2),
+                        )
+                    )
+
+    .. grid-item-card:: VectorField
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: VectorFieldScene
+            :no_autoplay:
+            :hide_levels: 2
+            :title: None
+            :ref_classes: VectorField
+
+            class VectorFieldScene(Scene):
+                def construct(self) -> None:
+                    field = VectorField(lambda pos: -pos[1] * RIGHT + pos[0] * UP)
+                    dot = Dot(2 * RIGHT, radius=0.2, color=YELLOW)
+                    dot.add_updater(field.get_nudge_updater())
+                    self.add(field, dot)
+                    self.wait(3)
+
+    .. grid-item-card:: VectorizedPoint
+        :class-title: sd-text-center
+        :class-body: sd-p-1
+
+        .. manim:: VectorizedPointScene
+            :no_autoplay:
+            :hide_levels: 3
+            :title: None
+            :ref_classes: VectorizedPoint
+
+            class VectorizedPointScene(Scene):
+                def construct(self) -> None:
+                    self.play(
+                        Transform(
+                            Square().shift(2 * LEFT),
+                            VectorizedPoint((2, 0, 0)),
                         )
                     )
 
