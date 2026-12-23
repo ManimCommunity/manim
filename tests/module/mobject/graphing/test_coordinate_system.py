@@ -47,7 +47,6 @@ def test_redrawn_axes_plot_uses_updated_range(explicit_range):
     axes.update(0)
     curve.update(0)
 
-    # The graph must end above/below the redrawn x-axis endpoint at y=sin(6).
     assert curve.get_end()[0] == pytest.approx(axes.x_axis.get_end()[0])
     np.testing.assert_allclose(axes.p2c(curve.get_end()), [6, np.sin(6)])
 

@@ -2026,8 +2026,7 @@ class Axes(VGroup, CoordinateSystem, metaclass=ConvertToOpenGL):
             stretch=stretch,
         )
         if isinstance(mobject, Axes) and self.dimension == mobject.dimension == 2:
-            # A redraw changes the axis endpoints. Plot and coordinate conversion
-            # must interpret them using the ranges of the new axes.
+            # Geometry alone does not update the coordinate mapping.
             self.x_range = copy(mobject.x_range)
             self.y_range = copy(mobject.y_range)
             for axis, target in (
