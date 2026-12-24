@@ -397,14 +397,16 @@ def test_surface_rejects_the_old_checkerboard_argument() -> None:
         Surface(lambda u, v: (u, v, 0), (0, 1), (0, 1), 2, RED, 1, False)
 
 
-def test_surface_positional_fill_and_keyword_only_stroke() -> None:
+def test_surface_takes_its_style_by_keyword() -> None:
+    with pytest.raises(TypeError, match="positional"):
+        Surface(lambda u, v: (u, v, 0), (0, 2), (0, 3), (2, 3), RED)
     surface = Surface(
         lambda u, v: (u, v, 0),
         (0, 2),
         (0, 3),
         (2, 3),
-        RED,
-        0.25,
+        fill_color=RED,
+        fill_opacity=0.25,
         stroke_color=BLUE,
         stroke_width=2,
         stroke_opacity=0.75,
