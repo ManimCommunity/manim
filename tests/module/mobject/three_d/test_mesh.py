@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import pytest
@@ -417,15 +418,70 @@ def test_surface_positional_fill_and_keyword_only_stroke() -> None:
     assert surface.stroke_opacity == 0.75
 
 
-def test_surface_color_and_opacity_precedence() -> None:
-    black = _saddle(fill_color=RED, color=0)
-    np.testing.assert_array_equal(black.rgbas, [[0, 0, 0, 1]])
+@pytest.mark.parametrize(
+    "make",
+    [
+        Square,
+        lambda **kwargs: PolygonFace(ORIGIN, RIGHT, UP, **kwargs),
+        lambda **kwargs: _saddle(**kwargs),
+        Sphere,
+        Dot3D,
+        Cone,
+        Cylinder,
+        Line3D,
+        Arrow3D,
+        lambda **kwargs: Arrow3D(**kwargs).cone,
+        Torus,
+        lambda **kwargs: Cube(**kwargs)[0],
+        lambda **kwargs: Prism(**kwargs)[0],
+        lambda **kwargs: Tetrahedron(faces_config=kwargs).faces[0],
+    ],
+    ids=[
+        "Square",
+        "PolygonFace",
+        "Surface",
+        "Sphere",
+        "Dot3D",
+        "Cone",
+        "Cylinder",
+        "Line3D",
+        "Arrow3D",
+        "Arrow3D-cone",
+        "Torus",
+        "Cube",
+        "Prism",
+        "Tetrahedron",
+    ],
+)
+def test_fill_and_stroke_color_take_precedence_over_color(
+    make: Callable[..., Any],
+) -> None:
+    def colors(**kwargs: Any) -> tuple[ManimColor, ManimColor]:
+        mobject = make(**kwargs)
+        return mobject.get_fill_color(), mobject.get_stroke_color()
+
+    assert colors(color=RED) == (RED, RED)
+    assert colors(color=RED, fill_color=GREEN) == (GREEN, RED)
+    assert colors(color=RED, stroke_color=BLUE) == (RED, BLUE)
+    assert colors(color=RED, fill_color=GREEN, stroke_color=BLUE) == (GREEN, BLUE)
+    # Not lost to a default color of the class either.
+    assert colors(fill_color=GREEN)[0] == GREEN
+    assert colors(stroke_color=BLUE)[1] == BLUE
+
+
+def test_surface_opacity_defaults_to_the_colors_alpha() -> None:
+    # 0 is black, not a missing color.
+    np.testing.assert_array_equal(_saddle(color=0).rgbas, [[0, 0, 0, 1]])
     rgba = np.array([1.0, 0.0, 0.0, 0.25])
-    embedded = _saddle(color=rgba, stroke_color=rgba)
+    embedded = _saddle(color=rgba)
     assert embedded.fill_opacity == embedded.stroke_opacity == 0.25
-    assert _saddle(fill_color=rgba, opacity=0).fill_opacity == 0
-    assert _saddle(color=rgba, opacity=0, fill_opacity=1).fill_opacity == 1
-    assert _saddle(opacity=1, fill_opacity=0).fill_opacity == 0
+    assert _saddle(fill_color=rgba, fill_opacity=0).fill_opacity == 0
+    assert _saddle(color=rgba, fill_opacity=1).fill_opacity == 1
+
+
+def test_cube_takes_the_opacity_of_its_strokes() -> None:
+    cube = Cube(stroke_width=1, stroke_opacity=0.5)
+    assert {face.get_stroke_opacity() for face in cube} == {0.5}
 
 
 def test_checkered_surface_colors_faces_by_value_at_their_outlines_middle() -> None:

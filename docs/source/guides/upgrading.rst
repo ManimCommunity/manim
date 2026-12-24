@@ -220,6 +220,9 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
   colors blend across faces on OpenGL (Cairo draws each face in the mean color of
   its corners). On a flat surface it colors each face, with or without a
   checkerboard.
+- ``color`` sets the color of the faces and their outlines, as it does for paths, and
+  ``fill_color`` and ``stroke_color`` take precedence over it. This holds for all
+  surfaces and for :class:`.Cube` and :class:`.Prism`.
 - :class:`.Line3D` is white by default, as :class:`.Line` and :class:`.Arrow3D`
   are; it was the blue of the surface.
 - The end caps of :class:`.Cylinder` (``base_top``, ``base_bottom``) and the base of

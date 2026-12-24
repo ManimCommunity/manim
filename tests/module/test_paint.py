@@ -726,7 +726,7 @@ def test_constructor_opacity_overrides_embedded_alpha() -> None:
     assert Square(fill_color=rgba, fill_opacity=0).get_fill_opacity() == 0
     assert Square(stroke_color=rgba, stroke_opacity=1).get_stroke_opacity() == 1
     assert MeshMobject(color=rgba).get_fill_opacity() == 0.5
-    assert MeshMobject(color=rgba, opacity=0.25).get_fill_opacity() == 0.25
+    assert MeshMobject(color=rgba, fill_opacity=0.25).get_fill_opacity() == 0.25
 
 
 @pytest.mark.parametrize("renderer", ["cairo", "opengl"])

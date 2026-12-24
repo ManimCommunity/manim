@@ -132,8 +132,9 @@ class MeshMobject(Mobject):
         The vertices, shape ``(n, 3)``.
     triangles
         Indices into ``points``, three per triangle, shape ``(m, 3)``.
-    color, opacity
-        One color for the whole mesh. :meth:`set_vertex_colors` sets one per vertex.
+    fill_color, fill_opacity
+        One color and opacity for the whole mesh. The opacity defaults to the color's
+        alpha, or 1. :meth:`set_vertex_colors` sets one color per vertex.
     material
         How the mesh is lit: :class:`.PbrMaterial` (by default ``PbrMaterial()``) or
         :class:`.UnlitMaterial`.
@@ -146,6 +147,9 @@ class MeshMobject(Mobject):
         upper left of the image to ``(1, 1)`` at the lower right.
     stroke_color, stroke_width, stroke_opacity
         The outlines of the faces (see :attr:`faces`); no outlines by default.
+    color
+        The color of the fill and the outlines. As for a :class:`.VMobject`,
+        ``fill_color`` and ``stroke_color`` take precedence.
     """
 
     #: Vertex indices, three per triangle (int32, as renderers upload them).
@@ -166,22 +170,27 @@ class MeshMobject(Mobject):
         self,
         points: Point3D_Array | None = None,
         triangles: TriangleIndices_Array | None = None,
-        color: ParsableManimColor = BLUE_D,
-        opacity: float | None = None,
+        fill_color: ParsableManimColor | None = None,
+        fill_opacity: float | None = None,
         material: Material | None = None,
         depth_test: bool = True,
         texture: str | Path | PixelArray | None = None,
         uvs: UVLike_Array | None = None,
-        stroke_color: ParsableManimColor = LIGHT_GREY,
+        stroke_color: ParsableManimColor | None = None,
         stroke_width: float = 0,
         stroke_opacity: float | None = None,
+        color: ParsableManimColor | None = None,
         **kwargs: Any,
     ) -> None:
+        if fill_color is None:
+            fill_color = BLUE_D if color is None else color
+        if stroke_color is None:
+            stroke_color = LIGHT_GREY if color is None else color
         self.triangles = np.zeros((0, 3)) if triangles is None else triangles
         self.faces = np.zeros((0, 3))
         self.stroke_width = stroke_width
         self.stroke = SolidColor(stroke_color, stroke_opacity)
-        self.fill = SolidColor(color, opacity)
+        self.fill = SolidColor(fill_color, fill_opacity)
         # Paints are sampled at the vertices when set (see fill): they stay on the
         # vertices as the mesh moves.
         self.uvs = np.zeros((0, 2)) if uvs is None else np.asarray(uvs)
@@ -651,8 +660,8 @@ class PolygonFace(MeshMobject):
     corners
         The corners of the polygon, in order around it.
     kwargs
-        Further arguments of :class:`MeshMobject`, for example ``color``, ``opacity``
-        or ``material``.
+        Further arguments of :class:`MeshMobject`, for example ``fill_color``,
+        ``fill_opacity`` or ``material``.
     """
 
     def __init__(self, *corners: Point3DLike, **kwargs: Any) -> None:

@@ -106,12 +106,13 @@ class Surface(MeshMobject):
         Number of steps in ``u`` and ``v``, or one integer for both.
         For example, ``(2, 3)`` gives six quadrilateral faces.
     fill_color
-        The color of the :class:`Surface`.
+        The color of the :class:`Surface`, by default ``color``, or ``BLUE_D``.
     fill_opacity
         The opacity of the :class:`Surface`, from 0 being fully transparent
         to 1 being fully opaque. Defaults to the color's alpha, or 1.
     stroke_color
-        Color of the outline of each face of :class:`Surface`.
+        Color of the outline of each face of :class:`Surface`, by default ``color``,
+        or ``LIGHT_GREY``.
     stroke_width
         Width of the outline of each face of :class:`Surface`; 0 (the default)
         for no outlines.
@@ -120,14 +121,10 @@ class Surface(MeshMobject):
     flat
         Give each quad its own vertices for flat shading and per-face colors.
         :meth:`set_fill_by_checkerboard` does this automatically.
-    color
-        Fill color. Overrides ``fill_color`` when supplied.
-    opacity
-        Fill opacity, used when ``fill_opacity`` is omitted.
     kwargs
-        Further arguments of :class:`.MeshMobject`, such as ``material``,
-        ``depth_test`` and ``texture``. On a texture, ``u`` runs left to right
-        across the image and ``v`` bottom to top.
+        Further arguments of :class:`.MeshMobject`, such as ``color`` (of faces and
+        outlines alike), ``material``, ``depth_test`` and ``texture``. On a texture,
+        ``u`` runs left to right across the image and ``v`` bottom to top.
 
     Examples
     --------
@@ -156,15 +153,13 @@ class Surface(MeshMobject):
         u_range: Sequence[float] = (0, 1),
         v_range: Sequence[float] = (0, 1),
         resolution: int | Sequence[int] = 32,
-        fill_color: ParsableManimColor = BLUE_D,
+        fill_color: ParsableManimColor | None = None,
         fill_opacity: float | None = None,
         *,
-        stroke_color: ParsableManimColor = LIGHT_GREY,
+        stroke_color: ParsableManimColor | None = None,
         stroke_width: float = 0,
         stroke_opacity: float | None = None,
         flat: bool = False,
-        color: ParsableManimColor | None = None,
-        opacity: float | None = None,
         **kwargs: Any,
     ) -> None:
         for name in ("points", "triangles", "uvs"):
@@ -180,8 +175,8 @@ class Surface(MeshMobject):
         )
         self.flat = flat
         super().__init__(
-            color=color if color is not None else fill_color,
-            opacity=fill_opacity if fill_opacity is not None else opacity,
+            fill_color=fill_color,
+            fill_opacity=fill_opacity,
             stroke_color=stroke_color,
             stroke_width=stroke_width,
             stroke_opacity=stroke_opacity,
@@ -318,6 +313,9 @@ class Surface(MeshMobject):
     ) -> VGroup:
         """The parameter lines of constant ``u`` and ``v``, through the surface's
         current points.
+
+        For the edges of the triangles the surface is drawn with, call
+        ``MeshMobject.get_wireframe(surface)``.
         """
         grid = self._grid()
         lines = VGroup()
@@ -383,6 +381,7 @@ class Surface(MeshMobject):
             fill_color=self.fill_color,
             fill_opacity=self.fill_opacity,
             material=self.material,
+            stroke_color=self.stroke_color,
             stroke_width=0,
         )
 
@@ -625,7 +624,7 @@ class Dot3D(Sphere):
     radius
         The radius of the dot.
     color
-        The color of the :class:`Dot3D`.
+        The color of the :class:`Dot3D`, unless ``fill_color`` is given.
     resolution
         Number of steps in ``u`` and ``v``, or one integer for both.
         By default, 8 steps around the axis and 8 from pole to pole.
@@ -655,8 +654,9 @@ class Dot3D(Sphere):
         resolution: int | Sequence[int] = (8, 8),
         **kwargs: Any,
     ) -> None:
-        super().__init__(center=point, radius=radius, resolution=resolution, **kwargs)
-        self.set_color(color)
+        super().__init__(
+            center=point, radius=radius, resolution=resolution, color=color, **kwargs
+        )
 
 
 class Cube(Group):
@@ -670,9 +670,17 @@ class Cube(Group):
         The opacity of the :class:`Cube`, from 0 being fully transparent to 1 being
         fully opaque. Defaults to 0.75.
     fill_color
-        The color of the :class:`Cube`.
+        The color of the :class:`Cube`, by default ``color``, or ``BLUE``.
     stroke_width
         The width of the stroke surrounding each face of the :class:`Cube`.
+    material
+        How the faces are lit, by default :class:`.PbrMaterial`.
+    stroke_color, stroke_opacity
+        The color and opacity of that stroke. The color is ``color`` by default, or
+        ``LIGHT_GREY``.
+    color
+        The color of the faces and their strokes. ``fill_color`` and
+        ``stroke_color`` take precedence.
 
     Examples
     --------
@@ -693,15 +701,23 @@ class Cube(Group):
         self,
         side_length: float = 2,
         fill_opacity: float = 0.75,
-        fill_color: ParsableManimColor = BLUE,
+        fill_color: ParsableManimColor | None = None,
         stroke_width: float = 0,
         material: Material | None = None,
+        stroke_color: ParsableManimColor | None = None,
+        stroke_opacity: float | None = None,
+        color: ParsableManimColor | None = None,
         **kwargs: Any,
     ) -> None:
         self.side_length = side_length
         self._face_material = PbrMaterial() if material is None else material
         super().__init__(**kwargs)
-        self.set_fill(fill_color, fill_opacity).set_stroke(width=stroke_width)
+        if fill_color is None:
+            fill_color = BLUE if color is None else color
+        if stroke_color is None:
+            stroke_color = color
+        self.set_fill(fill_color, fill_opacity)
+        self.set_stroke(stroke_color, stroke_width, stroke_opacity)
 
     def generate_points(self) -> Self:
         """Creates the sides of the :class:`Cube`: square faces, lit by the
@@ -1068,7 +1084,7 @@ class Line3D(Cylinder):
     thickness
         The thickness of the line.
     color
-        White, as for :class:`.Line`, unless ``fill_color`` is given.
+        The color of the line, unless ``fill_color`` is given.
     resolution
         The resolution of the line.
         By default this value is the number of points the line will sampled at.
@@ -1092,12 +1108,10 @@ class Line3D(Cylinder):
         start: Point3DLike = LEFT,
         end: Point3DLike = RIGHT,
         thickness: float = 0.02,
-        color: ParsableManimColor | None = None,
+        color: ParsableManimColor = WHITE,
         resolution: int | tuple[int, int] = 24,
         **kwargs: Any,
     ):
-        if color is None and "fill_color" not in kwargs:
-            color = WHITE
         self.thickness = thickness
         self.resolution: tuple[int, int] = (
             (2, resolution) if isinstance(resolution, int) else resolution
@@ -1106,9 +1120,7 @@ class Line3D(Cylinder):
         start = np.array(start, dtype=np.float64)
         end = np.array(end, dtype=np.float64)
 
-        self.set_start_and_end_attrs(start, end, **kwargs)
-        if color is not None:
-            self.set_color(color)
+        self.set_start_and_end_attrs(start, end, color=color, **kwargs)
 
     def set_start_and_end_attrs(
         self, start: Point3DLike, end: Point3DLike, **kwargs: Any
@@ -1311,7 +1323,7 @@ class Arrow3D(Line3D):
     base_radius
         The base radius of the conical tip.
     color
-        The color of the arrow.
+        The color of the arrow, unless ``fill_color`` is given.
     resolution
         The resolution of the arrow line.
 
@@ -1356,19 +1368,20 @@ class Arrow3D(Line3D):
         self.set_start_and_end_attrs(
             self.start,
             self.end - height * self.direction,
+            color=color,
             **kwargs,
         )
         self.cone = Cone(
             direction=self.direction,
             base_radius=base_radius,
             height=height,
+            color=color,
             **kwargs,
         )
         np_end = np.asarray(end, dtype=np.float64)
         self.cone.shift(np_end)
         self.end_point = VectorizedPoint(np_end)
         self.add(self.end_point, self.cone)
-        self.set_color(color)
 
     def get_end(self) -> np.ndarray:
         return self.end_point.get_center()

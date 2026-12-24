@@ -165,7 +165,7 @@ def test_faces_of_a_mesh_hide_those_behind_them(
 def test_translucent_meshes_show_only_their_front_layer(
     using_opengl_renderer: None,
 ) -> None:
-    sphere = _sphere(opacity=0.5, material=UnlitMaterial())
+    sphere = _sphere(fill_opacity=0.5, material=UnlitMaterial())
     top = sphere.points[:, 2] > 0
     rgbas = np.zeros((len(top), 4))
     rgbas[:, 0], rgbas[:, 2], rgbas[:, 3] = top, ~top, 0.5
