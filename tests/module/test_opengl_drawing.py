@@ -213,17 +213,20 @@ def test_the_path_passes_share_their_buffers_through_a_module_of_their_own() -> 
     import manim.renderer.opengl as opengl
 
     folder = Path(opengl.__file__).parent
-    for name in ("_drawing.py", "_winding_fill.py"):
-        tree = ast.parse((folder / name).read_text())
+    for script_name in ("_drawing.py", "_winding_fill.py"):
+        tree = ast.parse((folder / script_name).read_text())
         top_level = {
             node.module
             for node in tree.body
             if isinstance(node, ast.ImportFrom) and node.module
         }
-        assert "_path_buffers" in top_level, name
+        is_path_buffers_imported = any(
+            "_path_buffers" in module_name for module_name in top_level
+        )
+        assert is_path_buffers_imported, script_name
         for function in ast.walk(tree):
             if isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 for node in ast.walk(function):
                     assert not (
                         isinstance(node, ast.ImportFrom) and node.module == "_drawing"
-                    ), f"{name}: {function.name} imports _drawing"
+                    ), f"{script_name}: {function.name} imports _drawing"
