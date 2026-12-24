@@ -40,7 +40,7 @@ __all__ = [
 ]
 
 from collections.abc import Iterable
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self, cast
 
 import numpy as np
 
@@ -48,10 +48,8 @@ from manim.mobject.geometry.arc import Circle, Dot
 from manim.mobject.geometry.line import Line
 from manim.mobject.geometry.polygram import Rectangle
 from manim.mobject.geometry.shape_matchers import SurroundingRectangle
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
-from manim.scene.scene import Scene
 
-from .. import config
+from .._config import config
 from ..animation.animation import Animation
 from ..animation.composition import AnimationGroup, Succession
 from ..animation.creation import Create, ShowPartial, Uncreate
@@ -67,6 +65,9 @@ from ..utils.bezier import interpolate, inverse_interpolate
 from ..utils.color import GREY, PURE_YELLOW, ParsableManimColor
 from ..utils.rate_functions import RateFunction, smooth, there_and_back, wiggle
 from ..utils.space_ops import normalize
+
+if TYPE_CHECKING:
+    from manim.scene.scene import Scene
 
 
 class FocusOn(Transform):
@@ -108,7 +109,7 @@ class FocusOn(Transform):
         self.opacity = opacity
         remover = True
         starting_dot = Dot(
-            radius=config["frame_x_radius"] + config["frame_y_radius"],
+            radius=config.frame_x_radius + config.frame_y_radius,
             stroke_width=0,
             fill_color=self.color,
             fill_opacity=0,
@@ -161,7 +162,7 @@ class Indicate(Transform):
         self.scale_factor = scale_factor
         super().__init__(mobject, rate_func=rate_func, **kwargs)
 
-    def create_target(self) -> Mobject | OpenGLMobject:
+    def create_target(self) -> Mobject:
         target = self.mobject.copy()
         target.scale(self.scale_factor)
         target.set_color(self.color)
@@ -262,7 +263,7 @@ class Flash(AnimationGroup):
     def create_line_anims(self) -> Iterable[ShowPassingFlash]:
         return [
             ShowPassingFlash(
-                line,
+                cast(VMobject, line),
                 time_width=self.time_width,
                 run_time=self.run_time,
                 **self.animation_config,
@@ -556,7 +557,7 @@ class Wiggle(Animation):
         starting_submobject: Mobject,
         alpha: float,
     ) -> Self:
-        submobject.points[:, :] = starting_submobject.points
+        submobject.points = starting_submobject.points
         submobject.scale(
             interpolate(1, self.scale_value, there_and_back(alpha)),
             about_point=self.get_scale_about_point(),

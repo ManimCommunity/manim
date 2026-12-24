@@ -1,20 +1,28 @@
 from __future__ import annotations
 
 import os
+from typing import TYPE_CHECKING
 from unittest.mock import Mock, call
 
-import numpy as np
+import pytest
 
-from manim import tempconfig
+import manim._run.cache as cache_module
+from manim import Manager, tempconfig
+from manim._run.loop import _RunLoop
+from manim.renderer.backends import OpenGL
 from manim.utils import caching
 from manim.utils.caching import (
     clear_segment_cache,
-    handle_caching_play,
     prune_segment_cache,
 )
 
+if TYPE_CHECKING:
+    from pathlib import Path
 
-def test_prune_segment_cache_ignores_non_segments_and_hidden_files(tmp_path):
+
+def test_prune_segment_cache_ignores_non_segments_and_hidden_files(
+    tmp_path: Path,
+) -> None:
     segment = tmp_path / "00001.mp4"
     segment.touch()
     ignored = [
@@ -34,7 +42,7 @@ def test_prune_segment_cache_ignores_non_segments_and_hidden_files(tmp_path):
     assert all(path.exists() for path in ignored)
 
 
-def test_prune_segment_cache_removes_least_recently_accessed(tmp_path):
+def test_prune_segment_cache_removes_least_recently_accessed(tmp_path: Path) -> None:
     oldest = tmp_path / "oldest.mp4"
     newest = tmp_path / "newest.mp4"
     oldest.touch()
@@ -48,7 +56,7 @@ def test_prune_segment_cache_removes_least_recently_accessed(tmp_path):
     assert newest.exists()
 
 
-def test_prune_segment_cache_treats_minus_one_as_unlimited(tmp_path):
+def test_prune_segment_cache_treats_minus_one_as_unlimited(tmp_path: Path) -> None:
     segments = [tmp_path / f"{index}.mp4" for index in range(3)]
     for segment in segments:
         segment.touch()
@@ -58,7 +66,9 @@ def test_prune_segment_cache_treats_minus_one_as_unlimited(tmp_path):
     assert all(segment.exists() for segment in segments)
 
 
-def test_prune_segment_cache_tolerates_vanishing_files(tmp_path, monkeypatch):
+def test_prune_segment_cache_tolerates_vanishing_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     survivor = tmp_path / "00001.mp4"
     survivor.touch()
     ghost = tmp_path / "00002.mp4"
@@ -74,9 +84,8 @@ def test_prune_segment_cache_tolerates_vanishing_files(tmp_path, monkeypatch):
 
 
 def test_prune_segment_cache_does_not_over_evict_for_vanished_file(
-    tmp_path,
-    monkeypatch,
-):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     survivors = [tmp_path / f"{index:05}.mp4" for index in range(2)]
     for survivor in survivors:
         survivor.touch()
@@ -92,7 +101,7 @@ def test_prune_segment_cache_does_not_over_evict_for_vanished_file(
     assert all(survivor.exists() for survivor in survivors)
 
 
-def test_clear_segment_cache_removes_only_recognized_segments(tmp_path):
+def test_clear_segment_cache_removes_only_recognized_segments(tmp_path: Path) -> None:
     segments = [tmp_path / name for name in ("one.mp4", "two.mov", "three.webm")]
     ignored = [
         tmp_path / ".hidden.mp4",
@@ -107,22 +116,39 @@ def test_clear_segment_cache_removes_only_recognized_segments(tmp_path):
     assert all(path.exists() for path in ignored)
 
 
-def test_clear_segment_cache_accepts_missing_directory(tmp_path):
+def test_clear_segment_cache_accepts_missing_directory(tmp_path: Path) -> None:
     assert clear_segment_cache(tmp_path / "missing") == 0
 
 
-def test_opengl_cache_inputs_and_per_play_policy(monkeypatch):
+def test_opengl_cache_inputs_and_per_play_policy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     encoder = object()
     fingerprint = Mock(return_value="encoder-token")
     hash_play = Mock(return_value="cache-key")
-    monkeypatch.setattr(caching, "video_encoder_fingerprint", fingerprint)
-    monkeypatch.setattr(caching, "get_hash_from_play_call", hash_play)
+    monkeypatch.setattr(cache_module, "video_encoder_fingerprint", fingerprint)
+    monkeypatch.setattr(cache_module, "get_hash_from_play_call", hash_play)
 
     class FakeScene:
         def __init__(self):
             self.mobjects = [object()]
-            self.meshes = [object()]
-            self.session_spec = Mock(video_encoder=encoder)
+            self.camera = object()
+            self.backend = OpenGL(anti_alias_width=1.5)
+            self.ambient_light = 0.25
+            self.skip_animations = False
+            self.session_spec = Mock(
+                video_encoder=encoder, output=Mock(is_still=False), frame_rate=60.0
+            )
+            self.stop_condition = None
+            self.updaters = []
+            self.animations = []
+            self.manager = None
+            # Scene.__init__ sets it; the Manager takes it over.
+            self._log_buffer = None
+            self.duration = 1
+            self.compile_animation_data = Mock()
+            self.begin_animations = Mock()
+            self.is_current_animation_frozen_frame = Mock(return_value=False)
 
         def compile_animations(self, *args, **kwargs):
             return []
@@ -131,32 +157,26 @@ def test_opengl_cache_inputs_and_per_play_policy(monkeypatch):
             pass
 
     class FakeRenderer:
-        _original_skipping_status = False
-        skip_animations = False
-        num_plays = 0
-        animations_hashes = []
-        camera = object()
-        background_color = np.array([0.1, 0.2, 0.3, 1.0])
         anti_alias_width = 1.5
-        file_writer = Mock()
-
-        def update_skipping_status(self):
-            pass
-
-        @handle_caching_play
-        def play(self, scene, *args, **kwargs):
-            self.num_plays += 1
+        file_writer = Mock(
+            sections=[Mock(skip_animations=False)], output_spec=Mock(is_still=False)
+        )
+        _closed = False
 
     scene = FakeScene()
     renderer = FakeRenderer()
-    renderer.animations_hashes = []
     renderer.file_writer.is_already_cached.side_effect = [False, True]
+    scene.renderer = renderer
+    manager = Manager(scene)
+    manager._file_writer = renderer.file_writer
+    # Only the cache decisions at the start of each play are under test.
+    monkeypatch.setattr(_RunLoop, "_step", lambda loop, play: None)
 
-    with tempconfig({"disable_caching": False}):
-        renderer.play(scene)
+    with tempconfig({"disable_caching": False, "frame_rate": 60}):
+        manager._play()
         with tempconfig({"disable_caching": True}):
-            renderer.play(scene)
-        renderer.play(scene)
+            manager._play()
+        manager._play()
 
     assert fingerprint.call_args_list == [call(encoder), call(encoder)]
     assert hash_play.call_count == 2
@@ -164,12 +184,20 @@ def test_opengl_cache_inputs_and_per_play_policy(monkeypatch):
         "backend": "opengl",
         "encoder_fingerprint": "encoder-token",
         "renderer_state": {
-            "meshes": scene.meshes,
-            "background_color": renderer.background_color,
-            "anti_alias_width": renderer.anti_alias_width,
+            "drawing": {
+                "wireframe": False,
+                "anti_alias_width": renderer.anti_alias_width,
+            },
+            "scene": {"ambient_light": 0.25},
+            "execution": {
+                "clock": "sample-v3",
+                "drawing": cache_module._DRAWING_VERSION,
+                "time": 0,
+                "frame_rate": 60.0,
+            },
         },
     }
-    assert renderer.animations_hashes == [
+    assert manager.animations_hashes == [
         "cache-key",
         "uncached_00001",
         "cache-key",

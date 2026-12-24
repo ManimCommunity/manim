@@ -10,10 +10,13 @@ __all__ = ["Scene"]
 
 import copy
 import inspect
+import logging
+import logging.handlers
 import platform
 import random
 import threading
 import time
+import weakref
 from dataclasses import dataclass
 from pathlib import Path
 from queue import Queue
@@ -30,6 +33,7 @@ except ImportError:
     dearpygui_imported = False
 
 from collections.abc import Callable, Iterable, Sequence
+from types import FrameType
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -37,13 +41,11 @@ from tqdm import tqdm
 from watchdog.events import DirModifiedEvent, FileModifiedEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
-from manim import __version__
+from manim._version import __version__
 from manim.data_structures import MethodWithArgs
 from manim.mobject.mobject import Mobject
-from manim.mobject.opengl.opengl_mobject import OpenGLPoint
 
-from .. import config, logger
-from .._config.logger_utils import set_file_logger
+from .._config import config, logger
 from .._config.output_plan import (
     resolve_file_log_path,
     resolve_media_layout,
@@ -52,25 +54,27 @@ from .._config.output_plan import (
     resolve_requested_output_name,
 )
 from .._config.render_session import resolve_render_session
+from .._run.frames import frame_count
 from ..animation.animation import Animation, Wait, prepare_animation
-from ..camera.camera import Camera
+from ..camera import Camera, ThreeDCamera
 from ..constants import *
+from ..constants import DEFAULT_AMBIENT_LIGHT
 from ..manager import Manager
-from ..renderer.cairo_renderer import CairoRenderer
-from ..renderer.opengl_renderer import OpenGLCamera, OpenGLMobject, OpenGLRenderer
-from ..renderer.shader import Object3D
+from ..mobject.types.point_cloud_mobject import Point
+from ..renderer.backends import backend
+from ..renderer.protocol import PreviewRequest
 from ..scene.scene_file_writer import _SceneFileWriterSettings
-from ..utils import opengl, space_ops
+from ..utils.deprecation import deprecated
 from ..utils.exceptions import RerunSceneException
 from ..utils.family import extract_mobject_family_members
-from ..utils.family_ops import restructure_list_to_exclude_certain_family_members
-from ..utils.iterables import list_difference_update, list_update
 from ..utils.module_ops import scene_classes_from_file
 
 if TYPE_CHECKING:
-    from types import FrameType
     from typing import Self, TypeAlias
 
+    from PIL.Image import Image
+
+    from manim.renderer.protocol import Preview, Renderer, RendererFactory
     from manim.typing import Point3D
 
     SceneInteractAction: TypeAlias = (
@@ -88,6 +92,11 @@ if TYPE_CHECKING:
     - a :class:`~.SceneInteractRerun` object, indicating that the scene should
       render again.
     """
+
+
+def _detach_log_handler(handler: logging.Handler) -> None:
+    logger.removeHandler(handler)
+    handler.close()
 
 
 @dataclass
@@ -177,28 +186,25 @@ class Scene:
 
     def __init__(
         self,
-        renderer: CairoRenderer | OpenGLRenderer | None = None,
+        renderer: str | RendererType | RendererFactory | None = None,
         camera_class: type[Camera] = Camera,
         always_update_mobjects: bool = False,
         random_seed: int | None = None,
         skip_animations: bool = False,
     ) -> None:
         self.camera_class = camera_class
+        self._camera_state: tuple[Mobject, list[float]] | None = None
         self.always_update_mobjects = always_update_mobjects
         self.random_seed = random_seed if random_seed is not None else config.seed
         self.skip_animations = skip_animations
 
         self.animations: list[Animation] | None = None
         self.stop_condition: Callable[[], bool] | None = None
-        self.moving_mobjects: list[Mobject] = []
-        self.static_mobjects: list[Mobject] = []
         self.time_progression: tqdm[float] | None = None
         self.duration: float = 0.0
         self.last_t = 0.0
         self.queue: Queue[SceneInteractAction] = Queue()
         self.skip_animation_preview = False
-        self.meshes: list[Object3D] = []
-        self.camera_target = ORIGIN
         self.widgets: list[dict[str, Any]] = []
         self.dearpygui_imported = dearpygui_imported
         self.updaters: list[Callable[[float], None]] = []
@@ -207,26 +213,17 @@ class Scene:
         self.interactive_mode = False
         self.manager: Manager[Self] | None = None
 
-        if config.renderer == RendererType.OPENGL:
-            # Items associated with interaction
-            self.mouse_point = OpenGLPoint()
-            self.mouse_drag_point = OpenGLPoint()
-            if renderer is None:
-                renderer = OpenGLRenderer()
-
-        if renderer is None:
-            self.renderer: CairoRenderer | OpenGLRenderer = CairoRenderer(
-                # TODO: Is it a suitable approach to make an instance of
-                # the self.camera_class here?
-                camera_class=self.camera_class,
-                skip_animations=self.skip_animations,
-            )
-        else:
-            self.renderer = renderer
+        #: The scene's camera; renderers draw what it sees.
+        self._camera: Camera = camera_class()
+        #: The renderer selection: a factory, from ``renderer`` or the configuration.
+        self.backend: RendererFactory = backend(renderer, config)
+        # Where the mouse is in the preview window, for interaction.
+        self.mouse_point = Point()
+        self.mouse_drag_point = Point()
         self.session_spec = resolve_render_session(
             config,
-            self.renderer.capabilities,
-            renderer_name=type(self.renderer).__name__,
+            self.backend.capabilities,
+            renderer_name=self.backend.name,
         )
         scene_name = type(self).__name__
         module_name = resolve_module_name(config)
@@ -262,42 +259,64 @@ class Scene:
             module_name=module_name,
             scene_name=scene_name,
         )
+        # Messages logged until the log file is opened, such as those of the
+        # constructor; the scene's Manager writes them to the file when it opens
+        # it, and drops them if it never does (as evaluation).
+        self._log_buffer: logging.handlers.MemoryHandler | None = None
         if self._log_file_path is not None:
-            self._log_file_path.parent.mkdir(parents=True, exist_ok=True)
-            set_file_logger(self._log_file_path)
-        self.renderer.init_scene(
-            self,
-            self.session_spec,
-            self.file_writer_settings,
+            self._log_buffer = logging.handlers.MemoryHandler(
+                capacity=10_000, flushLevel=logging.CRITICAL + 1
+            )
+            logger.addHandler(self._log_buffer)
+            # Detach it if the scene is never managed and goes away.
+            weakref.finalize(self, _detach_log_handler, self._log_buffer)
+        # The preview window shows this scene as its camera sees it and sends it
+        # input.
+        self._renderer: Renderer = self.backend.create(
+            PreviewRequest(self, lambda: self.camera.state())
+            if self.session_spec.presentation.live_preview
+            else None
         )
 
         self.mobjects: list[Mobject] = []
-        # TODO, remove need for foreground mobjects
-        self.foreground_mobjects: list[Mobject] = []
+        #: The intensity of the white light that reaches every surface (lit
+        #: materials only; see :mod:`manim.mobject.light`).
+        self.ambient_light: float = DEFAULT_AMBIENT_LIGHT
 
         random.seed(self.random_seed)
         np.random.seed(self.random_seed)  # noqa: NPY002 (only way to set seed globally)
 
     @property
-    def camera(self) -> Camera | OpenGLCamera:
-        return self.renderer.camera
+    def renderer(self) -> Renderer:
+        """The renderer selected at construction, shared by this scene's plays.
+
+        This property is read-only. Choose a different renderer when creating
+        a new scene.
+        """
+        return self._renderer
+
+    @property
+    def camera(self) -> Camera:
+        """The scene's camera, created from ``camera_class`` with the scene."""
+        return self._camera
 
     @property
     def time(self) -> float:
-        """The time since the start of the scene."""
-        return self.renderer.time
+        """Elapsed animation time in seconds, as reported by the scene's manager."""
+        return self._get_manager().time
 
     def __deepcopy__(self, clone_from_id: dict[int, Any]) -> Scene:
         cls = self.__class__
         result = cls.__new__(cls)
         clone_from_id[id(self)] = result
         for k, v in self.__dict__.items():
-            if k in ["manager", "renderer", "time_progression"]:
+            if k in ["manager", "_renderer", "time_progression", "_log_buffer"]:
                 continue
             if k == "camera_class":
                 setattr(result, k, v)
             setattr(result, k, copy.deepcopy(v, clone_from_id))
         result.manager = None
+        result._log_buffer = None
 
         return result
 
@@ -318,6 +337,36 @@ class Scene:
             Whether an interactive rerun was requested.
         """
         return self._get_manager().render(preview)
+
+    def get_image(self) -> Image:
+        """Return a snapshot of the scene's current mobjects as a PIL image.
+
+        The snapshot uses the current camera view, including manual changes since
+        the last animation, and the pixel dimensions chosen when the renderer was
+        created. Call between animations or at an idle prompt::
+
+            self.add(Square())
+            self.get_image().save("checkpoint.png")
+
+        Notes
+        -----
+        A snapshot leaves animations, updaters, and scene time unchanged. It draws
+        the existing mobjects without calling :meth:`construct` or appending a
+        movie frame. After :meth:`play`, it shows the result of animation finish
+        and cleanup, which can differ from the last frame written to the video.
+
+        The returned image retains its pixels after the renderer is closed.
+        OpenGL snapshots must be requested on the thread that created the
+        rendering context.
+        """
+        return self._get_manager().get_image()
+
+    def show(self) -> None:
+        """Draw current state and open it with PIL's external image viewer.
+
+        In a notebook, display :meth:`get_image`'s result directly instead.
+        """
+        self.get_image().show()
 
     def _get_manager(self) -> Manager[Self]:
         """Return this scene's manager, creating it for legacy entry points."""
@@ -418,11 +467,6 @@ class Scene:
         for mobj in self.mobjects:
             mobj.update(dt)
 
-    def update_meshes(self, dt: float) -> None:
-        for obj in self.meshes:
-            for mesh in obj.get_family():
-                mesh.update(dt)
-
     def update_self(self, dt: float) -> None:
         """Run all scene updater functions.
 
@@ -502,22 +546,16 @@ class Scene:
         list
             List of mobject family members.
         """
-        if config.renderer == RendererType.OPENGL:
-            family_members = []
-            for mob in self.mobjects:
-                family_members.extend(mob.get_family())
-            return family_members
-        else:
-            assert config.renderer == RendererType.CAIRO
-            return extract_mobject_family_members(
-                self.mobjects,
-                use_z_index=self.renderer.camera.use_z_index,
-            )
+        return extract_mobject_family_members(
+            self.mobjects,
+            use_z_index=self.camera.use_z_index,
+        )
 
-    def add(self, *mobjects: Mobject | OpenGLMobject) -> Self:
+    def add(self, *mobjects: Mobject) -> Self:
         """
         Mobjects will be displayed, from background to
-        foreground in the order with which they are added.
+        foreground in the order with which they are added,
+        stably sorted by their :attr:`~.Mobject.z_index`.
 
         Parameters
         ---------
@@ -530,32 +568,8 @@ class Scene:
             The same scene after adding the Mobjects in.
 
         """
-        if config.renderer == RendererType.OPENGL:
-            new_mobjects = []
-            new_meshes: list[Object3D] = []
-            for mobject_or_mesh in mobjects:
-                if isinstance(mobject_or_mesh, Object3D):
-                    new_meshes.append(mobject_or_mesh)
-                else:
-                    new_mobjects.append(mobject_or_mesh)
-            self.remove(*new_mobjects)  # type: ignore[arg-type]
-            self.mobjects += new_mobjects  # type: ignore[arg-type]
-            self.remove(*new_meshes)  # type: ignore[arg-type]
-            self.meshes += new_meshes
-        else:
-            assert config.renderer == RendererType.CAIRO
-            new_and_foreground_mobjects: list[Mobject] = [
-                *mobjects,  # type: ignore[list-item]
-                *self.foreground_mobjects,
-            ]
-            self.restructure_mobjects(to_remove=new_and_foreground_mobjects)
-            self.mobjects += new_and_foreground_mobjects
-            if self.moving_mobjects:
-                self.restructure_mobjects(
-                    to_remove=new_and_foreground_mobjects,
-                    mobject_list_name="moving_mobjects",
-                )
-                self.moving_mobjects += new_and_foreground_mobjects
+        self.restructure_mobjects(to_remove=mobjects)
+        self.mobjects += mobjects
         return self
 
     def add_mobjects_from_animations(self, animations: list[Animation]) -> None:
@@ -568,45 +582,20 @@ class Scene:
             mob = animation.mobject
             if mob is not None and mob not in curr_mobjects:
                 self.add(mob)
-                curr_mobjects += mob.get_family()  # type: ignore[arg-type]
+                curr_mobjects += mob.get_family()
 
     def remove(self, *mobjects: Mobject) -> Self:
         """
         Removes mobjects in the passed list of mobjects
-        from the scene and the foreground, by removing them
-        from "mobjects" and "foreground_mobjects"
+        from the scene.
 
         Parameters
         ----------
         *mobjects
             The mobjects to remove.
         """
-        if config.renderer == RendererType.OPENGL:
-            mobjects_to_remove = []
-            meshes_to_remove: set[Object3D] = set()
-            mobject_or_mesh: Mobject
-            for mobject_or_mesh in mobjects:
-                if isinstance(mobject_or_mesh, Object3D):
-                    meshes_to_remove.add(mobject_or_mesh)
-                else:
-                    mobjects_to_remove.append(mobject_or_mesh)
-            self.mobjects = restructure_list_to_exclude_certain_family_members(
-                self.mobjects,
-                mobjects_to_remove,
-            )
-
-            def lambda_function(mesh: Object3D) -> bool:
-                return mesh not in set(meshes_to_remove)
-
-            self.meshes = list(
-                filter(lambda_function, self.meshes),
-            )
-            return self
-        else:
-            assert config.renderer == RendererType.CAIRO
-            for list_name in "mobjects", "foreground_mobjects":
-                self.restructure_mobjects(mobjects, list_name, False)
-            return self
+        self.restructure_mobjects(mobjects, extract_families=False)
+        return self
 
     def replace(self, old_mobject: Mobject, new_mobject: Mobject) -> None:
         """Replace one mobject in the scene with another, preserving draw order.
@@ -659,13 +648,7 @@ class Scene:
             # (or the list was empty), indicate we did not make the replacement.
             return False
 
-        # Make use of short-circuiting conditionals to check mobjects and then
-        # foreground_mobjects
-        replaced = replace_in_list(
-            self.mobjects, old_mobject, new_mobject
-        ) or replace_in_list(self.foreground_mobjects, old_mobject, new_mobject)
-
-        if not replaced:
+        if not replace_in_list(self.mobjects, old_mobject, new_mobject):
             raise ValueError(f"Could not find {old_mobject} in scene")
 
     def add_updater(self, func: Callable[[float], None]) -> None:
@@ -724,7 +707,7 @@ class Scene:
         tl:wr
             If your scene has a Group(), and you removed a mobject from the Group,
             this dissolves the group and puts the rest of the mobjects directly
-            in self.mobjects or self.foreground_mobjects.
+            in self.mobjects.
 
         In cases where the scene contains a group, e.g. Group(m1, m2, m3), but one
         of its submobjects is removed, e.g. scene.remove(m1), the list of mobjects
@@ -737,7 +720,7 @@ class Scene:
             The Mobject to remove.
 
         mobject_list_name
-            The list of mobjects ("mobjects", "foreground_mobjects" etc) to remove from.
+            The name of the attribute holding the list of mobjects to remove from.
 
         extract_families
             Whether the mobject's families should be recursively extracted.
@@ -750,7 +733,7 @@ class Scene:
         if extract_families:
             to_remove = extract_mobject_family_members(
                 to_remove,
-                use_z_index=self.renderer.camera.use_z_index,
+                use_z_index=self.camera.use_z_index,
             )
         _list = getattr(self, mobject_list_name)
         new_list = self.get_restructured_mobject_list(_list, to_remove)
@@ -795,78 +778,6 @@ class Scene:
         add_safe_mobjects_from_list(mobjects, set(to_remove))
         return new_mobjects
 
-    # TODO, remove this, and calls to this
-    def add_foreground_mobjects(self, *mobjects: Mobject) -> Scene:
-        """
-        Adds mobjects to the foreground, and internally to the list
-        foreground_mobjects, and mobjects.
-
-        Parameters
-        ----------
-        *mobjects
-            The Mobjects to add to the foreground.
-
-        Returns
-        ------
-        Scene
-            The Scene, with the foreground mobjects added.
-        """
-        self.foreground_mobjects = list_update(self.foreground_mobjects, mobjects)
-        self.add(*mobjects)
-        return self
-
-    def add_foreground_mobject(self, mobject: Mobject) -> Scene:
-        """
-        Adds a single mobject to the foreground, and internally to the list
-        foreground_mobjects, and mobjects.
-
-        Parameters
-        ----------
-        mobject
-            The Mobject to add to the foreground.
-
-        Returns
-        ------
-        Scene
-            The Scene, with the foreground mobject added.
-        """
-        return self.add_foreground_mobjects(mobject)
-
-    def remove_foreground_mobjects(self, *to_remove: Mobject) -> Scene:
-        """
-        Removes mobjects from the foreground, and internally from the list
-        foreground_mobjects.
-
-        Parameters
-        ----------
-        *to_remove
-            The mobject(s) to remove from the foreground.
-
-        Returns
-        ------
-        Scene
-            The Scene, with the foreground mobjects removed.
-        """
-        self.restructure_mobjects(to_remove, "foreground_mobjects")
-        return self
-
-    def remove_foreground_mobject(self, mobject: Mobject) -> Scene:
-        """
-        Removes a single mobject from the foreground, and internally from the list
-        foreground_mobjects.
-
-        Parameters
-        ----------
-        mobject
-            The mobject to remove from the foreground.
-
-        Returns
-        ------
-        Scene
-            The Scene, with the foreground mobject removed.
-        """
-        return self.remove_foreground_mobjects(mobject)
-
     def bring_to_front(self, *mobjects: Mobject) -> Scene:
         """
         Adds the passed mobjects to the scene again,
@@ -909,89 +820,16 @@ class Scene:
     def clear(self) -> Self:
         """
         Removes all mobjects present in self.mobjects
-        and self.foreground_mobjects from the scene.
+        from the scene.
 
         Returns
         ------
         Scene
             The Scene, with all of its mobjects in
-            self.mobjects and self.foreground_mobjects
-            removed.
+            self.mobjects removed.
         """
         self.mobjects = []
-        self.foreground_mobjects = []
         return self
-
-    def get_moving_mobjects(self, *animations: Animation) -> list[Mobject]:
-        """
-        Gets all moving mobjects in the passed animation(s).
-
-        Parameters
-        ----------
-        *animations
-            The animations to check for moving mobjects.
-
-        Returns
-        ------
-        list
-            The list of mobjects that could be moving in
-            the Animation(s)
-        """
-        # Go through mobjects from start to end, and
-        # as soon as there's one that needs updating of
-        # some kind per frame, return the list from that
-        # mobject's earliest ancestor.
-        # Imported inside the method to avoid cyclic import.
-        from ..animation.composition import AnimationGroup
-
-        def _collect_animation_mobjects(
-            nested_animations: Iterable[Animation],
-        ) -> list[Mobject | OpenGLMobject]:
-            animation_mobjects: list[Mobject | OpenGLMobject] = []
-            for anim in nested_animations:
-                # Keep composition wrappers as conservative boundaries for the
-                # static frame cache, in addition to their nested animations.
-                animation_mobjects.extend(anim.mobject.get_family())
-                if isinstance(anim, AnimationGroup):
-                    animation_mobjects.extend(
-                        _collect_animation_mobjects(anim.animations),
-                    )
-            return animation_mobjects
-
-        animation_mobjects = set(_collect_animation_mobjects(animations))
-
-        mobjects = self.get_mobject_family_members()
-
-        def consider_moving(mob: Mobject) -> bool:
-            return (
-                mob in animation_mobjects
-                or len(mob.updaters) > 0
-                or mob in self.foreground_mobjects
-                or any(consider_moving(m) for m in mob.submobjects)
-            )
-
-        i = next((i for i, mob in enumerate(mobjects) if consider_moving(mob)), None)
-        return [] if i is None else mobjects[i:]
-
-    def get_moving_and_static_mobjects(
-        self, animations: Iterable[Animation]
-    ) -> tuple[list[Mobject], list[Mobject]]:
-        all_mobjects = list_update(self.mobjects, self.foreground_mobjects)
-        all_mobject_families = extract_mobject_family_members(
-            all_mobjects,
-            use_z_index=self.renderer.camera.use_z_index,
-            only_those_with_points=True,
-        )
-        moving_mobjects = self.get_moving_mobjects(*animations)
-        all_moving_mobject_families = extract_mobject_family_members(
-            moving_mobjects,
-            use_z_index=self.renderer.camera.use_z_index,
-        )
-        static_mobjects = list_difference_update(
-            all_mobject_families,
-            all_moving_mobject_families,
-        )
-        return all_moving_mobject_families, static_mobjects
 
     def compile_animations(
         self,
@@ -1037,58 +875,9 @@ class Scene:
 
         return animations
 
-    def _get_animation_time_progression(
-        self, animations: list[Animation], duration: float
-    ) -> tqdm[float]:
-        """
-        You will hardly use this when making your own animations.
-        This method is for Manim's internal use.
-
-        Uses :func:`~.get_time_progression` to obtain a
-        CommandLine ProgressBar whose ``fill_time`` is
-        dependent on the qualities of the passed Animation,
-
-        Parameters
-        ----------
-        animations
-            The list of animations to get
-            the time progression for.
-
-        duration
-            duration of wait time
-
-        Returns
-        -------
-        time_progression
-            The CommandLine Progress Bar.
-        """
-        if len(animations) == 1 and isinstance(animations[0], Wait):
-            stop_condition = animations[0].stop_condition
-            if stop_condition is not None:
-                time_progression = self.get_time_progression(
-                    duration,
-                    f"Waiting for {stop_condition.__name__}",
-                    n_iterations=-1,  # So it doesn't show % progress
-                    override_skip_animations=True,
-                )
-            else:
-                time_progression = self.get_time_progression(
-                    duration,
-                    f"Waiting {self.renderer.num_plays}",
-                )
-        else:
-            time_progression = self.get_time_progression(
-                duration,
-                "".join(
-                    [
-                        f"Animation {self.renderer.num_plays}: ",
-                        str(animations[0]),
-                        (", etc." if len(animations) > 1 else ""),
-                    ],
-                ),
-            )
-        return time_progression
-
+    @deprecated(
+        message="The progress bars of plays are made by the Manager's run loop.",
+    )
     def get_time_progression(
         self,
         run_time: float,
@@ -1122,18 +911,18 @@ class Scene:
         time_progression
             The CommandLine Progress Bar.
         """
-        if self.renderer.skip_animations and not override_skip_animations:
+        if self._get_manager().skip_animations and not override_skip_animations:
             times: Iterable[float] = [run_time]
         else:
-            step = 1 / config["frame_rate"]
-            times = np.arange(0, run_time, step)
+            rate = config.frame_rate
+            times = [i / rate for i in range(frame_count(run_time, rate))]
         time_progression = tqdm(
             times,
             desc=description,
             total=n_iterations,
-            leave=config["progress_bar"] == "leave",
+            leave=config.progress_bar == "leave",
             ascii=True if platform.system() == "Windows" else None,
-            disable=config["progress_bar"] == "none",
+            disable=config.progress_bar == "none",
         )
         return time_progression
 
@@ -1213,12 +1002,20 @@ class Scene:
         kwargs
             All other keywords are passed to the renderer.
 
+        Raises
+        ------
+        RuntimeError
+            If called while another play or wait call is running, for example
+            from an updater. Earlier versions overwrote the running play's
+            animations instead.
+
         """
-        # If we are in interactive embedded mode, make sure this is running on the main thread (required for OpenGL)
+        # In interactive mode, a renderer that needs the main thread (OpenGL) gets
+        # plays from other threads there.
         if (
             self.interactive_mode
-            and config.renderer == RendererType.OPENGL
-            and threading.current_thread().name != "MainThread"
+            and self.backend.capabilities.main_thread
+            and threading.current_thread() is not threading.main_thread()
         ):
             # TODO: are these actually being used?
             kwargs.update(
@@ -1252,10 +1049,11 @@ class Scene:
         duration
             The run time of the animation.
         stop_condition
-            A function without positional arguments that is evaluated every time
-            a frame is rendered. The animation only stops when the return value
-            of the function is truthy, or when the time specified in ``duration``
-            passes.
+            A function without positional arguments, evaluated after each animation
+            step. During normal playback, ``self.time`` then includes that step's
+            frame interval.
+            The wait ends when the function returns a truthy value or the requested
+            duration is reached.
         frozen_frame
             If True, updater functions are not evaluated, and the animation outputs
             a frozen frame. If False, updater functions are called and frames
@@ -1264,7 +1062,7 @@ class Scene:
 
         See also
         --------
-        :class:`.Wait`, :meth:`.should_mobjects_update`
+        :class:`.Wait`, :meth:`.should_update_mobjects`
         """
         duration = self.validate_run_time(duration, self.wait, "duration")
         self.play(
@@ -1314,10 +1112,10 @@ class Scene:
         *animations: Animation | Mobject | _AnimationBuilder,
         **play_kwargs: Any,
     ) -> Self | None:
-        """Given a list of animations, compile the corresponding
-        static and moving mobjects, and gather the animation durations.
+        """Prepare animations, their run time, and frozen-wait status for a play call.
 
-        This also begins the animations.
+        The manager starts the prepared animations afterward via
+        :meth:`begin_animations`.
 
         Parameters
         ----------
@@ -1330,10 +1128,8 @@ class Scene:
         Returns
         -------
         self, None
-            None if there is nothing to play, or self otherwise.
+            This scene, or ``None`` for a frozen wait.
         """
-        # NOTE TODO : returns statement of this method are wrong. It should return nothing, as it makes a little sense to get any information from this method.
-        # The return are kept to keep webgl renderer from breaking.
         if len(animations) == 0:
             raise ValueError("Called Scene.play with no animations")
 
@@ -1342,8 +1138,6 @@ class Scene:
 
         self.last_t = 0
         self.stop_condition = None
-        self.moving_mobjects = []
-        self.static_mobjects = []
 
         self.duration = self.get_run_time(self.animations)
         if len(self.animations) == 1 and isinstance(self.animations[0], Wait):
@@ -1351,7 +1145,7 @@ class Scene:
                 self.update_mobjects(dt=0)  # Any problems with this?
                 self.stop_condition = self.animations[0].stop_condition
             else:
-                # Static image logic when the wait is static is done by the renderer, not here.
+                # Manager will draw one frame and repeat it for this wait.
                 self.animations[0].is_static_wait = True
                 return None
 
@@ -1364,14 +1158,6 @@ class Scene:
             animation._setup_scene(self)
             animation.begin()
 
-        if config.renderer == RendererType.CAIRO:
-            # Paint all non-moving objects onto the screen, so they don't
-            # have to be rendered every frame
-            (
-                self.moving_mobjects,
-                self.static_mobjects,
-            ) = self.get_moving_and_static_mobjects(self.animations)
-
     def is_current_animation_frozen_frame(self) -> bool:
         """Returns whether the current animation produces a static frame (generally a Wait)."""
         assert self.animations is not None
@@ -1381,54 +1167,24 @@ class Scene:
             and self.animations[0].is_static_wait
         )
 
-    def play_internal(self, skip_rendering: bool = False) -> None:
+    def _preview(self) -> Preview | None:
+        """The preview handle of the scene's manager (``None`` without a live
+        preview).
         """
-        This method is used to prep the animations for rendering,
-        apply the arguments and parameters required to them,
-        render them, and write them to the video file.
-
-        Parameters
-        ----------
-        skip_rendering
-            Whether the rendering should be skipped, by default False
-        """
-        assert self.animations is not None
-        self.duration = self.get_run_time(self.animations)
-        self.time_progression = self._get_animation_time_progression(
-            self.animations,
-            self.duration,
-        )
-        for t in self.time_progression:
-            self.update_to_time(t)
-            if not skip_rendering and not self.skip_animation_preview:
-                self.renderer.render(self, t, self.moving_mobjects)
-            if self.stop_condition is not None and self.stop_condition():
-                self.time_progression.close()
-                break
-
-        for animation in self.animations:
-            animation.finish()
-            animation.clean_up_from_scene(self)
-        if not self.renderer.skip_animations:
-            self.update_mobjects(0)
-        # TODO: The OpenGLRenderer does not have the property static.image.
-        self.renderer.static_image = None  # type: ignore[union-attr]
-        # Closing the progress bar at the end of the play.
-        self.time_progression.close()
+        return self._get_manager().preview
 
     def check_interactive_embed_is_valid(self) -> bool:
-        assert isinstance(self.renderer, OpenGLRenderer)
         if self.skip_animation_preview:
             logger.warning(
                 "Disabling interactive embed as 'skip_animation_preview' is enabled",
             )
             return False
-        elif self.renderer.file_writer.output_spec.enabled:
+        elif self.session_spec.output.enabled:
             logger.warning(
                 "Disabling interactive embed while media output is enabled",
             )
             return False
-        elif not self.renderer.window:
+        elif self._preview() is None:
             logger.warning("Disabling interactive embed as no window was created")
             return False
         elif config.dry_run:
@@ -1438,15 +1194,15 @@ class Scene:
 
     def interactive_embed(self) -> None:
         """Like embed(), but allows for screen interaction."""
-        assert isinstance(self.camera, OpenGLCamera)
-        assert isinstance(self.renderer, OpenGLRenderer)
+        if self.manager is not None:
+            self.manager._mode.check("Interactive preview")
         if not self.check_interactive_embed_is_valid():
             return
         self.interactive_mode = True
         from IPython.terminal.embed import InteractiveShellEmbed
 
         def ipython(shell: InteractiveShellEmbed, namespace: dict[str, Any]) -> None:
-            import manim.opengl
+            import manim
 
             def load_module_into_namespace(
                 module: Any, namespace: dict[str, Any]
@@ -1455,7 +1211,6 @@ class Scene:
                     namespace[name] = getattr(module, name)
 
             load_module_into_namespace(manim, namespace)
-            load_module_into_namespace(manim.opengl, namespace)
 
             def embedded_rerun(*args: Any, **kwargs: Any) -> None:
                 self.queue.put(SceneInteractRerun("keyboard"))
@@ -1504,7 +1259,7 @@ class Scene:
             keyboard_thread.daemon = True
         keyboard_thread.start()
 
-        if self.dearpygui_imported and config["enable_gui"]:
+        if self.dearpygui_imported and config.enable_gui:
             if not dpg.is_dearpygui_running():
                 gui_thread = threading.Thread(
                     target=self._configure_pygui,
@@ -1514,17 +1269,18 @@ class Scene:
             else:
                 self._configure_pygui(update=True)
 
-        self.camera.model_matrix = self.camera.default_model_matrix
+        self._save_camera_state()
 
         self.interact(shell, keyboard_thread)
 
     # from IPython.terminal.embed import InteractiveShellEmbed
 
     def interact(self, shell: Any, keyboard_thread: threading.Thread) -> None:
-        assert isinstance(self.renderer, OpenGLRenderer)
+        if self.manager is not None:
+            self.manager._mode.check("Interactive preview")
         event_handler = RerunSceneHandler(self.queue)
         file_observer = Observer()
-        file_observer.schedule(event_handler, config["input_file"], recursive=True)
+        file_observer.schedule(event_handler, config.input_file, recursive=True)
         file_observer.start()
 
         self.quit_interaction = False
@@ -1532,9 +1288,9 @@ class Scene:
         assert self.queue.qsize() == 0
 
         last_time = time.time()
+        preview = self._preview()
         while not (
-            (self.renderer.window is not None and self.renderer.window.is_closing)
-            or self.quit_interaction
+            (preview is not None and preview.is_closing) or self.quit_interaction
         ):
             if not self.queue.empty():
                 action = self.queue.get_nowait()
@@ -1548,13 +1304,13 @@ class Scene:
                     keyboard_thread.join()
 
                     if "from_animation_number" in action.kwargs:
-                        config["from_animation_number"] = action.kwargs[
+                        config.from_animation_number = action.kwargs[
                             "from_animation_number"
                         ]
                     # # TODO: This option only makes sense if interactive_embed() is run at the
                     # # end of a scene by default.
                     # if "upto_animation_number" in action.kwargs:
-                    #     config["upto_animation_number"] = action.kwargs[
+                    #     config.upto_animation_number = action.kwargs[
                     #         "upto_animation_number"
                     #     ]
 
@@ -1574,12 +1330,10 @@ class Scene:
                 else:
                     action.method(*action.args, **action.kwargs)
             else:
-                self.renderer.animation_start_time = 0
                 dt = time.time() - last_time
                 last_time = time.time()
-                self.renderer.render(self, dt, self.moving_mobjects)
+                self._get_manager()._render_preview_frame()
                 self.update_mobjects(dt)
-                self.update_meshes(dt)
                 self.update_self(dt)
 
         # Join the keyboard thread if necessary.
@@ -1593,23 +1347,24 @@ class Scene:
         file_observer.stop()
         file_observer.join()
 
-        if self.dearpygui_imported and config["enable_gui"]:
+        if self.dearpygui_imported and config.enable_gui:
             dpg.stop_dearpygui()
 
-        if self.renderer.window is not None and self.renderer.window.is_closing:
-            self.renderer.window.destroy()
+        if preview is not None and preview.is_closing:
+            # The user closed the window: release it and the renderer now.
+            self.renderer.close()
 
     def embed(self) -> None:
-        assert isinstance(self.renderer, OpenGLRenderer)
+        if self.manager is not None:
+            self.manager._mode.check("Interactive preview")
         if not self.session_spec.presentation.live_preview:
             logger.warning("Called embed() while no live preview window is available.")
             return
-        if self.renderer.file_writer.output_spec.enabled:
+        if self.session_spec.output.enabled:
             logger.warning("embed() is skipped while writing to a file.")
             return
 
-        self.renderer.animation_start_time = 0
-        self.renderer.render(self, -1, self.moving_mobjects)
+        self._get_manager()._render_preview_frame()
 
         # Configure IPython shell.
         from IPython.terminal.embed import InteractiveShellEmbed
@@ -1619,7 +1374,7 @@ class Scene:
         # Have the frame update after each command
         shell.events.register(
             "post_run_cell",
-            lambda *a, **kw: self.renderer.render(self, -1, self.moving_mobjects),
+            lambda *a, **kw: self._get_manager()._render_preview_frame(),
         )
 
         # Use the locals of the caller as the local namespace
@@ -1665,18 +1420,16 @@ class Scene:
             self.queue.put(SceneInteractContinue("gui"))
 
         def scene_selection_callback(sender: Any, data: Any) -> None:
-            config["scene_names"] = (dpg.get_value(sender),)
+            config.scene_names = [dpg.get_value(sender)]
             self.queue.put(SceneInteractRerun("gui"))
 
-        scene_classes = scene_classes_from_file(
-            Path(config["input_file"]), full_list=True
-        )  # type: ignore[call-overload]
+        scene_classes = scene_classes_from_file(Path(config.input_file), full_list=True)  # type: ignore[call-overload]
         scene_names = [scene_class.__name__ for scene_class in scene_classes]
 
         with dpg.window(
             id=window,
             label="Manim GUI",
-            pos=[config["gui_location"][0], config["gui_location"][1]],
+            pos=[config.gui_location[0], config.gui_location[1]],
             width=1000,
             height=500,
         ):
@@ -1687,12 +1440,12 @@ class Scene:
                 label="Selected scene",
                 items=scene_names,
                 callback=scene_selection_callback,
-                default_value=config["scene_names"][0],
+                default_value=config.scene_names[0],
             )
             dpg.add_separator()
             if len(self.widgets) != 0:
                 with dpg.collapsing_header(
-                    label=f"{config['scene_names'][0]} widgets",
+                    label=f"{config.scene_names[0]} widgets",
                     default_open=True,
                 ):
                     for widget_config in self.widgets:
@@ -1717,10 +1470,10 @@ class Scene:
         assert self.animations is not None
         for animation in self.animations:
             animation.update_mobjects(dt)
-            alpha = t / animation.run_time
+            # An animation that takes no time is complete from the start.
+            alpha = t / animation.run_time if animation.run_time > 0 else 1.0
             animation.interpolate(alpha)
         self.update_mobjects(dt)
-        self.update_meshes(dt)
         self.update_self(dt)
 
     def add_subcaption(
@@ -1770,21 +1523,39 @@ class Scene:
         sound_file: str,
         time_offset: float = 0,
         gain: float | None = None,
-        **kwargs: Any,
+        gain_to_background: float | None = None,
     ) -> None:
-        """
-        This method is used to add a sound to the animation.
+        """Add a sound to the scene, starting at the current scene time.
+
+        All sounds of a scene are mixed into one track, shared by the movie and its
+        section videos. Parts of the scene left out of the output, by ``-n`` or a
+        section with ``skip_animations=True``, cut the sound like the video. Parts
+        before the start of the scene or after its end are cut too; when the movie
+        is assembled, a warning names the sound.
+
+        Any format PyAV can decode is supported. The file is checked when the call
+        is made during a render or a timeline capture.
 
         Parameters
         ----------
-
         sound_file
-            The path to the sound file.
+            The path to the sound file, absolute or relative to the assets
+            directory.
         time_offset
-            The offset in the sound file after which
-            the sound can be played.
+            Seconds by which to move the start of the sound relative to the
+            current scene time. Negative values start it earlier.
         gain
-            Amplification of the sound.
+            Gain applied to the sound, in dB.
+        gain_to_background
+            Gain in dB applied to all previously added sounds while this one
+            plays, for example to lower music under a voice.
+
+        Raises
+        ------
+        OSError
+            If the sound file does not exist.
+        ValueError
+            If the sound file cannot be read as audio.
 
         Examples
         --------
@@ -1807,29 +1578,18 @@ class Scene:
 
         Download the resource for the previous example `here <https://github.com/ManimCommunity/manim/blob/main/docs/source/_static/click.wav>`_ .
         """
-        self._get_manager().add_sound(sound_file, time_offset, gain, **kwargs)
+        self._get_manager().add_sound(sound_file, time_offset, gain, gain_to_background)
 
     def on_mouse_motion(self, point: Point3D, d_point: Point3D) -> None:
-        assert isinstance(self.camera, OpenGLCamera)
-        assert isinstance(self.renderer, OpenGLRenderer)
         self.mouse_point.move_to(point)
-        if SHIFT_VALUE in self.renderer.pressed_keys:
-            shift = -d_point
-            shift[0] *= self.camera.get_width() / 2
-            shift[1] *= self.camera.get_height() / 2
-            transform = self.camera.inverse_rotation_matrix
-            shift = np.dot(np.transpose(transform), shift)
-            self.camera.shift(shift)
+        preview = self._preview()
+        if preview is not None and SHIFT_VALUE in preview.pressed_keys:
+            self._pan_camera(d_point)
 
     def on_mouse_scroll(self, point: Point3D, offset: Point3D) -> None:
-        assert isinstance(self.camera, OpenGLCamera)
-        if not config.use_projection_stroke_shaders:
-            factor = 1 + np.arctan(-2.1 * offset[1])
-            self.camera.scale(factor, about_point=self.camera_target)
         self.mouse_scroll_orbit_controls(point, offset)
 
     def on_key_press(self, symbol: int, modifiers: int) -> None:
-        assert isinstance(self.camera, OpenGLCamera)
         try:
             char = chr(symbol)
         except OverflowError:
@@ -1837,8 +1597,7 @@ class Scene:
             return
 
         if char == "r":
-            self.camera.to_default_state()
-            self.camera_target = np.array([0, 0, 0], dtype=np.float32)
+            self._restore_camera_state()
         elif char == "q":
             self.quit_interaction = True
         else:
@@ -1855,28 +1614,13 @@ class Scene:
         buttons: int,
         modifiers: int,
     ) -> None:
-        assert isinstance(self.camera, OpenGLCamera)
         self.mouse_drag_point.move_to(point)
-        if buttons == 1:
-            self.camera.increment_theta(-d_point[0])
-            self.camera.increment_phi(d_point[1])
-        elif buttons == 4:
-            camera_x_axis = self.camera.model_matrix[:3, 0]
-            horizontal_shift_vector = -d_point[0] * camera_x_axis
-            vertical_shift_vector = -d_point[1] * np.cross(OUT, camera_x_axis)
-            total_shift_vector = horizontal_shift_vector + vertical_shift_vector
-            self.camera.shift(1.1 * total_shift_vector)
-
         self.mouse_drag_orbit_controls(point, d_point, buttons, modifiers)
 
     def mouse_scroll_orbit_controls(self, point: Point3D, offset: Point3D) -> None:
-        assert isinstance(self.camera, OpenGLCamera)
-        camera_to_target = self.camera_target - self.camera.get_position()
-        camera_to_target *= np.sign(offset[1])
-        shift_vector = 0.01 * camera_to_target
-        self.camera.model_matrix = (
-            opengl.translation_matrix(*shift_vector) @ self.camera.model_matrix
-        )
+        """Zoom the camera frame about its center."""
+        factor = 1 + np.arctan(-2.1 * offset[1])
+        self.camera.frame.scale(factor)
 
     def mouse_drag_orbit_controls(
         self,
@@ -1885,78 +1629,44 @@ class Scene:
         buttons: int,
         modifiers: int,
     ) -> None:
-        assert isinstance(self.camera, OpenGLCamera)
-        # Left click drag.
-        if buttons == 1:
-            # Translate to target the origin and rotate around the z axis.
-            self.camera.model_matrix = (
-                opengl.rotation_matrix(z=-d_point[0])
-                @ opengl.translation_matrix(*-self.camera_target)
-                @ self.camera.model_matrix
-            )
+        """Rotate a :class:`.ThreeDCamera` with the left button; pan otherwise."""
+        if buttons == 1 and isinstance(self.camera, ThreeDCamera):
+            self.camera.set_theta(self.camera.get_theta() - d_point[0])
+            phi = self.camera.get_phi() + d_point[1]
+            self.camera.set_phi(float(np.clip(phi, -PI / 2, PI / 2)))
+        elif buttons in (1, 4):
+            self._pan_camera(d_point)
 
-            # Rotation off of the z axis.
-            camera_position = self.camera.get_position()
-            camera_y_axis = self.camera.model_matrix[:3, 1]
-            axis_of_rotation = space_ops.normalize(
-                np.cross(camera_y_axis, camera_position),
-            )
-            rotation_matrix = space_ops.rotation_matrix(
-                d_point[1],
-                axis_of_rotation,
-                homogeneous=True,
-            )
+    def _pan_camera(self, d_point: Point3D) -> None:
+        """Move the camera frame against the pointer, in the view's plane."""
+        shift = -np.array(d_point, dtype=float)
+        shift[0] *= self.camera.frame_width / 2
+        shift[1] *= self.camera.frame_height / 2
+        if isinstance(self.camera, ThreeDCamera):
+            shift = self.camera.get_rotation_matrix().T @ shift
+        self.camera.frame.shift(shift)
 
-            maximum_polar_angle = self.camera.maximum_polar_angle
-            minimum_polar_angle = self.camera.minimum_polar_angle
+    def _save_camera_state(self) -> None:
+        """Remember the camera for the ``r`` key of interactive mode."""
+        camera = self.camera
+        trackers = (
+            [tracker.get_value() for tracker in camera.get_value_trackers()]
+            if isinstance(camera, ThreeDCamera)
+            else []
+        )
+        self._camera_state = (camera.frame.copy(), trackers)
 
-            potential_camera_model_matrix = rotation_matrix @ self.camera.model_matrix
-            potential_camera_location = potential_camera_model_matrix[:3, 3]
-            potential_camera_y_axis = potential_camera_model_matrix[:3, 1]
-            sign = (
-                np.sign(potential_camera_y_axis[2])
-                if potential_camera_y_axis[2] != 0
-                else 1
-            )
-            potential_polar_angle = sign * np.arccos(
-                potential_camera_location[2]
-                / np.linalg.norm(potential_camera_location),
-            )
-            if minimum_polar_angle <= potential_polar_angle <= maximum_polar_angle:
-                self.camera.model_matrix = potential_camera_model_matrix
-            else:
-                sign = np.sign(camera_y_axis[2]) if camera_y_axis[2] != 0 else 1
-                current_polar_angle = sign * np.arccos(
-                    camera_position[2] / np.linalg.norm(camera_position),
-                )
-                if potential_polar_angle > maximum_polar_angle:
-                    polar_angle_delta = maximum_polar_angle - current_polar_angle
-                else:
-                    polar_angle_delta = minimum_polar_angle - current_polar_angle
-                rotation_matrix = space_ops.rotation_matrix(
-                    polar_angle_delta,
-                    axis_of_rotation,
-                    homogeneous=True,
-                )
-                self.camera.model_matrix = rotation_matrix @ self.camera.model_matrix
-
-            # Translate to target the original target.
-            self.camera.model_matrix = (
-                opengl.translation_matrix(*self.camera_target)
-                @ self.camera.model_matrix
-            )
-        # Right click drag.
-        elif buttons == 4:
-            camera_x_axis = self.camera.model_matrix[:3, 0]
-            horizontal_shift_vector = -d_point[0] * camera_x_axis
-            vertical_shift_vector = -d_point[1] * np.cross(OUT, camera_x_axis)
-            total_shift_vector = horizontal_shift_vector + vertical_shift_vector
-
-            self.camera.model_matrix = (
-                opengl.translation_matrix(*total_shift_vector)
-                @ self.camera.model_matrix
-            )
-            self.camera_target += total_shift_vector
+    def _restore_camera_state(self) -> None:
+        state = self._camera_state
+        if state is None:
+            return
+        frame, values = state
+        self.camera.frame.become(frame)
+        if isinstance(self.camera, ThreeDCamera):
+            for tracker, value in zip(
+                self.camera.get_value_trackers(), values, strict=True
+            ):
+                tracker.set_value(value)
 
     def set_key_function(self, char: str, func: Callable[[], Any]) -> None:
         self.key_to_function_map[char] = func

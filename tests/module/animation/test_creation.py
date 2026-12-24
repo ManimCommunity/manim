@@ -4,11 +4,19 @@ import numpy as np
 import pytest
 
 from manim import (
+    RED,
     AddTextLetterByLetter,
+    Circle,
+    Cube,
+    DrawBorderThenFill,
+    Group,
+    ImageMobject,
+    Mobject,
     Rectangle,
     RemoveTextLetterByLetter,
     ShowIncreasingSubsets,
     ShowSubmobjectsOneByOne,
+    Sphere,
     Square,
     Text,
     TypeWithCursor,
@@ -42,6 +50,38 @@ def test_run_time_for_non_empty_text(config):
     expected_run_time = np.max((1 / config.frame_rate, run_time_per_char)) * len(s.text)
     anim = AddTextLetterByLetter(s, time_per_char=run_time_per_char)
     assert anim.run_time == expected_run_time
+
+
+@pytest.mark.parametrize(
+    "mobject",
+    [Group(Square(), ImageMobject(np.zeros((2, 2, 4), np.uint8))), Mobject()],
+    ids=["Group", "Mobject"],
+)
+def test_draw_border_then_fill_refuses_non_vectorized_mobjects(
+    mobject: Mobject,
+) -> None:
+    with pytest.raises(TypeError, match="only works for vectorized Mobjects"):
+        DrawBorderThenFill(mobject)
+
+
+def test_draw_border_then_fill_takes_groups_of_paths_and_meshes() -> None:
+    for group in (Group(Square(), Circle()), Group(Square(), Sphere()), Cube()):
+        animation = DrawBorderThenFill(group)
+        animation.begin()
+        animation.interpolate(0.5)
+        animation.finish()
+
+
+def test_the_outline_of_a_group_has_no_fill() -> None:
+    group = Group(Square().set_fill(RED, 1), Sphere().set_fill(RED, 1))
+    outline = DrawBorderThenFill(group).outline
+    assert [m.get_fill_opacity() for m in outline] == [0, 0]
+
+
+def test_draw_border_then_fill_takes_vectorized_groups() -> None:
+    animation = DrawBorderThenFill(VGroup(Square(), Circle()))
+    animation.begin()
+    animation.interpolate(0.5)
 
 
 def opacities(mobjects):
@@ -120,3 +160,31 @@ def test_type_with_cursor_keeps_opacity():
     anim.begin()
     anim.finish()
     assert [round(letter.get_fill_opacity(), 6) for letter in letters] == [0.5, 0.5]
+
+
+def test_show_increasing_subsets_preserves_nested_paints() -> None:
+    square = Square().set_fill(opacity=[0.2, 0.6])
+    square.set_stroke(opacity=0.3, background=True)
+    sphere = Sphere().set_fill(opacity=0.4)
+    group = Group(Group(square, sphere))
+    animation = ShowIncreasingSubsets(group)
+    animation.begin()
+    animation.finish()
+    np.testing.assert_allclose(square.get_fill_opacities(), [0.2, 0.6])
+    assert square.get_stroke_opacity(background=True) == pytest.approx(0.3)
+    assert sphere.get_fill_opacity() == pytest.approx(0.4)
+
+
+def test_show_increasing_subsets_preserves_vertex_alpha() -> None:
+    sphere = Sphere(resolution=(4, 4))
+    colors = np.ones((len(sphere.points), 4))
+    colors[:, 3] = np.linspace(0, 1, len(colors))
+    sphere.set_vertex_colors(colors)
+    outlines = np.ones((len(sphere.get_faces()), 4))
+    outlines[:, 3] = np.linspace(1, 0, len(outlines))
+    sphere.set_outline_colors(outlines)
+    animation = ShowIncreasingSubsets(Group(sphere))
+    animation.begin()
+    animation.finish()
+    np.testing.assert_allclose(sphere.rgbas, colors)
+    np.testing.assert_allclose(sphere.stroke_rgbas, outlines)

@@ -12,26 +12,29 @@ from collections.abc import Hashable, Iterable, Sequence
 from copy import copy
 from typing import TYPE_CHECKING, Any, Literal, Protocol, Self, cast
 
-import networkx as nx
 import numpy as np
+
+from manim.utils.importing import lazy_import
 
 if TYPE_CHECKING:
     from typing import TypeAlias
+
+    import networkx as nx
 
     from manim.scene.scene import Scene
     from manim.typing import Point3D, Point3DLike
 
     NxGraph: TypeAlias = nx.classes.graph.Graph | nx.classes.digraph.DiGraph
+else:
+    nx = lazy_import("networkx")
 
 from manim.animation.composition import AnimationGroup
 from manim.animation.creation import Create, Uncreate
 from manim.mobject.geometry.arc import Dot, LabeledDot
 from manim.mobject.geometry.line import Line
-from manim.mobject.mobject import Mobject, override_animate
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
+from manim.mobject.mobject import Group, Mobject, override_animate
 from manim.mobject.text.tex_mobject import MathTex
-from manim.mobject.types.vectorized_mobject import VGroup, VMobject
+from manim.mobject.types.vectorized_mobject import VGroup
 from manim.utils.color import BLACK
 
 
@@ -427,18 +430,20 @@ LayoutName = Literal[
     "tree",
 ]
 
-_layouts: dict[LayoutName, LayoutFunction] = {
-    "circular": cast(LayoutFunction, nx.layout.circular_layout),
-    "kamada_kawai": cast(LayoutFunction, nx.layout.kamada_kawai_layout),
-    "partite": cast(LayoutFunction, _partite_layout),
-    "planar": cast(LayoutFunction, nx.layout.planar_layout),
-    "random": cast(LayoutFunction, _random_layout),
-    "shell": cast(LayoutFunction, nx.layout.shell_layout),
-    "spectral": cast(LayoutFunction, nx.layout.spectral_layout),
-    "spiral": cast(LayoutFunction, nx.layout.spiral_layout),
-    "spring": cast(LayoutFunction, nx.layout.spring_layout),
-    "tree": cast(LayoutFunction, _tree_layout),
-}
+
+def _get_layouts() -> dict[LayoutName, LayoutFunction]:
+    return {
+        "circular": cast(LayoutFunction, nx.layout.circular_layout),
+        "kamada_kawai": cast(LayoutFunction, nx.layout.kamada_kawai_layout),
+        "partite": cast(LayoutFunction, _partite_layout),
+        "planar": cast(LayoutFunction, nx.layout.planar_layout),
+        "random": cast(LayoutFunction, _random_layout),
+        "shell": cast(LayoutFunction, nx.layout.shell_layout),
+        "spectral": cast(LayoutFunction, nx.layout.spectral_layout),
+        "spiral": cast(LayoutFunction, nx.layout.spiral_layout),
+        "spring": cast(LayoutFunction, nx.layout.spring_layout),
+        "tree": cast(LayoutFunction, _tree_layout),
+    }
 
 
 def _determine_graph_layout(
@@ -449,6 +454,8 @@ def _determine_graph_layout(
 ) -> dict[Hashable, Point3DLike]:
     if layout_config is None:
         layout_config = {}
+
+    _layouts = _get_layouts()
 
     if isinstance(layout, dict):
         return layout
@@ -480,7 +487,7 @@ def _determine_graph_layout(
             ) from e
 
 
-class GenericGraph(VMobject, metaclass=ConvertToOpenGL):
+class GenericGraph(Group):
     """Abstract base class for graphs (that is, a collection of vertices
     connected with edges).
 
@@ -724,7 +731,7 @@ class GenericGraph(VMobject, metaclass=ConvertToOpenGL):
             label = MathTex(vertex, color=label_fill_color)
         elif vertex in self._labels:
             label = self._labels[vertex]
-        elif not isinstance(label, (Mobject, OpenGLMobject)):
+        elif not isinstance(label, Mobject):
             label = None
 
         base_vertex_config = copy(self.default_vertex_config)
@@ -993,8 +1000,8 @@ class GenericGraph(VMobject, metaclass=ConvertToOpenGL):
         ::
 
             >>> G = Graph([1, 2, 3], [(1, 2), (2, 3)])
-            >>> removed = G.remove_vertices(2, 3); removed
-            VGroup(Line, Line, Dot, Dot)
+            >>> removed = G.remove_vertices(2, 3); removed.submobjects
+            [Line, Line, Dot, Dot]
             >>> G
             Undirected graph on 1 vertices and 0 edges
 
@@ -1521,9 +1528,9 @@ class Graph(GenericGraph):
     above, setting ``vertex_spacing`` overrides the specified value
     for ``layout_scale``, and as such it is harder to control the size
     of the mobject. However, we can adjust the captured frame and
-    zoom out by using a :class:`.MovingCameraScene`::
+    zoom out by moving the scene's camera::
 
-        class LargeTreeGeneration(MovingCameraScene):
+        class LargeTreeGeneration(Scene):
             DEPTH = 4
             CHILDREN_PER_VERTEX = 3
             LAYOUT_CONFIG = {"vertex_spacing": (0.5, 1)}

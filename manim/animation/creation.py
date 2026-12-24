@@ -85,15 +85,15 @@ if TYPE_CHECKING:
     from manim.mobject.text.text_mobject import Text
     from manim.scene.scene import Scene
 
+from manim.appearance.paint import VertexColors
 from manim.constants import RIGHT, TAU
-from manim.mobject.opengl.opengl_surface import OpenGLSurface
-from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
 from manim.utils.color import ManimColor
 
-from .. import config
+from .._config import config
 from ..animation.animation import Animation
 from ..animation.composition import Succession
-from ..mobject.mobject import Group, Mobject
+from ..mobject.mobject import Group, Mobject, _supports
+from ..mobject.three_d.mesh import MeshMobject
 from ..mobject.types.vectorized_mobject import VMobject
 from ..utils.bezier import integer_interpolate
 from ..utils.rate_functions import double_smooth, linear
@@ -115,11 +115,16 @@ class ShowPartial(Animation):
 
     def __init__(
         self,
-        mobject: VMobject | OpenGLVMobject | OpenGLSurface | None,
+        mobject: VMobject | MeshMobject | None,
         **kwargs,
     ):
-        pointwise = getattr(mobject, "pointwise_become_partial", None)
-        if not callable(pointwise):
+        # Each part with points is drawn in part (a group itself has none): paths,
+        # meshes and point clouds can be. A mobject without points is checked itself.
+        parts = [] if mobject is None else mobject.family_members_with_points()
+        if not all(
+            callable(getattr(part, "pointwise_become_partial", None))
+            for part in parts or [mobject]
+        ):
             raise TypeError(f"{self.__class__.__name__} only works for VMobjects.")
         super().__init__(mobject, **kwargs)
 
@@ -166,7 +171,7 @@ class Create(ShowPartial):
 
     def __init__(
         self,
-        mobject: VMobject | OpenGLVMobject | OpenGLSurface,
+        mobject: VMobject | MeshMobject,
         lag_ratio: float = 1.0,
         introducer: bool = True,
         **kwargs,
@@ -196,7 +201,7 @@ class Uncreate(Create):
 
     def __init__(
         self,
-        mobject: VMobject | OpenGLVMobject,
+        mobject: VMobject,
         reverse_rate_function: bool = True,
         remover: bool = True,
         **kwargs,
@@ -224,7 +229,7 @@ class DrawBorderThenFill(Animation):
 
     def __init__(
         self,
-        vmobject: VMobject | OpenGLVMobject,
+        vmobject: VMobject,
         run_time: float = 2,
         rate_func: Callable[[float], float] = double_smooth,
         stroke_width: float = 2,
@@ -232,7 +237,6 @@ class DrawBorderThenFill(Animation):
         introducer: bool = True,
         **kwargs,
     ) -> None:
-        self._typecheck_input(vmobject)
         super().__init__(
             vmobject,
             run_time=run_time,
@@ -244,10 +248,18 @@ class DrawBorderThenFill(Animation):
         self.stroke_color = stroke_color
         self.outline = self.get_outline()
 
-    def _typecheck_input(self, vmobject: VMobject | OpenGLVMobject) -> None:
-        if not isinstance(vmobject, (VMobject, OpenGLVMobject)):
+    def _typecheck_input(self, mobject: Mobject | None) -> None:
+        # The outline is drawn in part and styled: each part with points must have
+        # set_stroke and match_style (a path or a mesh). A mobject without points
+        # (an empty Text) is checked itself.
+        parts = [] if mobject is None else mobject.family_members_with_points()
+        if mobject is None or not all(
+            _supports(part, "set_stroke") and _supports(part, "match_style")
+            for part in parts or [mobject]
+        ):
             raise TypeError(
-                f"{self.__class__.__name__} only works for vectorized Mobjects"
+                f"{self.__class__.__name__} only works for vectorized Mobjects, "
+                "meshes, and groups of them"
             )
 
     def begin(self) -> None:
@@ -256,12 +268,12 @@ class DrawBorderThenFill(Animation):
 
     def get_outline(self) -> Mobject:
         outline = self.mobject.copy()
-        outline.set_fill(opacity=0)
         for sm in outline.family_members_with_points():
+            sm.set_fill(opacity=0, family=False)
             sm.set_stroke(color=self.get_stroke_color(sm), width=self.stroke_width)
         return outline
 
-    def get_stroke_color(self, vmobject: VMobject | OpenGLVMobject) -> ManimColor:
+    def get_stroke_color(self, vmobject: VMobject) -> ManimColor:
         if self.stroke_color:
             return self.stroke_color
         elif vmobject.get_stroke_width() > 0:
@@ -317,7 +329,7 @@ class Write(DrawBorderThenFill):
 
     def __init__(
         self,
-        vmobject: VMobject | OpenGLVMobject,
+        vmobject: VMobject,
         rate_func: Callable[[float], float] = linear,
         reverse: bool = False,
         **kwargs,
@@ -343,7 +355,7 @@ class Write(DrawBorderThenFill):
 
     def _set_default_config_from_length(
         self,
-        vmobject: VMobject | OpenGLVMobject,
+        vmobject: VMobject,
         run_time: float | None,
         lag_ratio: float | None,
     ) -> tuple[float, float]:
@@ -515,10 +527,12 @@ class ShowIncreasingSubsets(Animation):
     ) -> None:
         self.all_submobs = list(group.submobjects)
         self.int_func = int_func
-        # kept to show each submobject again with its own opacity
-        self.all_submob_opacities = [
-            self._get_opacities(mobj) for mobj in self.all_submobs
-        ]
+        self._opacities = {
+            part: self._get_opacities(part)
+            for mobj in self.all_submobs
+            for part in mobj.get_family()
+            if isinstance(part, (VMobject, MeshMobject))
+        }
         for mobj in self.all_submobs:
             mobj.set_opacity(0)
         super().__init__(
@@ -528,65 +542,45 @@ class ShowIncreasingSubsets(Animation):
             **kwargs,
         )
 
+    @staticmethod
+    def _get_opacities(mob: VMobject | MeshMobject) -> tuple[np.ndarray, ...]:
+        values = (mob.fill.opacities, mob.stroke.opacities)
+        if isinstance(mob, VMobject):
+            return (*values, mob.get_stroke_opacities(background=True))
+        return values
+
     def begin(self) -> None:
-        # Another animation may have shown the submobjects again since they
-        # were hidden, for example the previous one in a Succession
-        for i, mobj in enumerate(self.all_submobs):
-            opacities = self._get_opacities(mobj)
-            if opacities is not None:
-                self.all_submob_opacities[i] = opacities
+        # An earlier animation in a Succession may have revealed the same
+        # submobjects since this animation was constructed.
+        for part in self._opacities:
+            values = self._get_opacities(part)
+            if any(stops.any() for stops in values):
+                self._opacities[part] = values
         super().begin()
 
-    @staticmethod
-    def _get_opacities(mobj: Mobject) -> list[tuple[np.ndarray, ...]] | None:
-        """Return the fill and stroke opacities of each member of the family of
-        ``mobj``, or ``None`` if ``mobj`` is not a vectorized mobject or is
-        fully transparent, as it is after another animation hid it.
-        """
-        if isinstance(mobj, VMobject):
-            opacities = [
-                (
-                    mob.get_fill_opacities().copy(),
-                    mob.get_stroke_opacities().copy(),
-                    mob.get_stroke_opacities(background=True).copy(),
-                )
-                for mob in mobj.get_family()
-            ]
-        elif isinstance(mobj, OpenGLVMobject):
-            opacities = [
-                (mob.get_fill_opacities().copy(), mob.get_stroke_opacities().copy())
-                for mob in mobj.get_family()
-            ]
-        else:
-            return None
-        if not any(
-            values.any() for mob_opacities in opacities for values in mob_opacities
-        ):
-            return None
-        return opacities
-
-    def _show_submobject(self, index: int) -> None:
-        """Show the submobject at ``index`` with the opacity it had before it
-        was hidden.
-        """
-        mobj = self.all_submobs[index]
-        opacities = self.all_submob_opacities[index]
-        if opacities is None:
-            mobj.set_opacity(1)
-            return
-        # zip stops early if an updater changed the family in the meantime
-        for mob, mob_opacities in zip(mobj.get_family(), opacities, strict=False):
-            # a single opacity is passed as a number, as set_opacity does
-            values = [float(v[0]) if len(v) == 1 else tuple(v) for v in mob_opacities]
-            if isinstance(mob, VMobject):
-                fill, stroke, background_stroke = values
-                mob.set_fill(opacity=fill, family=False)
-                mob.set_stroke(opacity=stroke, family=False)
-                mob.set_stroke(opacity=background_stroke, background=True, family=False)
-            else:
-                fill, stroke = values
-                mob.set_fill(opacity=fill, recurse=False)
-                mob.set_stroke(opacity=stroke, recurse=False)
+    def _show_submobject(self, mobj: Mobject) -> None:
+        for part in mobj.get_family():
+            if isinstance(part, (VMobject, MeshMobject)) and part in self._opacities:
+                fill, stroke, *background = self._opacities[part]
+                for paint, opacity, setter in (
+                    (part.fill, fill, part.set_fill),
+                    (part.stroke, stroke, part.set_stroke),
+                ):
+                    # VertexColors.with_opacity applies only the first stop.
+                    if isinstance(paint, VertexColors) and len(paint.rgbas) == len(
+                        opacity
+                    ):
+                        colors = paint.rgbas.copy()
+                        colors[:, 3] = opacity
+                        setter(VertexColors(colors), family=False)
+                    else:
+                        setter(opacity=opacity, family=False)
+                if background:
+                    part.set_stroke(
+                        opacity=background[0], background=True, family=False
+                    )
+            elif not isinstance(part, Group) and _supports(part, "set_opacity"):
+                part.set_opacity(1, family=False)
 
     def interpolate_mobject(self, alpha: float) -> None:
         n_submobs = len(self.all_submobs)
@@ -599,8 +593,8 @@ class ShowIncreasingSubsets(Animation):
         self.update_submobject_list(index)
 
     def update_submobject_list(self, index: int) -> None:
-        for i in range(len(self.all_submobs[:index])):
-            self._show_submobject(i)
+        for mobj in self.all_submobs[:index]:
+            self._show_submobject(mobj)
         for mobj in self.all_submobs[index:]:
             mobj.set_opacity(0)
 
@@ -711,7 +705,7 @@ class ShowSubmobjectsOneByOne(ShowIncreasingSubsets):
         for mobj in current_submobjects[:-1]:
             mobj.set_opacity(0)
         if len(current_submobjects) > 0:
-            self._show_submobject(len(current_submobjects) - 1)
+            self._show_submobject(current_submobjects[-1])
 
 
 # TODO, this is broken...
@@ -829,11 +823,7 @@ class TypeWithCursor(AddTextLetterByLetter):
         super().clean_up_from_scene(scene)
 
     def update_submobject_list(self, index: int) -> None:
-        for i in range(len(self.all_submobs[:index])):
-            self._show_submobject(i)
-
-        for mobj in self.all_submobs[index:]:
-            mobj.set_opacity(0)
+        super().update_submobject_list(index)
 
         if index != 0:
             self.cursor.next_to(
