@@ -65,8 +65,6 @@ three important methods:
 from __future__ import annotations
 
 import colorsys
-
-# logger = _config.logger
 import random
 import re
 from collections.abc import Iterable, Sequence
@@ -76,6 +74,7 @@ import numpy as np
 import numpy.typing as npt
 from typing_extensions import TypeIs, override
 
+# from manim._config import logger
 from manim.typing import (
     FloatHSL,
     FloatHSLLike,
@@ -95,8 +94,6 @@ from manim.typing import (
     ManimColorInternal,
     ManimFloat,
 )
-
-# import manim._config as _config
 
 re_hex = re.compile("((?<=#)|(?<=0x))[A-F0-9]{3,8}", re.IGNORECASE)
 
