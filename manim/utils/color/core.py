@@ -442,7 +442,7 @@ class ManimColor:
             If the color name is not present in Manim.
         """
         # local import to avoid import cycle
-        from . import _all_color_dict
+        from manim.utils.color import _all_color_dict
 
         if tmp := _all_color_dict.get(name.upper()):
             tmp._internal_value[3] = alpha

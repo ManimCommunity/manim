@@ -17,14 +17,13 @@ Modules
 
 from __future__ import annotations
 
-from manim.constants import (
-    DEFAULT_AMBIENT_LIGHT,
-    DEFAULT_LIGHT_INTENSITY,
-    DEFAULT_LIGHT_POSITION,
+from manim.appearance.material import (
+    Material,
+    PbrMaterial,
+    UnlitMaterial,
+    interpolate_material,
 )
-
-from .material import Material, PbrMaterial, UnlitMaterial, interpolate_material
-from .paint import (
+from manim.appearance.paint import (
     ColorField,
     GridId,
     LinearGradient,
@@ -34,6 +33,11 @@ from .paint import (
     interpolate_paint,
     painted,
     sample_paint,
+)
+from manim.constants import (
+    DEFAULT_AMBIENT_LIGHT,
+    DEFAULT_LIGHT_INTENSITY,
+    DEFAULT_LIGHT_POSITION,
 )
 
 __all__ = [

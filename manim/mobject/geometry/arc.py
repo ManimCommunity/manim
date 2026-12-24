@@ -1343,7 +1343,7 @@ class ArcPolygonFromArcs(VMobject):
         # because ArcPolygonFromArcs[0] returns itself, not the first Arc.
         self.arcs = [*arcs]
         # local import to avoid import cycle
-        from .line import Line
+        from manim.mobject.geometry.line import Line
 
         for arc1, arc2 in adjacent_pairs(arcs):
             self.append_points(arc1.points)

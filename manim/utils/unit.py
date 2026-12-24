@@ -5,9 +5,8 @@ from __future__ import annotations
 import numpy as np
 
 import manim.constants as constants
-
-from .._config import config
-from ..typing import Vector3D
+from manim._config import config
+from manim.typing import Vector3D
 
 __all__ = ["Pixels", "Degrees", "Munits", "Percent"]
 

@@ -11,15 +11,14 @@ import numpy as np
 import svgelements as se
 
 from manim._config import logger
+from manim.constants import RIGHT
+from manim.mobject.geometry.arc import Circle
+from manim.mobject.geometry.line import Line
+from manim.mobject.geometry.polygram import Polygon, Rectangle, RoundedRectangle
+from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils.color import ManimColor, ParsableManimColor
-
-from ...constants import RIGHT
-from ...utils.images import get_full_vector_image_path
-from ...utils.iterables import hash_obj
-from ..geometry.arc import Circle
-from ..geometry.line import Line
-from ..geometry.polygram import Polygon, Rectangle, RoundedRectangle
-from ..types.vectorized_mobject import VGroup, VMobject
+from manim.utils.images import get_full_vector_image_path
+from manim.utils.iterables import hash_obj
 
 if TYPE_CHECKING:
     from manim.typing import Point3D

@@ -33,16 +33,15 @@ __all__ = [
 
 from typing import TYPE_CHECKING, Any, cast
 
-from ..animation.transform import Transform
-from ..constants import PI
-from ..utils.paths import spiral_path
+from manim.animation.transform import Transform
+from manim.constants import PI
+from manim.utils.paths import spiral_path
 
 if TYPE_CHECKING:
     from manim.mobject.geometry.line import Arrow
+    from manim.mobject.mobject import Mobject
     from manim.typing import Point3DLike, Vector3DLike
     from manim.utils.color import ParsableManimColor
-
-    from ..mobject.mobject import Mobject
 
 
 class GrowFromPoint(Transform):

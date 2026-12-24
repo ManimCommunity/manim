@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from .renderer import CairoRenderer
+    from manim.renderer.cairo.renderer import CairoRenderer
 
 __all__ = ["CairoRenderer"]
 
@@ -16,7 +16,7 @@ def __getattr__(name: str) -> Any:
 
     # Import on first use: importing manim.renderer.cairo (for its
     # submodules) does not load the renderer.
-    from .renderer import CairoRenderer
+    from manim.renderer.cairo.renderer import CairoRenderer
 
     value: Any = CairoRenderer
 

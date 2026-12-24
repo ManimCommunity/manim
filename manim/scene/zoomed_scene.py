@@ -51,11 +51,11 @@ __all__ = ["ZoomedScene"]
 
 from typing import TYPE_CHECKING, Any
 
-from ..animation.transform import ApplyMethod
-from ..camera import Camera, MultiCamera
-from ..constants import *
-from ..mobject.types.image_mobject import ImageMobjectFromCamera
-from ..scene.scene import Scene
+from manim.animation.transform import ApplyMethod
+from manim.camera import Camera, MultiCamera
+from manim.constants import *
+from manim.mobject.types.image_mobject import ImageMobjectFromCamera
+from manim.scene.scene import Scene
 
 if TYPE_CHECKING:
     from manim.typing import Point3DLike, Vector3D

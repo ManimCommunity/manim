@@ -11,7 +11,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
-    from ..manager import Manager
+    from manim.manager import Manager
 
 __all__: list[str] = []
 

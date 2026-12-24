@@ -9,19 +9,18 @@ from typing import Self
 import svgelements as se
 
 import manim.constants as cst
+from manim.animation.animation import override_animation
+from manim.animation.composition import AnimationGroup, Succession
+from manim.animation.creation import Create, SpiralIn
+from manim.animation.fading import FadeIn
 from manim.animation.updaters.update import UpdateFromAlphaFunc
 from manim.mobject.geometry.arc import Circle
 from manim.mobject.geometry.polygram import Square, Triangle
 from manim.mobject.mobject import Mobject
+from manim.mobject.svg.svg_mobject import VMobjectFromSVGPath
+from manim.mobject.types.vectorized_mobject import VGroup
 from manim.typing import Vector3D
-
-from ..animation.animation import override_animation
-from ..animation.composition import AnimationGroup, Succession
-from ..animation.creation import Create, SpiralIn
-from ..animation.fading import FadeIn
-from ..mobject.svg.svg_mobject import VMobjectFromSVGPath
-from ..mobject.types.vectorized_mobject import VGroup
-from ..utils.rate_functions import ease_in_out_cubic, smooth
+from manim.utils.rate_functions import ease_in_out_cubic, smooth
 
 MANIM_SVG_PATHS: list[se.Path] = [
     se.Path(  # double stroke letter M

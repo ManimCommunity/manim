@@ -26,6 +26,15 @@ from manim.renderer._lighting import is_lit, lighting_for
 from manim.renderer._mesh import NormalAccumulator, faces_of
 from manim.renderer._paint import check_path_paints, paint_colors, shows
 from manim.renderer._reuse import Generations, PrefixMemo, node_key, view_key
+from manim.renderer.opengl._path_buffers import (
+    Geometry,
+    GradientTable,
+    PathColors,
+    PathPaints,
+    concatenate,
+)
+from manim.renderer.opengl._winding_fill import WindingFill
+from manim.renderer.opengl.shader import OVER, Shader
 from manim.renderer.projection import project_points
 from manim.renderer.protocol import CapabilityError
 from manim.renderer.snapshot import (
@@ -41,15 +50,12 @@ from manim.renderer.snapshot import (
     RSolidColor,
 )
 
-from ._path_buffers import Geometry, GradientTable, PathColors, PathPaints, concatenate
-from ._winding_fill import WindingFill
-from .shader import OVER, Shader
-
 if TYPE_CHECKING:
     import numpy.typing as npt
 
     from manim.appearance.material import Material
     from manim.appearance.paint import GridId
+    from manim.renderer.opengl.renderer import OpenGLRenderer, _CameraView
     from manim.renderer.protocol import CameraState, LightState
     from manim.renderer.snapshot import MobjectUid, RPaint
     from manim.typing import (
@@ -73,8 +79,6 @@ if TYPE_CHECKING:
         Vector3D_Array,
         VertexArray,
     )
-
-    from .renderer import OpenGLRenderer, _CameraView
 
     #: A color field as it is bound: its grid, corners and opacity.
     _FieldBinding: TypeAlias = tuple[GridId, bytes, float]

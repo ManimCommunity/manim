@@ -11,31 +11,29 @@ import numpy as np
 from moderngl import Framebuffer
 
 from manim._config import logger
-from manim.typing import Point3D
-
-from ...constants import *
-from .. import _view as _views
-from ..protocol import (
+from manim.constants import *
+from manim.renderer import _view as _views
+from manim.renderer.opengl._drawing import DrawTarget, SnapshotDrawing
+from manim.renderer.opengl.shader import OVER, release_programs
+from manim.renderer.opengl.window_settings import _WindowSettings
+from manim.renderer.protocol import (
     CapabilityError,
     PreviewRequest,
     RenderConfig,
     RendererState,
 )
-from ._drawing import DrawTarget, SnapshotDrawing
-from .shader import OVER, release_programs
-from .window_settings import _WindowSettings
+from manim.typing import Point3D
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
 
+    from manim.renderer.opengl.window import Window
+    from manim.renderer.protocol import CameraState, Frame
+    from manim.renderer.snapshot import MobjectUid, RNode
     from manim.typing import (
         MatrixMN,
         RGBAPixelArray,
     )
-
-    from ..protocol import CameraState, Frame
-    from ..snapshot import MobjectUid, RNode
-    from .window import Window
 
 __all__ = ["OpenGLRenderer"]
 
@@ -137,7 +135,7 @@ class OpenGLRenderer:
             window = None
             if self.preview is not None:
                 # local import: pyglet/screeninfo only needed for preview window
-                from .window import Window
+                from manim.renderer.opengl.window import Window
 
                 preview = self.preview
                 window = Window(

@@ -22,12 +22,11 @@ from typing import TYPE_CHECKING, Any, ClassVar, cast, overload
 
 import numpy as np
 
+from manim._config import config, logger
+from manim.appearance.paint import Paint
+from manim.constants import *
 from manim.data_structures import MethodWithArgs
-
-from .._config import config, logger
-from ..appearance.paint import Paint
-from ..constants import *
-from ..utils.color import (
+from manim.utils.color import (
     BLACK,
     PURE_YELLOW,
     WHITE,
@@ -36,16 +35,16 @@ from ..utils.color import (
     color_gradient,
     interpolate_color,
 )
-from ..utils.exceptions import MultiAnimationOverrideException
-from ..utils.iterables import (
+from manim.utils.exceptions import MultiAnimationOverrideException
+from manim.utils.iterables import (
     list_difference_update,
     make_even,
     remove_list_redundancies,
 )
-from ..utils.paths import straight_path
-from ..utils.simple_functions import clip
-from ..utils.space_ops import angle_between_vectors, normalize, rotation_matrix
-from ..utils.versioned_fields import (
+from manim.utils.paths import straight_path
+from manim.utils.simple_functions import clip
+from manim.utils.space_ops import angle_between_vectors, normalize, rotation_matrix
+from manim.utils.versioned_fields import (
     ArrayField,
     Field,
     check_assigned_fields,
@@ -61,7 +60,11 @@ if TYPE_CHECKING:
     import numpy.typing as npt
     from PIL import Image
 
+    from manim.animation.animation import Animation
+    from manim.appearance.material import Material
+    from manim.camera import Camera
     from manim.mobject.types.point_cloud_mobject import Point
+    from manim.renderer.protocol import RendererFactory
     from manim.typing import (
         FunctionOverride,
         MappingFunction,
@@ -75,11 +78,6 @@ if TYPE_CHECKING:
         Vector3D,
         Vector3DLike,
     )
-
-    from ..animation.animation import Animation
-    from ..appearance.material import Material
-    from ..camera import Camera
-    from ..renderer.protocol import RendererFactory
 
 
 _TimeBasedUpdater: TypeAlias = Callable[["Mobject", float], object]
@@ -4108,7 +4106,7 @@ class _AnimationBuilder:
 
     def build(self) -> Animation:
         # local import to avoid import cycle
-        from ..animation.transform import _MethodAnimation
+        from manim.animation.transform import _MethodAnimation
 
         anim = self.overridden_animation or _MethodAnimation(self.mobject, self.methods)
 

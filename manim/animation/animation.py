@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from .._config import logger
-from ..mobject import mobject
-from ..mobject.mobject import Group, Mobject
-from ..utils.rate_functions import linear, smooth
+from manim._config import logger
+from manim.mobject import mobject
+from manim.mobject.mobject import Group, Mobject
+from manim.utils.rate_functions import linear, smooth
 
 __all__ = ["Animation", "Wait", "Add", "override_animation"]
 
