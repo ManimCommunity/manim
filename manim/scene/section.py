@@ -6,7 +6,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from manim import get_video_metadata
+from manim.utils.commands import get_video_metadata
 
 __all__ = ["Section", "DefaultSectionType"]
 
@@ -58,8 +58,6 @@ class Section:
     See Also
     --------
     :class:`.DefaultSectionType`
-    :meth:`.CairoRenderer.update_skipping_status`
-    :meth:`.OpenGLRenderer.update_skipping_status`
     """
 
     def __init__(

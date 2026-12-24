@@ -56,10 +56,10 @@ __all__ = ["Text", "Paragraph", "MarkupText", "register_font"]
 
 import copy
 import hashlib
+import itertools as it
 import re
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
-from itertools import chain
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -67,7 +67,7 @@ import manimpango
 import numpy as np
 from manimpango import MarkupUtils, PangoUtils, TextSetting
 
-from manim import config, logger
+from manim._config import config, logger
 from manim.constants import *
 from manim.mobject.geometry.arc import Dot
 from manim.mobject.svg.svg_mobject import SVGMobject
@@ -571,30 +571,16 @@ class Text(SVGMobject):
             # new numpy arrays every time a point or fixing line
             # is added (which is O(n^2) for numpy arrays).
             closed_curve_points: list[Point3D] = []
-            # OpenGL has points be part of quadratic Bezier curves;
-            # Cairo uses cubic Bezier curves.
-            if nppc == 3:  # RendererType.OPENGL
 
-                def add_line_to(end: Point3D) -> None:
-                    nonlocal closed_curve_points
-                    start = closed_curve_points[-1]
-                    closed_curve_points += [
-                        start,
-                        (start + end) / 2,
-                        end,
-                    ]
-
-            else:  # RendererType.CAIRO
-
-                def add_line_to(end: Point3D) -> None:
-                    nonlocal closed_curve_points
-                    start = closed_curve_points[-1]
-                    closed_curve_points += [
-                        start,
-                        (start + start + end) / 3,
-                        (start + end + end) / 3,
-                        end,
-                    ]
+            def add_line_to(end: Point3D) -> None:
+                nonlocal closed_curve_points
+                start = closed_curve_points[-1]
+                closed_curve_points += [
+                    start,
+                    (start + start + end) / 3,
+                    (start + end + end) / 3,
+                    end,
+                ]
 
             for index, point in enumerate(points):
                 closed_curve_points.append(point)
@@ -733,7 +719,7 @@ class Text(SVGMobject):
         default_args: dict[str, Iterable[str]],
     ) -> list[TextSetting]:
         settings = []
-        t2xwords = set(chain(*([*t2x.keys()] for t2x, _ in t2xs)))
+        t2xwords = set(it.chain(*([*t2x.keys()] for t2x, _ in t2xs)))
         for word in t2xwords:
             setting_args = {
                 arg: str(t2x[word]) if word in t2x else default_args[arg]
@@ -867,10 +853,7 @@ class Text(SVGMobject):
         return svg_file
 
     def init_colors(self, propagate_colors: bool = True) -> Self:
-        if config.renderer == RendererType.OPENGL:
-            super().init_colors()
-        elif config.renderer == RendererType.CAIRO:
-            super().init_colors(propagate_colors=propagate_colors)
+        super().init_colors(propagate_colors=propagate_colors)
         return self
 
 
@@ -1281,30 +1264,16 @@ class MarkupText(SVGMobject):
             # new numpy arrays every time a point or fixing line
             # is added (which is O(n^2) for numpy arrays).
             closed_curve_points: list[Point3D] = []
-            # OpenGL has points be part of quadratic Bezier curves;
-            # Cairo uses cubic Bezier curves.
-            if nppc == 3:  # RendererType.OPENGL
 
-                def add_line_to(end: Point3D) -> None:
-                    nonlocal closed_curve_points
-                    start = closed_curve_points[-1]
-                    closed_curve_points += [
-                        start,
-                        (start + end) / 2,
-                        end,
-                    ]
-
-            else:  # RendererType.CAIRO
-
-                def add_line_to(end: Point3D) -> None:
-                    nonlocal closed_curve_points
-                    start = closed_curve_points[-1]
-                    closed_curve_points += [
-                        start,
-                        (start + start + end) / 3,
-                        (start + end + end) / 3,
-                        end,
-                    ]
+            def add_line_to(end: Point3D) -> None:
+                nonlocal closed_curve_points
+                start = closed_curve_points[-1]
+                closed_curve_points += [
+                    start,
+                    (start + start + end) / 3,
+                    (start + end + end) / 3,
+                    end,
+                ]
 
             for index, point in enumerate(points):
                 closed_curve_points.append(point)

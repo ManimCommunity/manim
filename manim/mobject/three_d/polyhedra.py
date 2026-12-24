@@ -2,20 +2,23 @@
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Hashable
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any, ClassVar, Self
 
 import numpy as np
 
-from manim.mobject.geometry.polygram import Polygon
 from manim.mobject.graph import Graph
+from manim.mobject.mobject import Group, Mobject
+from manim.mobject.three_d.mesh import MeshMobject, PolygonFace
 from manim.mobject.three_d.three_dimensions import Dot3D
-from manim.mobject.types.vectorized_mobject import VGroup
+from manim.utils.color import BLUE
 from manim.utils.qhull import QuickHull
 
 if TYPE_CHECKING:
-    from manim.mobject.mobject import Mobject
     from manim.typing import Point3D, Point3DLike_Array
+    from manim.utils.color import ParsableManimColor
+    from manim.utils.qhull import Facet, QuickHullPoint
 
 __all__ = [
     "Polyhedron",
@@ -27,7 +30,17 @@ __all__ = [
 ]
 
 
-class Polyhedron(VGroup):
+#: Arguments of :class:`.PolygonFace` other than its style and corners.
+_FACE_ARGUMENTS = frozenset(
+    name
+    for function in (MeshMobject.__init__, Mobject.__init__)
+    for name, parameter in inspect.signature(function).parameters.items()
+    if parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    or parameter.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+) - {"self", "points", "triangles"}
+
+
+class Polyhedron(Group):
     """An abstract polyhedra class.
 
     In this implementation, polyhedra are defined with a list of vertex coordinates in space, and a list
@@ -41,7 +54,12 @@ class Polyhedron(VGroup):
     faces_list
         A list of faces. Each face is a sublist containing the indices of the vertices that form the corners of that face.
     faces_config
-        Configuration for the polygons representing the faces of the polyhedron.
+        Configuration for the faces (:class:`.PolygonFace` meshes), added to
+        :attr:`default_faces_config`: their style (``fill_color``, ``fill_opacity``,
+        ``stroke_color``, ``stroke_width``, ``stroke_opacity``; ``color`` sets fill
+        and outline) and other arguments of :class:`.PolygonFace` (``material``,
+        ...). The outlines take the fill color unless ``stroke_color`` is given.
+        Other keys raise a :class:`TypeError`.
     graph_config
         Configuration for the graph containing the vertices and edges of the polyhedron.
 
@@ -95,6 +113,15 @@ class Polyhedron(VGroup):
                 self.add(octahedron)
     """
 
+    #: Styling of the faces that ``faces_config`` adds to or overrides; a subclass
+    #: can change it for all its instances. ``color`` in ``faces_config`` replaces
+    #: the fill and outline colors given here.
+    default_faces_config: ClassVar[dict[str, Any]] = {
+        "fill_color": BLUE,
+        "fill_opacity": 0.5,
+        "stroke_width": 4,
+    }
+
     def __init__(
         self,
         vertex_coords: Point3DLike_Array,
@@ -103,9 +130,11 @@ class Polyhedron(VGroup):
         graph_config: dict[str, Any] = {},
     ):
         super().__init__()
-        self.faces_config = dict(
-            {"fill_opacity": 0.5, "shade_in_3d": True}, **faces_config
-        )
+        defaults = dict(self.default_faces_config)
+        if "color" in faces_config:
+            defaults.pop("fill_color", None)
+            defaults.pop("stroke_color", None)
+        self.faces_config = {**defaults, **faces_config}
         self.graph_config = dict(
             {
                 "vertex_type": Dot3D,
@@ -138,17 +167,26 @@ class Polyhedron(VGroup):
     def create_faces(
         self,
         face_coords: Point3DLike_Array,
-    ) -> VGroup:
-        """Creates VGroup of faces from a list of face coordinates."""
-        face_group = VGroup()
-        for face in face_coords:
-            face_group.add(Polygon(*face, **self.faces_config))
-        return face_group
+    ) -> Group:
+        """Creates a group of faces (:class:`.PolygonFace` meshes, lit by their
+        ``material``) from a list of face coordinates.
+        """
+        style, mesh_config = _face_style(self.faces_config)
+        faces = Group(
+            *(
+                PolygonFace(*corners, **mesh_config).set_style(**style)
+                for corners in face_coords
+            )
+        )
+        if style["stroke_color"] is None:
+            # Without any color in the config, the outlines take the faces' color.
+            for face in faces:
+                face.set_stroke(face.get_fill_color())
+        return faces
 
     def update_faces(self, m: Mobject) -> Self:
-        face_coords = self.extract_face_coords()
-        new_faces = self.create_faces(face_coords)
-        self.faces.match_points(new_faces)
+        for face, corners in zip(self.faces, self.extract_face_coords(), strict=True):
+            face.set_corners(*corners)
         return self
 
     def extract_face_coords(self) -> Point3DLike_Array:
@@ -422,7 +460,7 @@ class ConvexHull3D(Polyhedron):
                         }
                     }
                 )
-                dots = VGroup(*[Dot3D(point) for point in points])
+                dots = Group(*[Dot3D(point) for point in points])
                 self.add(hull)
                 self.add(dots)
     """
@@ -441,16 +479,30 @@ class ConvexHull3D(Polyhedron):
         c = 0
         d = {}
         facets = set(hull.facets) - hull.removed
-        for facet in facets:
-            tmp = set()
-            for subfacet in facet.subfacets:
-                for point in subfacet.points:
-                    if point not in d:
-                        vertices.append(point.coordinates)
-                        d[point] = c
-                        c += 1
-                    tmp.add(point)
-            faces.append([d[point] for point in tmp])
+        center = array.mean(axis=0)
+
+        def corners(facet: Facet) -> list[QuickHullPoint]:
+            # Sorted by coordinates: the sets of points iterate in an order that
+            # depends on how they hash, which changes between runs.
+            points = {
+                point for subfacet in facet.subfacets for point in subfacet.points
+            }
+            return sorted(points, key=lambda point: tuple(point.coordinates))
+
+        for facet in sorted(
+            facets, key=lambda f: [tuple(p.coordinates) for p in corners(f)]
+        ):
+            face = corners(facet)
+            a, b, e = (np.asarray(p.coordinates) for p in face[:3])
+            # Corners in order around the outward normal.
+            if np.dot(np.cross(b - a, e - a), (a + b + e) / 3 - center) < 0:
+                face = face[::-1]
+            for point in face:
+                if point not in d:
+                    vertices.append(point.coordinates)
+                    d[point] = c
+                    c += 1
+            faces.append([d[point] for point in face])
 
         # Call Polyhedron
         super().__init__(
@@ -458,3 +510,33 @@ class ConvexHull3D(Polyhedron):
             faces_list=faces,
             **kwargs,
         )
+
+
+def _face_style(config: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """``faces_config`` split into the styling of :meth:`.MeshMobject.set_style`
+    (``fill_color``, ``fill_opacity``, ``stroke_color``, ``stroke_width``,
+    ``stroke_opacity``; ``color`` sets fill and outline, the outline takes the fill
+    color unless ``stroke_color`` is given) and the other arguments of
+    :class:`.PolygonFace` (``material``, ...). Other keys raise a
+    :class:`TypeError` that names the face option.
+    """
+    config = dict(config)
+    color: ParsableManimColor | None = config.pop("color", None)
+    fill_color: ParsableManimColor | None = config.pop("fill_color", color)
+    style = {
+        "fill_color": fill_color,
+        "fill_opacity": config.pop("fill_opacity", None),
+        "stroke_color": config.pop(
+            "stroke_color", color if color is not None else fill_color
+        ),
+        "stroke_width": config.pop("stroke_width", None),
+        "stroke_opacity": config.pop("stroke_opacity", None),
+    }
+    unknown = sorted(set(config) - _FACE_ARGUMENTS)
+    if unknown:
+        raise TypeError(
+            f"faces_config: unknown face option(s) {', '.join(map(repr, unknown))}; "
+            "faces are PolygonFace meshes, styled with fill_color, fill_opacity, "
+            "stroke_color, stroke_width, stroke_opacity and color."
+        )
+    return style, config

@@ -24,7 +24,6 @@ import numpy as np
 
 from manim.constants import *
 from manim.mobject.geometry.arc import ArcBetweenPoints
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils.color import BLUE, WHITE, ParsableManimColor
 from manim.utils.iterables import adjacent_n_tuples, adjacent_pairs
@@ -45,7 +44,7 @@ if TYPE_CHECKING:
     from manim.utils.color import ParsableManimColor
 
 
-class Polygram(VMobject, metaclass=ConvertToOpenGL):
+class Polygram(VMobject):
     """A generalized :class:`Polygon`, allowing for disconnected sets of edges.
 
     Parameters
@@ -290,6 +289,7 @@ class Polygram(VMobject, metaclass=ConvertToOpenGL):
 
             # To ensure that we loop through starting with last
             arcs = [arcs[-1], *arcs[:-1]]
+            # local import to avoid import cycle
             from manim.mobject.geometry.line import Line
 
             for arc1, arc2 in adjacent_pairs(arcs):
@@ -649,6 +649,7 @@ class Rectangle(Polygon):
         self.grid_lines = VGroup()
 
         if grid_xstep or grid_ystep:
+            # local import to avoid import cycle
             from manim.mobject.geometry.line import Line
 
             v = self.get_vertices()
@@ -752,7 +753,7 @@ class RoundedRectangle(Rectangle):
         self.round_corners(self.corner_radius)
 
 
-class Cutout(VMobject, metaclass=ConvertToOpenGL):
+class Cutout(VMobject):
     """A shape with smaller cutouts.
 
     Parameters
