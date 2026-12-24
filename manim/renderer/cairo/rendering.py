@@ -304,28 +304,47 @@ class _CairoDrawingContext:
         rgbas: FloatRGBA_Array,
         thickness: float,
     ) -> None:
-        if len(points) == 0:
+        if len(points) == 0 or len(rgbas) == 0:
             return
         pixel_coords = self._points_to_pixel_coords(node, points)
         pixel_coords = self._thickened_coordinates(pixel_coords, thickness)
         pixel_array = self.target.pixels
         rgba_len = pixel_array.shape[2]
 
-        int_rgbas = (255 * rgbas).astype(np.uint8)
+        fg_rgbas = np.clip(rgbas, 0.0, 1.0)
         target_len = len(pixel_coords)
-        factor = target_len // len(int_rgbas)
-        int_rgbas = np.array([int_rgbas] * factor).reshape((target_len, rgba_len))
+        factor = target_len // len(fg_rgbas)
+        fg_rgbas = np.array([fg_rgbas] * factor).reshape((target_len, rgba_len))
 
         on_screen_indices = self._on_screen_pixels(pixel_coords)
         pixel_coords = pixel_coords[on_screen_indices]
-        int_rgbas = int_rgbas[on_screen_indices]
+        fg_rgbas = fg_rgbas[on_screen_indices]
+        if len(pixel_coords) == 0:
+            return
 
         height = self.target.settings.pixel_height
         width = self.target.settings.pixel_width
         flattener = np.array([1, width], dtype="int").reshape((2, 1))
         indices = np.dot(pixel_coords, flattener)[:, 0].astype("int")
         flattened = pixel_array.reshape((height * width, rgba_len))
-        flattened[indices] = int_rgbas
+
+        src_a = fg_rgbas[:, 3:4]
+        if np.all(src_a >= 1.0):
+            flattened[indices] = (255 * fg_rgbas).astype(np.uint8)
+        else:
+            bg = flattened[indices].astype(np.float64)
+            dst_a = bg[:, 3:4] / 255.0
+            out_a = src_a + dst_a * (1.0 - src_a)
+            fg_rgb_255 = fg_rgbas[:, :3] * 255.0
+            safe_out_a = np.where(out_a > 0, out_a, 1.0)
+            out_rgb = np.where(
+                out_a > 0,
+                (fg_rgb_255 * src_a + bg[:, :3] * dst_a * (1.0 - src_a)) / safe_out_a,
+                0.0,
+            )
+            composited = np.concatenate([out_rgb, out_a * 255.0], axis=1)
+            flattened[indices] = np.round(composited).astype(np.uint8)
+
         pixel_array[:, :] = flattened.reshape((height, width, rgba_len))
 
     def _display_images(self, nodes: Iterable[RNode]) -> None:

@@ -188,12 +188,40 @@ class PMobject(Mobject):
             mob.apply_over_attr_arrays(lambda arr, idx=indices: arr[idx])  # type: ignore[misc]
         return self
 
+    def set_opacity(self, opacity: float, family: bool = True) -> Self:
+        """Sets the opacity of the point cloud.
+
+        Parameters
+        ----------
+        opacity
+            The opacity value from 0 (transparent) to 1 (opaque).
+        family
+            If ``True``, applies the opacity to all submobjects as well.
+        """
+        mobs = self.family_members_with_points() if family else [self]
+        for mob in mobs:
+            rgbas = mob.rgbas.copy()
+            rgbas[:, 3] = opacity
+            mob.rgbas = rgbas
+        return self
+
+    def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
+        """Fades the point cloud by scaling its alpha values by ``1 - darkness``."""
+        factor = 1.0 - darkness
+        mobs = self.family_members_with_points() if family else [self]
+        for mob in mobs:
+            rgbas = mob.rgbas.copy()
+            rgbas[:, 3] *= factor
+            mob.rgbas = rgbas
+        return self
+
     def fade_to(
         self, color: ParsableManimColor, alpha: float, family: bool = True
     ) -> Self:
         self.rgbas = interpolate(self.rgbas, color_to_rgba(color), alpha)
-        for mob in self.submobjects:
-            mob.fade_to(color, alpha, family)
+        if family:
+            for mob in self.submobjects:
+                mob.fade_to(color, alpha, family)
         return self
 
     def get_all_rgbas(self) -> npt.NDArray:
