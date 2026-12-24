@@ -102,6 +102,43 @@ def test_none_stroke_and_fill_are_not_drawn(tmp_path: Path):
     assert fill_none_rect.get_stroke_width() == 4
 
 
+def test_stroke_linejoin_and_linecap_are_parsed(tmp_path: Path):
+    svg_path = tmp_path / "caps_and_joins.svg"
+    svg_path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"'
+        ' stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M 0 0 L 10 10"/>'
+        '<path d="M 0 0 L 10 10" stroke-linecap="square" stroke-linejoin="bevel"/>'
+        '<path d="M 0 0 L 10 10" style="stroke-linecap:butt;stroke-linejoin:miter"/>'
+        "</svg>",
+        encoding="utf-8",
+    )
+
+    inherited, attrs, css = SVGMobject(svg_path).submobjects
+
+    assert inherited.cap_style == CapStyleType.ROUND
+    assert inherited.joint_type == LineJointType.ROUND
+    assert attrs.cap_style == CapStyleType.SQUARE
+    assert attrs.joint_type == LineJointType.BEVEL
+    assert css.cap_style == CapStyleType.BUTT
+    assert css.joint_type == LineJointType.MITER
+
+
+def test_stroke_linejoin_and_linecap_default_to_auto(tmp_path: Path):
+    svg_path = tmp_path / "default_caps_and_joins.svg"
+    svg_path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        '<path d="M 0 0 L 10 10"/>'
+        "</svg>",
+        encoding="utf-8",
+    )
+
+    (path,) = SVGMobject(svg_path).submobjects
+
+    assert path.cap_style == CapStyleType.AUTO
+    assert path.joint_type == LineJointType.AUTO
+
+
 def test_single_path_turns_into_sequence_of_points():
     svg = SVGMobject(
         get_svg_resource("cubic_and_lineto.svg"),
