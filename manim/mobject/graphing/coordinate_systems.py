@@ -2281,9 +2281,43 @@ class Axes(VGroup, CoordinateSystem):
                     )
                     self.add(ax, labels)
         """
+        x_axis = self.get_x_axis()
+        y_axis = self.get_y_axis()
+        x_unit = x_axis.get_unit_vector()
+        y_unit = y_axis.get_unit_vector()
+        x_norm = float(np.linalg.norm(x_unit))
+        y_norm = float(np.linalg.norm(y_unit))
+        x_dir = x_unit / x_norm if x_norm > 0 else RIGHT
+        y_dir = y_unit / y_norm if y_norm > 0 else UP
+
+        if np.allclose(x_dir, RIGHT) and np.allclose(y_dir, UP):
+            self.axis_labels = VGroup(
+                self.get_x_axis_label(x_label),
+                self.get_y_axis_label(y_label),
+            )
+            return self.axis_labels
+
+        def _place_at_axis_end(
+            label: float | str | Mobject,
+            axis: NumberLine,
+            other_dir: Vector3D,
+            direction: Vector3D,
+        ) -> Mobject:
+            label_mob: Mobject = axis._create_label_tex(label)
+            end = axis.get_end()
+            pts = axis.get_all_points()
+            perp_offset = float(np.max((pts - end) @ other_dir)) if len(pts) else 0.0
+            label_mob.next_to(
+                end + perp_offset * other_dir,
+                direction=direction,
+                buff=SMALL_BUFF,
+            )
+            label_mob.shift_onto_screen(buff=MED_SMALL_BUFF)
+            return label_mob
+
         self.axis_labels = VGroup(
-            self.get_x_axis_label(x_label),
-            self.get_y_axis_label(y_label),
+            _place_at_axis_end(x_label, x_axis, y_dir, x_dir + y_dir),
+            _place_at_axis_end(y_label, y_axis, x_dir, 0.5 * y_dir + x_dir),
         )
         return self.axis_labels
 
