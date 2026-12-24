@@ -11,7 +11,6 @@ import numpy as np
 from moderngl import Framebuffer
 
 from manim._config import logger
-from manim.constants import *
 from manim.renderer import _view as _views
 from manim.renderer.opengl._drawing import DrawTarget, SnapshotDrawing
 from manim.renderer.opengl.shader import OVER, release_programs

@@ -53,7 +53,7 @@ from typing import TYPE_CHECKING, Any
 
 from manim.animation.transform import ApplyMethod
 from manim.camera import Camera, MultiCamera
-from manim.constants import *
+from manim.constants import DEFAULT_MOBJECT_TO_EDGE_BUFFER, ORIGIN, RIGHT, UP
 from manim.mobject.types.image_mobject import ImageMobjectFromCamera
 from manim.scene.scene import Scene
 

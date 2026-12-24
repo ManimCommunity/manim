@@ -15,7 +15,7 @@ from manim.animation.creation import Create, DrawBorderThenFill, Group, Write
 from manim.animation.fading import FadeOut
 from manim.animation.growing import GrowArrow
 from manim.animation.transform import ApplyFunction, ApplyPointwiseFunction, Transform
-from manim.constants import *
+from manim.constants import DL, DOWN, LARGE_BUFF, ORIGIN, RIGHT, SMALL_BUFF, UP
 from manim.mobject.geometry.arc import Dot
 from manim.mobject.geometry.line import Arrow, Line, Vector
 from manim.mobject.geometry.polygram import Rectangle

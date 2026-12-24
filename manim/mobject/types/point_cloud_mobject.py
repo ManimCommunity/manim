@@ -9,7 +9,14 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from manim.constants import *
+from manim.constants import (
+    DEFAULT_POINT_DENSITY_1D,
+    DEFAULT_POINT_DENSITY_2D,
+    DEFAULT_STROKE_WIDTH,
+    ORIGIN,
+    RIGHT,
+    UP,
+)
 from manim.mobject.mobject import Mobject
 from manim.utils.bezier import interpolate
 from manim.utils.color import (

@@ -24,7 +24,21 @@ import numpy as np
 
 from manim._config import config, logger
 from manim.appearance.paint import Paint
-from manim.constants import *
+from manim.constants import (
+    DEFAULT_MOBJECT_TO_EDGE_BUFFER,
+    DEFAULT_MOBJECT_TO_MOBJECT_BUFFER,
+    DL,
+    DOWN,
+    IN,
+    LEFT,
+    MED_SMALL_BUFF,
+    ORIGIN,
+    OUT,
+    RIGHT,
+    TAU,
+    UP,
+    RendererType,
+)
 from manim.data_structures import MethodWithArgs
 from manim.utils.color import (
     BLACK,

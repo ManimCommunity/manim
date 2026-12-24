@@ -12,7 +12,15 @@ from PIL import Image
 from PIL.Image import Resampling
 
 from manim._config import config
-from manim.constants import *
+from manim.constants import (
+    DEFAULT_QUALITY,
+    DOWN,
+    LEFT,
+    QUALITIES,
+    RESAMPLING_ALGORITHMS,
+    RIGHT,
+    UP,
+)
 from manim.mobject.geometry.shape_matchers import SurroundingRectangle
 from manim.mobject.mobject import Mobject
 from manim.utils.bezier import interpolate

@@ -53,8 +53,13 @@ from manim._run.frames import frame_count
 from manim._version import __version__
 from manim.animation.animation import Animation, Wait, prepare_animation
 from manim.camera import Camera, ThreeDCamera
-from manim.constants import *
-from manim.constants import DEFAULT_AMBIENT_LIGHT
+from manim.constants import (
+    DEFAULT_AMBIENT_LIGHT,
+    DEFAULT_WAIT_TIME,
+    PI,
+    SHIFT_VALUE,
+    RendererType,
+)
 from manim.data_structures import MethodWithArgs
 from manim.manager import Manager
 from manim.mobject.mobject import Mobject

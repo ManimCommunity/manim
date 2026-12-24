@@ -52,7 +52,7 @@ from manim.animation.fading import FadeIn, FadeOut
 from manim.animation.movement import Homotopy
 from manim.animation.transform import Transform
 from manim.animation.updaters.update import UpdateFromFunc
-from manim.constants import *
+from manim.constants import DEFAULT_STROKE_WIDTH, RIGHT, SMALL_BUFF, TAU, UP
 from manim.mobject.geometry.arc import Circle, Dot
 from manim.mobject.geometry.line import Line
 from manim.mobject.geometry.polygram import Rectangle

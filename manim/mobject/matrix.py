@@ -45,7 +45,7 @@ from typing import Any, Self
 
 import numpy as np
 
-from manim.constants import *
+from manim.constants import DOWN, DR, LEFT, MED_SMALL_BUFF, RIGHT
 from manim.mobject.text.numbers import DecimalNumber, Integer
 from manim.mobject.text.tex_mobject import MathTex, Tex
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject

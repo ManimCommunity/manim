@@ -13,7 +13,15 @@ from manim.animation.animation import Animation
 from manim.animation.composition import AnimationGroup
 from manim.animation.fading import FadeIn
 from manim.animation.growing import GrowFromCenter
-from manim.constants import *
+from manim.constants import (
+    DEFAULT_FONT_SIZE,
+    DEFAULT_MOBJECT_TO_MOBJECT_BUFFER,
+    DOWN,
+    LEFT,
+    ORIGIN,
+    RIGHT,
+    UP,
+)
 from manim.mobject.geometry.arc import Arc
 from manim.mobject.geometry.line import Line
 from manim.mobject.mobject import Mobject
