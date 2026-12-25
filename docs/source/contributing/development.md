@@ -177,8 +177,14 @@ the more complete your PR, the quicker it will be merged.
    :align: center
    ```
 
-   Please make sure you follow the template (this is the default
-   text you are shown when first opening the 'New Pull Request' page).
+   Use the [PR template](https://github.com/ManimCommunity/manim/blob/main/.github/pull_request_template.md)
+   to explain what changed, why, and how you verified it. For visual changes,
+   a short example scene or before-and-after renders can help reviewers.
+   Keep the first two headings as written. **Notes for reviewers** is optional.
+
+   We check the template when you open or reopen a non-draft PR or mark a
+   draft ready for review. If the template check closes your PR, edit the
+   description and reopen the same PR to try again.
 
 Your changes are eligible to be merged if:
 
