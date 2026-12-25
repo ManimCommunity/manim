@@ -81,7 +81,7 @@ class _BooleanOps(VMobject):
         if len(points) == 0:  # what? No points so return empty path
             return path
 
-        for subpath in vmobject.gen_subpaths_from_points(points, n_dims=2):
+        for subpath in vmobject.get_subpaths_from_points(points, n_dims=2):
             path.moveTo(*subpath[0][:2])
             quads = vmobject.gen_cubic_bezier_tuples_from_points(subpath)
             for _p0, p1, p2, p3 in quads:
