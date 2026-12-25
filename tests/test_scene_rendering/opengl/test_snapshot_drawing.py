@@ -35,10 +35,10 @@ from manim import (
     Line,
     MathTex,
     Mobject,
-    ParametricSurface,
     PMobject,
     Scene,
     Square,
+    Surface,
     Text,
     ThreeDScene,
     Triangle,
@@ -361,7 +361,7 @@ def test_a_lit_mesh_with_a_fixed_orientation_is_lit_like_one_in_the_scene() -> N
         ):
             scene = ThreeDScene()
             scene.set_camera_orientation(phi=70 * DEGREES, theta=-30 * DEGREES)
-            sphere = ParametricSurface(
+            sphere = Surface(
                 lambda u, v: (
                     1.5
                     * np.array(
@@ -396,7 +396,7 @@ def test_a_lit_mesh_with_a_fixed_orientation_is_lit_like_one_in_the_scene() -> N
 
 
 def _flat_mesh(color, z, offset):
-    return ParametricSurface(
+    return Surface(
         lambda u, v: np.array([u + offset, v + offset, z]),
         u_range=(-0.8, 0.8),
         v_range=(-0.8, 0.8),
