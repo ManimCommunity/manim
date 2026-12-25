@@ -1665,6 +1665,19 @@ class VMobject(Mobject[VM]):
         )
 
     # Alignment
+    def _align_for_become(self, mobject: Mobject) -> None:
+        # A plain VMobject can receive or clear its path directly. An empty
+        # subclass can still be a container, e.g. an SVG or a VGroup.
+        if (
+            type(self) is VMobject
+            and isinstance(mobject, VMobject)
+            and not self.submobjects
+            and not mobject.submobjects
+            and self.has_points() != mobject.has_points()
+        ):
+            return
+        super()._align_for_become(mobject)
+
     def align_points(self, mobject: Mobject) -> Self:
         """Adds points to self and mobject so that they both have the same number of subpaths, with
         corresponding subpaths each containing the same number of points.
