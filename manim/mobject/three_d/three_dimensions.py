@@ -23,8 +23,21 @@ import numpy as np
 
 from manim._config import logger
 from manim.appearance.material import Material, PbrMaterial
-from manim.constants import *
-from manim.mobject.mobject import *
+from manim.constants import (
+    DEFAULT_DOT_RADIUS,
+    DOWN,
+    IN,
+    LEFT,
+    ORIGIN,
+    OUT,
+    PI,
+    RIGHT,
+    TAU,
+    UP,
+    Y_AXIS,
+    Z_AXIS,
+)
+from manim.mobject.mobject import Group, Mobject
 from manim.mobject.three_d.mesh import MeshMobject, PolygonFace
 from manim.mobject.types.vectorized_mobject import VectorizedPoint, VGroup, VMobject
 from manim.utils.color import (

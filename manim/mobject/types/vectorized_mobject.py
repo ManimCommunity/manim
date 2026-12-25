@@ -27,7 +27,15 @@ from manim.appearance.paint import (
     interpolate_paint,
     painted,
 )
-from manim.constants import *
+from manim.constants import (
+    DEFAULT_STROKE_WIDTH,
+    LEFT,
+    ORIGIN,
+    PI,
+    POINTS_PER_CUBIC_CURVE,
+    CapStyleType,
+    LineJointType,
+)
 from manim.mobject.mobject import Mobject
 from manim.utils._path_points import (
     path_anchors,
@@ -59,7 +67,12 @@ if TYPE_CHECKING:
     import numpy.typing as npt
 
     from manim.typing import (
+        BezierPath,
+        BezierPathLike,
         CubicBezierPath,
+        CubicBezierPathLike,
+        CubicBezierPoints,
+        CubicBezierPoints_Array,
         CubicBezierPointsLike,
         CubicSpline,
         FloatRGBA_Array,

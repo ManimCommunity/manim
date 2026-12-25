@@ -24,18 +24,22 @@ import moderngl
 import numpy as np
 
 from manim.renderer._paint import lit_color, paint_colors, shows
-
-from ._path_buffers import Geometry, GradientTable, PathColors, PathPaints, concatenate
-from .shader import OVER, Shader
+from manim.renderer.opengl._path_buffers import (
+    Geometry,
+    GradientTable,
+    PathColors,
+    PathPaints,
+    concatenate,
+)
+from manim.renderer.opengl.shader import OVER, Shader
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from manim.renderer.opengl._drawing import DrawTarget
+    from manim.renderer.opengl.renderer import OpenGLRenderer
     from manim.renderer.snapshot import RNode, RPath
     from manim.typing import VertexArray
-
-    from ._drawing import DrawTarget
-    from .renderer import OpenGLRenderer
 
 __all__ = ["WindingFill"]
 

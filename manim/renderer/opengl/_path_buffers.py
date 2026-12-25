@@ -10,6 +10,7 @@ import numpy as np
 if TYPE_CHECKING:
     import moderngl
 
+    from manim.renderer.opengl._drawing import DrawTarget
     from manim.typing import (
         Box3D,
         FloatRGBA_Array,
@@ -19,8 +20,6 @@ if TYPE_CHECKING:
         Vector3D,
         VertexArray,
     )
-
-    from ._drawing import DrawTarget
 
 __all__ = ["Geometry", "GradientTable", "PathColors", "PathPaints", "concatenate"]
 
