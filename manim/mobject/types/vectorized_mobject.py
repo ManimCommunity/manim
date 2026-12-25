@@ -2101,7 +2101,7 @@ class VGroup(VMobject[VM]):
 
     def add(
         self,
-        *vmobjects: VM | Iterable[VM],
+        *vmobjects: VMobject | Iterable[VMobject],
     ) -> Self:
         """Checks if all passed elements are an instance, or iterables of VMobject and then adds them to submobjects
 

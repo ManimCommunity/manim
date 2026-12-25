@@ -666,7 +666,7 @@ class Mobject(Generic[M]):
         """
         return self
 
-    def _insert_submobjects(self, index: int, mobjects: Sequence[M]) -> Self:
+    def _insert_submobjects(self, index: int, mobjects: Sequence[Mobject]) -> Self:
         """Common backing implementation for :meth:`add`, :meth:`add_to_back`, and
         :meth:`insert`.
 
@@ -682,7 +682,9 @@ class Mobject(Generic[M]):
         if not mobjects:
             return self
 
-        unique_mobjects = remove_list_redundancies(mobjects)
+        # ``M`` is the type of the submobjects a mobject was made with, which helps
+        # editors. It does not limit what can be added.
+        unique_mobjects = cast("list[M]", remove_list_redundancies(mobjects))
         if len(mobjects) != len(unique_mobjects):
             logger.warning(
                 "Attempted adding some Mobject as a child more than once, "
@@ -739,7 +741,7 @@ class Mobject(Generic[M]):
             self.submobjects = [*head, *unique_mobjects, *tail]
         return self
 
-    def add(self, *mobjects: M) -> Self:  # type: ignore[misc]
+    def add(self, *mobjects: Mobject) -> Self:
         """Add mobjects as submobjects.
 
         The mobjects are added to :attr:`submobjects`. If a mobject to be added is
@@ -832,7 +834,7 @@ class Mobject(Generic[M]):
     # change with a period of supporting both argument names and appropriate deprecation
     # warnings for use of the singular "mobject" keyword.
 
-    def insert(self, index: int, mobject: M) -> Self:  # type: ignore[misc]
+    def insert(self, index: int, mobject: Mobject) -> Self:
         """Inserts a mobject at a specific position into the submobjects list.
 
         If ``mobject`` is already a submobject of ``self``, it will be moved to the new
@@ -886,7 +888,7 @@ class Mobject(Generic[M]):
     def __iadd__(self, mobject: Mobject) -> Self:
         raise NotImplementedError
 
-    def add_to_back(self, *mobjects: M) -> Self:  # type: ignore[misc]
+    def add_to_back(self, *mobjects: Mobject) -> Self:
         """Add all passed mobjects to the back of the submobjects.
 
         If :attr:`submobjects` already contains any of the given mobjects, they just get moved
@@ -2369,7 +2371,7 @@ class Mobject(Generic[M]):
         self.background_rectangle = BackgroundRectangle(
             self, color=color, fill_opacity=opacity, **kwargs
         )
-        self.add_to_back(cast("M", self.background_rectangle))
+        self.add_to_back(self.background_rectangle)
         return self
 
     def add_background_rectangle_to_submobjects(self, **kwargs: Any) -> Self:
@@ -3457,7 +3459,7 @@ class Mobject(Generic[M]):
         copy = self.copy()
         copy.submobjects = []
         self.reset_points()
-        self.add(cast("M", copy))
+        self.add(copy)
         return self
 
     def add_n_more_submobjects(self, n: int) -> Self | None:
