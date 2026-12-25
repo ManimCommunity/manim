@@ -20,7 +20,7 @@ from manim import (
 from manim.constants import PI, RIGHT
 
 if TYPE_CHECKING:
-    from manim.mobject.vectorized_mobject import VMobject
+    from manim.mobject.types.vectorized_mobject import VMobject
 
     from manim.typing import CubicSpline, Point3D_Array
 
