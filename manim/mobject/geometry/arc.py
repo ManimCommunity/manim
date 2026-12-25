@@ -243,9 +243,9 @@ class TipableVMobject(VMobject):
 
     # Getters
 
-    def pop_tips(self) -> VGroup[tips.ArrowTip]:
+    def pop_tips(self) -> VGroup[ArrowTip]:
         start, end = self.get_start_and_end()
-        result = cast("VGroup[tips.ArrowTip]", self.get_group_class()())
+        result = cast("VGroup[ArrowTip]", self.get_group_class()())
         if self.has_tip():
             result.add(self.tip)
             self.remove(self.tip)
@@ -256,18 +256,18 @@ class TipableVMobject(VMobject):
             self.put_start_and_end_on(start, end)
         return result
 
-    def get_tips(self) -> VGroup[tips.ArrowTip]:
+    def get_tips(self) -> VGroup[ArrowTip]:
         """Returns a VGroup (collection of VMobjects) containing
         the TipableVMObject instance's tips.
         """
-        result = cast("VGroup[tips.ArrowTip]", self.get_group_class()())
+        result = cast("VGroup[ArrowTip]", self.get_group_class()())
         if hasattr(self, "tip"):
             result.add(self.tip)
         if hasattr(self, "start_tip"):
             result.add(self.start_tip)
         return result
 
-    def get_tip(self) -> tips.ArrowTip:
+    def get_tip(self) -> ArrowTip:
         """Returns the TipableVMobject instance's (first) tip,
         otherwise throws an exception.
         """
