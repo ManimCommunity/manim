@@ -581,6 +581,8 @@ class Arrow(Line):
                 self.add(left_group, middle_group, UR_group, DR_group)
     """
 
+    _scale_as_unit = True
+
     def __init__(
         self,
         *args: Any,

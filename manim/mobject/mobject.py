@@ -227,6 +227,9 @@ class Mobject(Generic[M]):
     #: the mobject share them instead of copying them.
     _shared_on_copy: ClassVar[frozenset[str]] = frozenset()
 
+    # A compound shape can opt into scaling its parts together when nested.
+    _scale_as_unit: ClassVar[bool] = False
+
     original_id: str
     _original__init__: Callable[..., None]
     animation_overrides: dict[
@@ -1660,9 +1663,22 @@ class Mobject(Generic[M]):
         :meth:`move_to`
 
         """
-        self.apply_points_function_about_point(
-            lambda points: scale_factor * points, about_point, about_edge
-        )
+        pivot = self._get_transform_pivot(about_point, about_edge)
+        family = self.family_members_with_points()
+        scaled: set[Mobject] = set()
+        for mob in family:
+            if mob is self or not mob._scale_as_unit or mob in scaled:
+                continue
+            parts = mob.get_family()
+            if self in parts or not scaled.isdisjoint(parts):
+                # A cycle or overlapping units cannot delegate recursively.
+                continue
+            mob.scale(scale_factor, about_point=pivot)
+            scaled.update(parts)
+
+        for mob in family:
+            if mob not in scaled:
+                mob.points = scale_factor * (mob.points - pivot) + pivot
         return self
 
     def _scale_stroke_widths(self, factor: float) -> None:
@@ -1921,18 +1937,23 @@ class Mobject(Generic[M]):
     # Note, much of these are now redundant with default behavior of
     # above methods
 
+    def _get_transform_pivot(
+        self, about_point: Point3DLike | None, about_edge: Vector3DLike | None
+    ) -> Point3D:
+        if about_point is None:
+            if about_edge is None:
+                about_edge = ORIGIN
+            about_point = self.get_critical_point(about_edge)
+        # Make a copy to prevent mutation of the original array if about_point is a view
+        return np.array(about_point, copy=True)
+
     def apply_points_function_about_point(
         self,
         func: MultiMappingFunction,
         about_point: Point3DLike | None = None,
         about_edge: Vector3DLike | None = None,
     ) -> Self:
-        if about_point is None:
-            if about_edge is None:
-                about_edge = ORIGIN
-            about_point = self.get_critical_point(about_edge)
-        # Make a copy to prevent mutation of the original array if about_point is a view
-        about_point = np.array(about_point, copy=True)
+        about_point = self._get_transform_pivot(about_point, about_edge)
         for mob in self.family_members_with_points():
             mob.points = func(mob.points - about_point) + about_point
         return self
