@@ -297,7 +297,7 @@ def test_lit_mobjects_with_a_fixed_orientation_are_lit_alike_on_both_renderers(
     # scene's lights on their unrotated normals. All are lit as in the camera's
     # space now (lighting_for), as the OpenGL mesh shader did. Flat shapes: their
     # one normal gives one color, whatever the renderer's shading resolution.
-    from manim import ParametricSurface
+    from manim import Surface
 
     def image(renderer):
         with _settings(renderer):
@@ -306,7 +306,7 @@ def test_lit_mobjects_with_a_fixed_orientation_are_lit_alike_on_both_renderers(
             if kind == "path":
                 shape = _lit_square()
             else:
-                shape = ParametricSurface(
+                shape = Surface(
                     lambda u, v: np.array([u, v, 0.0]),
                     u_range=(-1.5, 1.5),
                     v_range=(-1.5, 1.5),

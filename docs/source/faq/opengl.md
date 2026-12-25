@@ -4,9 +4,8 @@
 
 Render with `--renderer=opengl`; add `-l` (or `--live-preview`) for an
 interactive preview window. The rest of the documentation applies to both
-renderers. Surfaces ({class}`.Surface`, {class}`.ParametricSurface`,
-{class}`.MeshMobject`) are drawn by both; the OpenGL renderer lights them per pixel
-and hides what is behind them with a depth test.
+renderers. Both draw {class}`.Surface` and other {class}`.MeshMobject` instances.
+OpenGL lights them per pixel and depth-tests opaque meshes against each other.
 
 Earlier versions had separate OpenGL mobject classes (`OpenGLMobject`,
 `OpenGLVMobject`, `OpenGLSurface`, ...); see
