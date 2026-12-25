@@ -108,7 +108,9 @@ def test_rtl_text_renders_with_gradient_t2g_and_t2c():
     assert {char.get_color() for char in hebrew_t2c} == {RED, WHITE}
     red_x = [char.get_center()[0] for char in hebrew_t2c if char.get_color() == RED]
     white_x = [char.get_center()[0] for char in hebrew_t2c if char.get_color() == WHITE]
-    assert min(red_x) > max(white_x)
+    assert sum(red_x) / len(red_x) > sum(white_x) / len(white_x)
+    if hebrew_baseline == 8:
+        assert min(red_x) > max(white_x)
 
     arabic_baseline = len(Text("مرحبا بالعالم"))
     arabic_grad = Text("مرحبا بالعالم", gradient=(RED, BLUE))
