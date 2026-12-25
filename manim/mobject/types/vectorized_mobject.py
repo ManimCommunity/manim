@@ -13,20 +13,26 @@ __all__ = [
 
 import itertools as it
 import sys
-from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, Literal
+from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Literal, cast, overload
 
 import numpy as np
-from PIL.Image import Image
+from typing_extensions import TypeVar
 
-from manim import config
+from manim.appearance.material import Material, UnlitMaterial, interpolate_material
+from manim.appearance.paint import (
+    Paint,
+    SolidColor,
+    _has_alpha,
+    interpolate_paint,
+    painted,
+)
 from manim.constants import *
 from manim.mobject.mobject import Mobject
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
-from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
-from manim.mobject.three_d.three_d_utils import (
-    get_3d_vmob_gradient_start_and_end_points,
+from manim.utils._path_points import (
+    path_anchors,
+    points_equal_2d,
+    subpath_split_indices,
 )
 from manim.utils.bezier import (
     bezier,
@@ -38,16 +44,16 @@ from manim.utils.bezier import (
     proportions_along_bezier_curve_for_point,
 )
 from manim.utils.color import BLACK, WHITE, ManimColor, ParsableManimColor
+from manim.utils.color.core import _are_color_channels
 from manim.utils.iterables import (
     make_even,
     resize_array,
-    stretch_array_to_length,
     tuplify,
 )
 from manim.utils.space_ops import rotate_vector, shoelace_direction
+from manim.utils.versioned_fields import CoercedField, Field, _non_negative_float
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
     from typing import Self
 
     import numpy.typing as npt
@@ -56,16 +62,15 @@ if TYPE_CHECKING:
         CubicBezierPath,
         CubicBezierPointsLike,
         CubicSpline,
-        FloatRGBA,
         FloatRGBA_Array,
         ManimFloat,
         MappingFunction,
+        MatrixMN,
         Point2DLike,
         Point3D,
         Point3D_Array,
         Point3DLike,
         Point3DLike_Array,
-        Vector3D,
         Vector3DLike,
     )
 
@@ -78,7 +83,15 @@ if TYPE_CHECKING:
 #   That's kind of weird.
 
 
-class VMobject(Mobject):
+#: The type of the submobjects of a :class:`VMobject`.
+VM = TypeVar("VM", bound="VMobject[Any]", default="VMobject", covariant=True)
+
+#: The color stops of a missing paint.
+_NO_RGBAS = np.zeros((1, 4))
+_NO_RGBAS.flags.writeable = False
+
+
+class VMobject(Mobject[VM]):
     """A vectorized mobject.
 
     Parameters
@@ -87,63 +100,89 @@ class VMobject(Mobject):
         The purpose of background stroke is to have something
         that won't overlap fill, e.g.  For text against some
         textured background.
-    sheen_factor
-        When a color c is set, there will be a second color
-        computed based on interpolating c to WHITE by with
-        sheen_factor, and the display will gradient to this
-        secondary color in the direction of sheen_direction.
     close_new_points
         Indicates that it will not be displayed, but
         that it should count in parent mobject's path
     tolerance_for_point_equality
         This is within a pixel
+    n_points_per_cubic_curve
+        Points per cubic Bézier curve: always ``POINTS_PER_CUBIC_CURVE`` (4:
+        anchor, handle, handle, anchor). Other values raise a :class:`ValueError`.
     joint_type
         The line joint type used to connect the curve segments
         of this vectorized mobject. See :class:`.LineJointType`
         for options.
     """
 
-    sheen_factor = 0.0
+    #: How the area is colored (see :mod:`manim.appearance.paint`).
+    fill: Field[Paint] = Field()
+    #: How the outline is colored.
+    stroke: Field[Paint] = Field()
+    #: How the outline drawn behind the fill is colored.
+    background_stroke: Field[Paint] = Field()
+    stroke_width: Field[float] = CoercedField(_non_negative_float)
+    background_stroke_width: Field[float] = CoercedField(_non_negative_float)
+    joint_type: Field[LineJointType] = Field()
+    cap_style: Field[CapStyleType] = Field()
+    #: How the area is lit (:mod:`manim.appearance.material`): :class:`.UnlitMaterial`
+    #: by default; :class:`.PbrMaterial` shades a flat path by the scene's lights.
+    material: Field[Material] = Field()
+    #: Whether a perspective camera orders this path by depth (by the center of its
+    #: own points) instead of scene order. Not a depth test.
+    sort_by_depth: Field[bool] = Field()
+    tolerance_for_point_equality: Field[float] = Field()
     target: VMobject
 
     def __init__(
         self,
         fill_color: ParsableManimColor | None = None,
-        fill_opacity: float = 0.0,
+        fill_opacity: float | None = None,
         stroke_color: ParsableManimColor | None = None,
-        stroke_opacity: float = 1.0,
+        stroke_opacity: float | None = None,
         stroke_width: float = DEFAULT_STROKE_WIDTH,
         background_stroke_color: ParsableManimColor | None = BLACK,
-        background_stroke_opacity: float = 1.0,
+        background_stroke_opacity: float | None = None,
         background_stroke_width: float = 0,
-        sheen_factor: float = 0.0,
         joint_type: LineJointType | None = None,
-        sheen_direction: Vector3DLike = UL,
         close_new_points: bool = False,
         pre_function_handle_to_anchor_scale_factor: float = 0.01,
         make_smooth_after_applying_functions: bool = False,
-        background_image: Image | str | None = None,
-        shade_in_3d: bool = False,
+        material: Material | None = None,
+        sort_by_depth: bool = False,
         # TODO, do we care about accounting for varying zoom levels?
         tolerance_for_point_equality: float = 1e-6,
-        n_points_per_cubic_curve: int = 4,
+        n_points_per_cubic_curve: int = POINTS_PER_CUBIC_CURVE,
         cap_style: CapStyleType = CapStyleType.AUTO,
         **kwargs: Any,
     ):
-        self.fill_opacity = fill_opacity
-        self.stroke_opacity = stroke_opacity
+        # Mobject parses tuples as lists of colors and assigns self.color,
+        # which sets both paints. Separate a shared color's alpha first so
+        # it cannot overwrite an explicit fill or stroke opacity.
+        color = kwargs.get("color")
+        alpha = None
+        has_alpha = _has_alpha(color)
+        if has_alpha or (
+            isinstance(color, (tuple, list, np.ndarray)) and _are_color_channels(color)
+        ):
+            solid = SolidColor(color)
+            kwargs["color"] = solid.color
+            if has_alpha:
+                alpha = solid.opacity
+        self.fill = SolidColor(
+            BLACK, (alpha or 0.0) if fill_opacity is None else fill_opacity
+        )
+        self.stroke = SolidColor(
+            BLACK, alpha if stroke_opacity is None else stroke_opacity
+        )
+        self.background_stroke = SolidColor(
+            BLACK if background_stroke_color is None else background_stroke_color,
+            background_stroke_opacity,
+        )
         self.stroke_width = stroke_width
-        if background_stroke_color is not None:
-            self.background_stroke_color: ManimColor = ManimColor(
-                background_stroke_color
-            )
-        self.background_stroke_opacity: float = background_stroke_opacity
         self.background_stroke_width: float = background_stroke_width
-        self.sheen_factor: float = sheen_factor
         self.joint_type: LineJointType = (
             LineJointType.AUTO if joint_type is None else joint_type
         )
-        self.sheen_direction = sheen_direction
         self.close_new_points: bool = close_new_points
         self.pre_function_handle_to_anchor_scale_factor: float = (
             pre_function_handle_to_anchor_scale_factor
@@ -151,33 +190,39 @@ class VMobject(Mobject):
         self.make_smooth_after_applying_functions: bool = (
             make_smooth_after_applying_functions
         )
-        self.background_image: Image | str | None = background_image
-        self.shade_in_3d: bool = shade_in_3d
+        self.material = UnlitMaterial() if material is None else material
+        self.sort_by_depth: bool = sort_by_depth
         self.tolerance_for_point_equality: float = tolerance_for_point_equality
+        if n_points_per_cubic_curve != POINTS_PER_CUBIC_CURVE:
+            raise ValueError(
+                "n_points_per_cubic_curve must be "
+                f"{POINTS_PER_CUBIC_CURVE} (anchor, handle, handle, anchor), "
+                f"not {n_points_per_cubic_curve}"
+            )
         self.n_points_per_cubic_curve: int = n_points_per_cubic_curve
         self._bezier_t_values: npt.NDArray[np.float64] = np.linspace(
             0, 1, n_points_per_cubic_curve
         )
         self.cap_style: CapStyleType = cap_style
         super().__init__(**kwargs)
-        self.submobjects: list[VMobject]
 
         # TODO: Find where color overwrites are happening and remove the color doubling
         # if "color" in kwargs:
         #     fill_color = kwargs["color"]
         #     stroke_color = kwargs["color"]
+        # For the whole family, as assigning fill_color / stroke_color always did.
         if fill_color is not None:
-            self.fill_color = ManimColor.parse(fill_color)
+            self.set_fill(fill_color, opacity=fill_opacity)
         if stroke_color is not None:
-            self.stroke_color = ManimColor.parse(stroke_color)
+            self.set_stroke(stroke_color, opacity=stroke_opacity)
 
     def _assert_valid_submobjects(self, submobjects: Iterable[VMobject]) -> Self:
         return self._assert_valid_submobjects_internal(submobjects, VMobject)
 
     def __iter__(self) -> Iterator[VMobject]:
-        return iter(self.split())
+        return cast("Iterator[VMobject]", super().__iter__())
 
-    # OpenGL compatibility
+    # Alias of n_points_per_cubic_curve.
     @property
     def n_points_per_curve(self) -> int:
         return self.n_points_per_cubic_curve
@@ -191,26 +236,22 @@ class VMobject(Mobject):
 
     # Colors
     def init_colors(self, propagate_colors: bool = True) -> Self:
-        self.set_fill(
-            color=self.fill_color,
-            opacity=self.fill_opacity,
-            family=propagate_colors,
-        )
+        """Color the fill and the stroke with the mobject's :attr:`color` and their
+        opacities (those the constructor was given, the first time), and give the
+        family (with ``propagate_colors``) the same colors, opacities and
+        background stroke.
+        """
+        color = self.color
+        self.set_fill(color=color, opacity=self.fill.opacities, family=propagate_colors)
         self.set_stroke(
-            color=self.stroke_color,
+            color=color,
             width=self.stroke_width,
-            opacity=self.stroke_opacity,
+            opacity=self.stroke.opacities,
             family=propagate_colors,
         )
         self.set_background_stroke(
-            color=self.background_stroke_color,
+            color=self.background_stroke,
             width=self.background_stroke_width,
-            opacity=self.background_stroke_opacity,
-            family=propagate_colors,
-        )
-        self.set_sheen(
-            factor=self.sheen_factor,
-            direction=self.sheen_direction,
             family=propagate_colors,
         )
 
@@ -220,69 +261,10 @@ class VMobject(Mobject):
 
         return self
 
-    def generate_rgbas_array(
-        self,
-        color: ParsableManimColor | Iterable[ManimColor] | None,
-        opacity: float | Iterable[float],
-    ) -> FloatRGBA:
-        """
-        First arg can be either a color, or a tuple/list of colors.
-        Likewise, opacity can either be a float, or a tuple of floats.
-        If self.sheen_factor is not zero, and only
-        one color was passed in, a second slightly light color
-        will automatically be added for the gradient
-        """
-        colors: list[ManimColor] = [
-            ManimColor(c) if (c is not None) else BLACK for c in tuplify(color)
-        ]
-        opacities: list[float] = [
-            o if (o is not None) else 0.0 for o in tuplify(opacity)
-        ]
-        rgbas: FloatRGBA_Array = np.array(
-            [
-                c.to_rgba_with_alpha(o)
-                for c, o in zip(*make_even(colors, opacities), strict=True)
-            ],
-        )
-
-        sheen_factor = self.get_sheen_factor()
-        if sheen_factor != 0 and len(rgbas) == 1:
-            light_rgbas = np.array(rgbas)
-            light_rgbas[:, :3] += sheen_factor
-            np.clip(light_rgbas, 0, 1, out=light_rgbas)
-            rgbas = np.append(rgbas, light_rgbas, axis=0)
-        return rgbas
-
-    def update_rgbas_array(
-        self,
-        array_name: str,
-        color: ParsableManimColor | Iterable[ManimColor] | None = None,
-        opacity: float | None = None,
-    ) -> Self:
-        rgbas = self.generate_rgbas_array(color, opacity)
-        if not hasattr(self, array_name):
-            setattr(self, array_name, rgbas)
-            return self
-        # Match up current rgbas array with the newly calculated
-        # one. 99% of the time they'll be the same.
-        curr_rgbas = getattr(self, array_name)
-        if len(curr_rgbas) < len(rgbas):
-            curr_rgbas = stretch_array_to_length(curr_rgbas, len(rgbas))
-            setattr(self, array_name, curr_rgbas)
-        elif len(rgbas) < len(curr_rgbas):
-            rgbas = stretch_array_to_length(rgbas, len(curr_rgbas))
-        # Only update rgb if color was not None, and only
-        # update alpha channel if opacity was passed in
-        if color is not None:
-            curr_rgbas[:, :3] = rgbas[:, :3]
-        if opacity is not None:
-            curr_rgbas[:, 3] = rgbas[:, 3]
-        return self
-
     def set_fill(
         self,
-        color: ParsableManimColor | None = None,
-        opacity: float | None = None,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | Paint | None = None,
+        opacity: float | Iterable[float] | None = None,
         family: bool = True,
     ) -> Self:
         """Set the fill color and fill opacity of a :class:`VMobject`.
@@ -320,44 +302,42 @@ class VMobject(Mobject):
         --------
         :meth:`~.VMobject.set_style`
         """
+        if isinstance(color, Iterator):
+            color = list(color)
+        if isinstance(opacity, Iterator):
+            opacity = list(opacity)
         if family:
             for submobject in self.submobjects:
                 submobject.set_fill(color, opacity, family)
-        self.update_rgbas_array("fill_rgbas", color, opacity)
-        self.fill_rgbas: FloatRGBA_Array
-        if opacity is not None:
-            self.fill_opacity = opacity
+        self.fill = painted(self.__dict__.get("fill"), color, opacity)
         return self
 
     def set_stroke(
         self,
-        color: ParsableManimColor = None,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | Paint | None = None,
         width: float | None = None,
-        opacity: float | None = None,
-        background=False,
+        opacity: float | Iterable[float] | None = None,
+        background: bool = False,
         family: bool = True,
     ) -> Self:
+        if isinstance(color, Iterator):
+            color = list(color)
+        if isinstance(opacity, Iterator):
+            opacity = list(opacity)
         if family:
             for submobject in self.submobjects:
                 submobject.set_stroke(color, width, opacity, background, family)
         if background:
-            array_name = "background_stroke_rgbas"
-            width_name = "background_stroke_width"
-            opacity_name = "background_stroke_opacity"
+            paint_name, width_name = "background_stroke", "background_stroke_width"
         else:
-            array_name = "stroke_rgbas"
-            width_name = "stroke_width"
-            opacity_name = "stroke_opacity"
-        self.update_rgbas_array(array_name, color, opacity)
+            paint_name, width_name = "stroke", "stroke_width"
+        setattr(
+            self,
+            paint_name,
+            painted(self.__dict__.get(paint_name), color, opacity),
+        )
         if width is not None:
             setattr(self, width_name, width)
-        if opacity is not None:
-            setattr(self, opacity_name, opacity)
-        if color is not None and background:
-            if isinstance(color, (list, tuple)):
-                self.background_stroke_color = ManimColor.parse(color)
-            else:
-                self.background_stroke_color = ManimColor(color)
         return self
 
     def set_cap_style(self, cap_style: CapStyleType) -> Self:
@@ -403,56 +383,57 @@ class VMobject(Mobject):
         background_stroke_color: ParsableManimColor | None = None,
         background_stroke_width: float | None = None,
         background_stroke_opacity: float | None = None,
-        sheen_factor: float | None = None,
-        sheen_direction: Vector3DLike | None = None,
-        background_image: Image | str | None = None,
         family: bool = True,
+        *,
+        fill: Paint | None = None,
+        stroke: Paint | None = None,
+        background_stroke: Paint | None = None,
     ) -> Self:
-        self.set_fill(color=fill_color, opacity=fill_opacity, family=family)
+        """Set the fill, the outline and the background outline: by colors and
+        opacities, or by paints (``fill``, ``stroke``, ``background_stroke``, as
+        :meth:`get_style` gives them), which take the place of the colors.
+        """
+        self.set_fill(
+            color=fill if fill is not None else fill_color,
+            opacity=fill_opacity,
+            family=family,
+        )
         self.set_stroke(
-            color=stroke_color,
+            color=stroke if stroke is not None else stroke_color,
             width=stroke_width,
             opacity=stroke_opacity,
             family=family,
         )
         self.set_background_stroke(
-            color=background_stroke_color,
+            color=background_stroke
+            if background_stroke is not None
+            else background_stroke_color,
             width=background_stroke_width,
             opacity=background_stroke_opacity,
             family=family,
         )
-        if sheen_factor:
-            self.set_sheen(
-                factor=sheen_factor,
-                direction=sheen_direction,
-                family=family,
-            )
-        if background_image:
-            self.color_using_background_image(background_image)
         return self
 
-    def get_style(self, simple: bool = False) -> dict:
-        ret = {
-            "stroke_opacity": self.get_stroke_opacity(),
-            "stroke_width": self.get_stroke_width(),
-        }
-
-        # TODO: FIX COLORS HERE
+    def get_style(self, simple: bool = False) -> dict[str, Any]:
+        """The style, as :meth:`set_style` takes it: with ``simple``, one color and
+        opacity each (``fill_color``, ``fill_opacity``, ``stroke_color``,
+        ``stroke_opacity``, ``stroke_width``); otherwise the paints themselves,
+        opacities included (``fill``, ``stroke``, ``background_stroke``), and the
+        widths.
+        """
+        ret: dict[str, Any] = {"stroke_width": self.get_stroke_width()}
         if simple:
             ret["fill_color"] = self.get_fill_color()
             ret["fill_opacity"] = self.get_fill_opacity()
             ret["stroke_color"] = self.get_stroke_color()
+            ret["stroke_opacity"] = self.get_stroke_opacity()
         else:
-            ret["fill_color"] = self.get_fill_colors()
-            ret["fill_opacity"] = self.get_fill_opacities()
-            ret["stroke_color"] = self.get_stroke_colors()
-            ret["background_stroke_color"] = self.get_stroke_colors(background=True)
+            # Paints as values: they keep their stops, direction and (color
+            # fields) their grid.
+            ret["fill"] = self.fill
+            ret["stroke"] = self.stroke
+            ret["background_stroke"] = self.background_stroke
             ret["background_stroke_width"] = self.get_stroke_width(background=True)
-            ret["background_stroke_opacity"] = self.get_stroke_opacity(background=True)
-            ret["sheen_factor"] = self.get_sheen_factor()
-            ret["sheen_direction"] = self.get_sheen_direction()
-            ret["background_image"] = self.get_background_image()
-
         return ret
 
     def match_style(self, vmobject: VMobject, family: bool = True) -> Self:
@@ -481,6 +462,10 @@ class VMobject(Mobject):
         self.set_stroke(opacity=opacity, family=family, background=True)
         return self
 
+    def _scale_own_stroke(self, factor: float) -> None:
+        self.stroke_width *= factor
+        self.background_stroke_width *= factor
+
     def scale(
         self,
         scale_factor: float,
@@ -500,11 +485,10 @@ class VMobject(Mobject):
             will shrink, and for :math:`|\alpha| > 1` it will grow. Furthermore,
             if :math:`\alpha < 0`, the mobject is also flipped.
         scale_stroke
-            Boolean determining if the object's outline is scaled when the object is scaled.
-            If enabled, and object with 2px outline is scaled by a factor of .5, it will have an outline of 1px.
-        kwargs
-            Additional keyword arguments passed to
-            :meth:`~.Mobject.scale`.
+            Boolean determining if each submobject's outline is scaled when the object
+            is scaled. If enabled, each submobject keeps its relative stroke width (for
+            example, a submobject with a 2px outline scaled by a factor of .5 will have
+            a 1px outline, while a submobject with 0px stroke remains at 0px).
 
         Returns
         -------
@@ -538,30 +522,16 @@ class VMobject(Mobject):
 
         """
         if scale_stroke:
-            self.set_stroke(width=abs(scale_factor) * self.get_stroke_width())
-            self.set_stroke(
-                width=abs(scale_factor) * self.get_stroke_width(background=True),
-                background=True,
-            )
+            self._scale_stroke_widths(abs(scale_factor))
         super().scale(scale_factor, about_point=about_point, about_edge=about_edge)
         return self
 
     def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
-        factor = 1.0 - darkness
-        self.set_fill(opacity=factor * self.get_fill_opacity(), family=False)
-        self.set_stroke(opacity=factor * self.get_stroke_opacity(), family=False)
-        self.set_background_stroke(
-            opacity=factor * self.get_stroke_opacity(background=True),
-            family=False,
-        )
+        self.fill = self.fill.faded(darkness)
+        self.stroke = self.stroke.faded(darkness)
+        self.background_stroke = self.background_stroke.faded(darkness)
         super().fade(darkness, family)
         return self
-
-    def get_fill_rgbas(self) -> FloatRGBA_Array:
-        try:
-            return self.fill_rgbas
-        except AttributeError:
-            return np.zeros((1, 4))
 
     def get_fill_color(self) -> ManimColor:
         """
@@ -571,6 +541,16 @@ class VMobject(Mobject):
         return self.get_fill_colors()[0]
 
     fill_color = property(get_fill_color, set_fill)
+
+    @property
+    def fill_opacity(self) -> float:
+        """The opacity of the fill (of its first stop)."""
+        return float(self.get_fill_opacity())
+
+    @fill_opacity.setter
+    def fill_opacity(self, opacity: float) -> None:
+        # As fill_color: the whole family.
+        self.set_fill(opacity=opacity)
 
     def get_fill_opacity(self) -> ManimFloat:
         """
@@ -584,37 +564,50 @@ class VMobject(Mobject):
     def get_fill_colors(self) -> list[ManimColor | None]:
         return [
             ManimColor(rgba[:3]) if rgba.any() else None
-            for rgba in self.get_fill_rgbas()
+            for rgba in self._paint_rgbas("fill")
         ]
 
     def get_fill_opacities(self) -> npt.NDArray[ManimFloat]:
-        return self.get_fill_rgbas()[:, 3]
+        return self._paint_rgbas("fill")[:, 3]
 
-    def get_stroke_rgbas(self, background: bool = False) -> FloatRGBA_Array:
-        try:
-            if background:
-                self.background_stroke_rgbas: FloatRGBA_Array
-                rgbas = self.background_stroke_rgbas
-            else:
-                self.stroke_rgbas: FloatRGBA_Array
-                rgbas = self.stroke_rgbas
-            return rgbas
-        except AttributeError:
-            return np.zeros((1, 4))
+    def _paint_rgbas(self, name: str) -> FloatRGBA_Array:
+        paint: Paint | None = self.__dict__.get(name)
+        return _NO_RGBAS if paint is None else paint.rgbas
 
     def get_stroke_color(self, background: bool = False) -> ManimColor | None:
         return self.get_stroke_colors(background)[0]
 
     stroke_color = property(get_stroke_color, set_stroke)
 
+    @property
+    def stroke_opacity(self) -> float:
+        """The opacity of the stroke (of its first stop)."""
+        return float(self.get_stroke_opacity())
+
+    @stroke_opacity.setter
+    def stroke_opacity(self, opacity: float) -> None:
+        self.set_stroke(opacity=opacity)
+
+    @property
+    def background_stroke_color(self) -> ManimColor | None:
+        """The color of the background stroke (of its first stop)."""
+        return self.get_stroke_color(background=True)
+
+    @background_stroke_color.setter
+    def background_stroke_color(self, color: ParsableManimColor) -> None:
+        self.set_stroke(color, background=True)
+
+    @property
+    def background_stroke_opacity(self) -> float:
+        """The opacity of the background stroke (of its first stop)."""
+        return float(self.get_stroke_opacity(background=True))
+
+    @background_stroke_opacity.setter
+    def background_stroke_opacity(self, opacity: float) -> None:
+        self.set_stroke(opacity=opacity, background=True)
+
     def get_stroke_width(self, background: bool = False) -> float:
-        if background:
-            width = self.background_stroke_width
-        else:
-            width = self.stroke_width
-            if isinstance(width, str):
-                width = int(width)
-        return max(0.0, width)
+        return self.background_stroke_width if background else self.stroke_width
 
     def get_stroke_opacity(self, background: bool = False) -> ManimFloat:
         return self.get_stroke_opacities(background)[0]
@@ -622,11 +615,13 @@ class VMobject(Mobject):
     def get_stroke_colors(self, background: bool = False) -> list[ManimColor | None]:
         return [
             ManimColor(rgba[:3]) if rgba.any() else None
-            for rgba in self.get_stroke_rgbas(background)
+            for rgba in self._paint_rgbas(
+                "background_stroke" if background else "stroke"
+            )
         ]
 
     def get_stroke_opacities(self, background: bool = False) -> npt.NDArray[ManimFloat]:
-        return self.get_stroke_rgbas(background)[:, 3]
+        return self._paint_rgbas("background_stroke" if background else "stroke")[:, 3]
 
     def get_color(self) -> ManimColor:
         if np.all(self.get_fill_opacities() == 0):
@@ -646,143 +641,28 @@ class VMobject(Mobject):
         result: list[VMobject] = [self] if len(self.points) > 0 else []
         return result + self.submobjects
 
-    def set_sheen_direction(self, direction: Vector3DLike, family: bool = True) -> Self:
-        """Sets the direction of the applied sheen.
+    def set_material(self, material: Material, family: bool = True) -> Self:
+        """Set how the mobject (and, with ``family``, its submobjects) is lit.
 
-        Parameters
-        ----------
-        direction
-            Direction from where the gradient is applied.
-
-        Examples
-        --------
-        Normal usage::
-
-            Circle().set_sheen_direction(UP)
-
-        See Also
-        --------
-        :meth:`~.VMobject.set_sheen`
-        :meth:`~.VMobject.rotate_sheen_direction`
+        :class:`.PbrMaterial` lights a path by the scene's lights, from the normal
+        of its plane (the closest plane, for a path that is not flat), each color
+        of a gradient alike; :class:`.UnlitMaterial` shows its colors as they are.
+        Mobjects fixed in the frame are never lit.
         """
-        direction_copy = np.array(direction)
-        if family:
-            for submob in self.get_family():
-                submob.sheen_direction = direction_copy.copy()
-        else:
-            self.sheen_direction = direction_copy
+        # The family of a path holds paths only.
+        for mob in self.get_family() if family else [self]:
+            mob.material = material
         return self
 
-    def rotate_sheen_direction(
-        self, angle: float, axis: Vector3DLike = OUT, family: bool = True
-    ) -> Self:
-        """Rotates the direction of the applied sheen.
-
-        Parameters
-        ----------
-        angle
-            Angle by which the direction of sheen is rotated.
-        axis
-            Axis of rotation.
-
-        Examples
-        --------
-        Normal usage::
-
-            Circle().set_sheen_direction(UP).rotate_sheen_direction(PI)
-
-        See Also
-        --------
-        :meth:`~.VMobject.set_sheen_direction`
+    def set_sort_by_depth(self, value: bool = True, family: bool = True) -> Self:
+        """Let a perspective camera order the mobject (and, with ``family``, its
+        submobjects) by depth: far to near, by the center of each one's own points,
+        after scene order. Two intersecting shapes are not resolved: one is drawn
+        over the other.
         """
-        if family:
-            for submob in self.get_family():
-                submob.sheen_direction = rotate_vector(
-                    submob.sheen_direction,
-                    angle,
-                    axis,
-                )
-        else:
-            self.sheen_direction = rotate_vector(self.sheen_direction, angle, axis)
-        return self
-
-    def set_sheen(
-        self, factor: float, direction: Vector3DLike | None = None, family: bool = True
-    ) -> Self:
-        """Applies a color gradient from a direction.
-
-        Parameters
-        ----------
-        factor
-            The extent of lustre/gradient to apply. If negative, the gradient
-            starts from black, if positive the gradient starts from white and
-            changes to the current color.
-        direction
-            Direction from where the gradient is applied.
-
-        Examples
-        --------
-        .. manim:: SetSheen
-            :save_last_frame:
-
-            class SetSheen(Scene):
-                def construct(self):
-                    circle = Circle(fill_opacity=1).set_sheen(-0.3, DR)
-                    self.add(circle)
-        """
-        if family:
-            for submob in self.submobjects:
-                submob.set_sheen(factor, direction, family)
-        self.sheen_factor: float = factor
-        if direction is not None:
-            # family set to false because recursion will
-            # already be handled above
-            self.set_sheen_direction(direction, family=False)
-        # Reset color to put sheen_factor into effect
-        if factor != 0:
-            self.set_stroke(self.get_stroke_color(), family=family)
-            self.set_fill(self.get_fill_color(), family=family)
-        return self
-
-    def get_sheen_direction(self) -> Vector3D:
-        return np.array(self.sheen_direction)
-
-    def get_sheen_factor(self) -> float:
-        return self.sheen_factor
-
-    def get_gradient_start_and_end_points(self) -> tuple[Point3D, Point3D]:
-        if self.shade_in_3d:
-            return get_3d_vmob_gradient_start_and_end_points(self)
-        else:
-            direction = self.get_sheen_direction()
-            c = self.get_center()
-            bases = np.array(
-                [self.get_edge_center(vect) - c for vect in [RIGHT, UP, OUT]],
-            ).transpose()
-            offset = np.dot(bases, direction)
-            return (c - offset, c + offset)
-
-    def color_using_background_image(self, background_image: Image | str) -> Self:
-        self.background_image: Image | str = background_image
-        self.set_color(WHITE)
-        for submob in self.submobjects:
-            submob.color_using_background_image(background_image)
-        return self
-
-    def get_background_image(self) -> Image | str:
-        return self.background_image
-
-    def match_background_image(self, vmobject: VMobject) -> Self:
-        self.color_using_background_image(vmobject.get_background_image())
-        return self
-
-    def set_shade_in_3d(
-        self, value: bool = True, z_index_as_group: bool = False
-    ) -> Self:
-        for submob in self.get_family():
-            submob.shade_in_3d = value
-            if z_index_as_group:
-                submob.z_index_group = self
+        for mob in self.get_family() if family else [self]:
+            if isinstance(mob, VMobject):
+                mob.sort_by_depth = value
         return self
 
     def set_points(self, points: Point3DLike_Array) -> Self:
@@ -833,20 +713,21 @@ class VMobject(Mobject):
         assert len(anchors1) == len(handles1) == len(handles2) == len(anchors2)
         nppcc = self.n_points_per_cubic_curve  # 4
         total_len = nppcc * len(anchors1)
-        self.points = np.empty((total_len, self.dim))
+        points = np.empty((total_len, self.dim))
         # the following will, from the four sets, dispatch them in points such that
-        # self.points = [
+        # points = [
         #     anchors1[0], handles1[0], handles2[0], anchors1[0], anchors1[1],
         #     handles1[1], ...
         # ]
         arrays = [anchors1, handles1, handles2, anchors2]
         for index, array in enumerate(arrays):
-            self.points[index::nppcc] = array
+            points[index::nppcc] = array
+        self.points = points
         return self
 
-    def clear_points(self) -> None:
-        # TODO: shouldn't this return self instead of None?
+    def clear_points(self) -> Self:
         self.points = np.zeros((0, self.dim))
+        return self
 
     def append_points(self, new_points: Point3DLike_Array) -> Self:
         """Append the given ``new_points`` to the end of
@@ -908,13 +789,15 @@ class VMobject(Mobject):
         handle1: Point3DLike,
         handle2: Point3DLike,
         anchor2: Point3DLike,
-    ) -> None:
+    ) -> Self:
         # TODO, check the len(self.points) % 4 == 0?
         self.append_points([anchor1, handle1, handle2, anchor2])
+        return self
 
     # what type is curves?
-    def add_cubic_bezier_curves(self, curves) -> None:
+    def add_cubic_bezier_curves(self, curves) -> Self:
         self.append_points(curves.flatten())
+        return self
 
     def add_cubic_bezier_curve_to(
         self,
@@ -940,7 +823,7 @@ class VMobject(Mobject):
         :class:`VMobject`
             ``self``
         """
-        self.throw_error_if_no_points()
+        self._throw_error_if_no_points()
         new_points = [handle1, handle2, anchor]
         if self.has_new_path_started():
             self.append_points(new_points)
@@ -1028,7 +911,7 @@ class VMobject(Mobject):
         if self.has_new_path_started():
             self.add_line_to(new_anchor)
         else:
-            self.throw_error_if_no_points()
+            self._throw_error_if_no_points()
             last_h2, last_a2 = self.points[-2:]
             last_tangent = last_a2 - last_h2
             handle1 = last_a2 + last_tangent
@@ -1051,9 +934,10 @@ class VMobject(Mobject):
         # TODO use consider_points_equals_2d ?
         return self.consider_points_equals(self.points[0], self.points[-1])
 
-    def close_path(self) -> None:
+    def close_path(self) -> Self:
         if not self.is_closed():
             self.add_line_to(self.get_subpaths()[-1][0])
+        return self
 
     def add_points_as_corners(self, points: Point3DLike_Array) -> Self:
         """Append multiple straight lines at the end of
@@ -1073,7 +957,7 @@ class VMobject(Mobject):
             The VMobject itself, after appending the straight lines to its
             path.
         """
-        self.throw_error_if_no_points()
+        self._throw_error_if_no_points()
 
         points = np.asarray(points).reshape(-1, self.dim)
         num_points = points.shape[0]
@@ -1164,6 +1048,8 @@ class VMobject(Mobject):
         assert mode in ["jagged", "smooth"], 'mode must be either "jagged" or "smooth"'
         nppcc = self.n_points_per_cubic_curve
         for submob in self.family_members_with_points():
+            if not isinstance(submob, VMobject):
+                continue
             subpaths = submob.get_subpaths()
             submob.clear_points()
             # A subpath can be composed of several bezier curves.
@@ -1196,12 +1082,13 @@ class VMobject(Mobject):
         self.append_points(points)
         return self
 
-    def append_vectorized_mobject(self, vectorized_mobject: VMobject) -> None:
+    def append_vectorized_mobject(self, vectorized_mobject: VMobject) -> Self:
         if self.has_new_path_started():
             # Remove last point, which is starting
             # a new path
             self.points = self.points[:-1]
         self.append_points(vectorized_mobject.points)
+        return self
 
     def apply_function(
         self,
@@ -1218,17 +1105,12 @@ class VMobject(Mobject):
             self.make_smooth()
         return self
 
-    def rotate(
-        self,
-        angle: float,
-        axis: Vector3DLike = OUT,
-        *,
-        about_point: Point3DLike | None = None,
-        about_edge: Vector3DLike | None = None,
-    ) -> Self:
-        self.rotate_sheen_direction(angle, axis)
-        super().rotate(angle, axis, about_point=about_point, about_edge=about_edge)
-        return self
+    def _transform_own_paints(self, matrix: MatrixMN) -> None:
+        # Paints with a direction (gradients) turn with the path.
+        for name in ("fill", "stroke", "background_stroke"):
+            paint = self.__dict__.get(name)
+            if paint is not None:
+                setattr(self, name, paint.transformed(matrix))
 
     def scale_handle_to_anchor_distances(self, factor: float) -> Self:
         """If the distance between a given handle point H and its associated
@@ -1250,6 +1132,8 @@ class VMobject(Mobject):
             ``self``
         """
         for submob in self.family_members_with_points():
+            if not isinstance(submob, VMobject):
+                continue
             if len(submob.points) < self.n_points_per_cubic_curve:
                 # The case that a bezier quad is not complete (there is no bezier curve as there is not enough control points.)
                 continue
@@ -1268,8 +1152,8 @@ class VMobject(Mobject):
     def consider_points_equals_2d(self, p0: Point2DLike, p1: Point2DLike) -> bool:
         """Determine if two points are close enough to be considered equal.
 
-        This uses the algorithm from np.isclose(), but expanded here for the
-        2D point case. NumPy is overkill for such a small question.
+        This uses the semantics of :func:`numpy.isclose`, but expands the
+        comparison for two coordinates to avoid NumPy's per-call overhead.
         Parameters
         ----------
         p0
@@ -1282,11 +1166,7 @@ class VMobject(Mobject):
         bool
             whether two points considered close.
         """
-        rtol = 1.0e-5  # default from np.isclose()
-        atol = self.tolerance_for_point_equality
-        if abs(p0[0] - p1[0]) > atol + rtol * abs(p1[0]):
-            return False
-        return abs(p0[1] - p1[1]) <= atol + rtol * abs(p1[1])
+        return points_equal_2d(p0, p1, self.tolerance_for_point_equality)
 
     # Information about line
     def get_cubic_bezier_tuples_from_points(
@@ -1352,9 +1232,7 @@ class VMobject(Mobject):
         filtered = filter(filter_func, range(nppcc, len(points), nppcc))
         split_indices = [0] + list(filtered) + [len(points)]
         return (
-            points[i1:i2]
-            for i1, i2 in zip(split_indices[:-1], split_indices[1:], strict=True)
-            if (i2 - i1) >= nppcc
+            points[i1:i2] for i1, i2 in it.pairwise(split_indices) if (i2 - i1) >= nppcc
         )
 
     def get_subpaths_from_points(self, points: CubicBezierPath) -> list[CubicSpline]:
@@ -1371,6 +1249,41 @@ class VMobject(Mobject):
         return self._gen_subpaths_from_points(
             points,
             lambda n: not self.consider_points_equals_2d(points[n - 1], points[n]),
+        )
+
+    def get_subpath_split_indices_from_points(
+        self, points: CubicBezierPathLike, n_dims: int = 3
+    ) -> npt.NDArray[np.int_]:
+        """Return the point indices delimiting each subpath in ``points``.
+
+        A subpath is a run of consecutive cubic Bézier curves where every
+        curve's end anchor coincides with the next curve's start anchor; a
+        split is introduced wherever two consecutive anchors differ. This is
+        the vectorized equivalent of the comparison done by
+        :meth:`consider_points_equals` (or :meth:`consider_points_equals_2d`
+        when ``n_dims == 2``), matching their handling of non-finite
+        coordinates (``NaN``/``inf``) as well.
+
+        Parameters
+        ----------
+        points
+            The array of points to split into subpaths.
+        n_dims
+            The number of coordinates to compare when deciding whether two
+            anchors coincide: 3 for the full 3D points, or 2 to consider only
+            their ``x`` and ``y`` coordinates. Default is 3.
+
+        Returns
+        -------
+        np.ndarray
+            A ``(n_subpaths, 2)`` int array whose rows are the ``[start, end]``
+            point index ranges (end-exclusive) of each subpath.
+        """
+        return subpath_split_indices(
+            points,
+            self.tolerance_for_point_equality,
+            n_dims=n_dims,
+            nppcc=self.n_points_per_cubic_curve,
         )
 
     def get_subpaths(self) -> list[CubicSpline]:
@@ -1547,7 +1460,7 @@ class VMobject(Mobject):
         Parameters
         ----------
         alpha
-            The proportion along the the path of the :class:`VMobject`.
+            The proportion along the path of the :class:`VMobject`.
 
         Returns
         -------
@@ -1580,7 +1493,7 @@ class VMobject(Mobject):
         if alpha < 0 or alpha > 1:
             raise ValueError(f"Alpha {alpha} not between 0 and 1.")
 
-        self.throw_error_if_no_points()
+        self._throw_error_if_no_points()
         if alpha == 1:
             return self.points[-1]
 
@@ -1627,7 +1540,7 @@ class VMobject(Mobject):
         :exc:`Exception`
             If the :class:`VMobject` has no points.
         """
-        self.throw_error_if_no_points()
+        self._throw_error_if_no_points()
 
         # Iterate over each bezier curve that the ``VMobject`` is composed of, checking
         # if the point lies on that curve. If it does not lie on that curve, add
@@ -1710,10 +1623,26 @@ class VMobject(Mobject):
         return list(it.chain.from_iterable(zip(s, e, strict=True)))
 
     def get_points_defining_boundary(self) -> Point3D_Array:
-        # Probably returns all anchors, but this is weird regarding  the name of the method.
-        return np.array(
-            tuple(it.chain(*(sm.get_anchors() for sm in self.get_family())))
-        )
+        """The anchors of the curves of the family, as :meth:`get_anchors` orders them
+        (and the points of meshes in it).
+        """
+        anchors = [
+            sm._anchor_array() if isinstance(sm, VMobject) else sm.points.copy()
+            for sm in self.get_family()
+        ]
+        anchors = [a for a in anchors if len(a)]
+        if not anchors:
+            return np.array(())
+        return np.concatenate(anchors) if len(anchors) > 1 else anchors[0]
+
+    def _anchor_array(self) -> Point3D_Array:
+        """:meth:`get_anchors` as an array: start and end anchor of each curve."""
+        points = self.points
+        if points.shape[0] == 1:
+            return points.copy()
+        if len(points) % POINTS_PER_CUBIC_CURVE:
+            raise ValueError("The points do not form whole curves.")
+        return path_anchors(points)
 
     def get_arc_length(self, sample_points_per_curve: int | None = None) -> float:
         """Return the approximated length of the whole curve.
@@ -1736,8 +1665,8 @@ class VMobject(Mobject):
         )
 
     # Alignment
-    def align_points(self, vmobject: VMobject) -> Self:
-        """Adds points to self and vmobject so that they both have the same number of subpaths, with
+    def align_points(self, mobject: Mobject) -> Self:
+        """Adds points to self and mobject so that they both have the same number of subpaths, with
         corresponding subpaths each containing the same number of points.
 
         Points are added either by subdividing curves evenly along the subpath, or by creating new subpaths consisting
@@ -1745,7 +1674,7 @@ class VMobject(Mobject):
 
         Parameters
         ----------
-        vmobject
+        mobject
             The object to align points with.
 
         Returns
@@ -1757,12 +1686,18 @@ class VMobject(Mobject):
         --------
         :meth:`~.Mobject.interpolate`, :meth:`~.Mobject.align_data`
         """
-        self.align_rgbas(vmobject)
+        # align_data passes the other mobject of a transform, whatever its type; only
+        # vectorized mobjects can be aligned with this one.
+        if not isinstance(mobject, VMobject):
+            raise ValueError(
+                f"A {type(self).__name__} cannot be transformed into a "
+                f"{type(mobject).__name__}: only into another vectorized mobject."
+            )
         # TODO: This shortcut can be a bit over eager. What if they have the same length, but different subpath lengths?
-        if self.get_num_points() == vmobject.get_num_points():
-            return
+        if self.get_num_points() == mobject.get_num_points():
+            return self
 
-        for mob in self, vmobject:
+        for mob in self, mobject:
             # If there are no points, add one to
             # wherever the "center" is
             if mob.has_no_points():
@@ -1774,7 +1709,7 @@ class VMobject(Mobject):
 
         # Figure out what the subpaths are
         subpaths1 = self.get_subpaths()
-        subpaths2 = vmobject.get_subpaths()
+        subpaths2 = mobject.get_subpaths()
         n_subpaths = max(len(subpaths1), len(subpaths2))
         # Start building new ones
         new_path1 = np.zeros((0, self.dim))
@@ -1810,7 +1745,7 @@ class VMobject(Mobject):
             new_path1 = np.append(new_path1, sp1, axis=0)
             new_path2 = np.append(new_path2, sp2, axis=0)
         self.set_points(new_path1)
-        vmobject.set_points(new_path2)
+        mobject.set_points(new_path2)
         return self
 
     def insert_n_curves(self, n: int) -> Self:
@@ -1863,19 +1798,6 @@ class VMobject(Mobject):
         new_points = new_bezier_tuples.reshape(-1, 3)
         return new_points
 
-    def align_rgbas(self, vmobject: VMobject) -> Self:
-        attrs = ["fill_rgbas", "stroke_rgbas", "background_stroke_rgbas"]
-        for attr in attrs:
-            a1 = getattr(self, attr)
-            a2 = getattr(vmobject, attr)
-            if len(a1) > len(a2):
-                new_a2 = stretch_array_to_length(a2, len(a1))
-                setattr(vmobject, attr, new_a2)
-            elif len(a2) > len(a1):
-                new_a1 = stretch_array_to_length(a1, len(a2))
-                setattr(self, attr, new_a1)
-        return self
-
     def get_point_mobject(self, center: Point3DLike | None = None) -> VectorizedPoint:
         if center is None:
             center = self.get_center()
@@ -1885,27 +1807,28 @@ class VMobject(Mobject):
 
     def interpolate_color(
         self, mobject1: VMobject, mobject2: VMobject, alpha: float
-    ) -> None:
-        attrs = [
-            "fill_rgbas",
-            "stroke_rgbas",
-            "background_stroke_rgbas",
-            "stroke_width",
-            "background_stroke_width",
-            "sheen_direction",
-            "sheen_factor",
-        ]
-        for attr in attrs:
+    ) -> Self:
+        for attr in ("fill", "stroke", "background_stroke"):
+            setattr(
+                self,
+                attr,
+                interpolate_paint(
+                    getattr(mobject1, attr), getattr(mobject2, attr), alpha
+                ),
+            )
+        # Stroke widths are stored as floats, which keep their version when equal.
+        for attr in ("stroke_width", "background_stroke_width"):
             setattr(
                 self,
                 attr,
                 interpolate(getattr(mobject1, attr), getattr(mobject2, attr), alpha),
             )
-            if alpha == 1.0:
-                val = getattr(mobject2, attr)
-                if isinstance(val, np.ndarray):
-                    val = val.copy()
-                setattr(self, attr, val)
+        # Fields that do not interpolate switch to the target at the end.
+        self.material = interpolate_material(
+            mobject1.material, mobject2.material, alpha
+        )
+        self.sort_by_depth = (mobject2 if alpha >= 1 else mobject1).sort_by_depth
+        return self
 
     def pointwise_become_partial(
         self,
@@ -1947,7 +1870,8 @@ class VMobject(Mobject):
         # - A start, which is some ending portion of an inner cubic.
         # - An end, which is the starting portion of a later inner cubic.
         if a <= 0 and b >= 1:
-            self.set_points(vmobject.points)
+            # The value itself, so that repeated calls keep the version.
+            self.points = vmobject.points
             return self
         num_curves = vmobject.get_num_curves()
         if num_curves == 0:
@@ -1982,26 +1906,27 @@ class VMobject(Mobject):
             )
         else:
             # Allocate space for (upper_index-lower_index+1) Bézier curves.
-            self.points = np.empty((nppc * (upper_index - lower_index + 1), self.dim))
+            points = np.empty((nppc * (upper_index - lower_index + 1), self.dim))
             # Look at the "lower_index"-th Bezier curve and select its part from
-            # t=lower_residue to t=1. This is the first curve in self.points.
-            self.points[:nppc] = partial_bezier_points(
+            # t=lower_residue to t=1. This is the first curve in points.
+            points[:nppc] = partial_bezier_points(
                 vmobject_points[nppc * lower_index : nppc * (lower_index + 1)],
                 lower_residue,
                 1,
             )
             # If there are more curves between the "lower_index"-th and the
-            # "upper_index"-th Béziers, add them all to self.points.
-            self.points[nppc:-nppc] = vmobject_points[
+            # "upper_index"-th Béziers, add them all to points.
+            points[nppc:-nppc] = vmobject_points[
                 nppc * (lower_index + 1) : nppc * upper_index
             ]
             # Look at the "upper_index"-th Bézier curve and select its part from
-            # t=0 to t=upper_residue. This is the last curve in self.points.
-            self.points[-nppc:] = partial_bezier_points(
+            # t=0 to t=upper_residue. This is the last curve in points.
+            points[-nppc:] = partial_bezier_points(
                 vmobject_points[nppc * upper_index : nppc * (upper_index + 1)],
                 0,
                 upper_residue,
             )
+            self.points = points
 
         return self
 
@@ -2096,7 +2021,7 @@ class VMobject(Mobject):
         return self
 
 
-class VGroup(VMobject, metaclass=ConvertToOpenGL):
+class VGroup(VMobject[VM]):
     """A group of vectorized mobjects.
 
     This can be used to group multiple :class:`~.VMobject` instances together
@@ -2155,9 +2080,13 @@ class VGroup(VMobject, metaclass=ConvertToOpenGL):
 
     """
 
-    def __init__(
-        self, *vmobjects: VMobject | Iterable[VMobject], **kwargs: Any
-    ) -> None:
+    # A VMobject is itself iterable: without the first overload, type checkers infer
+    # ``VGroup[VMobject]`` instead of ``VGroup[Square]`` for ``VGroup(Square())``.
+    @overload
+    def __init__(self, *vmobjects: VM, **kwargs: Any) -> None: ...
+    @overload
+    def __init__(self, *vmobjects: VM | Iterable[VM], **kwargs: Any) -> None: ...
+    def __init__(self, *vmobjects: VM | Iterable[VM], **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.add(*vmobjects)
 
@@ -2167,12 +2096,12 @@ class VGroup(VMobject, metaclass=ConvertToOpenGL):
     def __str__(self) -> str:
         return (
             f"{self.__class__.__name__} of {len(self.submobjects)} "
-            f"submobject{'s' if len(self.submobjects) > 0 else ''}"
+            f"submobject{'' if len(self.submobjects) == 1 else 's'}"
         )
 
     def add(
         self,
-        *vmobjects: VMobject | Iterable[VMobject],
+        *vmobjects: VM | Iterable[VM],
     ) -> Self:
         """Checks if all passed elements are an instance, or iterables of VMobject and then adds them to submobjects
 
@@ -2249,31 +2178,24 @@ class VGroup(VMobject, metaclass=ConvertToOpenGL):
 
         def get_type_error_message(invalid_obj, invalid_indices):
             return (
-                f"Only values of type {vmobject_render_type.__name__} can be added "
+                "Only values of type VMobject can be added "
                 "as submobjects of VGroup, but the value "
                 f"{repr(invalid_obj)} (at index {invalid_indices[1]} of "
                 f"parameter {invalid_indices[0]}) is of type "
                 f"{type(invalid_obj).__name__}."
             )
 
-        vmobject_render_type = (
-            OpenGLVMobject if config.renderer == RendererType.OPENGL else VMobject
-        )
         valid_vmobjects = []
 
         for i, vmobject in enumerate(vmobjects):
-            if isinstance(vmobject, vmobject_render_type):
+            if isinstance(vmobject, VMobject):
                 valid_vmobjects.append(vmobject)
-            elif isinstance(vmobject, Iterable) and not isinstance(
-                vmobject, (Mobject, OpenGLMobject)
-            ):
+            elif isinstance(vmobject, Iterable) and not isinstance(vmobject, Mobject):
                 for j, subvmobject in enumerate(vmobject):
-                    if not isinstance(subvmobject, vmobject_render_type):
+                    if not isinstance(subvmobject, VMobject):
                         raise TypeError(get_type_error_message(subvmobject, (i, j)))
                     valid_vmobjects.append(subvmobject)
-            elif isinstance(vmobject, Iterable) and isinstance(
-                vmobject, (Mobject, OpenGLMobject)
-            ):
+            elif isinstance(vmobject, Iterable) and isinstance(vmobject, Mobject):
                 raise TypeError(
                     f"{get_type_error_message(vmobject, (i, 0))} "
                     "You can try adding this value into a Group instead."
@@ -2321,13 +2243,22 @@ class VGroup(VMobject, metaclass=ConvertToOpenGL):
         self._assert_valid_submobjects(tuplify(value))
         self.submobjects[key] = value
 
-    def __getitem__(self, key: int | slice) -> VMobject:
-        if isinstance(key, slice):
-            return VGroup(self.submobjects[key])
-        return self.submobjects[key]
+    # Groups have no points of their own, so these give only submobjects.
+    @overload
+    def __getitem__(self, key: int) -> VM: ...
+    @overload
+    def __getitem__(self, key: slice) -> VGroup[VM]: ...
+    def __getitem__(self, key: int | slice) -> VM | VGroup[VM]:
+        return cast("VM | VGroup[VM]", super().__getitem__(key))
+
+    def __iter__(self) -> Iterator[VM]:
+        return cast("Iterator[VM]", super().__iter__())
+
+    def split(self) -> list[VM]:
+        return cast("list[VM]", super().split())
 
 
-class VDict(VMobject, metaclass=ConvertToOpenGL):
+class VDict(VMobject):
     """A VGroup-like class, also offering submobject access by
     key, like a python dict
 
@@ -2623,7 +2554,7 @@ class VDict(VMobject, metaclass=ConvertToOpenGL):
         submobjects = self.submob_dict.values()
         return submobjects
 
-    def add_key_value_pair(self, key: Hashable, value: VMobject) -> None:
+    def add_key_value_pair(self, key: Hashable, value: VMobject) -> Self:
         """A utility function used by :meth:`add` to add the key-value pair
         to :attr:`submob_dict`. Not really meant to be used externally.
 
@@ -2654,7 +2585,7 @@ class VDict(VMobject, metaclass=ConvertToOpenGL):
         self._assert_valid_submobjects([value])
         mob = value
         if self.show_keys:
-            # This import is here and not at the top to avoid circular import
+            # local import to avoid import cycle
             from manim.mobject.text.tex_mobject import Tex
 
             key_text = Tex(str(key)).next_to(value, LEFT)
@@ -2662,9 +2593,10 @@ class VDict(VMobject, metaclass=ConvertToOpenGL):
 
         self.submob_dict[key] = mob
         super().add(value)
+        return self
 
 
-class VectorizedPoint(VMobject, metaclass=ConvertToOpenGL):
+class VectorizedPoint(VMobject):
     def __init__(
         self,
         location: Point3DLike = ORIGIN,
@@ -2685,21 +2617,20 @@ class VectorizedPoint(VMobject, metaclass=ConvertToOpenGL):
         )
         self.set_points(np.array([location]))
 
-    basecls = OpenGLVMobject if config.renderer == RendererType.OPENGL else VMobject
-
-    @basecls.width.getter
+    @VMobject.width.getter
     def width(self) -> float:
         return self.artificial_width
 
-    @basecls.height.getter
+    @VMobject.height.getter
     def height(self) -> float:
         return self.artificial_height
 
     def get_location(self) -> Point3D:
         return np.array(self.points[0])
 
-    def set_location(self, new_loc: Point3D):
+    def set_location(self, new_loc: Point3D) -> Self:
         self.set_points(np.array([new_loc]))
+        return self
 
 
 class CurvesAsSubmobjects(VGroup):
@@ -2734,7 +2665,7 @@ class CurvesAsSubmobjects(VGroup):
         Parameters
         ----------
         alpha
-            The proportion along the the path of the :class:`CurvesAsSubmobjects`.
+            The proportion along the path of the :class:`CurvesAsSubmobjects`.
 
         Returns
         -------
@@ -2751,8 +2682,12 @@ class CurvesAsSubmobjects(VGroup):
         if alpha < 0 or alpha > 1:
             raise ValueError(f"Alpha {alpha} not between 0 and 1.")
 
-        self._throw_error_if_no_submobjects()
-        submobjs_with_pts = self._get_submobjects_with_points()
+        submobjs_with_pts = tuple(
+            part for part in self.submobjects if part.has_points()
+        )
+
+        if len(submobjs_with_pts) == 0:
+            raise ValueError(f"{self!r} does not have any submobjects with points")
 
         if alpha == 1:
             return submobjs_with_pts[-1].points[-1]
@@ -2773,26 +2708,8 @@ class CurvesAsSubmobjects(VGroup):
 
             current_length += part_length
 
-    def _throw_error_if_no_submobjects(self):
-        if len(self.submobjects) == 0:
-            caller_name = sys._getframe(1).f_code.co_name
-            raise Exception(
-                f"Cannot call CurvesAsSubmobjects. {caller_name} for a CurvesAsSubmobject with no submobjects"
-            )
 
-    def _get_submobjects_with_points(self):
-        submobjs_with_pts = tuple(
-            part for part in self.submobjects if len(part.points) > 0
-        )
-        if len(submobjs_with_pts) == 0:
-            caller_name = sys._getframe(1).f_code.co_name
-            raise Exception(
-                f"Cannot call CurvesAsSubmobjects. {caller_name} for a CurvesAsSubmobject whose submobjects have no points"
-            )
-        return submobjs_with_pts
-
-
-class DashedVMobject(VMobject, metaclass=ConvertToOpenGL):
+class DashedVMobject(VMobject):
     """A :class:`VMobject` composed of dashes instead of lines.
 
     Parameters
@@ -2958,10 +2875,7 @@ class DashedVMobject(VMobject, metaclass=ConvertToOpenGL):
                 )
         # Family is already taken care of by get_subcurve
         # implementation
-        if config.renderer == RendererType.OPENGL:
-            self.match_style(base_vmobject, recurse=False)
-        else:
-            self.match_style(base_vmobject, family=False)
+        self.match_style(base_vmobject, family=False)
 
         if tips is not None:
             self.add(*tips.submobjects)

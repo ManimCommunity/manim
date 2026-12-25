@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, overload
 import numpy as np
 
 from manim.utils.simple_functions import choose
+from manim.utils.versioned_fields import is_immutable
 
 if TYPE_CHECKING:
     from manim.typing import (
@@ -1060,7 +1061,15 @@ def interpolate(
 
             * ``alpha`` is a :class:`float`, the return is another :class:`~.Point3D`.
             * ``alpha`` is a :class:`~.ColVector`, the return is a :class:`~.Point3D_Array`.
+
+        When ``start`` and ``end`` are the same immutable object (a number, or an
+        array frozen by a field) and ``alpha`` is a number, the result is that object:
+        an animated field whose value does not change keeps its version (see
+        :mod:`manim.utils.versioned_fields`). Other values give a new result, which
+        callers may change.
     """
+    if start is end and not isinstance(alpha, np.ndarray) and is_immutable(end):
+        return end
     return (1 - alpha) * start + alpha * end
 
 
@@ -1956,7 +1965,7 @@ def is_closed(points: Point3D_Array) -> bool:
     start, end = points[0], points[-1]
     rtol = 1e-5
     atol = 1e-8
-    tolerance = atol + rtol * start
+    tolerance = atol + rtol * np.abs(start)
     if abs(end[0] - start[0]) > tolerance[0]:
         return False
     if abs(end[1] - start[1]) > tolerance[1]:

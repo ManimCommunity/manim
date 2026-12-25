@@ -2,7 +2,7 @@
 
 .. note::
    Just as you can use :class:`~.Tex` and :class:`~.MathTex` (from the module :mod:`~.tex_mobject`)
-   to insert LaTeX to your videos, you can use :class:`~.Text` to to add normal text.
+   to insert LaTeX to your videos, you can use :class:`~.Text` to add normal text.
 
 .. important::
 
@@ -56,18 +56,18 @@ __all__ = ["Text", "Paragraph", "MarkupText", "register_font"]
 
 import copy
 import hashlib
+import itertools as it
 import re
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
-from itertools import chain
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import manimpango
 import numpy as np
 from manimpango import MarkupUtils, PangoUtils, TextSetting
 
-from manim import config, logger
+from manim._config import config, logger
 from manim.constants import *
 from manim.mobject.geometry.arc import Dot
 from manim.mobject.svg.svg_mobject import SVGMobject
@@ -111,7 +111,7 @@ def remove_invisible_chars(mobject: VMobject) -> VMobject:
     return mobject_without_dots
 
 
-class Paragraph(VGroup):
+class Paragraph(VGroup[VGroup]):
     r"""Display a paragraph of text.
 
     For a given :class:`.Paragraph` ``par``, the attribute ``par.chars`` is a
@@ -176,7 +176,7 @@ class Paragraph(VGroup):
         if self.alignment:
             self._set_all_lines_alignments(self.alignment)
 
-    def _gen_chars(self, lines_str_list: list) -> VGroup:
+    def _gen_chars(self, lines_str_list: list) -> VGroup[VGroup]:
         """Function to convert a list of plain strings to a VGroup of VGroups of chars.
 
         Parameters
@@ -190,7 +190,7 @@ class Paragraph(VGroup):
             The generated 2d-VGroup of chars.
         """
         char_index_counter = 0
-        chars = self.get_group_class()()
+        chars = cast("VGroup[VGroup]", self.get_group_class()())
         for line_no in range(len(lines_str_list)):
             line_str = lines_str_list[line_no]
             # Count all the characters in line_str
@@ -304,6 +304,29 @@ class Text(SVGMobject):
 
     Text objects behave like a :class:`.VGroup`-like iterable of all characters
     in the given text. In particular, slicing is possible.
+
+    .. warning::
+
+        Whitespace and newline characters are stripped internally and never
+        become their own submobject (there is nothing to render for them), so
+        slicing indices are interpreted differently depending on where they
+        are used, and the two conventions disagree with each other:
+
+        - Slicing the object itself (``my_text[3:5]``) indexes into the
+          rendered characters, i.e. the text *with whitespace removed*. For
+          ``Text("Hello world")``, index ``5`` refers to ``"w"``, not to the
+          space between the two words.
+        - The slice syntax in ``t2c``/``t2s``/``t2w``/``t2f``/``t2g``
+          (e.g. ``t2c={'[3:7]': RED}``) indexes into the *original* ``text``
+          argument, whitespace included. For ``Text("Hello World")``,
+          ``t2c={'[3:7]': RED}`` colors ``"l"``, ``"o"``, ``"W"`` (the space
+          at index 5 falls in range but has nothing to color), whereas
+          ``my_text[3:7]`` selects the 4 rendered characters ``"loWo"``.
+
+        When the substring you want to select is known in advance, prefer
+        keying ``t2c``/``t2s``/``t2w``/``t2f``/``t2g`` by that substring
+        directly (e.g. ``t2c={"world": RED}``), which matches by text search
+        instead of by index and is unaffected by this quirk.
 
     Parameters
     ----------
@@ -524,6 +547,7 @@ class Text(SVGMobject):
             width=width,
             should_center=should_center,
             use_svg_cache=use_svg_cache,
+            color=parsed_color,
             **kwargs,
         )
         self.text = text
@@ -547,30 +571,16 @@ class Text(SVGMobject):
             # new numpy arrays every time a point or fixing line
             # is added (which is O(n^2) for numpy arrays).
             closed_curve_points: list[Point3D] = []
-            # OpenGL has points be part of quadratic Bezier curves;
-            # Cairo uses cubic Bezier curves.
-            if nppc == 3:  # RendererType.OPENGL
 
-                def add_line_to(end: Point3D) -> None:
-                    nonlocal closed_curve_points
-                    start = closed_curve_points[-1]
-                    closed_curve_points += [
-                        start,
-                        (start + end) / 2,
-                        end,
-                    ]
-
-            else:  # RendererType.CAIRO
-
-                def add_line_to(end: Point3D) -> None:
-                    nonlocal closed_curve_points
-                    start = closed_curve_points[-1]
-                    closed_curve_points += [
-                        start,
-                        (start + start + end) / 3,
-                        (start + end + end) / 3,
-                        end,
-                    ]
+            def add_line_to(end: Point3D) -> None:
+                nonlocal closed_curve_points
+                start = closed_curve_points[-1]
+                closed_curve_points += [
+                    start,
+                    (start + start + end) / 3,
+                    (start + end + end) / 3,
+                    end,
+                ]
 
             for index, point in enumerate(points):
                 closed_curve_points.append(point)
@@ -629,6 +639,18 @@ class Text(SVGMobject):
                     )
                 chars.add(space)
             else:
+                if submobjects_char_index >= len(self.submobjects):
+                    raise ValueError(
+                        f"Text {self.original_text!r} rendered fewer glyph(s) "
+                        "than its non-space characters even with "
+                        "disable_ligatures=True. This usually means the chosen "
+                        "font implements some of its ligatures through an "
+                        "OpenType feature that isn't disabled (e.g. 'calt', "
+                        "used for programming ligatures like '<=' or '->' by "
+                        "fonts such as Fira Code), so characters and glyphs no "
+                        "longer correspond one-to-one. Try a different font to "
+                        "work around this."
+                    )
                 chars.add(self.submobjects[submobjects_char_index])
                 submobjects_char_index += 1
         return chars
@@ -697,7 +719,7 @@ class Text(SVGMobject):
         default_args: dict[str, Iterable[str]],
     ) -> list[TextSetting]:
         settings = []
-        t2xwords = set(chain(*([*t2x.keys()] for t2x, _ in t2xs)))
+        t2xwords = set(it.chain(*([*t2x.keys()] for t2x, _ in t2xs)))
         for word in t2xwords:
             setting_args = {
                 arg: str(t2x[word]) if word in t2x else default_args[arg]
@@ -831,10 +853,7 @@ class Text(SVGMobject):
         return svg_file
 
     def init_colors(self, propagate_colors: bool = True) -> Self:
-        if config.renderer == RendererType.OPENGL:
-            super().init_colors()
-        elif config.renderer == RendererType.CAIRO:
-            super().init_colors(propagate_colors=propagate_colors)
+        super().init_colors(propagate_colors=propagate_colors)
         return self
 
 
@@ -1222,6 +1241,7 @@ class MarkupText(SVGMobject):
             height=height,
             width=width,
             should_center=should_center,
+            color=parsed_color,
             **kwargs,
         )
 
@@ -1244,30 +1264,16 @@ class MarkupText(SVGMobject):
             # new numpy arrays every time a point or fixing line
             # is added (which is O(n^2) for numpy arrays).
             closed_curve_points: list[Point3D] = []
-            # OpenGL has points be part of quadratic Bezier curves;
-            # Cairo uses cubic Bezier curves.
-            if nppc == 3:  # RendererType.OPENGL
 
-                def add_line_to(end: Point3D) -> None:
-                    nonlocal closed_curve_points
-                    start = closed_curve_points[-1]
-                    closed_curve_points += [
-                        start,
-                        (start + end) / 2,
-                        end,
-                    ]
-
-            else:  # RendererType.CAIRO
-
-                def add_line_to(end: Point3D) -> None:
-                    nonlocal closed_curve_points
-                    start = closed_curve_points[-1]
-                    closed_curve_points += [
-                        start,
-                        (start + start + end) / 3,
-                        (start + end + end) / 3,
-                        end,
-                    ]
+            def add_line_to(end: Point3D) -> None:
+                nonlocal closed_curve_points
+                start = closed_curve_points[-1]
+                closed_curve_points += [
+                    start,
+                    (start + start + end) / 3,
+                    (start + end + end) / 3,
+                    end,
+                ]
 
             for index, point in enumerate(points):
                 closed_curve_points.append(point)
@@ -1491,7 +1497,7 @@ def register_font(font_file: str | Path) -> Iterator[None]:
 
     1. Absolute path.
     2. In ``assets/fonts`` folder.
-    3. In ``font/`` folder.
+    3. In ``fonts/`` folder.
     4. In the same directory.
 
     Parameters

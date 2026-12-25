@@ -2,10 +2,22 @@ from __future__ import annotations
 
 import datetime
 
+import numpy as np
 import pytest
 
-from manim import Circle, Dot, FadeIn, Group, Mobject, Scene, Square
+from manim import (
+    RIGHT,
+    Circle,
+    Dot,
+    FadeIn,
+    Group,
+    Mobject,
+    Scene,
+    Square,
+    ThreeDCamera,
+)
 from manim.animation.animation import Wait
+from manim.renderer.backends import Cairo
 
 
 def test_scene_add_remove(dry_run):
@@ -46,7 +58,7 @@ def test_scene_time(dry_run):
     assert scene.time == 2
     scene.play(FadeIn(Circle()), run_time=0.5)
     assert pytest.approx(scene.time) == 2.5
-    scene.renderer._original_skipping_status = True
+    scene.skip_animations = True
     scene.play(FadeIn(Square()), run_time=5)  # this animation gets skipped.
     assert pytest.approx(scene.time) == 7.5
 
@@ -62,7 +74,7 @@ def test_subcaption(dry_run):
         subcaption_duration=1.5,
         subcaption_offset=0.5,
     )
-    subcaptions = scene.renderer.file_writer.subcaptions
+    subcaptions = scene._get_manager().file_writer.subcaptions
     assert len(subcaptions) == 2
     assert subcaptions[0].start == datetime.timedelta(seconds=0)
     assert subcaptions[0].end == datetime.timedelta(seconds=1)
@@ -146,3 +158,12 @@ def test_random_color_reproducibility_with_seed(dry_run):
 
         # The interrupted colors should be different (seeded with 999)
         assert colors_interrupted != colors_first_run[:3]
+
+
+def test_the_scene_owns_its_camera(dry_run: None) -> None:
+    scene = Scene(renderer=Cairo(), camera_class=ThreeDCamera)
+    assert isinstance(scene.camera, ThreeDCamera)
+    assert scene._get_manager().camera is scene.camera
+    scene.add(Square(fill_opacity=1))
+    scene.camera.frame.shift(10 * RIGHT)  # the square leaves the view
+    assert not np.asarray(scene.get_image())[..., :3].any()

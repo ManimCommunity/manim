@@ -45,7 +45,6 @@ from typing import Any, Self
 
 import numpy as np
 
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 from manim.mobject.text.numbers import DecimalNumber, Integer
 from manim.mobject.text.tex_mobject import MathTex, Tex
 from manim.typing import Vector2DLike, Vector3DLike
@@ -72,7 +71,7 @@ def matrix_to_mobject(matrix: np.ndarray) -> MathTex:
     return MathTex(matrix_to_tex_string(matrix))
 
 
-class Matrix(VMobject, metaclass=ConvertToOpenGL):
+class Matrix(VMobject):
     r"""A mobject that displays a matrix on the screen.
 
     Parameters
@@ -281,7 +280,7 @@ class Matrix(VMobject, metaclass=ConvertToOpenGL):
         self.add(l_bracket, r_bracket)
         return self
 
-    def get_columns(self) -> VGroup:
+    def get_columns(self) -> VGroup[VGroup]:
         r"""Return columns of the matrix as VGroups.
 
         Returns
@@ -338,7 +337,7 @@ class Matrix(VMobject, metaclass=ConvertToOpenGL):
             column.set_color(color)
         return self
 
-    def get_rows(self) -> VGroup:
+    def get_rows(self) -> VGroup[VGroup]:
         r"""Return rows of the matrix as VGroups.
 
         Returns
@@ -438,7 +437,7 @@ class Matrix(VMobject, metaclass=ConvertToOpenGL):
         """
         return self.elements
 
-    def get_brackets(self) -> VGroup:
+    def get_brackets(self) -> VGroup[MathTex]:
         r"""Return the bracket mobjects.
 
         Returns
@@ -627,7 +626,7 @@ def get_det_text(
     parens = MathTex("(", ")")
     parens.scale(initial_scale_factor)
     parens.stretch_to_fit_height(matrix.height)
-    l_paren, r_paren = parens.split()
+    l_paren, r_paren = parens
     l_paren.next_to(matrix, LEFT, buff=0.1)
     r_paren.next_to(matrix, RIGHT, buff=0.1)
     det = Tex("det")

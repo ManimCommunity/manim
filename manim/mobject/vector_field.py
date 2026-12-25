@@ -10,25 +10,25 @@ __all__ = [
 
 import itertools as it
 import random
+import warnings
 from collections.abc import Callable, Iterable, Sequence
 from math import ceil, floor
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Self, cast
 
 import numpy as np
-from PIL import Image
 
 from manim.animation.updaters.update import UpdateFromAlphaFunc
 from manim.mobject.geometry.line import Vector
 from manim.mobject.graphing.coordinate_systems import CoordinateSystem
 
-from .. import config
+from .._config import config
 from ..animation.composition import AnimationGroup, Succession
 from ..animation.creation import Create
 from ..animation.indication import ShowPassingFlash
-from ..constants import OUT, RIGHT, UP, RendererType
+from ..appearance.paint import ColorField
+from ..constants import OUT, RIGHT, UP
 from ..mobject.mobject import Mobject
-from ..mobject.types.vectorized_mobject import VGroup
-from ..mobject.utils import get_vectorized_mobject_class
+from ..mobject.types.vectorized_mobject import VGroup, VMobject
 from ..utils.bezier import interpolate, inverse_interpolate
 from ..utils.color import (
     BLUE_E,
@@ -50,9 +50,14 @@ if TYPE_CHECKING:
         FloatRGBA_Array,
         Point3D,
         Vector3D,
+        Vector3DLike,
     )
 
-DEFAULT_SCALAR_FIELD_COLORS: list = [BLUE_E, GREEN, YELLOW, RED]
+DEFAULT_SCALAR_FIELD_COLORS: list[ManimColor] = [BLUE_E, GREEN, YELLOW, RED]
+
+
+#: Pixels of the frame per texel of a StreamLines color field.
+_FIELD_PIXELS_PER_TEXEL = 5
 
 
 class VectorField(VGroup):
@@ -89,8 +94,8 @@ class VectorField(VGroup):
         min_color_scheme_value: float = 0,
         max_color_scheme_value: float = 2,
         colors: Sequence[ParsableManimColor] = DEFAULT_SCALAR_FIELD_COLORS,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> None:
         super().__init__(**kwargs)
         self.func = func
         if color is None:
@@ -98,7 +103,8 @@ class VectorField(VGroup):
             if color_scheme is None:
 
                 def color_scheme(vec: Vector3D) -> float:
-                    return np.linalg.norm(vec)
+                    norm: float = np.linalg.norm(vec)
+                    return norm
 
             self.color_scheme = color_scheme  # TODO maybe other default for direction?
             self.rgbs: FloatRGB_Array = np.array(list(map(color_to_rgb, colors)))
@@ -122,17 +128,21 @@ class VectorField(VGroup):
                 return interpolate(c1, c2, alpha)
 
             self.pos_to_rgb = pos_to_rgb
-            self.pos_to_color = lambda pos: rgb_to_color(self.pos_to_rgb(pos))
+
+            def pos_to_color(pos: Point3D) -> ManimColor:
+                return rgb_to_color(self.pos_to_rgb(pos))
+
+            self.pos_to_color = pos_to_color
         else:
             self.single_color = True
             self.color = ManimColor.parse(color)
-        self.submob_movement_updater = None
+        self.submob_movement_updater: Callable[[Mobject, float], object] | None = None
 
     @staticmethod
     def shift_func(
-        func: Callable[[np.ndarray], np.ndarray],
-        shift_vector: np.ndarray,
-    ) -> Callable[[np.ndarray], np.ndarray]:
+        func: Callable[[Point3D], Vector3D],
+        shift_vector: Vector3DLike,
+    ) -> Callable[[Point3D], Vector3D]:
         """Shift a vector field function.
 
         Parameters
@@ -144,17 +154,17 @@ class VectorField(VGroup):
 
         Returns
         -------
-        `Callable[[np.ndarray], np.ndarray]`
+        `Callable[[Point3D], Vector3D]`
             The shifted vector field function.
 
         """
-        return lambda p: func(p - shift_vector)
+        return lambda p: func(p - np.asarray(shift_vector))
 
     @staticmethod
     def scale_func(
-        func: Callable[[np.ndarray], np.ndarray],
+        func: Callable[[Point3D], Vector3D],
         scalar: float,
-    ) -> Callable[[np.ndarray], np.ndarray]:
+    ) -> Callable[[Point3D], Vector3D]:
         """Scale a vector field function.
 
         Parameters
@@ -181,13 +191,13 @@ class VectorField(VGroup):
 
         Returns
         -------
-        `Callable[[np.ndarray], np.ndarray]`
+        `Callable[[Point3D], Vector3D]`
             The scaled vector field function.
 
         """
         return lambda p: func(p * scalar)
 
-    def fit_to_coordinate_system(self, coordinate_system: CoordinateSystem):
+    def fit_to_coordinate_system(self, coordinate_system: CoordinateSystem) -> Self:
         """Scale the vector field to fit a coordinate system.
 
         This method is useful when the vector field is defined in a coordinate system
@@ -202,6 +212,7 @@ class VectorField(VGroup):
 
         """
         self.apply_function(lambda pos: coordinate_system.coords_to_point(*pos))
+        return self
 
     def nudge(
         self,
@@ -209,7 +220,7 @@ class VectorField(VGroup):
         dt: float = 1,
         substeps: int = 1,
         pointwise: bool = False,
-    ) -> VectorField:
+    ) -> Self:
         """Nudge a :class:`~.Mobject` along the vector field.
 
         Parameters
@@ -260,7 +271,7 @@ class VectorField(VGroup):
 
         """
 
-        def runge_kutta(self, p: Sequence[float], step_size: float) -> float:
+        def runge_kutta(self: Self, p: Point3D, step_size: float) -> Vector3D:
             """Returns the change in position of a point along a vector field.
             Parameters
             ----------
@@ -271,7 +282,7 @@ class VectorField(VGroup):
 
             Returns
             -------
-            float
+            Vector3D
                How much the point is shifted.
             """
             k_1 = self.func(p)
@@ -293,7 +304,7 @@ class VectorField(VGroup):
         dt: float = 1,
         substeps: int = 1,
         pointwise: bool = False,
-    ) -> VectorField:
+    ) -> Self:
         """Apply a nudge along the vector field to all submobjects.
 
         Parameters
@@ -344,7 +355,7 @@ class VectorField(VGroup):
         self,
         speed: float = 1,
         pointwise: bool = False,
-    ) -> VectorField:
+    ) -> Self:
         """Start continuously moving all submobjects along the vector field.
 
         Calling this method multiple times will result in removing the previous updater created by this method.
@@ -370,7 +381,7 @@ class VectorField(VGroup):
         self.add_updater(self.submob_movement_updater)
         return self
 
-    def stop_submobject_movement(self) -> VectorField:
+    def stop_submobject_movement(self) -> Self:
         """Stops the continuous movement started using :meth:`start_submobject_movement`.
 
         Returns
@@ -378,49 +389,10 @@ class VectorField(VGroup):
         VectorField
             This vector field.
         """
-        self.remove_updater(self.submob_movement_updater)
+        if self.submob_movement_updater is not None:
+            self.remove_updater(self.submob_movement_updater)
         self.submob_movement_updater = None
         return self
-
-    def get_colored_background_image(self, sampling_rate: int = 5) -> Image.Image:
-        """Generate an image that displays the vector field.
-
-        The color at each position is calculated by passing the positing through a
-        series of steps:
-        Calculate the vector field function at that position, map that vector to a
-        single value using `self.color_scheme` and finally generate a color from
-        that value using the color gradient.
-
-        Parameters
-        ----------
-        sampling_rate
-            The stepsize at which pixels get included in the image. Lower values give
-            more accurate results, but may take a long time to compute.
-
-        Returns
-        -------
-        Image.Imgae
-            The vector field image.
-        """
-        if self.single_color:
-            raise ValueError(
-                "There is no point in generating an image if the vector field uses a single color.",
-            )
-        ph = int(config["pixel_height"] / sampling_rate)
-        pw = int(config["pixel_width"] / sampling_rate)
-        fw = config["frame_width"]
-        fh = config["frame_height"]
-        points_array = np.zeros((ph, pw, 3))
-        x_array = np.linspace(-fw / 2, fw / 2, pw)
-        y_array = np.linspace(fh / 2, -fh / 2, ph)
-        x_array = x_array.reshape((1, len(x_array)))
-        y_array = y_array.reshape((len(y_array), 1))
-        x_array = x_array.repeat(ph, axis=0)
-        y_array.repeat(pw, axis=1)  # TODO why not y_array = y_array.repeat(...)?
-        points_array[:, :, 0] = x_array
-        points_array[:, :, 1] = y_array
-        rgbs = np.apply_along_axis(self.pos_to_rgb, 2, points_array)
-        return Image.fromarray((rgbs * 255).astype("uint8"))
 
     def get_vectorized_rgba_gradient_function(
         self,
@@ -551,35 +523,44 @@ class ArrowVectorField(VectorField):
 
     def __init__(
         self,
-        func: Callable[[np.ndarray], np.ndarray],
+        func: Callable[[Point3D], Vector3D],
         color: ParsableManimColor | None = None,
-        color_scheme: Callable[[np.ndarray], float] | None = None,
+        color_scheme: Callable[[Vector3D], float] | None = None,
         min_color_scheme_value: float = 0,
         max_color_scheme_value: float = 2,
         colors: Sequence[ParsableManimColor] = DEFAULT_SCALAR_FIELD_COLORS,
         # Determining Vector positions:
-        x_range: Sequence[float] = None,
-        y_range: Sequence[float] = None,
-        z_range: Sequence[float] = None,
+        x_range: Sequence[float] | None = None,
+        y_range: Sequence[float] | None = None,
+        z_range: Sequence[float] | None = None,
         three_dimensions: bool = False,  # Automatically True if z_range is set
         # Takes in actual norm, spits out displayed norm
         length_func: Callable[[float], float] = lambda norm: 0.45 * sigmoid(norm),
         opacity: float = 1.0,
-        vector_config: dict | None = None,
-        **kwargs,
-    ):
-        self.x_range = x_range or [
-            floor(-config["frame_width"] / 2),
-            ceil(config["frame_width"] / 2),
-        ]
-        self.y_range = y_range or [
-            floor(-config["frame_height"] / 2),
-            ceil(config["frame_height"] / 2),
-        ]
-        self.ranges = [self.x_range, self.y_range]
+        vector_config: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        if x_range is None:
+            self.x_range: list[float] = [
+                floor(-config.frame_width / 2),
+                ceil(config.frame_width / 2),
+            ]
+        else:
+            self.x_range = list(x_range)
+        if y_range is None:
+            self.y_range: list[float] = [
+                floor(-config.frame_height / 2),
+                ceil(config.frame_height / 2),
+            ]
+        else:
+            self.y_range = list(y_range)
+        self.ranges: list[list[float]] = [self.x_range, self.y_range]
 
         if three_dimensions or z_range:
-            self.z_range = z_range or self.y_range.copy()
+            if z_range is None:
+                self.z_range = self.y_range.copy()
+            else:
+                self.z_range = list(z_range)
             self.ranges += [self.z_range]
         else:
             self.ranges += [[0, 0]]
@@ -619,12 +600,16 @@ class ArrowVectorField(VectorField):
         )
         self.set_opacity(self.opacity)
 
-    def get_vector(self, point: np.ndarray):
+    def get_vector(self, point: Point3D) -> Vector:
         """Creates a vector in the vector field.
 
         The created vector is based on the function of the vector field and is
         rooted in the given point. Color and length fit the specifications of
         this vector field.
+
+        If the function has no finite value at the given point, for example
+        because of a division by zero, a warning is issued and a zero vector
+        is created there.
 
         Parameters
         ----------
@@ -634,15 +619,40 @@ class ArrowVectorField(VectorField):
         """
         output = np.array(self.func(point))
         norm = np.linalg.norm(output)
-        if norm != 0:
+        is_defined = np.isfinite(norm)
+        if not is_defined:
+            warnings.warn(
+                "The vector field function returned a non-finite value; "
+                "using a zero vector at that point.",
+                stacklevel=2,
+            )
+            output = np.zeros(3)
+        elif norm != 0:
             output *= self.length_func(norm) / norm
         vect = Vector(output, **self.vector_config)
         vect.shift(point)
         if self.single_color:
             vect.set_color(self.color)
-        else:
+        elif is_defined:
             vect.set_color(self.pos_to_color(point))
         return vect
+
+
+class StreamLine(VMobject):
+    """A single stream line as generated by :class:`StreamLines`.
+
+    This subclass adds attributes used by the flow animations of
+    :class:`StreamLines` which are not part of the public API.
+    """
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        #: The simulated time this line took to be traced.
+        self.duration: float = 0
+        #: The current virtual time position of the flowing animation.
+        self.time: float = 0
+        #: The animation currently flashing this line, if any.
+        self.anim: ShowPassingFlash | None = None
 
 
 class StreamLines(VectorField):
@@ -725,41 +735,51 @@ class StreamLines(VectorField):
 
     def __init__(
         self,
-        func: Callable[[np.ndarray], np.ndarray],
+        func: Callable[[Point3D], Vector3D],
         color: ParsableManimColor | None = None,
-        color_scheme: Callable[[np.ndarray], float] | None = None,
+        color_scheme: Callable[[Vector3D], float] | None = None,
         min_color_scheme_value: float = 0,
         max_color_scheme_value: float = 2,
         colors: Sequence[ParsableManimColor] = DEFAULT_SCALAR_FIELD_COLORS,
         # Determining stream line starting positions:
-        x_range: Sequence[float] = None,
-        y_range: Sequence[float] = None,
-        z_range: Sequence[float] = None,
+        x_range: Sequence[float] | None = None,
+        y_range: Sequence[float] | None = None,
+        z_range: Sequence[float] | None = None,
         three_dimensions: bool = False,
         noise_factor: float | None = None,
-        n_repeats=1,
+        n_repeats: int = 1,
         # Determining how lines are drawn
-        dt=0.05,
-        virtual_time=3,
-        max_anchors_per_line=100,
-        padding=3,
+        dt: float = 0.05,
+        virtual_time: float = 3,
+        max_anchors_per_line: int = 100,
+        padding: float = 3,
         # Determining stream line appearance:
-        stroke_width=1,
-        opacity=1,
-        **kwargs,
-    ):
-        self.x_range = x_range or [
-            floor(-config["frame_width"] / 2),
-            ceil(config["frame_width"] / 2),
-        ]
-        self.y_range = y_range or [
-            floor(-config["frame_height"] / 2),
-            ceil(config["frame_height"] / 2),
-        ]
+        stroke_width: float = 1,
+        opacity: float = 1,
+        **kwargs: Any,
+    ) -> None:
+        if x_range:
+            self.x_range = list(x_range)
+        else:
+            self.x_range = [
+                floor(-config.frame_width / 2),
+                ceil(config.frame_width / 2),
+            ]
+        if y_range:
+            self.y_range = list(y_range)
+        else:
+            self.y_range = [
+                floor(-config.frame_height / 2),
+                ceil(config.frame_height / 2),
+            ]
         self.ranges = [self.x_range, self.y_range]
 
-        if three_dimensions or z_range:
-            self.z_range = z_range or self.y_range.copy()
+        self._three_dimensions = bool(three_dimensions or z_range)
+        if self._three_dimensions:
+            if z_range:
+                self.z_range = list(z_range)
+            else:
+                self.z_range = self.y_range.copy()
             self.ranges += [self.z_range]
         else:
             self.ranges += [[0, 0]]
@@ -805,8 +825,8 @@ class StreamLines(VectorField):
             ],
         )
 
-        def outside_box(p):
-            return (
+        def outside_box(p: Point3D) -> bool:
+            outside: bool = (
                 p[0] < self.x_range[0] - self.padding
                 or p[0] > self.x_range[1] + self.padding - self.x_range[2]
                 or p[1] < self.y_range[0] - self.padding
@@ -814,16 +834,12 @@ class StreamLines(VectorField):
                 or p[2] < self.z_range[0] - self.padding
                 or p[2] > self.z_range[1] + self.padding - self.z_range[2]
             )
+            return outside
 
         max_steps = ceil(virtual_time / dt) + 1
-        if not self.single_color:
-            self.background_img = self.get_colored_background_image()
-            if config["renderer"] == RendererType.OPENGL:
-                self.values_to_rgbas = self.get_vectorized_rgba_gradient_function(
-                    min_color_scheme_value,
-                    max_color_scheme_value,
-                    colors,
-                )
+        field = None
+        if not self.single_color and not self._is_3d():
+            field = self._color_field()
         for point in start_points:
             points = [point]
             for _ in range(max_steps):
@@ -835,7 +851,7 @@ class StreamLines(VectorField):
             step = max_steps
             if not step:
                 continue
-            line = get_vectorized_mobject_class()()
+            line = StreamLine()
             line.duration = step * dt
             step = max(1, int(len(points) / self.max_anchors_per_line))
             line.set_points_smoothly(points[::step])
@@ -844,32 +860,43 @@ class StreamLines(VectorField):
                     color=self.color, width=self.stroke_width, opacity=opacity
                 )
             else:
-                if config.renderer == RendererType.OPENGL:
-                    # scaled for compatibility with cairo
-                    line.set_stroke(width=self.stroke_width / 4.0)
-                    norms = np.array(
-                        [np.linalg.norm(self.func(point)) for point in line.points],
-                    )
-                    line.set_rgba_array_direct(
-                        self.values_to_rgbas(norms, opacity),
-                        name="stroke_rgba",
+                if field is None:
+                    # In 3D, a gradient over the line's anchors: an approximation
+                    # (a field in a plane cannot hold colors that change with z).
+                    line.set_stroke(
+                        [self.pos_to_color(p) for p in line.get_anchors()],
                     )
                 else:
-                    if np.any(self.z_range != np.array([0, 0.5, 0.5])):
-                        line.set_stroke(
-                            [self.pos_to_color(p) for p in line.get_anchors()],
-                        )
-                    else:
-                        line.color_using_background_image(self.background_img)
-                    line.set_stroke(width=self.stroke_width, opacity=opacity)
+                    line.set_stroke(field)
+                line.set_stroke(width=self.stroke_width, opacity=opacity)
             self.add(line)
-        self.stream_lines = [*self.submobjects]
+        self.stream_lines = [
+            line for line in self.submobjects if isinstance(line, StreamLine)
+        ]
+
+    def _is_3d(self) -> bool:
+        return self._three_dimensions
+
+    def _color_field(self) -> ColorField:
+        """The colors of the vector field where the lines can reach: the seed
+        ranges widened by ``padding``, at a fifth of the pixel density.
+        """
+        x0 = self.x_range[0] - self.padding
+        x1 = self.x_range[1] + self.padding - self.x_range[2]
+        y0 = self.y_range[0] - self.padding
+        y1 = self.y_range[1] + self.padding - self.y_range[2]
+        per_unit = config.pixel_width / config.frame_width / _FIELD_PIXELS_PER_TEXEL
+        resolution = (
+            max(1, round((x1 - x0) * per_unit)),
+            max(1, round((y1 - y0) * per_unit)),
+        )
+        return ColorField.from_function(self.pos_to_rgb, (x0, x1), (y0, y1), resolution)
 
     def create(
         self,
         lag_ratio: float | None = None,
-        run_time: Callable[[float], float] | None = None,
-        **kwargs,
+        run_time: Callable[[float], float] | float | None = None,
+        **kwargs: Any,
     ) -> AnimationGroup:
         """The creation animation of the stream lines.
 
@@ -912,6 +939,9 @@ class StreamLines(VectorField):
         """
         if run_time is None:
             run_time = self.virtual_time
+        run_time = float(
+            run_time(self.virtual_time) if callable(run_time) else run_time
+        )
         if lag_ratio is None:
             lag_ratio = run_time / 2 / len(self.submobjects)
 
@@ -928,8 +958,8 @@ class StreamLines(VectorField):
         time_width: float = 0.3,
         rate_func: Callable[[float], float] = linear,
         line_animation_class: type[ShowPassingFlash] = ShowPassingFlash,
-        **kwargs,
-    ) -> None:
+        **kwargs: Any,
+    ) -> Self:
         """Animates the stream lines using an updater.
 
         The stream lines will continuously flow
@@ -963,30 +993,35 @@ class StreamLines(VectorField):
         """
         for line in self.stream_lines:
             run_time = line.duration / flow_speed
-            line.anim = line_animation_class(
+            anim = line_animation_class(
                 line,
                 run_time=run_time,
                 rate_func=rate_func,
                 time_width=time_width,
                 **kwargs,
             )
-            line.anim.begin()
+            line.anim = anim
+            anim.begin()
             line.time = random.random() * self.virtual_time
             if warm_up:
                 line.time *= -1
-            self.add(line.anim.mobject)
+            self.add(cast("VMobject", anim.mobject))
 
-        def updater(mob, dt):
+        def updater(mob: Mobject, dt: float) -> object:
+            assert isinstance(mob, StreamLines)
             for line in mob.stream_lines:
+                assert line.anim is not None
                 line.time += dt * flow_speed
                 if line.time >= self.virtual_time:
                     line.time -= self.virtual_time
                 line.anim.interpolate(np.clip(line.time / line.anim.run_time, 0, 1))
+            return mob
 
         self.add_updater(updater)
-        self.flow_animation = updater
+        self.flow_animation: Callable[[Mobject, float], object] | None = updater
         self.flow_speed = flow_speed
         self.time_width = time_width
+        return self
 
     def end_animation(self) -> AnimationGroup:
         """End the stream line animation smoothly.
@@ -1023,13 +1058,15 @@ class StreamLines(VectorField):
         if self.flow_animation is None:
             raise ValueError("You have to start the animation before fading it out.")
 
-        def hide_and_wait(mob, alpha):
+        def hide_and_wait(mob: Mobject, alpha: float) -> None:
             if alpha == 0:
                 mob.set_stroke(opacity=0)
             elif alpha == 1:
                 mob.set_stroke(opacity=1)
 
-        def finish_updater_cycle(line, alpha):
+        def finish_updater_cycle(line: Mobject, alpha: float) -> None:
+            assert isinstance(line, StreamLine)
+            assert line.anim is not None
             line.time += dt * self.flow_speed
             line.anim.interpolate(min(line.time / line.anim.run_time, 1))
             if alpha == 1:
@@ -1045,12 +1082,13 @@ class StreamLines(VectorField):
         # creation_run_time is calculated so that the creation animation starts at the same speed
         # as the regular line flash animation but eases out.
 
-        dt = 1 / config["frame_rate"]
+        dt = 1 / config.frame_rate
         animations = []
         self.remove_updater(self.flow_animation)
         self.flow_animation = None
 
         for line in self.stream_lines:
+            assert line.anim is not None
             create = Create(
                 line,
                 run_time=creation_run_time,

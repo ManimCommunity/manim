@@ -226,7 +226,7 @@ Animations
             y=ValueTracker(0)
             d1.add_updater(lambda z: z.set_x(x.get_value()))
             d2.add_updater(lambda z: z.set_y(y.get_value()))
-            l1.add_updater(lambda z: z.become(Line(d1.get_center(),d2.get_center())))
+            l1.add_updater(lambda z: z.match_points(Line(d1.get_center(),d2.get_center())))
             self.add(d1,d2,l1)
             self.play(x.animate.set_value(5))
             self.play(y.animate.set_value(4))
@@ -497,11 +497,11 @@ Special Camera Settings
 
 .. manim:: FollowingGraphCamera
     :ref_modules: manim.scene.moving_camera_scene
-    :ref_classes: MovingCameraScene MoveAlongPath Restore
+    :ref_classes: MoveAlongPath Restore
     :ref_methods: Axes.plot Mobject.add_updater
 
 
-    class FollowingGraphCamera(MovingCameraScene):
+    class FollowingGraphCamera(Scene):
         def construct(self):
             self.camera.frame.save_state()
 
@@ -566,7 +566,7 @@ Special Camera Settings
             zoomed_display.shift(DOWN)
 
             zd_rect = BackgroundRectangle(zoomed_display, fill_opacity=0, buff=MED_SMALL_BUFF)
-            self.add_foreground_mobject(zd_rect)
+            self.add(zd_rect.set_z_index(1))
 
             unfold_camera = UpdateFromFunc(zd_rect, lambda rect: rect.replace(zoomed_display))
 
@@ -624,9 +624,9 @@ Special Camera Settings
                     1.5 * np.cos(u) * np.sin(v),
                     1.5 * np.sin(u)
                 ]), v_range=[0, TAU], u_range=[-PI / 2, PI / 2],
-                checkerboard_colors=[RED_D, RED_E], resolution=(15, 32)
-            )
-            self.renderer.camera.light_source.move_to(3*IN) # changes the source of the light
+                resolution=(15, 32)
+            ).set_fill_by_checkerboard(RED_D, RED_E)
+            self.light.move_to(3*IN)
             self.set_camera_orientation(phi=75 * DEGREES, theta=30 * DEGREES)
             self.add(axes, sphere)
 
@@ -664,6 +664,7 @@ Special Camera Settings
 .. manim:: ThreeDSurfacePlot
    :save_last_frame:
    :ref_classes: ThreeDScene Surface
+   :renderer: opengl
 
    class ThreeDSurfacePlot(ThreeDScene):
        def construct(self):

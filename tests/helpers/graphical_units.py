@@ -31,7 +31,7 @@ def set_test_scene(scene_object: type[Scene], module_name: str, config):
         set_test_scene(DotTest, "geometry")
 
     """
-    config["write_to_movie"] = False
+    config.format = "none"
     config["disable_caching"] = True
     config["format"] = "png"
     config["pixel_height"] = 480
@@ -44,7 +44,7 @@ def set_test_scene(scene_object: type[Scene], module_name: str, config):
         config["tex_dir"] = temp_path / "tex"
         scene = scene_object(skip_animations=True)
         scene.render()
-        data = scene.renderer.get_frame()
+        data = np.asarray(scene.get_image())
 
     assert not np.all(
         data == np.array([0, 0, 0, 255]),

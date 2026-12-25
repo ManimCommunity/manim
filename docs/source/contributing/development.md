@@ -177,8 +177,14 @@ the more complete your PR, the quicker it will be merged.
    :align: center
    ```
 
-   Please make sure you follow the template (this is the default
-   text you are shown when first opening the 'New Pull Request' page).
+   Use the [PR template](https://github.com/ManimCommunity/manim/blob/main/.github/pull_request_template.md)
+   to explain what changed, why, and how you verified it. For visual changes,
+   a short example scene or before-and-after renders can help reviewers.
+   Keep the first two headings as written. **Notes for reviewers** is optional.
+
+   We check the template when you open or reopen a non-draft PR or mark a
+   draft ready for review. If the template check closes your PR, edit the
+   description and reopen the same PR to try again.
 
 Your changes are eligible to be merged if:
 
@@ -196,13 +202,13 @@ that Manim still works as intended and that the code you added
 sticks to our coding conventions.
 
 - **Code style**: We use the code style imposed
-  by [Black](https://black.readthedocs.io/en/stable/), [isort](https://pycqa.github.io/isort/)
-  and [flake8](https://flake8.pycqa.org/en/latest/). The GitHub pipeline
-  makes sure that the (Python) files changed in your pull request
-  also adhere to this code style. If this step of the pipeline fails,
-  fix your code formatting automatically by running `black <file or directory>` and `isort <file or directory>`.
-  To fix code style problems, run `flake8 <file or directory>` for a style report, and then fix the problems
-  manually that were detected by `flake8`.
+  by [ruff](https://docs.astral.sh/ruff/). Every time you commit your changes
+  and when you create a PR based on your committed work, all new and modified
+  (Python) files will be checked for adherence to this code style. You can check
+  your changes and fix any problems yourself before committing by running
+  `ruff check --fix <file or directory>` and `ruff format <file or directory>`.
+  If you want to check your changes without auto-fixing anything, run
+  `ruff check <file or directory>` and `ruff format --check <file or directory>`.
 - **Tests**: The pipeline runs Manim's test suite on different operating systems
   (the latest versions of Ubuntu, macOS, and Windows) for different versions of Python.
   The test suite consists of two different kinds of tests: integration tests

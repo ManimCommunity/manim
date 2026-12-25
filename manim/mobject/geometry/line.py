@@ -14,17 +14,14 @@ __all__ = [
     "RightAngle",
 ]
 
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
-from manim import config
 from manim.constants import *
 from manim.mobject.geometry.arc import Arc, ArcBetweenPoints, Dot, TipableVMobject
-from manim.mobject.geometry.tips import ArrowTip, ArrowTriangleFilledTip
+from manim.mobject.geometry.tips import ArrowTriangleFilledTip
 from manim.mobject.mobject import Mobject
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
 from manim.mobject.types.vectorized_mobject import DashedVMobject, VGroup, VMobject
 from manim.utils.color import WHITE
 from manim.utils.space_ops import angle_of_vector, line_intersection, normalize
@@ -106,13 +103,14 @@ class Line(TipableVMobject):
         self._set_start_and_end_attrs(start, end)
         super().__init__(**kwargs)
 
-    def generate_points(self) -> None:
+    def generate_points(self) -> Self:
         self.set_points_by_ends(
             start=self.start,
             end=self.end,
             buff=self.buff,
             path_arc=self.path_arc,
         )
+        return self
 
     def set_points_by_ends(
         self,
@@ -120,7 +118,7 @@ class Line(TipableVMobject):
         end: Point3DLike | Mobject,
         buff: float = 0,
         path_arc: float = 0,
-    ) -> None:
+    ) -> Self:
         """Sets the points of the line based on its start and end points.
         Unlike :meth:`put_start_and_end_on`, this method respects `self.buff` and
         Mobject bounding boxes.
@@ -138,20 +136,18 @@ class Line(TipableVMobject):
         """
         self._set_start_and_end_attrs(start, end)
         if path_arc:
-            arc = ArcBetweenPoints(self.start, self.end, angle=self.path_arc)
+            arc = ArcBetweenPoints(self.start, self.end, angle=path_arc)
             self.set_points(arc.points)
         else:
             self.set_points_as_corners(np.asarray([self.start, self.end]))
 
-        self._account_for_buff(buff)
+        self._account_for_buff(buff, path_arc)
+        return self
 
-    def init_points(self) -> None:
-        self.generate_points()
-
-    def _account_for_buff(self, buff: float) -> None:
+    def _account_for_buff(self, buff: float, path_arc: float) -> None:
         if buff <= 0:
             return
-        length = self.get_length() if self.path_arc == 0 else self.get_arc_length()
+        length = self.get_length() if path_arc == 0 else self.get_arc_length()
         if length < 2 * buff:
             return
         buff_proportion = buff / length
@@ -187,7 +183,7 @@ class Line(TipableVMobject):
         direction
             The direction.
         """
-        if isinstance(mob_or_point, (Mobject, OpenGLMobject)):
+        if isinstance(mob_or_point, Mobject):
             mob = mob_or_point
             if direction is None:
                 return mob.get_center()
@@ -195,9 +191,10 @@ class Line(TipableVMobject):
                 return mob.get_boundary_point(direction)
         return np.array(mob_or_point)
 
-    def set_path_arc(self, new_value: float) -> None:
+    def set_path_arc(self, new_value: float) -> Self:
         self.path_arc = new_value
-        self.init_points()
+        self.generate_points()
+        return self
 
     def put_start_and_end_on(
         self,
@@ -226,9 +223,9 @@ class Line(TipableVMobject):
                     self.wait()
         """
         curr_start, curr_end = self.get_start_and_end()
-        if np.all(curr_start == curr_end):
-            # TODO, any problems with resetting
-            # these attrs?
+        if np.isclose(np.linalg.norm(curr_end - curr_start), 0):
+            # Expanding a nearly collapsed line amplifies rounding errors in
+            # its control points. Rebuild it before applying the transform.
             self.start = np.asarray(start)
             self.end = np.asarray(end)
             self.generate_points()
@@ -458,7 +455,7 @@ class TangentLine(Line):
         self.scale(self.length / self.get_length())
 
 
-class Elbow(VMobject, metaclass=ConvertToOpenGL):
+class Elbow(VMobject):
     """Two lines that create a right angle about each other: L-shape.
 
     Parameters
@@ -648,11 +645,9 @@ class Arrow(Line):
         self._set_stroke_width_from_length()
 
         if has_tip:
-            # error: Argument "tip" to "add_tip" of "TipableVMobject" has incompatible type "VMobject"; expected "ArrowTip | None"  [arg-type]
-            self.add_tip(tip=cast(ArrowTip, old_tips[0]))
+            self.add_tip(tip=old_tips[0])
         if has_start_tip:
-            # error: Argument "tip" to "add_tip" of "TipableVMobject" has incompatible type "VMobject"; expected "ArrowTip | None"  [arg-type]
-            self.add_tip(tip=cast(ArrowTip, old_tips[1]), at_start=True)
+            self.add_tip(tip=old_tips[1], at_start=True)
         return self
 
     def get_normal_vector(self) -> Vector3D:
@@ -690,20 +685,10 @@ class Arrow(Line):
     def _set_stroke_width_from_length(self) -> Self:
         """Sets stroke width based on length."""
         max_ratio = self.max_stroke_width_to_length_ratio
-        if config.renderer == RendererType.OPENGL:
-            # Mypy does not recognize that the self object in this case
-            # is a OpenGLVMobject and that the set_stroke method is
-            # defined here:
-            # mobject/opengl/opengl_vectorized_mobject.py#L248
-            self.set_stroke(  # type: ignore[call-arg]
-                width=min(self.initial_stroke_width, max_ratio * self.get_length()),
-                recurse=False,
-            )
-        else:
-            self.set_stroke(
-                width=min(self.initial_stroke_width, max_ratio * self.get_length()),
-                family=False,
-            )
+        self.set_stroke(
+            width=min(self.initial_stroke_width, max_ratio * self.get_length()),
+            family=False,
+        )
         return self
 
 
@@ -790,7 +775,7 @@ class Vector(Arrow):
 
                     self.add(plane, vec_1, vec_2, label_1, label_2)
         """
-        # avoiding circular imports
+        # local import to avoid import cycle
         from ..matrix import Matrix
 
         vect = np.array(self.get_end())
@@ -865,7 +850,7 @@ class DoubleArrow(Arrow):
         self.add_tip(at_start=True, tip_shape=tip_shape_start)
 
 
-class Angle(VMobject, metaclass=ConvertToOpenGL):
+class Angle(VMobject):
     """A circular arc or elbow-type mobject representing an angle of two lines.
 
     Parameters
@@ -993,10 +978,27 @@ class Angle(VMobject, metaclass=ConvertToOpenGL):
         self.quadrant = quadrant
         self.dot_distance = dot_distance
         self.elbow = elbow
-        inter = line_intersection(
-            [line1.get_start(), line1.get_end()],
-            [line2.get_start(), line2.get_end()],
-        )
+        try:
+            inter = line_intersection(
+                [line1.get_start(), line1.get_end()],
+                [line2.get_start(), line2.get_end()],
+            )
+        except ValueError:
+            lines_are_in_xy_plane = all(
+                point[2] == 0
+                for line in (line1, line2)
+                for point in (line.get_start(), line.get_end())
+            )
+            directions_are_parallel = (
+                np.cross(line1.get_vector(), line2.get_vector())[2] == 0
+            )
+            if not (lines_are_in_xy_plane and directions_are_parallel):
+                raise
+            # When the two lines are parallel or collinear there is no
+            # unique intersection point.  Rather than raising, Angle
+            # becomes an empty Mobject (see issue #1930).
+            self.angle_value = 0.0
+            return
 
         if radius is None:
             if quadrant[0] == 1:
@@ -1072,7 +1074,7 @@ class Angle(VMobject, metaclass=ConvertToOpenGL):
 
         self.set_points(angle_mobject.points)
 
-    def get_lines(self) -> VGroup:
+    def get_lines(self) -> VGroup[Line]:
         """Get the lines forming an angle of the :class:`Angle` class.
 
         Returns
@@ -1130,7 +1132,7 @@ class Angle(VMobject, metaclass=ConvertToOpenGL):
     ) -> Angle:
         r"""The angle between the lines AB and BC.
 
-        This constructs the angle :math:`\\angle ABC`.
+        This constructs the angle :math:`\angle ABC`.
 
         Parameters
         ----------
