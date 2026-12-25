@@ -689,7 +689,13 @@ class Text(SVGMobject):
         settings = (
             prefix + self.font + self.slant + self.weight + str(color)
         )  # to differentiate Text and CairoText
-        settings += str(self.t2f) + str(self.t2s) + str(self.t2w) + str(self.t2c)
+        settings += (
+            str(self.t2f)
+            + str(self.t2s)
+            + str(self.t2w)
+            + str(self.t2c)
+            + str(self.t2g)
+        )
         settings += str(self.line_spacing) + str(self._font_size)
         settings += str(self.disable_ligatures)
         settings += str(self.gradient)
