@@ -378,14 +378,14 @@ def test_renderers_raise_for_snapshot_paints_they_do_not_know(renderer: str) -> 
 
 @pytest.mark.parametrize("renderer", ["cairo", "opengl"])
 def test_mesh_samples_the_resolved_custom_paint(renderer: str) -> None:
-    from manim import ParametricSurface, Scene, UnlitMaterial, tempconfig
+    from manim import Scene, Surface, UnlitMaterial, tempconfig
 
     with tempconfig(
         {"renderer": renderer, "dry_run": True, "pixel_width": 192, "pixel_height": 108}
     ):
         scene = Scene()
         try:
-            surface = ParametricSurface(
+            surface = Surface(
                 lambda u, v: (u, v, 0),
                 u_range=(0, 4),
                 v_range=(-1, 1),
@@ -726,12 +726,12 @@ def test_constructor_opacity_overrides_embedded_alpha() -> None:
     assert Square(fill_color=rgba, fill_opacity=0).get_fill_opacity() == 0
     assert Square(stroke_color=rgba, stroke_opacity=1).get_stroke_opacity() == 1
     assert MeshMobject(color=rgba).get_fill_opacity() == 0.5
-    assert MeshMobject(color=rgba, opacity=0.25).get_fill_opacity() == 0.25
+    assert MeshMobject(color=rgba, fill_opacity=0.25).get_fill_opacity() == 0.25
 
 
 @pytest.mark.parametrize("renderer", ["cairo", "opengl"])
 def test_rgba_reaches_rendered_path_and_mesh(renderer: str) -> None:
-    from manim import ParametricSurface, Scene, UnlitMaterial, tempconfig
+    from manim import Scene, Surface, UnlitMaterial, tempconfig
 
     with tempconfig(
         {"renderer": renderer, "dry_run": True, "pixel_width": 192, "pixel_height": 108}
@@ -740,7 +740,7 @@ def test_rgba_reaches_rendered_path_and_mesh(renderer: str) -> None:
         try:
             rgba = (1.0, 0.0, 0.0, 0.5)
             path = Square(stroke_width=0).set_fill(rgba).shift(-2 * RIGHT)
-            mesh = ParametricSurface(
+            mesh = Surface(
                 lambda u, v: [u, v, 0],
                 u_range=(1, 3),
                 v_range=(-1, 1),

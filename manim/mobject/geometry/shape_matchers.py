@@ -159,7 +159,7 @@ class BackgroundRectangle(SurroundingRectangle):
         return self
 
 
-class Cross(VGroup):
+class Cross(VGroup[Line]):
     """Creates a cross.
 
     Parameters

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["TransformMatchingShapes", "TransformMatchingTex"]
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -16,6 +16,7 @@ from manim.mobject.text.tex_mobject import MathTexPart
 from manim.mobject.types.vectorized_mobject import VGroup
 
 if TYPE_CHECKING:
+    from manim.mobject.types.vectorized_mobject import VMobject
     from manim.scene.scene import Scene
 
 
@@ -135,7 +136,7 @@ class TransformMatchingAbstractBase(AnimationGroup):
             key = self.get_mobject_key(sm)
             if key not in shape_map:
                 shape_map[key] = VGroup()
-            shape_map[key].add(sm)
+            shape_map[key].add(cast("VMobject", sm))
         return shape_map
 
     def clean_up_from_scene(self, scene: Scene) -> None:

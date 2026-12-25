@@ -172,7 +172,7 @@ class ManimBanner(VGroup):
         self.add(self.shapes, self.M)
         self.move_to(ORIGIN)
 
-        anim = VGroup()
+        anim: VGroup[VMobjectFromSVGPath] = VGroup()
         for ind, path in enumerate(MANIM_SVG_PATHS[1:]):
             tex = VMobjectFromSVGPath(path).flip(RIGHT).center()
             tex.set(stroke_width=0).scale(

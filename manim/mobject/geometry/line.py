@@ -14,7 +14,7 @@ __all__ = [
     "RightAngle",
 ]
 
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
@@ -30,7 +30,7 @@ from manim.constants import (
     UP,
 )
 from manim.mobject.geometry.arc import Arc, ArcBetweenPoints, Dot, TipableVMobject
-from manim.mobject.geometry.tips import ArrowTip, ArrowTriangleFilledTip
+from manim.mobject.geometry.tips import ArrowTriangleFilledTip
 from manim.mobject.mobject import Mobject
 from manim.mobject.types.vectorized_mobject import DashedVMobject, VGroup, VMobject
 from manim.utils.color import WHITE
@@ -654,11 +654,9 @@ class Arrow(Line):
         self._set_stroke_width_from_length()
 
         if has_tip:
-            # error: Argument "tip" to "add_tip" of "TipableVMobject" has incompatible type "VMobject"; expected "ArrowTip | None"  [arg-type]
-            self.add_tip(tip=cast(ArrowTip, old_tips[0]))
+            self.add_tip(tip=old_tips[0])
         if has_start_tip:
-            # error: Argument "tip" to "add_tip" of "TipableVMobject" has incompatible type "VMobject"; expected "ArrowTip | None"  [arg-type]
-            self.add_tip(tip=cast(ArrowTip, old_tips[1]), at_start=True)
+            self.add_tip(tip=old_tips[1], at_start=True)
         return self
 
     def get_normal_vector(self) -> Vector3D:
@@ -1085,7 +1083,7 @@ class Angle(VMobject):
 
         self.set_points(angle_mobject.points)
 
-    def get_lines(self) -> VGroup:
+    def get_lines(self) -> VGroup[Line]:
         """Get the lines forming an angle of the :class:`Angle` class.
 
         Returns

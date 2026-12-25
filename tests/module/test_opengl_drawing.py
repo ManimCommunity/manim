@@ -64,7 +64,7 @@ def test_vertices_at_one_point_of_a_smooth_surface_share_their_normal() -> None:
     from manim import Sphere, Torus
     from manim.renderer._mesh import vertex_normals
 
-    torus = Torus(checkerboard_colors=False, resolution=(24, 24))
+    torus = Torus(resolution=(24, 24))
     nu, nv = torus.resolution
     normals = vertex_normals(torus.points, torus.triangles).reshape(nu + 1, nv + 1, 3)
     # Where the parameter grid closes, the first and last rows and columns meet.
@@ -78,7 +78,7 @@ def test_vertices_at_one_point_of_a_smooth_surface_share_their_normal() -> None:
     radial[:, :2] = outer / distance[:, None]
     assert _angles(normals.reshape(-1, 3)[rim], radial[rim]).max() < 1
 
-    sphere = Sphere(checkerboard_colors=False)
+    sphere = Sphere()
     normals = vertex_normals(sphere.points, sphere.triangles)
     pole = np.isclose(sphere.points, [0, 0, 1]).all(axis=1)
     assert pole.sum() > 1
@@ -89,8 +89,7 @@ def test_meshes_with_faces_of_their_own_keep_flat_normals() -> None:
     from manim import Cube, Torus
     from manim.renderer._mesh import vertex_normals
 
-    # A checkerboard: every quad has its own corners.
-    torus = Torus(resolution=(8, 8), checkerboard_colors=["#FF0000", "#0000FF"])
+    torus = Torus(resolution=(8, 8), flat=True)
     normals = vertex_normals(torus.points, torus.triangles).reshape(-1, 4, 3)
     assert _angles(normals, normals[:, :1]).max() < 1e-3
     for face in Cube():
@@ -105,7 +104,7 @@ def test_accumulated_normals_are_those_computed_from_scratch() -> None:
     meshes = [
         Torus(resolution=(12, 8)),
         Sphere(),
-        Torus(resolution=(6, 6), checkerboard_colors=["#FF0000", "#0000FF"]),
+        Torus(resolution=(6, 6)).set_fill_by_checkerboard(),
         Cube()[0],
     ]
     for mesh in meshes:

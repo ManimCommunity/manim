@@ -26,7 +26,7 @@ def index_labels(
     background_stroke_width: float = 5,
     background_stroke_color: ManimColor = BLACK,
     **kwargs: Any,
-) -> VGroup:
+) -> VGroup[Integer]:
     r"""Returns a :class:`~.VGroup` of :class:`~.Integer` mobjects
     that shows the index of each submobject.
 
@@ -68,7 +68,7 @@ def index_labels(
 
                 self.add(text, indices)
     """
-    labels = VGroup()
+    labels: VGroup[Integer] = VGroup()
     for n, submob in enumerate(mobject):
         label = Integer(n, **kwargs)
         label.set_stroke(
