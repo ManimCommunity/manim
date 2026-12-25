@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from manim import RED, WHITE
+from manim import BLUE, GREEN, RED, WHITE
 from manim.mobject.text.text_mobject import MarkupText, Text
 
 
@@ -82,3 +82,34 @@ def test_text_color_does_not_break_t2c():
     text = Text("ab", t2c={"a": RED})
     assert text.get_color() == WHITE
     assert [c.get_color() for c in text.chars] == [RED, WHITE]
+
+
+def test_rtl_text_renders_with_gradient_t2g_and_t2c():
+    """RTL ``Text`` should render glyphs rather than clipping or emptying with styles."""
+    plain_short = Text("שלום")
+    assert len(plain_short) == 4
+
+    hebrew_grad = Text("שלום עולם", gradient=(RED, BLUE, GREEN))
+    assert len(hebrew_grad) == 8
+    assert len({char.get_color().to_hex() for char in hebrew_grad}) > 1
+
+    hebrew_t2g = Text("שלום עולם", t2g={"עולם": (RED, BLUE)})
+    assert len(hebrew_t2g) == 8
+    assert len({char.get_color().to_hex() for char in hebrew_t2g}) > 1
+
+    hebrew_t2c = Text("שלום עולם", t2c={"שלום": RED})
+    assert len(hebrew_t2c) == 8
+    assert {char.get_color() for char in hebrew_t2c} == {RED, WHITE}
+    red_x = [char.get_center()[0] for char in hebrew_t2c if char.get_color() == RED]
+    white_x = [char.get_center()[0] for char in hebrew_t2c if char.get_color() == WHITE]
+    assert min(red_x) > max(white_x)
+
+    arabic_grad = Text("مرحبا بالعالم", gradient=(RED, BLUE))
+    assert len(arabic_grad) == 12
+
+
+def test_rtl_multiline_text_with_special_xml_chars():
+    """RTL Pango markup serialization should escape XML chars and keep newlines."""
+    text = Text("שלום & <עולם>\nבוקר", t2c={"שלום": RED})
+    assert len(text) == 15
+    assert RED in {char.get_color() for char in text}

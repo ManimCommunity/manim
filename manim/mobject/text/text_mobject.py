@@ -58,10 +58,12 @@ import copy
 import hashlib
 import itertools as it
 import re
+import unicodedata
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
+from xml.sax.saxutils import escape
 
 import manimpango
 import numpy as np
@@ -83,6 +85,14 @@ if TYPE_CHECKING:
 TEXT_MOB_SCALE_FACTOR = 0.05
 DEFAULT_LINE_SPACING_SCALE = 0.3
 TEXT2SVG_ADJUSTMENT_FACTOR = 4.8
+
+_RTL_BIDI_CATEGORIES = frozenset({"R", "AL", "RLE", "RLO", "RLI"})
+
+
+def _contains_rtl(text: str) -> bool:
+    """Return ``True`` if ``text`` contains strong RTL or bidi formatting characters."""
+    return any(unicodedata.bidirectional(ch) in _RTL_BIDI_CATEGORIES for ch in text)
+
 
 __all__ = ["Text", "Paragraph", "MarkupText", "register_font"]
 
@@ -675,8 +685,9 @@ class Text(SVGMobject):
 
     def _text2hash(self, color: ParsableManimColor) -> str:
         """Generates ``sha256`` hash for file name."""
+        prefix = "PANGO_RTL" if _contains_rtl(self.text) else "PANGO"
         settings = (
-            "PANGO" + self.font + self.slant + self.weight + str(color)
+            prefix + self.font + self.slant + self.weight + str(color)
         )  # to differentiate Text and CairoText
         settings += str(self.t2f) + str(self.t2s) + str(self.t2w) + str(self.t2c)
         settings += str(self.line_spacing) + str(self._font_size)
@@ -818,6 +829,47 @@ class Text(SVGMobject):
 
         return settings
 
+    def _settings_to_markup(
+        self, settings: list[TextSetting], default_color: str
+    ) -> str:
+        """Serialize resolved :class:`TextSetting` runs into Pango markup.
+
+        Rendering RTL text through a single Pango layout preserves bidi ordering
+        and avoids clipping short segments against a fixed-width layout edge.
+        """
+        parts: list[str] = []
+        last_line = 0
+        quote_escape = {"'": "&apos;"}
+        for setting in sorted(settings, key=lambda s: (s.line_num, s.start)):
+            PangoUtils.str2style(setting.slant)
+            PangoUtils.str2weight(setting.weight)
+            if setting.line_num > last_line:
+                parts.append("\n" * (setting.line_num - last_line))
+                last_line = setting.line_num
+            chunk = self.text[setting.start : setting.end].replace("\n", "")
+            if not chunk:
+                continue
+            attrs: list[str] = []
+            if setting.font:
+                attrs.append(f"font_family='{escape(setting.font, quote_escape)}'")
+            if setting.slant and setting.slant != NORMAL:
+                attrs.append(
+                    f"font_style='{escape(setting.slant.lower(), quote_escape)}'"
+                )
+            if setting.weight and setting.weight != NORMAL:
+                attrs.append(
+                    f"font_weight='{escape(setting.weight.lower(), quote_escape)}'"
+                )
+            span_color = setting.color or default_color
+            if span_color:
+                attrs.append(f"foreground='{escape(str(span_color), quote_escape)}'")
+            escaped = escape(chunk)
+            if attrs:
+                parts.append(f"<span {' '.join(attrs)}>{escaped}</span>")
+            else:
+                parts.append(escaped)
+        return "".join(parts)
+
     def _text2svg(self, color: ParsableManimColor) -> str:
         """Convert the text to SVG using Pango."""
         size = self._font_size
@@ -837,18 +889,40 @@ class Text(SVGMobject):
             width = config["pixel_width"]
             height = config["pixel_height"]
 
-            svg_file = manimpango.text2svg(
-                settings,
-                size,
-                line_spacing,
-                self.disable_ligatures,
-                str(file_name.resolve()),
-                START_X,
-                START_Y,
-                width,
-                height,
-                self.text,
-            )
+            if _contains_rtl(self.text):
+                markup = self._settings_to_markup(settings, str(color))
+                rtl_line_spacing = (
+                    self.line_spacing / self._font_size if self._font_size > 0 else None
+                )
+                svg_file = MarkupUtils.text2svg(
+                    markup,
+                    self.font,
+                    self.slant,
+                    self.weight,
+                    size,
+                    None,
+                    self.disable_ligatures,
+                    str(file_name.resolve()),
+                    START_X,
+                    START_Y,
+                    width,
+                    height,
+                    line_spacing=rtl_line_spacing,
+                    pango_width=-1,
+                )
+            else:
+                svg_file = manimpango.text2svg(
+                    settings,
+                    size,
+                    line_spacing,
+                    self.disable_ligatures,
+                    str(file_name.resolve()),
+                    START_X,
+                    START_Y,
+                    width,
+                    height,
+                    self.text,
+                )
 
         return svg_file
 
