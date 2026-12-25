@@ -11,7 +11,9 @@ from manim import (
     PI,
     UL,
     UR,
+    Arrow,
     Circle,
+    Group,
     Mobject,
     Rectangle,
     Square,
@@ -295,6 +297,31 @@ def test_rotate_about_vertex_view() -> None:
     # The first vertex should remain in the same position (within numerical precision)
     rotated_vertices = triangle.get_vertices()
     np.testing.assert_allclose(rotated_vertices[0], first_vertex, atol=1e-6)
+
+
+@pytest.mark.parametrize("group_type", [Group, VGroup])
+def test_group_scale_preserves_arrow_tips_and_uses_group_pivot(group_type) -> None:
+    arrow = Arrow().shift(UR)
+    square = Square().shift(DL)
+    group = group_type(VGroup(arrow), VGroup(arrow, square))
+    pivot = group.get_center()
+    expected = arrow.copy().scale(3, about_point=pivot)
+    group.scale(3)
+
+    np.testing.assert_allclose(arrow.points, expected.points, atol=1e-12)
+    np.testing.assert_allclose(arrow.tip.points, expected.tip.points, atol=1e-12)
+    np.testing.assert_allclose(square.get_center(), pivot + 3 * (DL - pivot))
+
+
+def test_group_scale_handles_cycles_and_shared_tips() -> None:
+    arrow = Arrow()
+    group = VGroup(arrow.tip, VGroup(arrow))
+    group[1].add(group)
+    expected = arrow.copy().scale(2, about_point=UR)
+    group.scale(2, about_point=UR)
+
+    np.testing.assert_allclose(arrow.tip.points, expected.tip.points, atol=1e-12)
+    np.testing.assert_allclose(arrow.points, expected.points, atol=1e-12)
 
 
 def test_scale_about_vertex_view() -> None:
