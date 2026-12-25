@@ -1,9 +1,9 @@
 from itertools import pairwise
 from math import cos, sin
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
-from typing import TYPE_CHECKING
 
 from manim import (
     Circle,
@@ -21,6 +21,7 @@ from manim.constants import PI, RIGHT
 
 if TYPE_CHECKING:
     from manim.mobject.vectorized_mobject import VMobject
+
     from manim.typing import CubicSpline, Point3D_Array
 
 
