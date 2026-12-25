@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import numpy as np
+
 from manim import (
     BLUE,
     GREEN,
     RED,
     RIGHT,
     Dot,
-    MultiCamera,
+    ImageMobject,
     NumberPlane,
     Scene,
     Square,
@@ -25,17 +27,21 @@ def test_moving_camera_frame(scene: Scene):
     scene.play(scene.camera.frame.animate.set(width=6).move_to(marker))
 
 
-class _ZoomedCameraControlScene(ZoomedScene):
-    def __init__(self, renderer=None, **kwargs):
-        if renderer is not None:
-            renderer.camera = MultiCamera()
-        super().__init__(renderer=renderer, **kwargs)
-
-
-@frames_comparison(base_scene=_ZoomedCameraControlScene)
+@frames_comparison(base_scene=ZoomedScene)
 def test_zoomed_camera_view(scene: ZoomedScene):
     square = Square(color=BLUE, fill_opacity=0.35)
     dot = Dot(color=GREEN)
     scene.add(square, dot)
     scene.activate_zooming(animate=False)
     scene.play(dot.animate.shift(RIGHT))
+
+
+@frames_comparison(base_scene=ZoomedScene)
+def test_zoomed_camera_image(scene: ZoomedScene):
+    # The zoomed camera sees a small part of an image that is, in its pixel
+    # coordinates, much larger than the frame.
+    image = ImageMobject(np.uint8([[0, 100, 30, 200], [255, 0, 5, 33]]))
+    image.height = 7
+    scene.add(image)
+    scene.activate_zooming(animate=False)
+    scene.play(scene.zoomed_camera.frame.animate.shift(RIGHT))

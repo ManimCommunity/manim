@@ -6,14 +6,17 @@ import numpy as np
 import pytest
 
 from manim import (
+    BLACK,
     DEGREES,
     DOWN,
     GREEN,
     LEFT,
     ORIGIN,
+    RED,
     RIGHT,
     UP,
     Angle,
+    ArcBetweenPoints,
     BackgroundRectangle,
     Circle,
     Line,
@@ -183,6 +186,33 @@ def test_BackgroundRectangle(manim_caplog):
     )
 
 
+def test_BackgroundRectangle_matches_the_opacity_of_a_style() -> None:
+    """Regression test for https://github.com/ManimCommunity/manim/issues/5180:
+    ``match_style`` passes paints, without a ``fill_opacity``.
+    """
+    bg = BackgroundRectangle(Square())
+    bg.match_style(Square().set_fill(RED, opacity=0.3), family=False)
+    assert bg.get_fill_opacity() == pytest.approx(0.3)
+    assert bg.get_fill_color() == BLACK
+
+
+def test_DrawBorderThenFill_fades_in_the_background_of_a_label() -> None:
+    from manim import DrawBorderThenFill, Label
+
+    label = Label(label="0.5")
+    background = next(
+        m for m in label.submobjects if isinstance(m, BackgroundRectangle)
+    )
+    animation = DrawBorderThenFill(label)
+    animation.begin()
+    opacities = []
+    for alpha in (0.25, 0.75, 1.0):
+        animation.interpolate(alpha)
+        opacities.append(background.get_fill_opacity())
+    # As on Manim 0.22.
+    assert opacities == pytest.approx([0.0, 0.5, 1.0])
+
+
 def test_BackgroundRectangle_color_access():
     """Test that BackgroundRectangle color access works correctly.
 
@@ -245,6 +275,25 @@ def test_line_with_buff_and_path_arc():
         ]
     )
     np.testing.assert_allclose(line.points, expected_points)
+
+
+@pytest.mark.parametrize("initial_path_arc", [0, 30 * DEGREES])
+def test_line_set_points_by_ends_uses_passed_path_arc(initial_path_arc):
+    line = Line(LEFT, RIGHT, path_arc=initial_path_arc)
+
+    line.set_points_by_ends(2 * LEFT, 2 * RIGHT, path_arc=60 * DEGREES)
+
+    expected = ArcBetweenPoints(2 * LEFT, 2 * RIGHT, angle=60 * DEGREES)
+    np.testing.assert_allclose(line.points, expected.points)
+
+
+def test_line_set_points_by_ends_uses_passed_path_arc_for_buff():
+    line = Line(LEFT, RIGHT)
+
+    line.set_points_by_ends(2 * LEFT, 2 * RIGHT, buff=0.5, path_arc=60 * DEGREES)
+
+    expected = Line(2 * LEFT, 2 * RIGHT, buff=0.5, path_arc=60 * DEGREES)
+    np.testing.assert_allclose(line.points, expected.points)
 
 
 def test_Circle_point_at_angle():

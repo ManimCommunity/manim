@@ -10,11 +10,10 @@ from typing import Any, Self, cast
 
 import numpy as np
 
-from manim import config, logger
+from manim._config import config, logger
 from manim.constants import *
 from manim.mobject.geometry.polygram import Rectangle
 from manim.mobject.graphing.coordinate_systems import Axes
-from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
 from manim.mobject.svg.brace import Brace
 from manim.mobject.text.tex_mobject import MathTex, Tex
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
@@ -103,12 +102,12 @@ class SampleSpace(Rectangle):
         dim: int,
         colors: Sequence[ParsableManimColor],
         vect: Vector3D,
-    ) -> VGroup:
+    ) -> VGroup[SampleSpace]:
         p_list_complete = self.complete_p_list(p_list)
         colors_in_gradient = color_gradient(colors, len(p_list_complete))
 
         last_point = self.get_edge_center(-vect)
-        parts = VGroup()
+        parts: VGroup[SampleSpace] = VGroup()
         for factor, color in zip(p_list_complete, colors_in_gradient, strict=True):
             part = SampleSpace()
             part.set_fill(color, 1)
@@ -124,7 +123,7 @@ class SampleSpace(Rectangle):
         p_list: float | Iterable[float],
         colors: Sequence[ParsableManimColor] = [GREEN_E, BLUE_E],
         vect: Vector3D = DOWN,
-    ) -> VGroup:
+    ) -> VGroup[SampleSpace]:
         return self.get_division_along_dimension(p_list, 1, colors, vect)
 
     def get_vertical_division(
@@ -132,7 +131,7 @@ class SampleSpace(Rectangle):
         p_list: float | Iterable[float],
         colors: Sequence[ParsableManimColor] = [MAROON_B, YELLOW],
         vect: Vector3D = RIGHT,
-    ) -> VGroup:
+    ) -> VGroup[SampleSpace]:
         return self.get_division_along_dimension(p_list, 0, colors, vect)
 
     def divide_horizontally(self, *args: Any, **kwargs: Any) -> Self:
@@ -147,17 +146,17 @@ class SampleSpace(Rectangle):
 
     def get_subdivision_braces_and_labels(
         self,
-        parts: VGroup,
-        labels: list[str | VMobject | OpenGLVMobject],
+        parts: VGroup[SampleSpace],
+        labels: list[str | VMobject],
         direction: Vector3D,
         buff: float = SMALL_BUFF,
         min_num_quads: int = 1,
-    ) -> VGroup:
+    ) -> VGroup[VGroup]:
         label_mobs = VGroup()
-        braces = VGroup()
+        braces: VGroup[Brace] = VGroup()
         for label, part in zip(labels, parts, strict=False):
             brace = Brace(part, direction, min_num_quads=min_num_quads, buff=buff)
-            if isinstance(label, (VMobject, OpenGLVMobject)):
+            if isinstance(label, VMobject):
                 label_mob = label
             else:
                 label_mob = MathTex(label)
@@ -178,10 +177,10 @@ class SampleSpace(Rectangle):
 
     def get_side_braces_and_labels(
         self,
-        labels: list[str | VMobject | OpenGLVMobject],
+        labels: list[str | VMobject],
         direction: Vector3D = LEFT,
         **kwargs: Any,
-    ) -> VGroup:
+    ) -> VGroup[VGroup]:
         assert hasattr(self, "horizontal_parts")
         parts = self.horizontal_parts
         return self.get_subdivision_braces_and_labels(
@@ -189,15 +188,15 @@ class SampleSpace(Rectangle):
         )
 
     def get_top_braces_and_labels(
-        self, labels: list[str | VMobject | OpenGLVMobject], **kwargs: Any
-    ) -> VGroup:
+        self, labels: list[str | VMobject], **kwargs: Any
+    ) -> VGroup[VGroup]:
         assert hasattr(self, "vertical_parts")
         parts = self.vertical_parts
         return self.get_subdivision_braces_and_labels(parts, labels, UP, **kwargs)
 
     def get_bottom_braces_and_labels(
-        self, labels: list[str | VMobject | OpenGLVMobject], **kwargs: Any
-    ) -> VGroup:
+        self, labels: list[str | VMobject], **kwargs: Any
+    ) -> VGroup[VGroup]:
         assert hasattr(self, "vertical_parts")
         parts = self.vertical_parts
         return self.get_subdivision_braces_and_labels(parts, labels, DOWN, **kwargs)
@@ -214,9 +213,9 @@ class SampleSpace(Rectangle):
 
     def __getitem__(self, index: Any) -> VMobject:
         if hasattr(self, "horizontal_parts"):
-            return self.horizontal_parts[index]
+            return cast(VMobject, self.horizontal_parts[index])
         elif hasattr(self, "vertical_parts"):
-            return self.vertical_parts[index]
+            return cast(VMobject, self.vertical_parts[index])
         return cast(VMobject, super().__getitem__(index))
 
 
@@ -327,9 +326,9 @@ class BarChart(Axes):
             (kwargs.pop("x_axis_config", None), kwargs.pop("y_axis_config", None)),
         )
 
-        self.bars: VGroup = VGroup()
+        self.bars: VGroup[Rectangle] = VGroup()
         self.x_labels: VGroup | None = None
-        self.bar_labels: VGroup | None = None
+        self.bar_labels: VGroup[MathTex] | None = None
 
         super().__init__(
             x_range=x_range,
@@ -438,7 +437,7 @@ class BarChart(Axes):
         font_size: float = 24,
         buff: float = MED_SMALL_BUFF,
         label_constructor: type[MathTex] = Tex,
-    ) -> VGroup:
+    ) -> VGroup[MathTex]:
         """Annotates each bar with its corresponding value. Use ``self.bar_labels`` to access the
         labels after creation.
 
@@ -468,7 +467,7 @@ class BarChart(Axes):
 
                     self.add(chart, c_bar_lbls)
         """
-        bar_labels = VGroup()
+        bar_labels: VGroup[MathTex] = VGroup()
         for bar, value in zip(self.bars, self.values, strict=False):
             bar_lbl: MathTex = label_constructor(str(value))
 
