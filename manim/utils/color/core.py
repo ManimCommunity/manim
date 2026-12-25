@@ -94,11 +94,7 @@ from manim.typing import (
     ManimColorDType,
     ManimColorInternal,
     ManimFloat,
-    Point3D,
-    Vector3D,
 )
-
-from ...utils.space_ops import normalize
 
 # import manim._config as _config
 
@@ -173,8 +169,8 @@ class ManimColor:
             #     "you want. Created a copy of the passed ManimColor instead."
             # )
             self._internal_value = value._internal_value
-        elif isinstance(value, int):
-            self._internal_value = ManimColor._internal_from_integer(value, alpha)
+        elif isinstance(value, (int, np.integer)):
+            self._internal_value = ManimColor._internal_from_integer(int(value), alpha)
         elif isinstance(value, str):
             result = re_hex.search(value)
             if result is not None:
@@ -301,7 +297,7 @@ class ManimColor:
 
         Parameters
         ----------
-        hex
+        hex_
             Hex string to be parsed.
         alpha
             Alpha value used for the color, if the color is only 3 bytes long. Otherwise,
@@ -445,6 +441,7 @@ class ManimColor:
         ValueError
             If the color name is not present in Manim.
         """
+        # local import to avoid import cycle
         from . import _all_color_dict
 
         if tmp := _all_color_dict.get(name.upper()):
@@ -671,6 +668,7 @@ class ManimColor:
         --------
         :meth:`lighter`
         """
+        # local import to avoid import cycle
         from manim.utils.color.manim_colors import BLACK
 
         alpha = self._internal_space[3]
@@ -697,6 +695,7 @@ class ManimColor:
         --------
         :meth:`darker`
         """
+        # local import to avoid import cycle
         from manim.utils.color.manim_colors import WHITE
 
         alpha = self._internal_space[3]
@@ -732,6 +731,7 @@ class ManimColor:
         ManimColor
             The contrasting :class:`ManimColor`.
         """
+        # local import to avoid import cycle
         from manim.utils.color.manim_colors import BLACK, WHITE
 
         luminance, _, _ = colorsys.rgb_to_yiq(*self.to_rgb())
@@ -1222,6 +1222,21 @@ to a :class:`ManimColor` in Manim.
 ManimColorT = TypeVar("ManimColorT", bound=ManimColor)
 
 
+def _are_color_channels(values: Sequence[object] | np.ndarray) -> bool:
+    """Distinguish one RGB(A) value from a sequence of color stops.
+
+    Three or four integers in the byte range are channels. Larger integers
+    such as 0xFF0000 can only be packed colors.
+    """
+    if isinstance(values, np.ndarray) and values.ndim != 1:
+        return False
+    return len(values) in (3, 4) and all(
+        isinstance(c, (float, np.floating))
+        or (isinstance(c, (int, np.integer)) and 0 <= c <= 255)
+        for c in values
+    )
+
+
 def color_to_rgb(color: ParsableManimColor) -> FloatRGB:
     """Helper function for use in functional style programming.
     Refer to :meth:`ManimColor.to_rgb`.
@@ -1559,6 +1574,7 @@ class RandomColorGenerator:
         seed: int | None = None,
         sample_colors: list[ManimColor] | None = None,
     ) -> None:
+        # local import to avoid import cycle
         from manim.utils.color.manim_colors import _all_manim_colors
 
         self.choice = random.choice if seed is None else random.Random(seed).choice
@@ -1601,41 +1617,6 @@ class RandomColorGenerator:
         return cls._singleton.next()
 
 
-def get_shaded_rgb(
-    rgb: FloatRGB,
-    point: Point3D,
-    unit_normal_vect: Vector3D,
-    light_source: Point3D,
-) -> FloatRGB:
-    """Add light or shadow to the ``rgb`` color of some surface which is located at a
-    given ``point`` in space and facing in the direction of ``unit_normal_vect``,
-    depending on whether the surface is facing a ``light_source`` or away from it.
-
-    Parameters
-    ----------
-    rgb
-        An RGB array of floats.
-    point
-        The location of the colored surface.
-    unit_normal_vect
-        The direction in which the colored surface is facing.
-    light_source
-        The location of a light source which might illuminate the surface.
-
-    Returns
-    -------
-    RGB_Array_Float
-        The color with added light or shadow, depending on the direction of the colored
-        surface.
-    """
-    to_sun = normalize(light_source - point)
-    light = 0.5 * np.dot(unit_normal_vect, to_sun) ** 3
-    if light < 0:
-        light *= 0.5
-    shaded_rgb: FloatRGB = rgb + light
-    return shaded_rgb
-
-
 __all__ = [
     "ManimColor",
     "ManimColorDType",
@@ -1655,7 +1636,6 @@ __all__ = [
     "random_bright_color",
     "random_color",
     "RandomColorGenerator",
-    "get_shaded_rgb",
     "HSV",
     "RGBA",
 ]

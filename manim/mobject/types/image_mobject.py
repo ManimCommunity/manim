@@ -13,8 +13,7 @@ from PIL.Image import Resampling
 
 from manim.mobject.geometry.shape_matchers import SurroundingRectangle
 
-from ... import config
-from ...camera.moving_camera import MovingCamera
+from ..._config import config
 from ...constants import *
 from ...mobject.mobject import Mobject
 from ...utils.bezier import interpolate
@@ -26,17 +25,27 @@ from ...utils.color import (
     color_to_int_rgb,
 )
 from ...utils.images import change_to_rgba_array, get_full_raster_image_path
+from ...utils.versioned_fields import ArrayField, Field
 
 __all__ = ["ImageMobject", "ImageMobjectFromCamera"]
 
 if TYPE_CHECKING:
-    from typing import Self
+    from typing import ClassVar, Self
 
     import numpy.typing as npt
 
+    from manim.camera import Camera
     from manim.typing import PixelArray, StrPath
 
-    from ...camera.moving_camera import MovingCamera
+
+def _validate_resampling_algorithm(resampling_algorithm: int) -> None:
+    if resampling_algorithm not in RESAMPLING_ALGORITHMS.values():
+        raise ValueError(
+            "resampling_algorithm has to be an int, one of the values defined in "
+            "RESAMPLING_ALGORITHMS or a Pillow resampling filter constant. "
+            "Available algorithms: 'bicubic' (or 'cubic'), 'nearest' (or 'none'), "
+            "'bilinear' (or 'linear').",
+        )
 
 
 class AbstractImageMobject(Mobject):
@@ -52,6 +61,11 @@ class AbstractImageMobject(Mobject):
         e.g. the ``--quality low`` or ``--quality medium`` flag for faster rendering
         won't effect the position of the image on the screen.
     """
+
+    resampling_algorithm: Field[Resampling] = Field()
+    # Subclasses compute their pixels in get_pixel_array().
+    _drawn_from_fields: ClassVar[bool] = False
+    _snapshot_methods = ("get_pixel_array",)
 
     def __init__(
         self,
@@ -77,7 +91,7 @@ class AbstractImageMobject(Mobject):
         # Likely to be implemented in subclasses, but no obligation
         raise NotImplementedError()
 
-    def set_resampling_algorithm(self, resampling_algorithm: int) -> Self:
+    def set_resampling_algorithm(self, resampling_algorithm: Resampling | int) -> Self:
         """
         Sets the interpolation method for upscaling the image. By default the image is
         interpolated using bicubic algorithm. This method lets you change it.
@@ -98,15 +112,8 @@ class AbstractImageMobject(Mobject):
             * 'hamming'
             * 'lanczos' or 'antialias'
         """
-        if resampling_algorithm not in RESAMPLING_ALGORITHMS.values():
-            raise ValueError(
-                "resampling_algorithm has to be an int, one of the values defined in "
-                "RESAMPLING_ALGORITHMS or a Pillow resampling filter constant. "
-                "Available algorithms: 'bicubic' (or 'cubic'), 'nearest' (or 'none'), "
-                "'bilinear' (or 'linear').",
-            )
-
-        self.resampling_algorithm = resampling_algorithm
+        _validate_resampling_algorithm(resampling_algorithm)
+        self.resampling_algorithm = Resampling(resampling_algorithm)
         return self
 
     def reset_points(self) -> Self:
@@ -124,7 +131,7 @@ class AbstractImageMobject(Mobject):
         if self.scale_to_resolution:
             height = h / self.scale_to_resolution * config["frame_height"]
         else:
-            height = 3  # this is the case for ImageMobjectFromCamera
+            height = 3
         self.stretch_to_fit_height(height)
         self.stretch_to_fit_width(height * w / h)
         return self
@@ -183,6 +190,9 @@ class ImageMobject(AbstractImageMobject):
                 self.add(group)
     """
 
+    pixel_array: ArrayField[PixelArray] = ArrayField()
+    _drawn_from_fields: ClassVar[bool] = True
+
     def __init__(
         self,
         filename_or_array: StrPath | npt.NDArray,
@@ -207,9 +217,9 @@ class ImageMobject(AbstractImageMobject):
             self.pixel_array, self.pixel_array_dtype
         )
         if self.invert_image:
-            self.pixel_array[:, :, :3] = (
-                np.iinfo(self.pixel_array_dtype).max - self.pixel_array[:, :, :3]
-            )
+            pixels = self.pixel_array.copy()
+            pixels[:, :, :3] = np.iinfo(self.pixel_array_dtype).max - pixels[:, :, :3]
+            self.pixel_array = pixels
         self.orig_alpha_pixel_array = self.pixel_array[:, :, 3].copy()
         super().__init__(scale_to_resolution, **kwargs)
 
@@ -224,15 +234,17 @@ class ImageMobject(AbstractImageMobject):
         family: bool = True,
     ) -> Self:
         rgb = color_to_int_rgb(color)
-        self.pixel_array[:, :, :3] = rgb
+        pixels = self.pixel_array.copy()
+        pixels[:, :, :3] = rgb
         if alpha is not None:
-            self.pixel_array[:, :, 3] = int(255 * alpha)
+            pixels[:, :, 3] = int(255 * alpha)
+        self.pixel_array = pixels
         for submob in self.submobjects:
             submob.set_color(color, alpha, family)
         self.color = ManimColor(color)
         return self
 
-    def set_opacity(self, alpha: float) -> Self:
+    def set_opacity(self, alpha: float, family: bool = True) -> Self:
         """Sets the image's opacity.
 
         Parameters
@@ -240,9 +252,17 @@ class ImageMobject(AbstractImageMobject):
         alpha
             The alpha value of the object, 1 being opaque and 0 being
             transparent.
+        family
+            Whether images among the submobjects take it too.
         """
-        self.pixel_array[:, :, 3] = self.orig_alpha_pixel_array * alpha
+        pixels = self.pixel_array.copy()
+        pixels[:, :, 3] = self.orig_alpha_pixel_array * alpha
+        self.pixel_array = pixels
         self.stroke_opacity = alpha
+        if family:
+            for mob in self.get_family()[1:]:
+                if hasattr(type(mob), "set_opacity"):
+                    mob.set_opacity(alpha, family=False)
         return self
 
     def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
@@ -256,7 +276,7 @@ class ImageMobject(AbstractImageMobject):
         family
             Whether the submobjects of the ImageMobject should be affected.
         """
-        self.set_opacity(1 - darkness)
+        self.set_opacity(1 - darkness, family=False)
         super().fade(darkness, family)
         return self
 
@@ -308,16 +328,21 @@ class ImageMobject(AbstractImageMobject):
         }
 
 
-# TODO, add the ability to have the dimensions/orientation of this
-# mobject more strongly tied to the frame of the camera it contains,
-# in the case where that's a MovingCamera
+class ImageMobjectFromCamera(Mobject):
+    """Where the view of another camera is shown in the scene.
 
+    The mobject is a rectangle with sampling settings; when a frame is drawn, the
+    renderer draws the view of :attr:`camera` and shows it in this rectangle. It
+    holds no pixels of its own, which is why it is not an
+    :class:`AbstractImageMobject`: those are images with a pixel array, which
+    every frame shows as it is.
+    """
 
-class ImageMobjectFromCamera(AbstractImageMobject):
     def __init__(
         self,
-        camera: MovingCamera,
+        camera: Camera,
         default_display_frame_config: dict[str, Any] | None = None,
+        resampling_algorithm: Resampling = Resampling.BICUBIC,
         **kwargs: Any,
     ) -> None:
         self.camera = camera
@@ -328,13 +353,37 @@ class ImageMobjectFromCamera(AbstractImageMobject):
                 "buff": 0,
             }
         self.default_display_frame_config = default_display_frame_config
-        self.pixel_array = self.camera.pixel_array
-        super().__init__(scale_to_resolution=False, **kwargs)
+        self.set_resampling_algorithm(resampling_algorithm)
+        super().__init__(**kwargs)
 
-    # TODO: Get rid of this.
-    def get_pixel_array(self) -> PixelArray:
-        self.pixel_array = self.camera.pixel_array
-        return self.pixel_array
+    def __deepcopy__(self, clone_from_id: dict[int, Any]) -> Self:
+        # A copy shows the same camera's view: it must share the camera instead
+        # of holding an unregistered clone that the renderer never draws.
+        clone_from_id.setdefault(id(self.camera), self.camera)
+        return super().__deepcopy__(clone_from_id)
+
+    def reset_points(self) -> Self:
+        """Set the view geometry from the source camera's logical aspect ratio."""
+        self.points = np.array(
+            [
+                UP + LEFT,
+                UP + RIGHT,
+                DOWN + LEFT,
+                DOWN + RIGHT,
+            ],
+        )
+        self.center()
+        self.stretch_to_fit_height(3)
+        self.stretch_to_fit_width(
+            self.height * self.camera.frame_width / self.camera.frame_height,
+        )
+        return self
+
+    def set_resampling_algorithm(self, resampling_algorithm: Resampling | int) -> Self:
+        """Set the Pillow sampling algorithm used when compositing the view."""
+        _validate_resampling_algorithm(resampling_algorithm)
+        self.resampling_algorithm = Resampling(resampling_algorithm)
+        return self
 
     def add_display_frame(self, **kwargs: Any) -> Self:
         config = dict(self.default_display_frame_config)
@@ -344,18 +393,10 @@ class ImageMobjectFromCamera(AbstractImageMobject):
         return self
 
     def interpolate_color(
-        self, mobject1: Mobject, mobject2: Mobject, alpha: float
+        self,
+        mobject1: Mobject,
+        mobject2: Mobject,
+        alpha: float,
     ) -> Self:
-        assert isinstance(mobject1, ImageMobjectFromCamera)
-        assert isinstance(mobject2, ImageMobjectFromCamera)
-        assert mobject1.pixel_array.shape == mobject2.pixel_array.shape, (
-            f"Mobject pixel array shapes incompatible for interpolation.\n"
-            f"Mobject 1 ({mobject1}) : {mobject1.pixel_array.shape}\n"
-            f"Mobject 2 ({mobject2}) : {mobject2.pixel_array.shape}"
-        )
-        self.pixel_array = interpolate(
-            mobject1.pixel_array,
-            mobject2.pixel_array,
-            alpha,
-        ).astype(self.pixel_array_dtype)
+        """Keep renderer-supplied camera pixels independent of mobject styling."""
         return self

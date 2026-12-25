@@ -7,6 +7,12 @@ Thematic Guides
    :glob:
 
    configuration
+   cameras
+   colors_materials_lights
+   writing_a_renderer
+   evaluation
+   timeline
    deep_dive
    using_text
    add_voiceovers
+   upgrading

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import tempfile
 from pathlib import Path
 
@@ -7,14 +8,12 @@ import numpy as np
 import pytest
 from click.testing import CliRunner
 
-from manim import RIGHT, WHITE, Scene, Square, Tex, Text, Vector, tempconfig
+from manim import WHITE, Scene, Square, Tex, Text, tempconfig
 from manim._config.output import OutputFormat, OutputSpec
 from manim._config.render_session import resolve_render_session
 from manim._config.utils import ManimConfig
 from manim.cli.render.commands import render
 from manim.constants import RendererType
-from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
-from manim.mobject.types.vectorized_mobject import VMobject
 from manim.renderer.protocol import RendererCapabilities
 from tests.assert_utils import assert_dir_filled, assert_file_exists
 
@@ -62,15 +61,11 @@ def test_max_files_cached_uses_minus_one_for_unlimited(config):
         config.max_files_cached = float("inf")
 
 
-def test_tempconfig_restores_renderer_class_bases(config):
+def test_tempconfig_restores_renderer(config: ManimConfig) -> None:
     with tempconfig({"renderer": "opengl"}):
         assert config.renderer == RendererType.OPENGL
-        assert issubclass(Vector, OpenGLVMobject)
 
     assert config.renderer == RendererType.CAIRO
-    assert issubclass(Vector, VMobject)
-    assert not issubclass(Vector, OpenGLVMobject)
-    Vector(RIGHT)
 
 
 @pytest.mark.parametrize(
@@ -283,6 +278,18 @@ def test_media_loglevel_is_loaded_from_media_section(tmp_path, config):
         _ = config.ffmpeg_loglevel
 
 
+@pytest.mark.parametrize("bom", [b"", b"\xef\xbb\xbf"], ids=["utf-8", "utf-8-bom"])
+def test_config_file_is_read_as_utf8(tmp_path, config, bom):
+    config_file = tmp_path / "utf8.cfg"
+    config_file.write_bytes(
+        bom + "[CLI]\n# 解像度と出力先の設定\nmedia_dir = ./動画\n".encode()
+    )
+
+    config.digest_file(config_file)
+
+    assert config.media_dir == "./動画"
+
+
 def test_video_encoder_options_are_copied(config):
     supplied = {"crf": "18"}
     config.video_encoder_options = supplied
@@ -441,15 +448,17 @@ def test_transparent(config):
     config.dry_run = True
 
     scene = MyScene()
-    scene.render()
-    frame = scene.renderer.get_frame()
+    with scene._get_manager():
+        scene.render()
+        frame = np.asarray(scene.get_image())
     np.testing.assert_allclose(frame[0, 0], [0, 0, 0, 255])
 
     config.transparent = True
 
     scene = MyScene()
-    scene.render()
-    frame = scene.renderer.get_frame()
+    with scene._get_manager():
+        scene.render()
+        frame = np.asarray(scene.get_image())
     np.testing.assert_allclose(frame[0, 0], [0, 0, 0, 0])
 
 
@@ -458,8 +467,9 @@ def test_transparent_by_background_opacity(config, dry_run):
     assert config.transparent is True
 
     scene = MyScene()
-    scene.render()
-    frame = scene.renderer.get_frame()
+    with scene._get_manager():
+        scene.render()
+        frame = np.asarray(scene.get_image())
     np.testing.assert_allclose(frame[0, 0], [0, 0, 0, 127])
     assert config.transparent is True
 
@@ -471,8 +481,9 @@ def test_background_color(config):
     config.dry_run = True
 
     scene = MyScene()
-    scene.render()
-    frame = scene.renderer.get_frame()
+    with scene._get_manager():
+        scene.render()
+        frame = np.asarray(scene.get_image())
     np.testing.assert_allclose(frame[0, 0], [255, 255, 255, 255])
 
 
@@ -631,11 +642,32 @@ def test_from_to_animations_only_first_animation(config):
             s = Square()
             self.add(s)
             self.play(s.animate.scale(2))
-            self.renderer.update_skipping_status()
             self.after_first_animation = True
             self.play(s.animate.scale(2))
+            self.after_second_animation = True
 
     scene = SceneWithTwoAnimations()
     scene.render()
 
-    assert scene.after_first_animation is False
+    # The scene ends when the second animation starts.
+    assert scene.after_first_animation is True
+    assert not hasattr(scene, "after_second_animation")
+
+
+def test_update_from_a_config_restores_the_logger_level(config: ManimConfig) -> None:
+    from manim import logger
+
+    saved = config.copy()
+    config.verbosity = "ERROR"
+    config.update(saved)
+    assert logger.getEffectiveLevel() == logging.getLevelName(saved.verbosity)
+
+
+def test_update_from_a_config_copies_unset_values(config: ManimConfig) -> None:
+    other = config.copy()
+    other.seed = None
+    other.frame_rate = 12
+    config.seed = 5
+    config.update(other)
+    assert config.seed is None
+    assert config.frame_rate == 12
