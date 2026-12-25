@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-from contextlib import redirect_stdout
-from io import StringIO
-
 import pytest
 
 from manim import RED, WHITE
@@ -20,21 +17,22 @@ def test_font_size():
     assert round(markuptext_string.font_size, 5) == 14.4
 
 
-def test_font_warnings():
-    def warning_printed(font: str, **kwargs) -> bool:
-        io = StringIO()
-        with redirect_stdout(io):
-            Text("hi!", font=font, **kwargs)
-        txt = io.getvalue()
-        return "Font" in txt and "not in" in txt
+def test_font_warnings(manim_caplog):
+    def warning_logged(font: str, **kwargs) -> bool:
+        manim_caplog.clear()
+        Text("hi!", font=font, **kwargs)
+        return any(
+            record.levelname == "WARNING" and record.getMessage().startswith("Font ")
+            for record in manim_caplog.records
+        )
 
     # check for normal fonts (no warning)
-    assert not warning_printed("System-ui", warn_missing_font=True)
+    assert not warning_logged("System-ui", warn_missing_font=True)
     # should be converted to sans before checking
-    assert not warning_printed("Sans-serif", warn_missing_font=True)
+    assert not warning_logged("Sans-serif", warn_missing_font=True)
 
     # check random string (should be warning)
-    assert warning_printed("Manim!" * 3, warn_missing_font=True)
+    assert warning_logged("Manim!" * 3, warn_missing_font=True)
 
 
 def test_gen_chars_raises_clear_error_on_glyph_mismatch():
