@@ -231,7 +231,7 @@ class VectorScene(Scene):
         self,
         i_hat_color: ParsableManimColor | Iterable[ParsableManimColor] = X_COLOR,
         j_hat_color: ParsableManimColor | Iterable[ParsableManimColor] = Y_COLOR,
-    ) -> VGroup:
+    ) -> VGroup[Vector]:
         """
         Returns a VGroup of the Basis Vectors (1,0) and (0,1)
 
@@ -259,7 +259,7 @@ class VectorScene(Scene):
             )
         )
 
-    def get_basis_vector_labels(self, **kwargs: Any) -> VGroup:
+    def get_basis_vector_labels(self, **kwargs: Any) -> VGroup[ManimTextLabel]:
         """
         Returns naming labels for the basis vectors.
 
@@ -283,11 +283,8 @@ class VectorScene(Scene):
                     vect, label, color=color, label_scale_factor=1, **kwargs
                 )
                 for vect, label, color in [
-                    # Casting i_hat and j_hat to Vector, as the VGroup from
-                    # self.get_basis_vectors() contains two vectors, but the
-                    # type checker is currently not aware of that.
-                    (cast(Vector, i_hat), "\\hat{\\imath}", X_COLOR),
-                    (cast(Vector, j_hat), "\\hat{\\jmath}", Y_COLOR),
+                    (i_hat, "\\hat{\\imath}", X_COLOR),
+                    (j_hat, "\\hat{\\jmath}", Y_COLOR),
                 ]
             )
         )
@@ -667,7 +664,7 @@ class LinearTransformationScene(VectorScene):
             },
         }
 
-        self.ghost_vectors = VGroup()
+        self.ghost_vectors: VGroup[VGroup] = VGroup()
 
         self.foreground_plane_kwargs: dict[str, Any] = {
             "x_range": np.array([-config.frame_width, config.frame_width, 1.0]),
@@ -804,7 +801,7 @@ class LinearTransformationScene(VectorScene):
         mobject.target = target_mobject
         self.add_special_mobjects(self.moving_mobjects, mobject)
 
-    def get_ghost_vectors(self) -> VGroup:
+    def get_ghost_vectors(self) -> VGroup[VGroup]:
         """
         Returns all ghost vectors ever added to ``self``. Each element is a ``VGroup`` of
         two ghost vectors.

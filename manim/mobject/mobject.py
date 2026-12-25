@@ -18,9 +18,10 @@ from collections.abc import Callable, Iterable, Iterator, MutableSet, Sequence
 from contextlib import suppress
 from functools import partialmethod, reduce
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, cast, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, cast, overload
 
 import numpy as np
+from typing_extensions import TypeVar
 
 from manim.data_structures import MethodWithArgs
 
@@ -81,6 +82,9 @@ if TYPE_CHECKING:
     from ..camera import Camera
     from ..renderer.protocol import RendererFactory
 
+
+#: The type of the submobjects of a :class:`Mobject`.
+M = TypeVar("M", bound="Mobject[Any]", default="Mobject", covariant=True)
 
 _TimeBasedUpdater: TypeAlias = Callable[["Mobject", float], object]
 _NonTimeBasedUpdater: TypeAlias = Callable[["Mobject"], object]
@@ -174,7 +178,7 @@ def _init_owner(cls: type) -> type:
     return next(k for k in cls.__mro__ if "__init__" in vars(k))
 
 
-class Mobject:
+class Mobject(Generic[M]):
     """Mathematical Object: base class for objects that can be displayed on screen.
 
     There is a compatibility layer that allows for
@@ -197,6 +201,7 @@ class Mobject:
 
     """
 
+    submobjects: list[M]
     points: ArrayField[Point3D_Array] = ArrayField(np.float64)
     z_index: Field[float] = Field()
     #: Whether the mobject is drawn as if the camera were at its default position
@@ -214,8 +219,9 @@ class Mobject:
     #: The methods a render snapshot of the mobject calls (see
     #: :mod:`manim.renderer.extract`), such as ``get_pixel_array`` of images.
     _snapshot_methods: ClassVar[tuple[str, ...]] = ()
-    # uid depends on construction order; versions on edit history.
-    _hash_excluded_attributes = frozenset({"uid", "_field_versions"})
+    # uid depends on construction order; versions on edit history. ``Group[Square]()``
+    # sets __orig_class__, which only matters to type checkers.
+    _hash_excluded_attributes = frozenset({"uid", "_field_versions", "__orig_class__"})
 
     #: Attributes whose values are never modified after construction, so copies of
     #: the mobject share them instead of copying them.
@@ -261,7 +267,7 @@ class Mobject:
         self.is_fixed_in_frame = False
         self._fixed_orientation = None
         self.point_hash = None
-        self.submobjects: list[Mobject] = []
+        self.submobjects = []
         self.updaters: list[_Updater] = []
         self.updating_suspended = False
         self.color = ManimColor.parse(color)
@@ -660,7 +666,7 @@ class Mobject:
         """
         return self
 
-    def _insert_submobjects(self, index: int, mobjects: Sequence[Mobject]) -> Self:
+    def _insert_submobjects(self, index: int, mobjects: Sequence[M]) -> Self:
         """Common backing implementation for :meth:`add`, :meth:`add_to_back`, and
         :meth:`insert`.
 
@@ -733,7 +739,7 @@ class Mobject:
             self.submobjects = [*head, *unique_mobjects, *tail]
         return self
 
-    def add(self, *mobjects: Mobject) -> Self:
+    def add(self, *mobjects: M) -> Self:  # type: ignore[misc]
         """Add mobjects as submobjects.
 
         The mobjects are added to :attr:`submobjects`. If a mobject to be added is
@@ -826,7 +832,7 @@ class Mobject:
     # change with a period of supporting both argument names and appropriate deprecation
     # warnings for use of the singular "mobject" keyword.
 
-    def insert(self, index: int, mobject: Mobject) -> Self:
+    def insert(self, index: int, mobject: M) -> Self:  # type: ignore[misc]
         """Inserts a mobject at a specific position into the submobjects list.
 
         If ``mobject`` is already a submobject of ``self``, it will be moved to the new
@@ -880,7 +886,7 @@ class Mobject:
     def __iadd__(self, mobject: Mobject) -> Self:
         raise NotImplementedError
 
-    def add_to_back(self, *mobjects: Mobject) -> Self:
+    def add_to_back(self, *mobjects: M) -> Self:  # type: ignore[misc]
         """Add all passed mobjects to the back of the submobjects.
 
         If :attr:`submobjects` already contains any of the given mobjects, they just get moved
@@ -957,7 +963,7 @@ class Mobject:
 
         if len(mobjects) == 1:
             with suppress(ValueError):
-                self.submobjects.remove(mobjects[0])
+                self.submobjects.remove(cast("M", mobjects[0]))
             return self
         self.submobjects = list_difference_update(self.submobjects, mobjects)
         return self
@@ -2363,7 +2369,7 @@ class Mobject:
         self.background_rectangle = BackgroundRectangle(
             self, color=color, fill_opacity=opacity, **kwargs
         )
-        self.add_to_back(self.background_rectangle)
+        self.add_to_back(cast("M", self.background_rectangle))
         return self
 
     def add_background_rectangle_to_submobjects(self, **kwargs: Any) -> Self:
@@ -2774,7 +2780,7 @@ class Mobject:
     def proportion_from_point(self, point: Point3DLike) -> float:
         raise NotImplementedError("Please override in a child class.")
 
-    def get_pieces(self, n_pieces: float) -> Group:
+    def get_pieces(self, n_pieces: float) -> Group[Self]:
         template = self.copy()
         template.submobjects = []
         alphas = np.linspace(0, 1, n_pieces + 1)
@@ -3104,7 +3110,7 @@ class Mobject:
         # local import to avoid import cycle
         from manim.mobject.geometry.line import Line
 
-        mobs = self.submobjects.copy()
+        mobs: list[Mobject] = [*self.submobjects]
         start_pos = self.get_center()
 
         # get cols / rows values if given (implicitly)
@@ -3451,7 +3457,7 @@ class Mobject:
         copy = self.copy()
         copy.submobjects = []
         self.reset_points()
-        self.add(copy)
+        self.add(cast("M", copy))
         return self
 
     def add_n_more_submobjects(self, n: int) -> Self | None:
@@ -3461,7 +3467,7 @@ class Mobject:
         curr = len(self.submobjects)
         if curr == 0:
             # If empty, simply add n point mobjects
-            self.submobjects = [self.get_point_mobject() for k in range(n)]
+            self.submobjects = [cast("M", self.get_point_mobject()) for k in range(n)]
             return None
 
         target = curr + n
@@ -3887,7 +3893,7 @@ def _parts_supporting(mobject: Mobject, method: str) -> list[Mobject]:
     return found
 
 
-def _match_submobject_styles(submobjects: list[Mobject], other: Mobject) -> None:
+def _match_submobject_styles(submobjects: Sequence[Mobject], other: Mobject) -> None:
     """Give ``submobjects`` the styles of ``other``'s submobjects, paired as well as
     possible, or the style of ``other`` if it has none. Submobjects without
     ``match_style`` (images) are left as they are.
@@ -3900,7 +3906,7 @@ def _match_submobject_styles(submobjects: list[Mobject], other: Mobject) -> None
             sm1.match_style(sm2)
 
 
-class Group(Mobject):
+class Group(Mobject[M]):
     """Groups together multiple :class:`Mobjects <.Mobject>`.
 
     The styling methods of a group (:meth:`set_fill`, :meth:`set_stroke`,
@@ -3920,9 +3926,24 @@ class Group(Mobject):
     be added to the group.
     """
 
-    def __init__(self, *mobjects: Any, **kwargs: Any) -> None:
+    def __init__(self, *mobjects: M, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.add(*mobjects)
+
+    # Groups have no points of their own, so these give only submobjects.
+    @overload
+    def __getitem__(self, key: int) -> M: ...
+    @overload
+    def __getitem__(self, key: slice) -> Group[M]: ...
+    def __getitem__(self, key: int | slice) -> M | Group[M]:
+        return cast("M | Group[M]", super().__getitem__(key))
+
+    def __iter__(self) -> Iterator[M]:
+        return cast("Iterator[M]", super().__iter__())
+
+    # The list is always a new one, so narrowing its element type is safe.
+    def split(self) -> list[M]:  # type: ignore[override]
+        return cast("list[M]", super().split())
 
     def interpolate_color(
         self, mobject1: Mobject, mobject2: Mobject, alpha: float

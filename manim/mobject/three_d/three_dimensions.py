@@ -659,7 +659,7 @@ class Dot3D(Sphere):
         )
 
 
-class Cube(Group):
+class Cube(Group[PolygonFace]):
     """A three-dimensional cube.
 
     Parameters

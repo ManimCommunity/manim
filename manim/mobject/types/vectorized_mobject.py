@@ -14,9 +14,10 @@ __all__ = [
 import itertools as it
 import sys
 from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast, overload
 
 import numpy as np
+from typing_extensions import TypeVar
 
 from manim.appearance.material import Material, UnlitMaterial, interpolate_material
 from manim.appearance.paint import (
@@ -82,12 +83,15 @@ if TYPE_CHECKING:
 #   That's kind of weird.
 
 
+#: The type of the submobjects of a :class:`VMobject`.
+VM = TypeVar("VM", bound="VMobject[Any]", default="VMobject", covariant=True)
+
 #: The color stops of a missing paint.
 _NO_RGBAS = np.zeros((1, 4))
 _NO_RGBAS.flags.writeable = False
 
 
-class VMobject(Mobject):
+class VMobject(Mobject[VM]):
     """A vectorized mobject.
 
     Parameters
@@ -201,7 +205,6 @@ class VMobject(Mobject):
         )
         self.cap_style: CapStyleType = cap_style
         super().__init__(**kwargs)
-        self.submobjects: list[VMobject]
 
         # TODO: Find where color overwrites are happening and remove the color doubling
         # if "color" in kwargs:
@@ -2018,7 +2021,7 @@ class VMobject(Mobject):
         return self
 
 
-class VGroup(VMobject):
+class VGroup(VMobject[VM]):
     """A group of vectorized mobjects.
 
     This can be used to group multiple :class:`~.VMobject` instances together
@@ -2077,9 +2080,13 @@ class VGroup(VMobject):
 
     """
 
-    def __init__(
-        self, *vmobjects: VMobject | Iterable[VMobject], **kwargs: Any
-    ) -> None:
+    # A VMobject is itself iterable: without the first overload, type checkers infer
+    # ``VGroup[VMobject]`` instead of ``VGroup[Square]`` for ``VGroup(Square())``.
+    @overload
+    def __init__(self, *vmobjects: VM, **kwargs: Any) -> None: ...
+    @overload
+    def __init__(self, *vmobjects: VM | Iterable[VM], **kwargs: Any) -> None: ...
+    def __init__(self, *vmobjects: VM | Iterable[VM], **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.add(*vmobjects)
 
@@ -2094,7 +2101,7 @@ class VGroup(VMobject):
 
     def add(
         self,
-        *vmobjects: Mobject | Iterable[Mobject],
+        *vmobjects: VM | Iterable[VM],
     ) -> Self:
         """Checks if all passed elements are an instance, or iterables of VMobject and then adds them to submobjects
 
@@ -2236,8 +2243,19 @@ class VGroup(VMobject):
         self._assert_valid_submobjects(tuplify(value))
         self.submobjects[key] = value
 
-    def __getitem__(self, key: int | slice) -> VMobject:
-        return cast("VMobject", super().__getitem__(key))
+    # Groups have no points of their own, so these give only submobjects.
+    @overload
+    def __getitem__(self, key: int) -> VM: ...
+    @overload
+    def __getitem__(self, key: slice) -> VGroup[VM]: ...
+    def __getitem__(self, key: int | slice) -> VM | VGroup[VM]:
+        return cast("VM | VGroup[VM]", super().__getitem__(key))
+
+    def __iter__(self) -> Iterator[VM]:
+        return cast("Iterator[VM]", super().__iter__())
+
+    def split(self) -> list[VM]:
+        return cast("list[VM]", super().split())
 
 
 class VDict(VMobject):

@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 
     import numpy.typing as npt
 
+    from manim.mobject.geometry.line import Line
     from manim.typing import (
         Point3D,
         Point3D_Array,
@@ -646,7 +647,7 @@ class Rectangle(Polygon):
         self.stretch_to_fit_height(height)
 
         v = self.get_vertices()
-        self.grid_lines = VGroup()
+        self.grid_lines: VGroup[VGroup[Line]] = VGroup()
 
         if grid_xstep or grid_ystep:
             # local import to avoid import cycle

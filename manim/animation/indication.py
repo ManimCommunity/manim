@@ -40,7 +40,7 @@ __all__ = [
 ]
 
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any, Self, cast
+from typing import TYPE_CHECKING, Any, Self
 
 import numpy as np
 
@@ -249,8 +249,8 @@ class Flash(AnimationGroup):
         animations = self.create_line_anims()
         super().__init__(*animations, group=self.lines)
 
-    def create_lines(self) -> VGroup:
-        lines = VGroup()
+    def create_lines(self) -> VGroup[Line]:
+        lines: VGroup[Line] = VGroup()
         for angle in np.arange(0, TAU, TAU / self.num_lines):
             line = Line(self.point, self.point + self.line_length * RIGHT)
             line.shift((self.flash_radius) * RIGHT)
@@ -263,7 +263,7 @@ class Flash(AnimationGroup):
     def create_line_anims(self) -> Iterable[ShowPassingFlash]:
         return [
             ShowPassingFlash(
-                cast(VMobject, line),
+                line,
                 time_width=self.time_width,
                 run_time=self.run_time,
                 **self.animation_config,
