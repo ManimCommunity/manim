@@ -20,7 +20,7 @@ def merge_dicts_recursively(*dicts: dict[Any, Any]) -> dict[Any, Any]:
     """
     Creates a dict whose keyset is the union of all the
     input dictionaries.  The value for each key is based
-    on the first dict in the list with that key.
+    on the last dict in the list with that key.
 
     dicts later in the list have higher priority
 
