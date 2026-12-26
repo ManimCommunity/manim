@@ -26,6 +26,8 @@ The frame of a :class:`.Camera` is an actual mobject called ``frame``. You can
 modify or animate this frame like any other mobject:
 
 .. manim:: CameraExample
+    :title: None
+    :hide_levels: 1
 
     class CameraExample(Scene):
         def construct(self):
@@ -38,6 +40,8 @@ A smaller frame zooms in; a larger frame shows more of the scene. Save and resto
 frame with the usual mobject operations:
 
 .. manim:: CameraRestoreExample
+    :title: None
+    :hide_levels: 1
 
     class CameraRestoreExample(Scene):
         def construct(self):
@@ -177,6 +181,7 @@ There are two independent controls:
 For example, this scene places two detail views above the original objects:
 
 .. manim:: TwoCameraViews
+    :title: None
 
     class TwoCameraViews(Scene):
         def __init__(self, *, camera_class: type[Camera] = MultiCamera, **kwargs):
