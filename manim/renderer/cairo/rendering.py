@@ -122,9 +122,9 @@ class _CairoDrawingContext:
                 )
 
     def _display_paths(self, nodes: Iterable[RNode]) -> None:
-        context = self.target.get_context(self.camera)
-        for node in nodes:
-            self._display_path(node, context)
+        with self.target.vector_context(self.camera) as context:
+            for node in nodes:
+                self._display_path(node, context)
 
     def _display_path(self, node: RNode, context: cairo.Context) -> None:
         path: RPath = node.payload  # type: ignore[assignment]
