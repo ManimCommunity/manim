@@ -143,6 +143,7 @@ def render(**kwargs: Any) -> ClickArgs | dict[str, Any]:
             ) as response:
                 response = cast(http.client.HTTPResponse, response)
                 json_data = json.loads(response.read())
+            stable = json_data["info"]["version"]
         except urllib.error.HTTPError:
             logger.debug("HTTP Error: %s", warn_prompt)
         except urllib.error.URLError:
@@ -154,7 +155,6 @@ def render(**kwargs: Any) -> ClickArgs | dict[str, Any]:
         except Exception:
             logger.debug("Something went wrong: %s", warn_prompt)
         else:
-            stable = json_data["info"]["version"]
             if stable != __version__:
                 console.print(
                     f"You are using manim version [red]v{__version__}[/red], but version [green]v{stable}[/green] is available.",
