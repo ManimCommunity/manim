@@ -1415,6 +1415,7 @@ dev = [
     { name = "sphinx-copybutton" },
     { name = "sphinx-design" },
     { name = "sphinx-reredirects" },
+    { name = "sphinx-tabs" },
     { name = "sphinxcontrib-programoutput" },
     { name = "sphinxext-opengraph" },
     { name = "types-decorator" },
@@ -1430,6 +1431,7 @@ docs = [
     { name = "sphinx-copybutton" },
     { name = "sphinx-design" },
     { name = "sphinx-reredirects" },
+    { name = "sphinx-tabs" },
     { name = "sphinxcontrib-programoutput" },
     { name = "sphinxext-opengraph" },
     { name = "typst" },
@@ -1487,6 +1489,7 @@ dev = [
     { name = "sphinx-copybutton", specifier = ">=0.5.2" },
     { name = "sphinx-design", specifier = ">=0.6.1" },
     { name = "sphinx-reredirects", specifier = ">=0.1.5" },
+    { name = "sphinx-tabs", specifier = ">=3.5.0" },
     { name = "sphinxcontrib-programoutput", specifier = ">=0.18" },
     { name = "sphinxext-opengraph", specifier = ">=0.9.1" },
     { name = "types-decorator", specifier = ">=5.1.8.20250121" },
@@ -1502,6 +1505,7 @@ docs = [
     { name = "sphinx-copybutton", specifier = ">=0.5.2" },
     { name = "sphinx-design", specifier = ">=0.6.1" },
     { name = "sphinx-reredirects", specifier = ">=0.1.5" },
+    { name = "sphinx-tabs", specifier = ">=3.5.0" },
     { name = "sphinxcontrib-programoutput", specifier = ">=0.18" },
     { name = "sphinxext-opengraph", specifier = ">=0.9.1" },
     { name = "typst", specifier = ">=0.14" },
@@ -3181,6 +3185,20 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/1b/8d/0e39fe2740d7d71417edf9a6424aa80ca2c27c17fc21282cdc39f90d5a40/sphinx_reredirects-1.1.0.tar.gz", hash = "sha256:fb9b195335ab14b43f8273287d0c7eeb637ba6c56c66581c11b47202f6718b29", size = 614624, upload-time = "2025-12-22T08:28:02.792Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/51/81/b5dd07067f3daac6d23687ec737b2d593740671ebcd145830c8f92d381c5/sphinx_reredirects-1.1.0-py3-none-any.whl", hash = "sha256:4b5692273c72cd2d4d917f4c6f87d5919e4d6114a752d4be033f7f5f6310efd9", size = 6351, upload-time = "2025-12-22T08:27:59.724Z" },
+]
+
+[[package]]
+name = "sphinx-tabs"
+version = "3.5.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "docutils" },
+    { name = "pygments" },
+    { name = "sphinx" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ce/30/ca5b0de830f369968d8e3483dd45a8908fd10169c05cd9837f0bd075982e/sphinx_tabs-3.5.0.tar.gz", hash = "sha256:91dba1187e4c35fd37380a56ac228bbd54c6c649b2351829f3bf033718277537", size = 17006, upload-time = "2026-03-03T23:00:30.404Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2e/45/6adc5efeb19fd5fed4027e520b5c668ce58236a2b271ade5533c4c116276/sphinx_tabs-3.5.0-py3-none-any.whl", hash = "sha256:154be49de4d5c8249ea08c5d9bf88ca8f9c31e00a178305a93cbc33e000339e5", size = 9871, upload-time = "2026-03-03T23:00:28.89Z" },
 ]
 
 [[package]]

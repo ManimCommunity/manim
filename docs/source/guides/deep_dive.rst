@@ -542,6 +542,8 @@ The handles are drawn as red dots with a line to their closest anchor.
 
 .. manim:: VMobjectDemo
     :save_last_frame:
+    :title: None
+    :hide_levels: 1
 
     class VMobjectDemo(Scene):
         def construct(self):

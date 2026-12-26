@@ -61,6 +61,7 @@ extensions = [
     "myst_parser",
     "sphinx_design",
     "sphinx_reredirects",
+    "sphinx_tabs.tabs",
 ]
 
 # Automatically generate stub pages when using the .. autosummary directive
@@ -210,6 +211,6 @@ inheritance_edge_attrs = {
     "penwidth": 1,
 }
 
-html_js_files = ["responsiveSvg.js", "collapsibleSidebars.js"]
+html_js_files = ["responsiveSvg.js", "collapsibleSidebars.js", "lazyVideos.js"]
 
 graphviz_output_format = "svg"

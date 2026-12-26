@@ -30,6 +30,8 @@
 
 .manim-video {
     width: 100%;
+    /* Keeps the height while the video is not loaded, see lazyVideos.js. */
+    aspect-ratio: auto 16 / 9;
     padding: 8px 0;
     outline: 0;
 }
@@ -199,4 +201,9 @@ h6 {
         flex: 1;
         min-width: 0;
     }
+}
+
+.sd-card-body .admonition {
+    margin-top: 0;
+    margin-bottom: 0;
 }
