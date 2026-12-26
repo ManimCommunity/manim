@@ -17,17 +17,15 @@ __all__ = [
 ]
 
 from collections.abc import Callable, Iterable, Sequence
-from typing import TYPE_CHECKING, Any, Literal, Self
+from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
 
 import numpy as np
 
-from manim._config import config, logger
+from manim._config import logger
+from manim.appearance.material import Material, PbrMaterial
 from manim.constants import *
-from manim.mobject.geometry.arc import Circle
-from manim.mobject.geometry.polygram import Square
 from manim.mobject.mobject import *
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
+from manim.mobject.three_d.mesh import MeshMobject, PolygonFace
 from manim.mobject.types.vectorized_mobject import VectorizedPoint, VGroup, VMobject
 from manim.utils.color import (
     BLUE,
@@ -37,16 +35,24 @@ from manim.utils.color import (
     WHITE,
     ManimColor,
     ParsableManimColor,
-    interpolate_color,
+    color_to_rgba,
 )
 from manim.utils.space_ops import normalize, perpendicular_bisector, z_to_vector
 
 if TYPE_CHECKING:
-    from manim.mobject.graphing.coordinate_systems import ThreeDAxes
-    from manim.typing import Point3D, Point3DLike, Vector3D, Vector3DLike
+    from manim.mobject.graphing.coordinate_systems import CoordinateSystem
+    from manim.typing import (
+        FloatRGBA_Array,
+        Point3D,
+        Point3D_Array,
+        Point3DGrid,
+        Point3DLike,
+        Vector3D,
+        Vector3DLike,
+    )
 
 
-class ThreeDVMobject(VMobject, metaclass=ConvertToOpenGL):
+class ThreeDVMobject(VMobject):
     u_index: int
     v_index: int
     u1: float
@@ -54,40 +60,71 @@ class ThreeDVMobject(VMobject, metaclass=ConvertToOpenGL):
     v1: float
     v2: float
 
-    def __init__(self, shade_in_3d: bool = True, **kwargs: Any):
-        super().__init__(shade_in_3d=shade_in_3d, **kwargs)
+    def __init__(
+        self,
+        material: Material | None = None,
+        sort_by_depth: bool = True,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(
+            material=PbrMaterial() if material is None else material,
+            sort_by_depth=sort_by_depth,
+            **kwargs,
+        )
 
 
-class Surface(VGroup, metaclass=ConvertToOpenGL):
-    """Creates a Parametric Surface using a checkerboard pattern.
+T = TypeVar("T")
+
+
+def _pair(values: Sequence[T], name: str) -> tuple[T, T]:
+    """``values`` as a pair; raises if it does not have two entries."""
+    if len(values) != 2:
+        raise ValueError(f"{name} needs two values, not {len(values)}: {values!r}")
+    return values[0], values[1]
+
+
+class Surface(MeshMobject):
+    """A parametric surface: smooth, in one color, without outlines by default.
+
+    The surface is a :class:`.MeshMobject` lit by the scene's lights
+    (:mod:`manim.mobject.light`) through its ``material`` (``PbrMaterial()`` by
+    default).
+    Neighbouring faces share corners, so the surface is lit smoothly and colors
+    given per point (:meth:`set_fill_by_value`) blend across faces. With
+    ``flat=True``, each face has its own corners and is lit flat. Set
+    ``stroke_width`` to outline the faces.
 
     Parameters
     ----------
     func
-        The function defining the :class:`Surface`.
+        Maps parameters ``(u, v)`` to a point in space.
     u_range
         The range of the ``u`` variable: ``(u_min, u_max)``.
     v_range
         The range of the ``v`` variable: ``(v_min, v_max)``.
     resolution
-        The number of samples taken of the :class:`Surface`. A tuple can be
-        used to define different resolutions for ``u`` and ``v`` respectively.
+        Number of steps in ``u`` and ``v``, or one integer for both.
+        For example, ``(2, 3)`` gives six quadrilateral faces.
     fill_color
-        The color of the :class:`Surface`. Ignored if ``checkerboard_colors``
-        is set.
+        The color of the :class:`Surface`, by default ``color``, or ``BLUE_D``.
     fill_opacity
         The opacity of the :class:`Surface`, from 0 being fully transparent
-        to 1 being fully opaque. Defaults to 1.
-    checkerboard_colors
-        ng individual faces alternating colors. Overrides ``fill_color``.
+        to 1 being fully opaque. Defaults to the color's alpha, or 1.
     stroke_color
-        Color of the stroke surrounding each face of :class:`Surface`.
+        Color of the outline of each face of :class:`Surface`, by default ``color``,
+        or ``LIGHT_GREY``.
     stroke_width
-        Width of the stroke surrounding each face of :class:`Surface`.
-        Defaults to 0.5.
-    should_make_jagged
-        Changes the anchor mode of the Bézier curves from smooth to jagged.
-        Defaults to ``False``.
+        Width of the outline of each face of :class:`Surface`; 0 (the default)
+        for no outlines.
+    stroke_opacity
+        Opacity of the outline of each face of :class:`Surface`.
+    flat
+        Give each quad its own vertices for flat shading and per-face colors.
+        :meth:`set_fill_by_checkerboard` does this automatically.
+    kwargs
+        Further arguments of :class:`.MeshMobject`, such as ``color`` (of faces and
+        outlines alike), ``material``, ``depth_test`` and ``texture``. On a texture,
+        ``u`` runs left to right across the image and ``v`` bottom to top.
 
     Examples
     --------
@@ -112,136 +149,256 @@ class Surface(VGroup, metaclass=ConvertToOpenGL):
 
     def __init__(
         self,
-        func: Callable[[float, float], np.ndarray],
-        u_range: tuple[float, float] = (0, 1),
-        v_range: tuple[float, float] = (0, 1),
+        func: Callable[[float, float], Point3DLike],
+        u_range: Sequence[float] = (0, 1),
+        v_range: Sequence[float] = (0, 1),
         resolution: int | Sequence[int] = 32,
-        surface_piece_config: dict = {},
-        fill_color: ParsableManimColor = BLUE_D,
-        fill_opacity: float = 1.0,
-        checkerboard_colors: Iterable[ParsableManimColor] | Literal[False] = [
-            BLUE_D,
-            BLUE_E,
-        ],
-        stroke_color: ParsableManimColor = LIGHT_GREY,
-        stroke_width: float = 0.5,
-        should_make_jagged: bool = False,
-        pre_function_handle_to_anchor_scale_factor: float = 0.00001,
+        *,
+        fill_color: ParsableManimColor | None = None,
+        fill_opacity: float | None = None,
+        stroke_color: ParsableManimColor | None = None,
+        stroke_width: float = 0,
+        stroke_opacity: float | None = None,
+        flat: bool = False,
         **kwargs: Any,
     ) -> None:
-        self.u_range = u_range
-        self.v_range = v_range
+        for name in ("points", "triangles", "uvs"):
+            if name in kwargs:
+                raise TypeError(f"Surface generates its own {name}.")
+        self._func = func
+        self.u_range: tuple[float, float] = _pair(u_range, "u_range")
+        self.v_range: tuple[float, float] = _pair(v_range, "v_range")
+        self.resolution: tuple[int, int] = (
+            (resolution, resolution)
+            if isinstance(resolution, int)
+            else _pair(resolution, "resolution")
+        )
+        self.flat = flat
         super().__init__(
             fill_color=fill_color,
             fill_opacity=fill_opacity,
             stroke_color=stroke_color,
             stroke_width=stroke_width,
+            stroke_opacity=stroke_opacity,
             **kwargs,
         )
-        self.resolution = resolution
-        self.surface_piece_config = surface_piece_config
-        self.checkerboard_colors: list[ManimColor] | Literal[False]
-        if checkerboard_colors is False:
-            self.checkerboard_colors = checkerboard_colors
-        else:
-            self.checkerboard_colors = [ManimColor(i) for i in checkerboard_colors]
-        self.should_make_jagged = should_make_jagged
-        self.pre_function_handle_to_anchor_scale_factor = (
-            pre_function_handle_to_anchor_scale_factor
-        )
-        self.list_of_faces: list[ThreeDVMobject] = []
-        self._func = func
-        self._setup_in_uv_space()
-        self.apply_function(lambda p: func(p[0], p[1]))
-        if self.should_make_jagged:
-            self.make_jagged()
 
-    def func(self, u: float, v: float) -> np.ndarray:
+    def set_color(
+        self,
+        color: ParsableManimColor = BLUE_D,
+        alpha: float | None = None,
+        family: bool = True,
+    ) -> Self:
+        """Color the faces and their outlines."""
+        return super().set_color(color, alpha, family)
+
+    def _become(self, mobject: Mobject, *, match_style: bool) -> None:
+        if not isinstance(mobject, Surface):
+            raise TypeError("A parametric surface can only become another surface.")
+        super()._become(mobject, match_style=match_style)
+        if match_style:
+            self.resolution = mobject.resolution
+            self.flat = mobject.flat
+            self.u_range = mobject.u_range
+            self.v_range = mobject.v_range
+
+    def func(self, u: float, v: float) -> Point3DLike:
+        """The point of the surface at the parameters ``(u, v)``, as the function
+        passed to the constructor gives it.
+        """
         return self._func(u, v)
 
-    def _get_u_values_and_v_values(self) -> tuple[np.ndarray, np.ndarray]:
-        if isinstance(self.resolution, int):
-            u_res = v_res = self.resolution
+    def generate_points(self) -> Self:
+        nu, nv = self.resolution
+        us = np.linspace(*self.u_range, nu + 1)
+        vs = np.linspace(*self.v_range, nv + 1)
+        grid = np.array([[self._func(u, v) for v in vs] for u in us], dtype=float)
+        return self._build(grid)
+
+    def _build(self, grid: Point3DGrid) -> Self:
+        """Make the mesh through ``grid``, the points at the corners of the parameter
+        grid (shape ``(nu + 1, nv + 1, 3)``): smooth, or with :attr:`flat` quads.
+        """
+        nu, nv = self.resolution
+        us = np.linspace(*self.u_range, nu + 1)
+        vs = np.linspace(*self.v_range, nv + 1)
+        uv = np.stack(np.meshgrid(us, vs, indexing="ij"), axis=-1)
+        if self.flat:
+            # Four vertices per quad: (u, v), (u + 1, v), (u, v + 1), (u + 1, v + 1).
+            quads = [(i, j) for i in range(nu) for j in range(nv)]
+            corners = [(0, 0), (1, 0), (0, 1), (1, 1)]
+            points = np.array(
+                [grid[i + di, j + dj] for i, j in quads for di, dj in corners]
+            )
+            params = np.array(
+                [uv[i + di, j + dj] for i, j in quads for di, dj in corners]
+            )
+            base = 4 * np.arange(len(quads))[:, None]
+            triangles = np.concatenate(
+                (base + [0, 1, 2], base + [1, 3, 2]), axis=1
+            ).reshape(-1, 3)
+            faces = base + [0, 1, 3, 2]
         else:
-            u_res, v_res = self.resolution
-
-        u_values = np.linspace(*self.u_range, u_res + 1)
-        v_values = np.linspace(*self.v_range, v_res + 1)
-
-        return u_values, v_values
-
-    def _setup_in_uv_space(self) -> None:
-        u_values, v_values = self._get_u_values_and_v_values()
-        faces = VGroup()
-        self.list_of_faces = []
-        for i in range(len(u_values) - 1):
-            for j in range(len(v_values) - 1):
-                u1, u2 = u_values[i : i + 2]
-                v1, v2 = v_values[j : j + 2]
-                face = ThreeDVMobject()
-                face.set_points_as_corners(
-                    [
-                        [u1, v1, 0],
-                        [u2, v1, 0],
-                        [u2, v2, 0],
-                        [u1, v2, 0],
-                        [u1, v1, 0],
-                    ],
-                )
-                faces.add(face)
-                face.u_index = i
-                face.v_index = j
-                face.u1 = u1
-                face.u2 = u2
-                face.v1 = v1
-                face.v2 = v2
-                self.list_of_faces.append(face)
-        faces.set_fill(color=self.fill_color, opacity=self.fill_opacity)
-        faces.set_stroke(
-            color=self.stroke_color,
-            width=self.stroke_width,
-            opacity=self.stroke_opacity,
-        )
-        self.add(*faces)
-        if self.checkerboard_colors:
-            self.set_fill_by_checkerboard(*self.checkerboard_colors)
+            points = grid.reshape(-1, 3)
+            params = uv.reshape(-1, 2)
+            index = np.arange((nu + 1) * (nv + 1)).reshape(nu + 1, nv + 1)
+            a, b = index[:-1, :-1].ravel(), index[1:, :-1].ravel()
+            c, d = index[:-1, 1:].ravel(), index[1:, 1:].ravel()
+            # Two triangles per quad, in order, so that a quad's triangles stay
+            # together when part of the surface is shown.
+            triangles = np.stack((a, b, c, b, d, c), axis=1).reshape(-1, 3)
+            faces = np.stack((a, b, d, c), axis=1)
+        self.points = points
+        self.triangles = triangles
+        self.faces = faces
+        if len(self.texture):
+            u0, u1 = self.u_range
+            v0, v1 = self.v_range
+            self.uvs = np.stack(
+                ((params[:, 0] - u0) / (u1 - u0), 1 - (params[:, 1] - v0) / (v1 - v0)),
+                axis=1,
+            )
+        return self
 
     def set_fill_by_checkerboard(
         self, *colors: ParsableManimColor, opacity: float | None = None
     ) -> Self:
-        """Sets the fill_color of each face of :class:`Surface` in
-        an alternating pattern.
+        """Color the quads alternately with ``colors`` (default: two blues).
 
-        Parameters
-        ----------
-        colors
-            List of colors for alternating pattern.
-        opacity
-            The fill_opacity of :class:`Surface`, from 0 being fully transparent
-            to 1 being fully opaque.
-
-        Returns
-        -------
-        :class:`~.Surface`
-            The parametric surface with an alternating pattern.
+        A smooth surface gets :attr:`flat` quads through its current points.
         """
-        n_colors = len(colors)
-        for face in self.list_of_faces:
-            c_index = (face.u_index + face.v_index) % n_colors
-            face.set_fill(colors[c_index], opacity=opacity)
+        alpha = self.rgbas[:, 3].max() if opacity is None else opacity
+        palette = np.array(
+            [color_to_rgba(color, alpha) for color in colors or (BLUE_D, BLUE_E)]
+        )
+        if not self.flat:
+            # From the surface as it is now (it may have been moved or deformed),
+            # not from ``func``.
+            grid = self._grid()
+            self.flat = True
+            self._build(grid)
+        nu, nv = self.resolution
+        indices = np.add.outer(np.arange(nu), np.arange(nv)) % len(palette)
+        return self.set_face_colors(palette[indices.ravel()])
+
+    def pointwise_become_partial(self, mobject: Mobject, a: float, b: float) -> Self:
+        """Show the part of ``mobject`` from proportion ``a`` to ``b``.
+
+        On a smooth surface the interval runs along ``v``. Points outside it
+        move onto its edges, keeping the same triangles. Flat surfaces reveal
+        triangles in order, as in :meth:`.MeshMobject.pointwise_become_partial`.
+        """
+        if not isinstance(mobject, Surface):
+            raise TypeError("A partial surface requires a Surface.")
+        if mobject.flat:
+            return super().pointwise_become_partial(mobject, a, b)
+        nu, nv = mobject.resolution
+        grid = mobject.points.reshape(nu + 1, nv + 1, 3).copy()
+        low, high = a * nv, b * nv
+        for bound, side in ((low, "low"), (high, "high")):
+            index = min(int(bound), nv - 1)
+            residue = bound - index
+            edge = (1 - residue) * grid[:, index] + residue * grid[:, index + 1]
+            if side == "low":
+                grid[:, : index + 1] = edge[:, None]
+            else:
+                grid[:, index + 1 :] = edge[:, None]
+        self.points = grid.reshape(-1, 3)
+        self.triangles = mobject.triangles
+        self.faces = mobject.faces
         return self
+
+    def get_wireframe(
+        self, color: ParsableManimColor = LIGHT_GREY, stroke_width: float = 1
+    ) -> VGroup:
+        """The parameter lines of constant ``u`` and ``v``, through the surface's
+        current points.
+
+        For the edges of the triangles the surface is drawn with, call
+        ``MeshMobject.get_wireframe(surface)``.
+        """
+        grid = self._grid()
+        lines = VGroup()
+        for line in (*grid, *grid.transpose(1, 0, 2)):
+            lines.add(VMobject().set_points_as_corners(line))
+        return lines.set_stroke(color, stroke_width)
+
+    def _grid(self) -> Point3DGrid:
+        """The surface's current points at the corners of its parameter grid, shape
+        ``(nu + 1, nv + 1, 3)``.
+
+        A :attr:`flat` surface has every inner grid point four times, once per
+        quad around it: the point is taken from the quad it is the first corner
+        of (from the last quads along the far edges).
+        """
+        nu, nv = self.resolution
+        points = self.points
+        if not self.flat and len(points) == (nu + 1) * (nv + 1):
+            return points.reshape(nu + 1, nv + 1, 3)
+        if self.flat and len(points) == 4 * nu * nv:
+            quads = points.reshape(nu, nv, 4, 3)
+            grid = np.empty((nu + 1, nv + 1, 3))
+            grid[:nu, :nv] = quads[:, :, 0]
+            grid[nu, :nv] = quads[-1, :, 1]
+            grid[:nu, nv] = quads[:, -1, 2]
+            grid[nu, nv] = quads[-1, -1, 3]
+            return grid
+        raise ValueError(
+            f"The {len(points)} points of the surface are not those of a "
+            f"{'flat' if self.flat else 'smooth'} surface of resolution "
+            f"{self.resolution}."
+        )
+
+    def _face_middles(self) -> Point3D_Array:
+        """For each face, the point halfway around its outline: where
+        :meth:`set_fill_by_value` takes its value. Subclasses may take it elsewhere.
+        """
+        corners = self.points[self.get_faces()]
+        sides = np.linalg.norm(np.roll(corners, -1, axis=1) - corners, axis=2)
+        ends = np.cumsum(sides, axis=1)
+        halfway = ends[:, -1:] / 2
+        side = np.minimum((ends < halfway).sum(axis=1), corners.shape[1] - 1)
+        rows = np.arange(len(corners))
+        start = corners[rows, side]
+        end = corners[rows, (side + 1) % corners.shape[1]]
+        before = np.where(side > 0, ends[rows, side - 1], 0)
+        t = (halfway[:, 0] - before) / np.where(
+            sides[rows, side] > 0, sides[rows, side], 1
+        )
+        return start + (end - start) * t[:, None]
+
+    def make_cap(self, radius: float) -> Surface:
+        """A disc of ``radius`` around the origin in the xy-plane, as a cap of this
+        surface (the base of a :class:`Cone`, the ends of a :class:`Cylinder`): its
+        color, opacity and material, as many sectors as the surface has steps in
+        ``v``, and no outlines. Subclasses can override it for other caps.
+        """
+        return Surface(
+            lambda r, angle: np.array([r * np.cos(angle), r * np.sin(angle), 0.0]),
+            u_range=(0, radius),
+            v_range=(0, TAU),
+            resolution=(1, self.resolution[1]),
+            fill_color=self.fill_color,
+            fill_opacity=self.fill_opacity,
+            material=self.material,
+            stroke_color=self.stroke_color,
+            stroke_width=0,
+        )
 
     def set_fill_by_value(
         self,
-        axes: ThreeDAxes,
+        axes: CoordinateSystem,
         colorscale: Iterable[ParsableManimColor]
         | Iterable[tuple[ParsableManimColor, float]]
         | None = None,
         axis: int = 2,
         **kwargs: Any,
     ) -> Self:
-        """Sets the color of each mobject of a parametric surface to a color
-        relative to its axis-value.
+        """Color the surface by the value of its points along an axis, so the
+        colors blend smoothly across faces.
+
+        A flat surface (including a checkerboard) is colored face by face
+        instead, using the point halfway around each face's outline.
 
         Parameters
         ----------
@@ -287,11 +444,11 @@ class Surface(VGroup, metaclass=ConvertToOpenGL):
         """
         if "colors" in kwargs and colorscale is None:
             colorscale = kwargs.pop("colors")
-            if kwargs:
-                raise ValueError(
-                    "Unsupported keyword argument(s): "
-                    f"{', '.join(str(key) for key in kwargs)}"
-                )
+        if kwargs:
+            raise ValueError(
+                "Unsupported keyword argument(s): "
+                f"{', '.join(str(key) for key in kwargs)}"
+            )
         if colorscale is None:
             logger.warning(
                 "The value passed to the colorscale keyword argument was None, "
@@ -299,55 +456,37 @@ class Surface(VGroup, metaclass=ConvertToOpenGL):
             )
             return self
         colorscale_list = list(colorscale)
-
-        ranges = [axes.x_range, axes.y_range, axes.z_range]
-        assert isinstance(colorscale_list, list)
         new_colors: list[ManimColor]
         if type(colorscale_list[0]) is tuple and len(colorscale_list[0]) == 2:
-            new_colors, pivots = [
-                [ManimColor(i) for i, j in colorscale_list],
-                [j for i, j in colorscale_list],
-            ]
+            pairs = cast("list[tuple[ParsableManimColor, float]]", colorscale_list)
+            new_colors = [ManimColor(color) for color, _ in pairs]
+            pivots = np.array([pivot for _, pivot in pairs], dtype=float)
         else:
             new_colors = [ManimColor(i) for i in colorscale_list]
-            current_range = ranges[axis]
+            axis_range = getattr(axes, ("x_range", "y_range", "z_range")[axis])
+            assert axis_range is not None
+            pivot_min, pivot_max = axis_range[:2]
+            pivots = np.linspace(pivot_min, pivot_max, len(new_colors))
+        rgbs = np.array([color.to_rgb() for color in new_colors])
+        opacity = self.fill_opacity
 
-            assert current_range is not None
-            pivot_min = current_range[0]
-            pivot_max = current_range[1]
-            pivot_frequency = (pivot_max - pivot_min) / (len(new_colors) - 1)
-            pivots = np.arange(
-                start=pivot_min,
-                stop=pivot_max + pivot_frequency,
-                step=pivot_frequency,
+        def colors_at(points: Point3D_Array) -> FloatRGBA_Array:
+            values = np.asarray(axes.point_to_coords(points))[:, axis]
+            rgb = np.stack(
+                [np.interp(values, pivots, rgbs[:, channel]) for channel in range(3)],
+                axis=1,
             )
+            return np.concatenate((rgb, np.full((len(rgb), 1), opacity)), axis=1)
 
-        for mob in self.family_members_with_points():
-            axis_value = axes.point_to_coords(mob.get_midpoint())[axis]
-            if axis_value <= pivots[0]:
-                mob.set_color(new_colors[0])
-            elif axis_value >= pivots[-1]:
-                mob.set_color(new_colors[-1])
-            else:
-                for i, pivot in enumerate(pivots):
-                    if pivot > axis_value:
-                        color_index = (axis_value - pivots[i - 1]) / (
-                            pivots[i] - pivots[i - 1]
-                        )
-                        color_index = min(color_index, 1)
-                        mob_color = interpolate_color(
-                            new_colors[i - 1],
-                            new_colors[i],
-                            color_index,
-                        )
-                        if config.renderer == RendererType.OPENGL:
-                            assert isinstance(mob, OpenGLMobject)
-                            mob.set_color(mob_color, recurse=False)
-                        elif config.renderer == RendererType.CAIRO:
-                            mob.set_color(mob_color, family=False)
-                        break
-
-        return self
+        # The outlines and the faces of a flat grid share a sample location.
+        face_colors = colors_at(self._face_middles())
+        if self.flat:
+            self.set_face_colors(face_colors)
+        else:
+            self.set_vertex_colors(colors_at(self.points))
+        strokes = face_colors.copy()
+        strokes[:, 3] = self.stroke_opacity
+        return self.set_outline_colors(strokes)
 
 
 # Specific shapes
@@ -363,8 +502,8 @@ class Sphere(Surface):
     radius
         The radius of the :class:`Sphere`.
     resolution
-        The number of samples taken of the :class:`Sphere`. A tuple can be used
-        to define different resolutions for ``u`` and ``v`` respectively.
+        Number of steps in ``u`` and ``v``, or one integer for both.
+        By default, 24 steps around the axis and 12 from pole to pole.
     u_range
         The range of the ``u`` variable: ``(u_min, u_max)``.
     v_range
@@ -445,20 +584,11 @@ class Sphere(Surface):
         self,
         center: Point3DLike = ORIGIN,
         radius: float = 1,
-        resolution: int | Sequence[int] | None = None,
+        resolution: int | Sequence[int] = (24, 12),
         u_range: tuple[float, float] = (0, TAU),
         v_range: tuple[float, float] = (0, PI),
         **kwargs: Any,
     ) -> None:
-        if config.renderer == RendererType.OPENGL:
-            res_value = (101, 51)
-        elif config.renderer == RendererType.CAIRO:
-            res_value = (24, 12)
-        else:
-            raise Exception("Unknown renderer")
-
-        resolution = resolution if resolution is not None else res_value
-
         self.radius = radius
 
         super().__init__(
@@ -494,10 +624,10 @@ class Dot3D(Sphere):
     radius
         The radius of the dot.
     color
-        The color of the :class:`Dot3D`.
+        The color of the :class:`Dot3D`, unless ``fill_color`` is given.
     resolution
-        The number of samples taken of the :class:`Dot3D`. A tuple can be
-        used to define different resolutions for ``u`` and ``v`` respectively.
+        Number of steps in ``u`` and ``v``, or one integer for both.
+        By default, 8 steps around the axis and 8 from pole to pole.
 
     Examples
     --------
@@ -521,14 +651,15 @@ class Dot3D(Sphere):
         point: Point3D = ORIGIN,
         radius: float = DEFAULT_DOT_RADIUS,
         color: ParsableManimColor = WHITE,
-        resolution: int | tuple[int, int] | None = (8, 8),
+        resolution: int | Sequence[int] = (8, 8),
         **kwargs: Any,
     ) -> None:
-        super().__init__(center=point, radius=radius, resolution=resolution, **kwargs)
-        self.set_color(color)
+        super().__init__(
+            center=point, radius=radius, resolution=resolution, color=color, **kwargs
+        )
 
 
-class Cube(VGroup):
+class Cube(Group[PolygonFace]):
     """A three-dimensional cube.
 
     Parameters
@@ -539,9 +670,17 @@ class Cube(VGroup):
         The opacity of the :class:`Cube`, from 0 being fully transparent to 1 being
         fully opaque. Defaults to 0.75.
     fill_color
-        The color of the :class:`Cube`.
+        The color of the :class:`Cube`, by default ``color``, or ``BLUE``.
     stroke_width
         The width of the stroke surrounding each face of the :class:`Cube`.
+    material
+        How the faces are lit, by default :class:`.PbrMaterial`.
+    stroke_color, stroke_opacity
+        The color and opacity of that stroke. The color is ``color`` by default, or
+        ``LIGHT_GREY``.
+    color
+        The color of the faces and their strokes. ``fill_color`` and
+        ``stroke_color`` take precedence.
 
     Examples
     --------
@@ -562,35 +701,34 @@ class Cube(VGroup):
         self,
         side_length: float = 2,
         fill_opacity: float = 0.75,
-        fill_color: ParsableManimColor = BLUE,
+        fill_color: ParsableManimColor | None = None,
         stroke_width: float = 0,
+        material: Material | None = None,
+        stroke_color: ParsableManimColor | None = None,
+        stroke_opacity: float | None = None,
+        color: ParsableManimColor | None = None,
         **kwargs: Any,
     ) -> None:
         self.side_length = side_length
-        super().__init__(
-            fill_color=fill_color,
-            fill_opacity=fill_opacity,
-            stroke_width=stroke_width,
-            **kwargs,
-        )
+        self._face_material = PbrMaterial() if material is None else material
+        super().__init__(**kwargs)
+        if fill_color is None:
+            fill_color = BLUE if color is None else color
+        if stroke_color is None:
+            stroke_color = color
+        self.set_fill(fill_color, fill_opacity)
+        self.set_stroke(stroke_color, stroke_width, stroke_opacity)
 
     def generate_points(self) -> Self:
-        """Creates the sides of the :class:`Cube`."""
+        """Creates the sides of the :class:`Cube`: square faces, lit by the
+        ``material`` (:class:`.PbrMaterial` by default).
+        """
+        half = self.side_length / 2
+        square = np.array([[-half, -half], [half, -half], [half, half], [-half, half]])
         for vect in IN, OUT, LEFT, RIGHT, UP, DOWN:
-            face = Square(
-                side_length=self.side_length,
-                shade_in_3d=True,
-                joint_type=LineJointType.BEVEL,
-            )
-            face.flip()
-            face.shift(self.side_length * OUT / 2.0)
-            face.apply_matrix(z_to_vector(vect))
-
-            self.add(face)
-        return self
-
-    def init_points(self) -> Self:
-        self.generate_points()
+            corners = np.column_stack([square, np.full(4, half)])
+            corners = corners @ np.asarray(z_to_vector(vect)).T
+            self.add(PolygonFace(*corners, material=self._face_material))
         return self
 
 
@@ -655,8 +793,6 @@ class Cone(Surface):
         The azimuthal angle to start and end at.
     u_min
         The radius at the apex.
-    checkerboard_colors
-        Show checkerboard grid texture on the cone.
 
     Examples
     --------
@@ -679,7 +815,6 @@ class Cone(Surface):
         show_base: bool = False,
         v_range: tuple[float, float] = (0, TAU),
         u_min: float = 0,
-        checkerboard_colors: Iterable[ParsableManimColor] | Literal[False] = False,
         **kwargs: Any,
     ) -> None:
         self.direction = np.array(direction)
@@ -689,19 +824,13 @@ class Cone(Surface):
             self.func,
             v_range=v_range,
             u_range=(u_min, np.sqrt(base_radius**2 + height**2)),
-            checkerboard_colors=checkerboard_colors,
             **kwargs,
         )
         # used for rotations
         self.new_height = height
         self._current_theta = 0
         self._current_phi = 0
-        self.base_circle = Circle(
-            radius=base_radius,
-            color=self.fill_color,
-            fill_opacity=self.fill_opacity,
-            stroke_width=0,
-        )
+        self.base_circle = self.make_cap(base_radius)
         self.base_circle.shift(height * IN)
         self._set_start_and_end_attributes(direction)
         if show_base:
@@ -880,31 +1009,10 @@ class Cylinder(Surface):
         return np.array([r * np.cos(phi), r * np.sin(phi), height])
 
     def add_bases(self) -> Self:
-        """Adds the end caps of the cylinder."""
-        opacity: float
-        if config.renderer == RendererType.OPENGL:
-            assert isinstance(self, OpenGLMobject)
-            color = self.color
-            opacity = self.opacity
-        elif config.renderer == RendererType.CAIRO:
-            color = self.fill_color
-            opacity = self.fill_opacity
-
-        self.base_top = Circle(
-            radius=self.radius,
-            color=color,
-            fill_opacity=opacity,
-            shade_in_3d=True,
-            stroke_width=0,
-        )
+        """Adds the end caps of the cylinder: discs lit as the side is."""
+        self.base_top = self.make_cap(self.radius)
         self.base_top.shift(self.u_range[1] * IN)
-        self.base_bottom = Circle(
-            radius=self.radius,
-            color=color,
-            fill_opacity=opacity,
-            shade_in_3d=True,
-            stroke_width=0,
-        )
+        self.base_bottom = self.make_cap(self.radius)
         self.base_bottom.shift(self.u_range[0] * IN)
         self.add(self.base_top, self.base_bottom)
         return self
@@ -976,13 +1084,11 @@ class Line3D(Cylinder):
     thickness
         The thickness of the line.
     color
-        The color of the line.
+        The color of the line, unless ``fill_color`` is given.
     resolution
         The resolution of the line.
         By default this value is the number of points the line will sampled at.
-        If you want the line to also come out checkered, use a tuple.
-        For example, for a line made of 24 points with 4 checker points on each
-        cylinder, pass the tuple (4, 24).
+        A tuple ``(u, v)`` sets the steps along the line and around it.
 
     Examples
     --------
@@ -1002,7 +1108,7 @@ class Line3D(Cylinder):
         start: Point3DLike = LEFT,
         end: Point3DLike = RIGHT,
         thickness: float = 0.02,
-        color: ParsableManimColor | None = None,
+        color: ParsableManimColor = WHITE,
         resolution: int | tuple[int, int] = 24,
         **kwargs: Any,
     ):
@@ -1014,9 +1120,7 @@ class Line3D(Cylinder):
         start = np.array(start, dtype=np.float64)
         end = np.array(end, dtype=np.float64)
 
-        self.set_start_and_end_attrs(start, end, **kwargs)
-        if color is not None:
-            self.set_color(color)
+        self.set_start_and_end_attrs(start, end, color=color, **kwargs)
 
     def set_start_and_end_attrs(
         self, start: Point3DLike, end: Point3DLike, **kwargs: Any
@@ -1072,7 +1176,7 @@ class Line3D(Cylinder):
         :class:`numpy.array`
             Center of the :class:`Mobjects <.Mobject>` or point, or edge if direction is given.
         """
-        if isinstance(mob_or_point, (Mobject, OpenGLMobject)):
+        if isinstance(mob_or_point, Mobject):
             mob = mob_or_point
             if direction is None:
                 return mob.get_center()
@@ -1219,7 +1323,7 @@ class Arrow3D(Line3D):
     base_radius
         The base radius of the conical tip.
     color
-        The color of the arrow.
+        The color of the arrow, unless ``fill_color`` is given.
     resolution
         The resolution of the arrow line.
 
@@ -1264,19 +1368,20 @@ class Arrow3D(Line3D):
         self.set_start_and_end_attrs(
             self.start,
             self.end - height * self.direction,
+            color=color,
             **kwargs,
         )
         self.cone = Cone(
             direction=self.direction,
             base_radius=base_radius,
             height=height,
+            color=color,
             **kwargs,
         )
         np_end = np.asarray(end, dtype=np.float64)
         self.cone.shift(np_end)
         self.end_point = VectorizedPoint(np_end)
         self.add(self.end_point, self.cone)
-        self.set_color(color)
 
     def get_end(self) -> np.ndarray:
         return self.end_point.get_center()
@@ -1296,8 +1401,8 @@ class Torus(Surface):
     v_range
         The range of the ``v`` variable: ``(v_min, v_max)``.
     resolution
-        The number of samples taken of the :class:`Torus`. A tuple can be
-        used to define different resolutions for ``u`` and ``v`` respectively.
+        Number of steps in ``u`` and ``v``, or one integer for both.
+        By default, 24 steps around the ring and 24 around its tube.
 
     Examples
     --------
@@ -1318,16 +1423,9 @@ class Torus(Surface):
         minor_radius: float = 1,
         u_range: tuple[float, float] = (0, TAU),
         v_range: tuple[float, float] = (0, TAU),
-        resolution: int | tuple[int, int] | None = None,
+        resolution: int | Sequence[int] = (24, 24),
         **kwargs: Any,
     ) -> None:
-        if config.renderer == RendererType.OPENGL:
-            res_value = (101, 101)
-        elif config.renderer == RendererType.CAIRO:
-            res_value = (24, 24)
-
-        resolution = resolution if resolution is not None else res_value
-
         self.R = major_radius
         self.r = minor_radius
         super().__init__(

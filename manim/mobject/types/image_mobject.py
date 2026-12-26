@@ -25,15 +25,16 @@ from ...utils.color import (
     color_to_int_rgb,
 )
 from ...utils.images import change_to_rgba_array, get_full_raster_image_path
+from ...utils.versioned_fields import ArrayField, Field
 
 __all__ = ["ImageMobject", "ImageMobjectFromCamera"]
 
 if TYPE_CHECKING:
-    from typing import Self
+    from typing import ClassVar, Self
 
     import numpy.typing as npt
 
-    from manim.renderer.cairo.camera import Camera
+    from manim.camera import Camera
     from manim.typing import PixelArray, StrPath
 
 
@@ -61,6 +62,11 @@ class AbstractImageMobject(Mobject):
         won't effect the position of the image on the screen.
     """
 
+    resampling_algorithm: Field[Resampling] = Field()
+    # Subclasses compute their pixels in get_pixel_array().
+    _drawn_from_fields: ClassVar[bool] = False
+    _snapshot_methods = ("get_pixel_array",)
+
     def __init__(
         self,
         scale_to_resolution: int,
@@ -85,7 +91,7 @@ class AbstractImageMobject(Mobject):
         # Likely to be implemented in subclasses, but no obligation
         raise NotImplementedError()
 
-    def set_resampling_algorithm(self, resampling_algorithm: int) -> Self:
+    def set_resampling_algorithm(self, resampling_algorithm: Resampling | int) -> Self:
         """
         Sets the interpolation method for upscaling the image. By default the image is
         interpolated using bicubic algorithm. This method lets you change it.
@@ -107,7 +113,7 @@ class AbstractImageMobject(Mobject):
             * 'lanczos' or 'antialias'
         """
         _validate_resampling_algorithm(resampling_algorithm)
-        self.resampling_algorithm = resampling_algorithm
+        self.resampling_algorithm = Resampling(resampling_algorithm)
         return self
 
     def reset_points(self) -> Self:
@@ -184,6 +190,9 @@ class ImageMobject(AbstractImageMobject):
                 self.add(group)
     """
 
+    pixel_array: ArrayField[PixelArray] = ArrayField()
+    _drawn_from_fields: ClassVar[bool] = True
+
     def __init__(
         self,
         filename_or_array: StrPath | npt.NDArray,
@@ -208,9 +217,9 @@ class ImageMobject(AbstractImageMobject):
             self.pixel_array, self.pixel_array_dtype
         )
         if self.invert_image:
-            self.pixel_array[:, :, :3] = (
-                np.iinfo(self.pixel_array_dtype).max - self.pixel_array[:, :, :3]
-            )
+            pixels = self.pixel_array.copy()
+            pixels[:, :, :3] = np.iinfo(self.pixel_array_dtype).max - pixels[:, :, :3]
+            self.pixel_array = pixels
         self.orig_alpha_pixel_array = self.pixel_array[:, :, 3].copy()
         super().__init__(scale_to_resolution, **kwargs)
 
@@ -225,15 +234,17 @@ class ImageMobject(AbstractImageMobject):
         family: bool = True,
     ) -> Self:
         rgb = color_to_int_rgb(color)
-        self.pixel_array[:, :, :3] = rgb
+        pixels = self.pixel_array.copy()
+        pixels[:, :, :3] = rgb
         if alpha is not None:
-            self.pixel_array[:, :, 3] = int(255 * alpha)
+            pixels[:, :, 3] = int(255 * alpha)
+        self.pixel_array = pixels
         for submob in self.submobjects:
             submob.set_color(color, alpha, family)
         self.color = ManimColor(color)
         return self
 
-    def set_opacity(self, alpha: float) -> Self:
+    def set_opacity(self, alpha: float, family: bool = True) -> Self:
         """Sets the image's opacity.
 
         Parameters
@@ -241,9 +252,17 @@ class ImageMobject(AbstractImageMobject):
         alpha
             The alpha value of the object, 1 being opaque and 0 being
             transparent.
+        family
+            Whether images among the submobjects take it too.
         """
-        self.pixel_array[:, :, 3] = self.orig_alpha_pixel_array * alpha
+        pixels = self.pixel_array.copy()
+        pixels[:, :, 3] = self.orig_alpha_pixel_array * alpha
+        self.pixel_array = pixels
         self.stroke_opacity = alpha
+        if family:
+            for mob in self.get_family()[1:]:
+                if hasattr(type(mob), "set_opacity"):
+                    mob.set_opacity(alpha, family=False)
         return self
 
     def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
@@ -257,7 +276,7 @@ class ImageMobject(AbstractImageMobject):
         family
             Whether the submobjects of the ImageMobject should be affected.
         """
-        self.set_opacity(1 - darkness)
+        self.set_opacity(1 - darkness, family=False)
         super().fade(darkness, family)
         return self
 
@@ -360,10 +379,10 @@ class ImageMobjectFromCamera(Mobject):
         )
         return self
 
-    def set_resampling_algorithm(self, resampling_algorithm: int) -> Self:
+    def set_resampling_algorithm(self, resampling_algorithm: Resampling | int) -> Self:
         """Set the Pillow sampling algorithm used when compositing the view."""
         _validate_resampling_algorithm(resampling_algorithm)
-        self.resampling_algorithm = resampling_algorithm
+        self.resampling_algorithm = Resampling(resampling_algorithm)
         return self
 
     def add_display_frame(self, **kwargs: Any) -> Self:
