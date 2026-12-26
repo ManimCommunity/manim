@@ -488,7 +488,7 @@ class Star(Polygon):
         The angle the vertices start at; the rotation of
         the :class:`Star`.
     kwargs
-        Forwardeds to the parent constructor.
+        Forwarded to the parent constructor.
 
     Raises
     ------
