@@ -83,9 +83,9 @@ import numpy as np
 
 if TYPE_CHECKING:
     from manim.mobject.text.text_mobject import Text
-    from manim.mobject.three_d.mesh import MeshMobject
     from manim.scene.scene import Scene
 
+from manim.appearance.paint import VertexColors
 from manim.constants import RIGHT, TAU
 from manim.utils.color import ManimColor
 
@@ -93,6 +93,7 @@ from .._config import config
 from ..animation.animation import Animation
 from ..animation.composition import Succession
 from ..mobject.mobject import Group, Mobject, _supports
+from ..mobject.three_d.mesh import MeshMobject
 from ..mobject.types.vectorized_mobject import VMobject
 from ..utils.bezier import integer_interpolate
 from ..utils.rate_functions import double_smooth, linear
@@ -526,6 +527,12 @@ class ShowIncreasingSubsets(Animation):
     ) -> None:
         self.all_submobs = list(group.submobjects)
         self.int_func = int_func
+        self._opacities = {
+            part: self._get_opacities(part)
+            for mobj in self.all_submobs
+            for part in mobj.get_family()
+            if isinstance(part, (VMobject, MeshMobject))
+        }
         for mobj in self.all_submobs:
             mobj.set_opacity(0)
         super().__init__(
@@ -534,6 +541,46 @@ class ShowIncreasingSubsets(Animation):
             reverse_rate_function=reverse_rate_function,
             **kwargs,
         )
+
+    @staticmethod
+    def _get_opacities(mob: VMobject | MeshMobject) -> tuple[np.ndarray, ...]:
+        values = (mob.fill.opacities, mob.stroke.opacities)
+        if isinstance(mob, VMobject):
+            return (*values, mob.get_stroke_opacities(background=True))
+        return values
+
+    def begin(self) -> None:
+        # An earlier animation in a Succession may have revealed the same
+        # submobjects since this animation was constructed.
+        for part in self._opacities:
+            values = self._get_opacities(part)
+            if any(stops.any() for stops in values):
+                self._opacities[part] = values
+        super().begin()
+
+    def _show_submobject(self, mobj: Mobject) -> None:
+        for part in mobj.get_family():
+            if isinstance(part, (VMobject, MeshMobject)) and part in self._opacities:
+                fill, stroke, *background = self._opacities[part]
+                for paint, opacity, setter in (
+                    (part.fill, fill, part.set_fill),
+                    (part.stroke, stroke, part.set_stroke),
+                ):
+                    # VertexColors.with_opacity applies only the first stop.
+                    if isinstance(paint, VertexColors) and len(paint.rgbas) == len(
+                        opacity
+                    ):
+                        colors = paint.rgbas.copy()
+                        colors[:, 3] = opacity
+                        setter(VertexColors(colors), family=False)
+                    else:
+                        setter(opacity=opacity, family=False)
+                if background:
+                    part.set_stroke(
+                        opacity=background[0], background=True, family=False
+                    )
+            elif not isinstance(part, Group) and _supports(part, "set_opacity"):
+                part.set_opacity(1, family=False)
 
     def interpolate_mobject(self, alpha: float) -> None:
         n_submobs = len(self.all_submobs)
@@ -547,7 +594,7 @@ class ShowIncreasingSubsets(Animation):
 
     def update_submobject_list(self, index: int) -> None:
         for mobj in self.all_submobs[:index]:
-            mobj.set_opacity(1)
+            self._show_submobject(mobj)
         for mobj in self.all_submobs[index:]:
             mobj.set_opacity(0)
 
@@ -658,7 +705,7 @@ class ShowSubmobjectsOneByOne(ShowIncreasingSubsets):
         for mobj in current_submobjects[:-1]:
             mobj.set_opacity(0)
         if len(current_submobjects) > 0:
-            current_submobjects[-1].set_opacity(1)
+            self._show_submobject(current_submobjects[-1])
 
 
 # TODO, this is broken...
@@ -776,11 +823,7 @@ class TypeWithCursor(AddTextLetterByLetter):
         super().clean_up_from_scene(scene)
 
     def update_submobject_list(self, index: int) -> None:
-        for mobj in self.all_submobs[:index]:
-            mobj.set_opacity(1)
-
-        for mobj in self.all_submobs[index:]:
-            mobj.set_opacity(0)
+        super().update_submobject_list(index)
 
         if index != 0:
             self.cursor.next_to(
