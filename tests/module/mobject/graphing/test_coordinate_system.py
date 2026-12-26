@@ -18,10 +18,37 @@ from manim import (
     NumberPlane,
     PolarPlane,
     ThreeDAxes,
+    ValueTracker,
+    always_redraw,
     config,
     tempconfig,
 )
 from manim import CoordinateSystem as CS
+
+
+@pytest.mark.parametrize("explicit_range", [True, False])
+def test_redrawn_axes_plot_uses_updated_range(explicit_range):
+    x_max = ValueTracker(10)
+    axes = always_redraw(
+        lambda: Axes(
+            x_range=[0, x_max.get_value(), 1],
+            y_range=[-1, 1, 0.5],
+            x_length=x_max.get_value(),
+            tips=False,
+        )
+    )
+    curve = always_redraw(
+        lambda: axes.plot(
+            np.sin, x_range=[0, x_max.get_value()] if explicit_range else None
+        )
+    )
+
+    x_max.set_value(6)
+    axes.update(0)
+    curve.update(0)
+
+    assert curve.get_end()[0] == pytest.approx(axes.x_axis.get_end()[0])
+    np.testing.assert_allclose(axes.p2c(curve.get_end()), [6, np.sin(6)])
 
 
 def test_log_axis_coordinate_round_trip():

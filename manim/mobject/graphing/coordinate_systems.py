@@ -14,6 +14,7 @@ __all__ = [
 import fractions as fr
 import numbers
 from collections.abc import Callable, Iterable, Sequence
+from copy import copy
 from typing import TYPE_CHECKING, Any, Self, TypeVar, overload
 
 import numpy as np
@@ -1991,6 +1992,41 @@ class Axes(VGroup, CoordinateSystem):
         ]
 
         self.shift(-self.coords_to_point(*lines_center_point))
+
+    def become(
+        self,
+        mobject: Mobject,
+        match_height: bool = False,
+        match_width: bool = False,
+        match_depth: bool = False,
+        match_center: bool = False,
+        stretch: bool = False,
+    ) -> Self:
+        """Match geometry and keep the coordinate mapping of replacement 2D axes."""
+        super().become(
+            mobject,
+            match_height=match_height,
+            match_width=match_width,
+            match_depth=match_depth,
+            match_center=match_center,
+            stretch=stretch,
+        )
+        if isinstance(mobject, Axes) and self.dimension == mobject.dimension == 2:
+            # Geometry alone does not update the coordinate mapping.
+            self.x_range = copy(mobject.x_range)
+            self.y_range = copy(mobject.y_range)
+            for axis, target in (
+                (self.x_axis, mobject.x_axis),
+                (self.y_axis, mobject.y_axis),
+            ):
+                axis.x_range = target.x_range.copy()
+                axis.x_min, axis.x_max, axis.x_step = (
+                    target.x_min,
+                    target.x_max,
+                    target.x_step,
+                )
+                axis.scaling = target.scaling
+        return self
 
     @staticmethod
     def _update_default_configs(
