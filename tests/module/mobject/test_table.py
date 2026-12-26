@@ -96,3 +96,33 @@ def test_empty_label_iterables_are_treated_as_absent():
 
     assert len(table_without_col_labels.get_row_labels()) == 2
     assert len(table_without_col_labels.get_col_labels()) == 0
+
+
+def test_table_keeps_empty_first_entry():
+    """An empty first entry is kept, so positions map to the right entries.
+
+    Regression test for https://github.com/ManimCommunity/manim/issues/3396
+    """
+    table = Table([["", "B"], ["C", "D"]])
+
+    assert len(table.get_entries()) == 4
+    assert table.get_entries((1, 1)) is table.get_entries_without_labels((1, 1))
+    assert table.get_entries((2, 2)) is table.get_entries_without_labels((2, 2))
+
+    table.add_highlighted_cell((2, 2), color=GREEN)
+    assert hasattr(table.get_entries_without_labels((2, 2)), "background_rectangle")
+
+
+def test_table_keeps_empty_first_entry_with_labels():
+    """With row and column labels but no ``top_left_entry``, only the
+    placeholder in the top left corner is left out of the entries.
+    """
+    table = Table(
+        [["", "B"], ["C", "D"]],
+        row_labels=[Circle(), Circle()],
+        col_labels=[Circle(), Circle()],
+    )
+
+    assert len(table.get_entries()) == 8
+    assert table.get_entries((2, 2)) is table.get_entries_without_labels((1, 1))
+    assert table.get_entries((3, 3)) is table.get_entries_without_labels((2, 2))
