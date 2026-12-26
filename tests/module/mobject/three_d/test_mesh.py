@@ -10,7 +10,9 @@ import pytest
 from manim import (
     BLUE,
     BLUE_D,
+    DOWN,
     GREEN,
+    LEFT,
     ORIGIN,
     PI,
     RED,
@@ -47,6 +49,7 @@ from manim import (
     Write,
 )
 from manim.appearance.material import PbrMaterial, UnlitMaterial
+from manim.appearance.paint import LinearGradient
 from manim.utils.space_ops import rotate_vector
 from manim.utils.versioned_fields import field_version
 
@@ -699,6 +702,50 @@ def test_opacity_stops_are_sampled_at_the_original_vertices() -> None:
     mesh.set_fill(opacity=[0, 1]).set_stroke(opacity=[1, 0])
     np.testing.assert_allclose(mesh.rgbas, expected[0])
     np.testing.assert_allclose(mesh.stroke_rgbas, expected[1])
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda **style: Surface(lambda u, v: [u, v, u * v], resolution=4, **style),
+        lambda **style: Sphere(resolution=8, **style),
+        lambda **style: Cylinder(resolution=8, **style),
+        lambda **style: PolygonFace(LEFT, DOWN, RIGHT, UP, **style),
+    ],
+    ids=["surface", "sphere", "cylinder with caps", "polygon"],
+)
+@pytest.mark.parametrize(
+    ("colors", "opacities"),
+    [(RED, [0, 1]), ([RED, WHITE], 0.5), ([RED, WHITE], [0, 1, 0.5])],
+    ids=["opacities", "colors", "both"],
+)
+def test_constructors_of_meshes_take_the_stops_the_setters_take(
+    make: Callable[..., MeshMobject], colors: Any, opacities: Any
+) -> None:
+    # The constructor gets its paints before there are vertices to sample them at.
+    mesh = make(
+        fill_color=colors,
+        fill_opacity=opacities,
+        stroke_color=colors,
+        stroke_opacity=opacities,
+        stroke_width=1,
+    )
+    expected = make(stroke_width=1).set_fill(colors, opacities)
+    expected.set_stroke(colors, opacity=opacities, family=False)
+    assert len(mesh.rgbas) == len(mesh.points)
+    assert len(mesh.stroke_rgbas) == len(mesh.get_faces())
+    np.testing.assert_allclose(mesh.stroke_rgbas, expected.stroke_rgbas)
+    for part, expected_part in zip(_meshes(mesh), _meshes(expected), strict=True):
+        assert part.fill == expected_part.fill
+        np.testing.assert_allclose(part.rgbas, expected_part.rgbas, atol=1e-12)
+
+
+@pytest.mark.parametrize("stops", [list, tuple, iter])
+def test_several_colors_apply_to_fill_and_outlines(
+    stops: Callable[[list[ManimColor]], Any],
+) -> None:
+    surface = Surface(lambda u, v: [u, v, 0], resolution=4, color=stops([RED, BLUE]))
+    assert surface.fill == surface.stroke == LinearGradient([RED, BLUE])
 
 
 def test_smooth_surface_colors_its_points_by_value() -> None:

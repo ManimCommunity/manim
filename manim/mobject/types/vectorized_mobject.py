@@ -96,6 +96,9 @@ class VMobject(Mobject[VM]):
 
     Parameters
     ----------
+    fill_opacity, stroke_opacity, background_stroke_opacity
+        One opacity, or several: evenly spaced stops of a gradient, as
+        :meth:`set_fill` and :meth:`set_stroke` take them.
     background_stroke_color
         The purpose of background stroke is to have something
         that won't overlap fill, e.g.  For text against some
@@ -136,12 +139,12 @@ class VMobject(Mobject[VM]):
     def __init__(
         self,
         fill_color: ParsableManimColor | None = None,
-        fill_opacity: float | None = None,
+        fill_opacity: float | Iterable[float] | None = None,
         stroke_color: ParsableManimColor | None = None,
-        stroke_opacity: float | None = None,
+        stroke_opacity: float | Iterable[float] | None = None,
         stroke_width: float = DEFAULT_STROKE_WIDTH,
         background_stroke_color: ParsableManimColor | None = BLACK,
-        background_stroke_opacity: float | None = None,
+        background_stroke_opacity: float | Iterable[float] | None = None,
         background_stroke_width: float = 0,
         joint_type: LineJointType | None = None,
         close_new_points: bool = False,
@@ -168,14 +171,19 @@ class VMobject(Mobject[VM]):
             kwargs["color"] = solid.color
             if has_alpha:
                 alpha = solid.opacity
-        self.fill = SolidColor(
-            BLACK, (alpha or 0.0) if fill_opacity is None else fill_opacity
-        )
-        self.stroke = SolidColor(
-            BLACK, alpha if stroke_opacity is None else stroke_opacity
-        )
-        self.background_stroke = SolidColor(
-            BLACK if background_stroke_color is None else background_stroke_color,
+        # Used twice: here and with fill_color / stroke_color below.
+        if isinstance(fill_opacity, Iterator):
+            fill_opacity = list(fill_opacity)
+        if isinstance(stroke_opacity, Iterator):
+            stroke_opacity = list(stroke_opacity)
+        # painted() takes one opacity or several, as set_fill and set_stroke do.
+        self.fill = painted(SolidColor(BLACK, alpha or 0.0), None, fill_opacity)
+        self.stroke = painted(SolidColor(BLACK, alpha), None, stroke_opacity)
+        self.background_stroke = painted(
+            SolidColor(
+                BLACK if background_stroke_color is None else background_stroke_color
+            ),
+            None,
             background_stroke_opacity,
         )
         self.stroke_width = stroke_width
