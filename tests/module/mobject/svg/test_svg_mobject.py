@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from manim import *
+from manim.renderer.cairo import CairoRenderer
+from manim.renderer.frame import FrameBuilder
 from tests.helpers.path_utils import get_svg_resource
 
 
@@ -248,3 +250,31 @@ def test_close_command_closes_last_move_not_the_starting_one():
         ),
         decimal=5,
     )
+
+
+def test_svg_mobject_z_index_propagates_to_submobjects(tmp_path: Path):
+    svg_path = tmp_path / "square.svg"
+    svg_path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        '<rect x="0" y="0" width="100" height="100" fill="#ff0000"/>'
+        "</svg>",
+        encoding="utf-8",
+    )
+
+    svg_front = SVGMobject(svg_path, z_index=2)
+    svg_default = SVGMobject(svg_path)
+    svg_neg = SVGMobject(svg_path, z_index=-1)
+
+    assert all(mob.z_index == 2 for mob in svg_front.get_family())
+    assert all(mob.z_index == 0 for mob in svg_default.get_family())
+    assert all(mob.z_index == -1 for mob in svg_neg.get_family())
+
+    camera = Camera()
+    frames = FrameBuilder(64, 64)
+    bg = Rectangle(width=10, height=10, color=BLUE, fill_opacity=1, z_index=1)
+    nodes, frame_config = frames.build(camera, [bg, svg_front])
+    with CairoRenderer() as renderer:
+        pixel_array = renderer.render(nodes, frame_config).pixels()
+    cy, cx = pixel_array.shape[0] // 2, pixel_array.shape[1] // 2
+    assert pixel_array[cy, cx, 0] > 200
+    assert pixel_array[cy, cx, 2] < 50
