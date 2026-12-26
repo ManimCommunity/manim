@@ -575,7 +575,8 @@ class Scene:
     def add_mobjects_from_animations(self, animations: list[Animation]) -> None:
         curr_mobjects = self.get_mobject_family_members()
         for animation in animations:
-            if animation.is_introducer():
+            # Wait keeps a placeholder for the animation machinery, but draws nothing.
+            if isinstance(animation, Wait) or animation.is_introducer():
                 continue
             # Anything animated that's not already in the
             # scene gets added to the scene
