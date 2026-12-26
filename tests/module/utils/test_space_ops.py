@@ -6,7 +6,23 @@ from scipy.spatial.transform import Rotation
 
 from manim.constants import IN, OUT, RIGHT
 from manim.utils.space_ops import *
-from manim.utils.space_ops import shoelace
+from manim.utils.space_ops import normalize_along_axis, shoelace
+
+
+@pytest.mark.parametrize("axis", [0, 1, -1])
+def test_normalize_along_axis(axis):
+    array = np.array([[3.0, 4.0], [0.0, 0.0], [0.0, 2.0]])
+    expected = np.array([[0.6, 0.8], [0.0, 0.0], [0.0, 1.0]])
+    if axis == 0:
+        array, expected = array.T, expected.T
+
+    assert normalize_along_axis(array, axis) is array
+    np.testing.assert_allclose(array, expected)
+
+
+def test_normalize_along_axis_vector():
+    vector = np.array([3.0, 4.0])
+    np.testing.assert_allclose(normalize_along_axis(vector, 0), [0.6, 0.8])
 
 
 def test_rotate_vector():
