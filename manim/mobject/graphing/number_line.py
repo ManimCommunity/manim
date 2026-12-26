@@ -253,7 +253,10 @@ class NumberLine(Line):
 
                 custom_labels = self.scaling.get_custom_labels(
                     tick_range,
-                    unit_decimal_places=decimal_number_config["num_decimal_places"],
+                    unit_decimal_places=decimal_number_config.get(
+                        "num_decimal_places",
+                        self._decimal_places_from_step(x_range[2]),
+                    ),
                 )
 
                 self.add_labels(
