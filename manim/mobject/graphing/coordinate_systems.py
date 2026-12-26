@@ -2024,7 +2024,7 @@ class Axes(VGroup, CoordinateSystem):
             )
         """
         for default_config, passed_config in zip(
-            default_configs, passed_configs, strict=False
+            default_configs, passed_configs, strict=True
         ):
             if passed_config is not None:
                 update_dict_recursively(default_config, passed_config)

@@ -3235,7 +3235,7 @@ class Mobject(Generic[M]):
                 raise ValueError(f"{name} has a mismatching size.")
             return [
                 size if size is not None else measure
-                for size, measure in zip(sizes, measures, strict=False)
+                for size, measure in zip(sizes, measures, strict=True)
             ]
 
         heights = init_sizes(row_heights_list, rows, measured_heigths, "row_heights")
