@@ -714,7 +714,7 @@ class Table(VGroup):
         else:
             return self.elements_without_labels
 
-    def get_entry_without_label(self, pos: Sequence[int]) -> VMobject:
+    def get_entry_without_labels(self, pos: Sequence[int]) -> VMobject:
         """Return one specific entry of the table (without labels).
 
         Parameters
@@ -731,17 +731,17 @@ class Table(VGroup):
         Examples
         --------
 
-        .. manim:: GetEntryWithoutLabelExample
+        .. manim:: GetEntryWithoutLabelsExample
             :save_last_frame:
 
-            class GetEntryWithoutLabelExample(Scene):
+            class GetEntryWithoutLabelsExample(Scene):
                 def construct(self):
                     table = Table(
                         [["First", "Second"],
                         ["Third","Fourth"]],
                         row_labels=[Text("R1"), Text("R2")],
                         col_labels=[Text("C1"), Text("C2")])
-                    table.get_entry_without_label((2,2)).rotate(PI)
+                    table.get_entry_without_labels((2,2)).rotate(PI)
                     self.add(table)
         """
         return self.get_entries_without_labels(pos)
