@@ -832,7 +832,7 @@ class Cone(Surface):
         self._current_phi = 0
         self.base_circle = self.make_cap(base_radius)
         self.base_circle.shift(height * IN)
-        self._set_start_and_end_attributes(direction)
+        self._set_start_and_end_attributes()
         if show_base:
             self.add(self.base_circle)
 
@@ -921,11 +921,11 @@ class Cone(Surface):
         """
         return self.direction
 
-    def _set_start_and_end_attributes(self, direction: Vector3D) -> None:
-        normalized_direction = direction * np.linalg.norm(direction)
-
+    def _set_start_and_end_attributes(self) -> None:
+        # The cone is still pointing along OUT here: _rotate_to_direction()
+        # turns it, together with these two points, towards ``direction``.
         start = self.base_circle.get_center()
-        end = start + normalized_direction * self.new_height
+        end = start + self.new_height * OUT
         self.start_point = VectorizedPoint(start)
         self.end_point = VectorizedPoint(end)
         self.add(self.start_point, self.end_point)
