@@ -4,35 +4,52 @@ from __future__ import annotations
 
 import itertools as it
 import operator as op
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from functools import reduce
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, TypeAlias
 
 import cairo
 import numpy as np
 from PIL import Image
 
-from manim.constants import CapStyleType, LineJointType
-from manim.mobject.mobject import Mobject
-from manim.mobject.types.image_mobject import (
-    AbstractImageMobject,
-    ImageMobjectFromCamera,
+from manim.constants import POINTS_PER_CUBIC_CURVE, CapStyleType, LineJointType
+from manim.renderer._paint import check_path_paints, lit_color, paint_colors
+from manim.renderer._view import (
+    display_points,
+    is_3d,
+    view_transform_center,
 )
-from manim.mobject.types.point_cloud_mobject import PMobject
-from manim.mobject.types.vectorized_mobject import VMobject
+from manim.renderer.protocol import CapabilityError
+from manim.renderer.snapshot import (
+    STROKE_WIDTH_UNIT,
+    InScene,
+    RCameraView,
+    RColorField,
+    RImage,
+    RNode,
+    RPaint,
+    RPath,
+    RPoints,
+    RStroke,
+)
+from manim.typing import RGBAPixelArray
+from manim.utils._path_points import (
+    points_equal_2d,
+    subpath_split_indices,
+)
 from manim.utils.space_ops import cross2d
 
-from .target import _CairoRenderTarget
+from .target import _CairoRenderTarget, _PathCache
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from manim.renderer.protocol import CameraState, LightState
     from manim.typing import (
         FloatRGBA_Array,
-        FloatRGBALike_Array,
         Point3D_Array,
-        RGBAPixelArray,
     )
 
-    from .camera import Camera
 
 _LINE_JOIN_MAP = {
     LineJointType.AUTO: cairo.LineJoin.MITER,  # cairo default; TODO: this could be improved
@@ -48,103 +65,109 @@ _CAP_STYLE_MAP = {
     CapStyleType.SQUARE: cairo.LineCap.SQUARE,
 }
 
-_ImageResolver = Callable[[ImageMobjectFromCamera], np.ndarray | None]
+#: Returns the pixels of a camera view, by its node.
+_ImageResolver: TypeAlias = Callable[[RNode], RGBAPixelArray | None]
 
 
 class _CairoDrawingContext:
-    """Draw mobjects into one renderer-owned target using one semantic camera."""
+    """Draw render snapshots into one renderer-owned target from one camera state."""
 
     def __init__(
         self,
         *,
-        camera: Camera,
+        camera: CameraState,
         target: _CairoRenderTarget,
         image_resolver: _ImageResolver,
+        reference_pixel_size: tuple[int, int],
+        lights: Sequence[LightState] = (),
+        ambient: tuple[float, float, float] = (0.0, 0.0, 0.0),
     ) -> None:
         self.camera = camera
+        #: The frame's lights and ambient light (see :attr:`.RenderConfig.lights`).
+        self.lights = tuple(lights)
+        self.ambient = ambient
+        #: See :attr:`.RenderConfig.reference_pixel_size`.
+        self.reference_pixel_size = reference_pixel_size
         self.target = target
         self.image_resolver = image_resolver
+        self._path_cache: _PathCache | None = None
 
-    def draw(
-        self,
-        mobjects: Iterable[Mobject],
-        *,
-        include_submobjects: bool = True,
-        excluded_mobjects: list[Mobject] | None = None,
-    ) -> None:
+    def start_frame(self) -> None:
+        """Begin a frame of the target: paths cached in the frame before last and
+        not drawn since are dropped.
+        """
         self.target._ensure_open()
-        display_funcs: dict[type[Mobject], Callable[[list[Any]], None]] = {
-            VMobject: self._display_vectorized_mobjects,
-            PMobject: self._display_point_cloud_mobjects,
-            ImageMobjectFromCamera: self._display_image_mobjects,
-            AbstractImageMobject: self._display_image_mobjects,
-            Mobject: lambda batch: None,
-        }
+        # Paths can be cached only where points are drawn where they are: a flat
+        # view (a perspective view projects them anew in each frame).
+        self._path_cache = None if is_3d(self.camera) else self.target.path_cache
+        self.target.field_patterns.next_frame()
+        if self._path_cache is not None:
+            self._path_cache.next_generation()
 
-        def type_or_raise(mobject: Mobject) -> type[Mobject]:
-            for mobject_type in display_funcs:
-                if isinstance(mobject, mobject_type):
-                    return mobject_type
-            raise TypeError(
-                f"Displaying an object of class {type(mobject).__name__} is not supported",
-            )
-
-        with self.camera._drawing():
-            to_display = self.camera.get_mobjects_to_display(
-                mobjects,
-                include_submobjects=include_submobjects,
-                excluded_mobjects=excluded_mobjects,
-            )
-            for group_type, group in it.groupby(to_display, type_or_raise):
-                display_funcs[group_type](list(group))
-
-    def _display_vectorized_mobjects(self, vmobjects: list[VMobject]) -> None:
-        if not vmobjects:
-            return
-        for image, batch in it.groupby(
-            vmobjects,
-            lambda vmobject: vmobject.get_background_image(),
-        ):
-            if image:
-                self._display_background_colored_vmobjects(image, list(batch))
+    def draw_nodes(self, nodes: Sequence[RNode]) -> None:
+        """Draw ``nodes`` in order over what the target holds (after
+        :meth:`start_frame`).
+        """
+        self.target._ensure_open()
+        for payload_type, group in it.groupby(nodes, lambda node: type(node.payload)):
+            if payload_type is RPath:
+                self._display_paths(list(group))
+            elif payload_type is RPoints:
+                self._display_point_clouds(group)
+            elif payload_type is RImage or payload_type is RCameraView:
+                self._display_images(group)
             else:
-                self._display_non_background_colored_vmobjects(batch)
+                raise CapabilityError(
+                    f"The Cairo renderer cannot draw {payload_type.__name__}."
+                )
 
-    def _display_non_background_colored_vmobjects(
-        self,
-        vmobjects: Iterable[VMobject],
-    ) -> None:
+    def _display_paths(self, nodes: Iterable[RNode]) -> None:
         context = self.target.get_context(self.camera)
-        for vmobject in vmobjects:
-            self._display_vectorized(vmobject, context)
+        for node in nodes:
+            self._display_path(node, context)
 
-    def _display_vectorized(
-        self,
-        vmobject: VMobject,
-        context: cairo.Context,
-    ) -> None:
-        self._set_cairo_context_path(context, vmobject)
-        self._apply_stroke(context, vmobject, background=True)
-        self._apply_fill(context, vmobject)
-        self._apply_stroke(context, vmobject)
+    def _display_path(self, node: RNode, context: cairo.Context) -> None:
+        path: RPath = node.payload  # type: ignore[assignment]
+        check_path_paints(path, "Cairo")
+        self._set_cairo_context_path(context, node, path)
+        if path.background_stroke is not None:
+            self._apply_stroke(context, node, path, path.background_stroke)
+        self._apply_fill(context, node, path)
+        self._apply_stroke(context, node, path, path.stroke)
 
     def _set_cairo_context_path(
-        self,
-        context: cairo.Context,
-        vmobject: VMobject,
+        self, context: cairo.Context, node: RNode, path: RPath
     ) -> None:
         # Clear the previous path first: fills and strokes use the *_preserve
-        # variants, so an early return must not leave another mobject's path
-        # behind to be painted in this mobject's style.
+        # variants, so an early return must not leave another node's path
+        # behind to be painted in this node's style.
         context.new_path()
-        points = self.camera.transform_points_pre_display(vmobject, vmobject.points)
-        if len(points) == 0:
+        cache = self._path_cache
+        key = node.key
+        if cache is not None and key is not None:
+            matrix = context.get_matrix()
+            view = (matrix.xx, matrix.yy, matrix.x0, matrix.y0)
+            cached = cache.get(key, view)
+            if cached is not None:
+                context.append_path(cached)
+                return
+            if self._build_cairo_context_path(context, node, path):
+                cache.put(key, view, context.copy_path())
             return
+        self._build_cairo_context_path(context, node, path)
 
-        nppcc = vmobject.n_points_per_cubic_curve
-        split_indices = vmobject.get_subpath_split_indices_from_points(points, n_dims=2)
+    def _build_cairo_context_path(
+        self, context: cairo.Context, node: RNode, path: RPath
+    ) -> bool:
+        """Set the context's path to the node's path; return whether it did."""
+        points = display_points(self.camera, node, path.points)
+        if len(points) == 0:
+            return False
+
+        nppcc = POINTS_PER_CUBIC_CURVE
+        split_indices = subpath_split_indices(points, path.tolerance, n_dims=2)
         if len(split_indices) == 0:
-            return
+            return False
 
         points_xy = points[:, :2].ravel()
         move_to = context.move_to
@@ -175,24 +198,34 @@ class _CairoDrawingContext:
                     points_xy[handle + 4],
                     points_xy[handle + 5],
                 )
-            if vmobject.consider_points_equals_2d(
+            if points_equal_2d(
                 points[start_index],
                 points[end_index - 1],
+                path.tolerance,
             ):
                 close_path()
+        return True
 
     def _set_cairo_context_color(
         self,
         context: cairo.Context,
-        rgbas: FloatRGBALike_Array,
-        vmobject: VMobject,
+        paint: RPaint,
+        node: RNode,
+        path: RPath,
     ) -> None:
-        if len(rgbas) == 1:
+        if isinstance(paint, RColorField):
+            self._set_field_source(context, paint, node)
+            return
+        lit = (
+            lit_color(node, self.camera, self.lights, self.ambient, "Cairo")
+            if paint is path.fill
+            else None
+        )
+        rgbas, ends = paint_colors(paint, lit)
+        if ends is None:
             context.set_source_rgba(*rgbas[0][2::-1], rgbas[0][3])
             return
-
-        points = vmobject.get_gradient_start_and_end_points()
-        points = self.camera.transform_points_pre_display(vmobject, points)
+        points = display_points(self.camera, node, ends)
         pattern = cairo.LinearGradient(
             *it.chain(*(point[:2] for point in points)),
         )
@@ -204,75 +237,76 @@ class _CairoDrawingContext:
             pattern.add_color_stop_rgba(offset, *rgba[2::-1], rgba[3])
         context.set_source(pattern)
 
-    def _apply_fill(self, context: cairo.Context, vmobject: VMobject) -> None:
-        self._set_cairo_context_color(
-            context,
-            self.camera.get_fill_rgbas(vmobject),
-            vmobject,
-        )
-        context.fill_preserve()
+    def _set_field_source(
+        self, context: cairo.Context, field: RColorField, node: RNode
+    ) -> None:
+        """Paint with a color field: its grid as the source, placed in scene
+        coordinates (the context's user space), so Cairo samples it where it
+        draws.
+        """
+        if is_3d(self.camera) or type(node.placement) is not InScene:
+            raise CapabilityError(
+                "The Cairo renderer draws color fields only under a flat camera, "
+                "on mobjects that are not fixed in the frame."
+            )
+        context.set_source(self.target.field_pattern(field))
+
+    @staticmethod
+    def _paint(
+        context: cairo.Context, paint: RPaint, operation: Callable[[], None]
+    ) -> None:
+        """Fill or stroke with ``operation``; a color field's opacity is applied
+        to the drawing as a whole, so its pattern is shared whatever the opacity.
+        """
+        if isinstance(paint, RColorField) and paint.opacity < 1:
+            context.push_group()
+            operation()
+            context.pop_group_to_source()
+            context.paint_with_alpha(paint.opacity)
+            return
+        operation()
+
+    def _apply_fill(self, context: cairo.Context, node: RNode, path: RPath) -> None:
+        self._set_cairo_context_color(context, path.fill, node, path)
+        self._paint(context, path.fill, context.fill_preserve)
 
     def _apply_stroke(
         self,
         context: cairo.Context,
-        vmobject: VMobject,
-        background: bool = False,
+        node: RNode,
+        path: RPath,
+        stroke: RStroke,
     ) -> None:
-        width = vmobject.get_stroke_width(background)
-        if width == 0:
+        if stroke.width == 0:
             return
-        self._set_cairo_context_color(
-            context,
-            self.camera.get_stroke_rgbas(vmobject, background=background),
-            vmobject,
-        )
+        self._set_cairo_context_color(context, stroke.paint, node, path)
         context.set_line_width(
-            width * self.target.settings.cairo_line_width_multiple,
+            stroke.width * STROKE_WIDTH_UNIT,
         )
-        context.set_line_join(_LINE_JOIN_MAP[vmobject.joint_type])
-        context.set_line_cap(_CAP_STYLE_MAP[vmobject.cap_style])
-        context.stroke_preserve()
+        context.set_line_join(_LINE_JOIN_MAP[stroke.joint])
+        context.set_line_cap(_CAP_STYLE_MAP[stroke.cap])
+        self._paint(context, stroke.paint, context.stroke_preserve)
 
-    def _display_background_colored_vmobjects(
-        self,
-        image: Image.Image | str,
-        vmobjects: list[VMobject],
-    ) -> None:
-        """Draw vmobjects that share one background image as a mask over it."""
-        scratch = self.target.get_scratch_target()
-        scratch.clear()
-        scratch_context = _CairoDrawingContext(
-            camera=self.camera,
-            target=scratch,
-            image_resolver=self.image_resolver,
-        )
-        scratch_context._display_non_background_colored_vmobjects(vmobjects)
-        background = self.target.get_background_image(image)
-        colored = np.asarray(
-            background * scratch.pixels.astype(float) / 255,
-            dtype=np.uint8,
-        )
-        self._overlay_rgba_array(self.target.pixels, colored)
-
-    def _display_point_cloud_mobjects(self, pmobjects: list[PMobject]) -> None:
-        for pmobject in pmobjects:
+    def _display_point_clouds(self, nodes: Iterable[RNode]) -> None:
+        for node in nodes:
+            cloud: RPoints = node.payload  # type: ignore[assignment]
             self._display_point_cloud(
-                pmobject,
-                pmobject.points,
-                pmobject.rgbas,
-                self._adjusted_thickness(pmobject.stroke_width),
+                node,
+                cloud.points,
+                cloud.rgbas,
+                self._adjusted_thickness(cloud.stroke_width),
             )
 
     def _display_point_cloud(
         self,
-        pmobject: PMobject,
+        node: RNode,
         points: Point3D_Array,
         rgbas: FloatRGBA_Array,
         thickness: float,
     ) -> None:
         if len(points) == 0:
             return
-        pixel_coords = self._points_to_pixel_coords(pmobject, points)
+        pixel_coords = self._points_to_pixel_coords(node, points)
         pixel_coords = self._thickened_coordinates(pixel_coords, thickness)
         pixel_array = self.target.pixels
         rgba_len = pixel_array.shape[2]
@@ -294,21 +328,16 @@ class _CairoDrawingContext:
         flattened[indices] = int_rgbas
         pixel_array[:, :] = flattened.reshape((height, width, rgba_len))
 
-    def _display_image_mobjects(
-        self,
-        image_mobjects: list[AbstractImageMobject | ImageMobjectFromCamera],
-    ) -> None:
-        for image_mobject in image_mobjects:
-            self._display_image_mobject(image_mobject)
+    def _display_images(self, nodes: Iterable[RNode]) -> None:
+        for node in nodes:
+            self._display_image(node)
 
-    def _display_image_mobject(
-        self,
-        image_mobject: AbstractImageMobject | ImageMobjectFromCamera,
-    ) -> None:
+    def _display_image(self, node: RNode) -> None:
+        image: RImage | RCameraView = node.payload  # type: ignore[assignment]
         source_pixels = (
-            self.image_resolver(image_mobject)
-            if isinstance(image_mobject, ImageMobjectFromCamera)
-            else image_mobject.get_pixel_array()
+            self.image_resolver(node)
+            if isinstance(image, RCameraView)
+            else image.pixel_array
         )
         if source_pixels is None:
             return
@@ -321,10 +350,7 @@ class _CairoDrawingContext:
                 [sub_image.width, sub_image.height],
             ],
         )
-        target_coords = self._points_to_subpixel_coords(
-            image_mobject,
-            image_mobject.points,
-        )
+        target_coords = self._points_to_subpixel_coords(node, image.points)
         int_target_coords = target_coords.astype(np.int64)
         settings = self.target.settings
         # Only rasterize the part of the image that lies inside the frame: the
@@ -385,7 +411,7 @@ class _CairoDrawingContext:
             size=target_size,
             method=Image.Transform.PERSPECTIVE,
             data=coefficients,
-            resample=image_mobject.resampling_algorithm,
+            resample=image.resampling_algorithm,
         )
         full_image = Image.new(
             "RGBA",
@@ -422,14 +448,14 @@ class _CairoDrawingContext:
 
     def _points_to_subpixel_coords(
         self,
-        mobject: Mobject,
+        node: RNode,
         points: Point3D_Array,
     ) -> np.ndarray:
-        points = self.camera.transform_points_pre_display(mobject, points)
+        points = display_points(self.camera, node, points)
         # Use the same view center as the Cairo context transform, so that
         # pixel-placed images and point clouds line up with vectorized mobjects
         # (ThreeDCamera.project_points() has already removed frame_center).
-        shifted_points = points - self.camera.get_view_transform_center()
+        shifted_points = points - view_transform_center(self.camera)
         settings = self.target.settings
         result = np.zeros((len(points), 2))
         result[:, 0] = (
@@ -444,10 +470,10 @@ class _CairoDrawingContext:
 
     def _points_to_pixel_coords(
         self,
-        mobject: Mobject,
+        node: RNode,
         points: Point3D_Array,
     ) -> np.ndarray:
-        return self._points_to_subpixel_coords(mobject, points).astype(np.int64)
+        return self._points_to_subpixel_coords(node, points).astype(np.int64)
 
     def _on_screen_pixels(self, pixel_coords: np.ndarray) -> np.ndarray:
         settings = self.target.settings
@@ -462,8 +488,9 @@ class _CairoDrawingContext:
         )
 
     def _adjusted_thickness(self, thickness: float) -> float:
+        """A point thickness given at the reference size, at the target's size."""
         settings = self.target.settings
-        base_sum = settings.base_pixel_height + settings.base_pixel_width
+        base_sum = sum(self.reference_pixel_size)
         target_sum = settings.pixel_height + settings.pixel_width
         return 1 + (thickness - 1) * base_sum / target_sum
 

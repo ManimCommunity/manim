@@ -40,7 +40,7 @@ __all__ = [
 ]
 
 from collections.abc import Iterable
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
 
 import numpy as np
 
@@ -48,10 +48,8 @@ from manim.mobject.geometry.arc import Circle, Dot
 from manim.mobject.geometry.line import Line
 from manim.mobject.geometry.polygram import Rectangle
 from manim.mobject.geometry.shape_matchers import SurroundingRectangle
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
-from manim.scene.scene import Scene
 
-from .. import config
+from .._config import config
 from ..animation.animation import Animation
 from ..animation.composition import AnimationGroup, Succession
 from ..animation.creation import Create, ShowPartial, Uncreate
@@ -67,6 +65,9 @@ from ..utils.bezier import interpolate, inverse_interpolate
 from ..utils.color import GREY, PURE_YELLOW, ParsableManimColor
 from ..utils.rate_functions import RateFunction, smooth, there_and_back, wiggle
 from ..utils.space_ops import normalize
+
+if TYPE_CHECKING:
+    from manim.scene.scene import Scene
 
 
 class FocusOn(Transform):
@@ -161,7 +162,7 @@ class Indicate(Transform):
         self.scale_factor = scale_factor
         super().__init__(mobject, rate_func=rate_func, **kwargs)
 
-    def create_target(self) -> Mobject | OpenGLMobject:
+    def create_target(self) -> Mobject:
         target = self.mobject.copy()
         target.scale(self.scale_factor)
         target.set_color(self.color)
@@ -248,8 +249,8 @@ class Flash(AnimationGroup):
         animations = self.create_line_anims()
         super().__init__(*animations, group=self.lines)
 
-    def create_lines(self) -> VGroup:
-        lines = VGroup()
+    def create_lines(self) -> VGroup[Line]:
+        lines: VGroup[Line] = VGroup()
         for angle in np.arange(0, TAU, TAU / self.num_lines):
             line = Line(self.point, self.point + self.line_length * RIGHT)
             line.shift((self.flash_radius) * RIGHT)
@@ -556,7 +557,7 @@ class Wiggle(Animation):
         starting_submobject: Mobject,
         alpha: float,
     ) -> Self:
-        submobject.points[:, :] = starting_submobject.points
+        submobject.points = starting_submobject.points
         submobject.scale(
             interpolate(1, self.scale_value, there_and_back(alpha)),
             about_point=self.get_scale_about_point(),

@@ -14,12 +14,10 @@ from manim.mobject.geometry.arc import Dot
 from manim.mobject.geometry.line import Arrow, Line, Vector
 from manim.mobject.geometry.polygram import Rectangle
 from manim.mobject.graphing.coordinate_systems import Axes, NumberPlane
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
 from manim.mobject.text.tex_mobject import MathTex, Tex
-from manim.renderer.cairo.camera import Camera
 from manim.utils.config_ops import update_dict_recursively
 
-from .. import config
+from .._config import config
 from ..animation.animation import Animation
 from ..animation.creation import Create, Write
 from ..animation.fading import FadeOut
@@ -119,10 +117,10 @@ class VectorScene(Scene):
 
     def lock_in_faded_grid(
         self, dimness: float = 0.7, axes_dimness: float = 0.5
-    ) -> None:
+    ) -> NumberPlane:
         """
-        This method freezes the NumberPlane and Axes that were already
-        in the background, and adds new, manipulatable ones to the foreground.
+        Add a faded NumberPlane and Axes over what the scene shows, and return the
+        plane. Mobjects added afterwards are drawn over them.
 
         Parameters
         ----------
@@ -138,12 +136,7 @@ class VectorScene(Scene):
         axes.set_color(WHITE)
         axes.fade(axes_dimness)
         self.add(axes)
-
-        # TODO
-        # error: Missing positional argument "scene" in call to "update_frame" of "CairoRenderer"  [call-arg]
-        self.renderer.update_frame()  # type: ignore[call-arg]
-        self.renderer.camera = Camera(self.renderer.get_frame())
-        self.clear()
+        return plane
 
     def get_vector(self, numerical_vector: Vector3DLike, **kwargs: Any) -> Arrow:
         """
@@ -238,7 +231,7 @@ class VectorScene(Scene):
         self,
         i_hat_color: ParsableManimColor | Iterable[ParsableManimColor] = X_COLOR,
         j_hat_color: ParsableManimColor | Iterable[ParsableManimColor] = Y_COLOR,
-    ) -> VGroup:
+    ) -> VGroup[Vector]:
         """
         Returns a VGroup of the Basis Vectors (1,0) and (0,1)
 
@@ -266,7 +259,7 @@ class VectorScene(Scene):
             )
         )
 
-    def get_basis_vector_labels(self, **kwargs: Any) -> VGroup:
+    def get_basis_vector_labels(self, **kwargs: Any) -> VGroup[ManimTextLabel]:
         """
         Returns naming labels for the basis vectors.
 
@@ -290,11 +283,8 @@ class VectorScene(Scene):
                     vect, label, color=color, label_scale_factor=1, **kwargs
                 )
                 for vect, label, color in [
-                    # Casting i_hat and j_hat to Vector, as the VGroup from
-                    # self.get_basis_vectors() contains two vectors, but the
-                    # type checker is currently not aware of that.
-                    (cast(Vector, i_hat), "\\hat{\\imath}", X_COLOR),
-                    (cast(Vector, j_hat), "\\hat{\\jmath}", Y_COLOR),
+                    (i_hat, "\\hat{\\imath}", X_COLOR),
+                    (j_hat, "\\hat{\\jmath}", Y_COLOR),
                 ]
             )
         )
@@ -674,7 +664,7 @@ class LinearTransformationScene(VectorScene):
             },
         }
 
-        self.ghost_vectors = VGroup()
+        self.ghost_vectors: VGroup[VGroup] = VGroup()
 
         self.foreground_plane_kwargs: dict[str, Any] = {
             "x_range": np.array([-config.frame_width, config.frame_width, 1.0]),
@@ -762,18 +752,20 @@ class LinearTransformationScene(VectorScene):
         """
         self.add_special_mobjects(self.background_mobjects, *mobjects)
 
-    # TODO, this conflicts with Scene.add_foreground_mobject
-    # Please be aware that there is also the method Scene.add_foreground_mobjects.
-    def add_foreground_mobject(self, *mobjects: Mobject) -> None:  # type: ignore[override]
+    def add_foreground_mobject(self, *mobjects: Mobject) -> None:
         """
         Adds the mobjects to the special list
-        self.foreground_mobjects.
+        self.foreground_mobjects and sets their
+        :attr:`~.Mobject.z_index` to 1, so they are drawn above
+        the mobjects with the default z_index.
 
         Parameters
         ----------
         *mobjects
             The mobjects to add to the list
         """
+        for mobject in mobjects:
+            mobject.set_z_index(1)
         self.add_special_mobjects(self.foreground_mobjects, *mobjects)
 
     def add_transformable_mobject(self, *mobjects: Mobject) -> None:
@@ -809,7 +801,7 @@ class LinearTransformationScene(VectorScene):
         mobject.target = target_mobject
         self.add_special_mobjects(self.moving_mobjects, mobject)
 
-    def get_ghost_vectors(self) -> VGroup:
+    def get_ghost_vectors(self) -> VGroup[VGroup]:
         """
         Returns all ghost vectors ever added to ``self``. Each element is a ``VGroup`` of
         two ghost vectors.
@@ -1016,7 +1008,7 @@ class LinearTransformationScene(VectorScene):
         LinearTransformationScene
             The scene with the title added to it.
         """
-        if not isinstance(title, (Mobject, OpenGLMobject)):
+        if not isinstance(title, Mobject):
             title = Tex(title).scale(scale_factor)
         title.to_edge(UP)
         title.add_background_rectangle()
