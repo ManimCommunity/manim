@@ -296,7 +296,7 @@ An overview of important topics, concepts and terms.
 
     Value Tracker
 
-        A mobject without visual representation that stores a value.
+        A mobject without visual representation that stores a numeric value.
 
         .. note::
             Value trackers are commonly used with :meth:`.always_redraw` or other
