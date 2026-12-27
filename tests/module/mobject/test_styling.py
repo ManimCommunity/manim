@@ -74,9 +74,9 @@ def test_mesh_distinguishes_packed_colors_from_channels(count: int) -> None:
     assert mesh.get_fill_color().to_hex() == "#00FF00"
 
 
-def test_vector_groups_hold_paths_only() -> None:
-    with pytest.raises(TypeError, match="Group instead"):
-        VGroup(Square(), Dot3D())
+def test_vector_groups_accept_meshes_alongside_paths() -> None:
+    group = VGroup(Square(), Dot3D()).set_fill(RED)
+    assert all(member.get_fill_color() == RED for member in group)
 
 
 def test_match_style_reaches_the_submobjects_of_a_path() -> None:
@@ -174,9 +174,9 @@ def test_solids_style_their_faces(build: Callable[[], Group]) -> None:
     assert {f.stroke_width for f in faces} == {4}
 
 
-def test_a_cube_is_a_group_of_faces_in_its_style() -> None:
+def test_a_cube_styles_its_faces() -> None:
     cube = Cube(fill_color=RED, fill_opacity=0.4, stroke_width=1)
-    assert isinstance(cube, Group)
+    assert not isinstance(cube, Group)
     assert {f.fill_color.to_hex() for f in cube} == {RED.to_hex()}
     assert {round(f.fill_opacity, 6) for f in cube} == {0.4}
     assert {f.stroke_width for f in cube} == {1}
@@ -203,8 +203,9 @@ def test_groups_reach_members_through_nested_groups_and_pass_over_images() -> No
         assert mob.get_stroke_width() == 3
     assert sphere.fill_color.to_hex() == GREEN.to_hex()
     assert image.pixel_array[0, 0].tolist() == [255, 255, 255, 255]
-    group.set_fill(RED, family=False)
-    assert labelled.get_fill_color().to_hex() == RED.to_hex()
+    with pytest.raises(TypeError, match="has no fill"):
+        group.set_fill(RED, family=False)
+    assert labelled.get_fill_color().to_hex() == GREEN.to_hex()
     assert labelled.submobjects[0].get_fill_color().to_hex() == GREEN.to_hex()
 
 
@@ -219,7 +220,8 @@ def test_match_style_pairs_submobjects_also_through_plain_groups() -> None:
     assert first.get_fill_color().to_hex() == RED.to_hex()
     assert second.get_fill_color().to_hex() == BLUE.to_hex()
     assert target[1].fill_color.to_hex() == GREEN.to_hex()
-    target.match_style(Square().set_fill(BLUE, 1), family=False)
+    with pytest.raises(TypeError, match="match_style"):
+        target.match_style(Square().set_fill(BLUE, 1), family=False)
     assert target[1].fill_color.to_hex() == GREEN.to_hex()
 
 
@@ -308,9 +310,9 @@ def test_scale_stroke_does_not_infer_a_signature_from_a_method_name() -> None:
 
 
 def test_groups_without_members_to_style_raise() -> None:
-    with pytest.raises(TypeError, match="none of the members"):
+    with pytest.raises(TypeError, match="has no"):
         Group(_image()).set_fill(RED)
-    with pytest.raises(TypeError, match="none of the members"):
+    with pytest.raises(TypeError, match="has no"):
         Group(_image()).get_fill_color()
     Group().set_fill(RED)  # nothing to style, nothing wrong
 
@@ -348,7 +350,7 @@ def test_set_material_reaches_paths_and_meshes_of_the_family_and_of_groups() -> 
     from manim.appearance import UnlitMaterial
 
     unlit = UnlitMaterial()
-    # A path's family holds paths; a mesh's holds meshes and paths alike.
+    # Paths and meshes may both have mixed families.
     path, nested = Square(), Circle()
     path.add(nested)
     path.set_material(unlit)
@@ -366,5 +368,5 @@ def test_set_material_reaches_paths_and_meshes_of_the_family_and_of_groups() -> 
     group.set_material(unlit)
     assert square.material is sphere.material is unlit
     assert "material" not in group.__dict__
-    with pytest.raises(TypeError, match="none of the members"):
+    with pytest.raises(TypeError, match="has no"):
         Group(_image()).set_material(unlit)

@@ -541,15 +541,12 @@ def test_surfaces_are_smooth_and_without_outlines_unless_asked() -> None:
             assert part.stroke_width == 0
 
 
-def test_vector_groups_hold_paths_and_groups_hold_meshes() -> None:
-    # Review of #5175 (GniLudio): meshes are not VGroup members; a Group holds them
-    # and styles them, also next to paths.
-    with pytest.raises(TypeError, match="Group instead"):
-        VGroup(Square(), Sphere())
+def test_groups_hold_paths_and_meshes() -> None:
+    assert VGroup is Group
     group = Group(Square(), Sphere(), Dot3D())
     group.set_color(RED)
     assert group[1].fill_color == RED
-    assert isinstance(Cube(), Group)
+    assert not isinstance(Cube(), Group)
     assert not isinstance(Cube(), VMobject)
 
 
@@ -799,7 +796,7 @@ def test_family_false_changes_only_the_mesh_itself() -> None:
     assert base.fill_opacity == 1
 
 
-def test_cube_faces_are_lit_meshes_in_a_group() -> None:
+def test_cube_faces_are_lit_meshes() -> None:
     cube = Cube(side_length=2, fill_color=RED)
 
     assert len(cube) == 6
