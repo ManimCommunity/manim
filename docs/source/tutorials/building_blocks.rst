@@ -178,11 +178,18 @@ interior.  By default, most mobjects have a fully transparent interior so you
 must specify the ``opacity`` parameter to display the color.  An
 opacity of ``1.0`` means fully opaque, while ``0.0`` means fully transparent.
 
-Only instances of :class:`.VMobject` implement :meth:`~.VMobject.set_stroke` and
-:meth:`~.VMobject.set_fill`.  Instances of :class:`.Mobject` implement
-:meth:`.~Mobject.set_color` instead.  The vast majority of pre-defined classes
-are derived from :class:`.VMobject` so it is usually safe to assume that you
-have access to :meth:`~.VMobject.set_stroke` and :meth:`~.VMobject.set_fill`.
+To style several mobjects at once, put them in a :class:`.Group`. For example,
+you could replace the three styling calls above with:
+
+.. code-block:: python
+
+    shapes = Group(circle, square, triangle)
+    shapes.set_stroke(GREEN, width=20)
+    shapes[1:].set_fill(YELLOW, opacity=0.5)
+
+The group refers to the original mobjects. All three get green outlines, but
+only the square and triangle get the yellow fill. A group can also mix different
+kinds of mobjects: ``set_fill`` works on paths and meshes and skips images.
 
 
 Mobject on-screen order

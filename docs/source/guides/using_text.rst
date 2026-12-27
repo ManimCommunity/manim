@@ -113,7 +113,7 @@ Weight specifies the boldness of a font. You can see a list of weights in
         def construct(self):
             import manimpango
 
-            g = VGroup()
+            g = Group()
             weight_list = dict(
                 sorted(
                     {
@@ -252,10 +252,9 @@ You can disable ligatures by passing ``disable_ligatures`` to
 Iterating :class:`~.Text`
 -------------------------
 
-Text objects behave like :class:`VGroups <.VGroup>`. Therefore, you can slice and index
-the text.
-
-For example, you can set each letter to different color by iterating it.
+You can index a :class:`.Text` object, slice it to get a :class:`.Group`,
+or iterate over its submobjects. For example, you can give each letter a
+different color:
 
 .. manim:: IterateColor
     :save_last_frame:
@@ -389,7 +388,7 @@ similar effect with :class:`~.Tex` by enclosing your formula with ``$`` symbols:
             rtarrow0 = MathTex(r"\xrightarrow{x^6y^8}", font_size=96)
             rtarrow1 = Tex(r"$\xrightarrow{x^6y^8}$", font_size=96)
 
-            self.add(VGroup(rtarrow0, rtarrow1).arrange(DOWN))
+            self.add(Group(rtarrow0, rtarrow1).arrange(DOWN))
 
 
 LaTeX commands and keyword arguments

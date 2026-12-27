@@ -726,8 +726,8 @@ one level higher. Consider the following example::
   >>> mob_group = Group(mob1, mob2)
   >>> test_scene.add(mob_group)
   <manim.scene.scene.Scene object at ...>
-  >>> test_scene.mobjects
-  [Group]
+  >>> test_scene.mobjects == [mob_group]
+  True
   >>> test_scene.restructure_mobjects(to_remove=[mob1])
   <manim.scene.scene.Scene object at ...>
   >>> test_scene.mobjects
