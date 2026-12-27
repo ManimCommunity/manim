@@ -3,6 +3,15 @@ Upgrading from Manim 0.22
 
 This page lists what code written for Manim 0.22 needs to change.
 
+Automatic getters and setters are removed
+-----------------------------------------
+
+The deprecated automatic ``get_*`` and ``set_*`` methods on :class:`.Mobject`
+are gone. For example, replace ``mob.get_width()`` with ``mob.width`` and
+``mob.set_width(3)`` with ``mob.width = 3`` or ``mob.set(width=3)`` when
+chaining calls. Explicit methods such as ``get_center()`` and ``set_color()``
+still work.
+
 Mobject arrays are replaced, not changed in place
 -------------------------------------------------
 

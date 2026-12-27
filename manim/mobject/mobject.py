@@ -181,10 +181,6 @@ def _init_owner(cls: type) -> type:
 class Mobject(Generic[M]):
     """Mathematical Object: base class for objects that can be displayed on screen.
 
-    There is a compatibility layer that allows for
-    getting and setting generic attributes with ``get_*``
-    and ``set_*`` methods. See :meth:`set` for more details.
-
     Attributes
     ----------
     submobjects : List[:class:`Mobject`]
@@ -982,29 +978,6 @@ class Mobject(Generic[M]):
         This is a convenience to be used along with :attr:`animate` to
         animate setting attributes.
 
-        In addition to this method, there is a compatibility
-        layer that allows ``get_*`` and ``set_*`` methods to
-        get and set generic attributes. For instance::
-
-            >>> mob = Mobject()
-            >>> mob.set_foo(0)
-            Mobject
-            >>> mob.get_foo()
-            0
-            >>> mob.foo
-            0
-
-        This compatibility layer does not interfere with any
-        ``get_*`` or ``set_*`` methods that are explicitly
-        defined.
-
-        .. warning::
-
-            This compatibility layer is for backwards compatibility
-            and is not guaranteed to stay around. Where applicable,
-            please prefer getting/setting attributes normally or with
-            the :meth:`set` method.
-
         Parameters
         ----------
         **kwargs
@@ -1029,53 +1002,6 @@ class Mobject(Generic[M]):
             setattr(self, attr, value)
 
         return self
-
-    def __getattr__(self, attr: str) -> types.MethodType:
-        # Add automatic compatibility layer
-        # between properties and get_* and set_*
-        # methods.
-        #
-        # In python 3.9+ we could change this
-        # logic to use str.remove_prefix instead.
-
-        if attr.startswith("get_"):
-            # Remove the "get_" prefix
-            to_get = attr[4:]
-
-            def getter(self: Mobject) -> Any:
-                warnings.warn(
-                    "This method is not guaranteed to stay around. Please prefer "
-                    "getting the attribute normally.",
-                    DeprecationWarning,
-                    stacklevel=2,
-                )
-
-                return getattr(self, to_get)
-
-            # Return a bound method
-            return types.MethodType(getter, self)
-
-        if attr.startswith("set_"):
-            # Remove the "set_" prefix
-            to_set = attr[4:]
-
-            def setter(self: Mobject, value: Any) -> Mobject:
-                warnings.warn(
-                    "This method is not guaranteed to stay around. Please prefer "
-                    "setting the attribute normally or with Mobject.set().",
-                    DeprecationWarning,
-                    stacklevel=2,
-                )
-
-                setattr(self, to_set, value)
-
-                return self
-
-            # Return a bound method
-            return types.MethodType(setter, self)
-
-        # Unhandled attribute, therefore error
-        raise AttributeError(f"{type(self).__name__} object has no attribute '{attr}'")
 
     @property
     def width(self) -> float:
