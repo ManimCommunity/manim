@@ -79,6 +79,12 @@ dl.py .field-list dt {
     font-size: var(--font-size--normal);
 }
 
+.std-term,
+dl.glossary > dt {
+    font-weight: bold;
+    font-style: italic;
+}
+
 h4,
 h5,
 h6 {

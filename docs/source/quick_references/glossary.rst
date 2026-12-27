@@ -6,7 +6,7 @@ An overview of important topics, concepts and terms.
 
 .. glossary::
 
-    .animate Syntax
+    .animate syntax
 
         Syntantic sugar for creating transformation animations.
 
@@ -42,7 +42,7 @@ An overview of important topics, concepts and terms.
 
         To pass arguments to the transform animation, use `.animate(...)`.
 
-    Critical Point
+    critical point
 
         One of the 27 primary points of a mobjects bounding box.
 
@@ -109,7 +109,7 @@ An overview of important topics, concepts and terms.
                                 )
                                 self.add(dot, label)
 
-    Animation
+    animation
 
         Animates a mobject over time.
 
@@ -117,12 +117,12 @@ An overview of important topics, concepts and terms.
             See the :doc:`Animation Glossary </glossaries/animations>` for an overview
             of available animations.
 
-    Animation Group
+    animation group
 
         Combines multiple animations into one, by applying the animations simultaneously
         or one after another.
 
-    Bezier Curve
+    bezier curve
 
         A curve defined by a sequence of control points.
 
@@ -149,7 +149,7 @@ An overview of important topics, concepts and terms.
                                 *dots,
                             )
 
-    Bounding Box
+    bounding box
 
         The rectangular box enclosing a mobject. Most mobject operations act on the
         bounding box.
@@ -164,30 +164,30 @@ An overview of important topics, concepts and terms.
                     bounding_box = SurroundingRectangle(mobject, buff=0)
                     self.add(mobject, bounding_box)
 
-    Caching
+    caching
 
         Each play call is cached so that rerendering only needs to
         evaluate changed parts.
 
-    Camera
+    camera
 
         The "eyes" of the scene. Determines which part is visible and how it is
         projected onto the frame. It itself is a mobject, so its position, orientation
         and zoom can be changed and animated like with other mobjects.
 
-    Group
+    group
 
         A mobject without an appearance that combines other mobjects into one.
 
-    Interpolation
+    interpolation
 
         Determining intermediate values between a start and an end value.
 
-    Mobject (Mathematical Object)
+    mathematical object (Mobject)
 
         The base class of objects that can be added to a scene.
 
-    Path Function
+    path function
 
         A function to interpolate between two points.
 
@@ -269,26 +269,26 @@ An overview of important topics, concepts and terms.
                             self.add(TracedPath(mobject.get_center, stroke_color=GRAY))
                             self.play(Transform(mobject, target, path_func=path_func))
 
-    Rate Function
+    rate function
 
         A function to interpolate between 0 and 1.
 
         .. note::
             See :mod:`.rate_functions` for common rate functions.
 
-    Submobject
+    submobject
 
         A mobject contained in another mobject.
 
-    Transform
+    transform
 
         An animation that transitions from one mobject to another.
 
-    Updater
+    updater
 
         A function that is called once every frame.
 
-    Value Tracker
+    value tracker
 
         A mobject without visual representation that stores a numeric value.
 
@@ -308,6 +308,6 @@ An overview of important topics, concepts and terms.
                     self.add(dot, label)
                     self.play(tracker.animate.set_value(10), run_time=5)
 
-    VMobject (Vectorized Mobject)
+    vectorized mobject (VMobject)
 
         A mobject consisting out of points and (bezier) curves.
