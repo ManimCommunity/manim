@@ -9,6 +9,8 @@ in vec3 unit_normal;
 
 in float stroke_width;
 in vec4 color;
+in float gradient;
+out float v_gradient;
 
 // Bezier control point
 out vec3 bp;
@@ -31,4 +33,5 @@ void main(){
 
     v_stroke_width = STROKE_WIDTH_CONVERSION * stroke_width;
     v_color = color;
+    v_gradient = gradient;
 }
