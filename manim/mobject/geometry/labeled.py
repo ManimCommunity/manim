@@ -18,7 +18,7 @@ from manim.mobject.geometry.shape_matchers import (
 from manim.mobject.text.tex_mobject import MathTex
 from manim.mobject.text.text_mobject import Text
 from manim.mobject.text.typst_mobject import Typst
-from manim.mobject.types.vectorized_mobject import VGroup
+from manim.mobject.types.vectorized_mobject import VMobject
 from manim.utils.color import WHITE
 from manim.utils.polylabel import polylabel
 
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from manim.typing import ManimTextLabel, Point3DLike_Array
 
 
-class Label(VGroup):
+class Label(VMobject):
     """A Label consisting of text surrounded by a frame.
 
     Parameters
@@ -111,7 +111,6 @@ class Label(VGroup):
         # Add a frame around the label
         self.frame = SurroundingRectangle(self.rendered_label, **frame_config)
 
-        # Add components to the VGroup
         self.add(self.background_rect, self.rendered_label, self.frame)
 
 

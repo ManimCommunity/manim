@@ -6,7 +6,7 @@ __all__ = ["SampleSpace", "BarChart"]
 
 
 from collections.abc import Iterable, MutableSequence, Sequence
-from typing import Any, Self, cast
+from typing import Any, Self, overload
 
 import numpy as np
 
@@ -14,9 +14,10 @@ from manim._config import config, logger
 from manim.constants import *
 from manim.mobject.geometry.polygram import Rectangle
 from manim.mobject.graphing.coordinate_systems import Axes
+from manim.mobject.mobject import Mobject
 from manim.mobject.svg.brace import Brace
 from manim.mobject.text.tex_mobject import MathTex, Tex
-from manim.mobject.types.vectorized_mobject import VGroup, VMobject
+from manim.mobject.types.vectorized_mobject import VGroup
 from manim.typing import Vector3D
 from manim.utils.color import (
     BLUE_E,
@@ -147,7 +148,7 @@ class SampleSpace(Rectangle):
     def get_subdivision_braces_and_labels(
         self,
         parts: VGroup[SampleSpace],
-        labels: list[str | VMobject],
+        labels: Sequence[str | Mobject],
         direction: Vector3D,
         buff: float = SMALL_BUFF,
         min_num_quads: int = 1,
@@ -156,7 +157,7 @@ class SampleSpace(Rectangle):
         braces: VGroup[Brace] = VGroup()
         for label, part in zip(labels, parts, strict=False):
             brace = Brace(part, direction, min_num_quads=min_num_quads, buff=buff)
-            if isinstance(label, VMobject):
+            if isinstance(label, Mobject):
                 label_mob = label
             else:
                 label_mob = MathTex(label)
@@ -164,7 +165,6 @@ class SampleSpace(Rectangle):
             label_mob.next_to(brace, direction, buff)
 
             braces.add(brace)
-            assert isinstance(label_mob, VMobject)
             label_mobs.add(label_mob)
         parts.braces = braces  # type: ignore[attr-defined]
         parts.labels = label_mobs  # type: ignore[attr-defined]
@@ -173,11 +173,11 @@ class SampleSpace(Rectangle):
             "direction": direction,
             "buff": buff,
         }
-        return VGroup(parts.braces, parts.labels)
+        return VGroup(braces, label_mobs)
 
     def get_side_braces_and_labels(
         self,
-        labels: list[str | VMobject],
+        labels: Sequence[str | Mobject],
         direction: Vector3D = LEFT,
         **kwargs: Any,
     ) -> VGroup[VGroup]:
@@ -188,14 +188,14 @@ class SampleSpace(Rectangle):
         )
 
     def get_top_braces_and_labels(
-        self, labels: list[str | VMobject], **kwargs: Any
+        self, labels: Sequence[str | Mobject], **kwargs: Any
     ) -> VGroup[VGroup]:
         assert hasattr(self, "vertical_parts")
         parts = self.vertical_parts
         return self.get_subdivision_braces_and_labels(parts, labels, UP, **kwargs)
 
     def get_bottom_braces_and_labels(
-        self, labels: list[str | VMobject], **kwargs: Any
+        self, labels: Sequence[str | Mobject], **kwargs: Any
     ) -> VGroup[VGroup]:
         assert hasattr(self, "vertical_parts")
         parts = self.vertical_parts
@@ -211,12 +211,16 @@ class SampleSpace(Rectangle):
                     self.add(getattr(parts, subattr))
         return self
 
-    def __getitem__(self, index: Any) -> VMobject:
+    @overload
+    def __getitem__(self, index: int) -> Mobject: ...
+    @overload
+    def __getitem__(self, index: slice) -> VGroup[Any]: ...
+    def __getitem__(self, index: int | slice) -> Mobject:
         if hasattr(self, "horizontal_parts"):
-            return cast(VMobject, self.horizontal_parts[index])
-        elif hasattr(self, "vertical_parts"):
-            return cast(VMobject, self.vertical_parts[index])
-        return cast(VMobject, super().__getitem__(index))
+            return self.horizontal_parts[index]
+        if hasattr(self, "vertical_parts"):
+            return self.vertical_parts[index]
+        return super().__getitem__(index)
 
 
 class BarChart(Axes):

@@ -55,7 +55,7 @@ Examples
 
 from __future__ import annotations
 
-from typing import Self
+from typing import Self, overload
 
 __all__ = [
     "Table",
@@ -81,11 +81,12 @@ from ..animation.animation import Animation
 from ..animation.composition import AnimationGroup
 from ..animation.creation import Create, Write
 from ..animation.fading import FadeIn
+from ..mobject.mobject import Mobject
 from ..mobject.types.vectorized_mobject import VGroup, VMobject
 from ..utils.color import BLACK, PURE_YELLOW, ManimColor, ParsableManimColor
 
 
-class Table(VGroup):
+class Table(VMobject):
     r"""A mobject that displays a table on the screen.
 
     Parameters
@@ -94,9 +95,9 @@ class Table(VGroup):
         A non-empty, finite iterable of equally sized iterables. The content has
         to be valid input for the callable set in ``element_to_mobject``.
     row_labels
-        An iterable of :class:`~.VMobject` representing the labels of each row.
+        An iterable of :class:`~.Mobject` representing the labels of each row.
     col_labels
-        An iterable of :class:`~.VMobject` representing the labels of each column.
+        An iterable of :class:`~.Mobject` representing the labels of each column.
     top_left_entry
         The top-left entry of the table, can only be specified if row and
         column labels are given.
@@ -125,7 +126,7 @@ class Table(VGroup):
     line_config
         Dict passed to :class:`~.Line`, customizes the lines of the table.
     kwargs
-        Additional arguments to be passed to :class:`~.VGroup`.
+        Additional arguments to be passed to :class:`~.VMobject`.
 
     Examples
     --------
@@ -190,10 +191,10 @@ class Table(VGroup):
 
     def __init__(
         self,
-        table: Iterable[Iterable[float | str | VMobject]],
-        row_labels: Iterable[VMobject] | None = None,
-        col_labels: Iterable[VMobject] | None = None,
-        top_left_entry: VMobject | None = None,
+        table: Iterable[Iterable[float | str | Mobject]],
+        row_labels: Iterable[Mobject] | None = None,
+        col_labels: Iterable[Mobject] | None = None,
+        top_left_entry: Mobject | None = None,
         v_buff: float = 0.8,
         h_buff: float = 1.3,
         include_outer_lines: bool = False,
@@ -204,17 +205,17 @@ class Table(VGroup):
         background_rectangle_color: ParsableManimColor = BLACK,
         element_to_mobject: Callable[
             [float | str],
-            VMobject,
+            Mobject,
         ]
         | Callable[
-            [VMobject],
-            VMobject,
+            [Mobject],
+            Mobject,
         ]
         | Callable[
-            [float | str | VMobject],
-            VMobject,
+            [float | str | Mobject],
+            Mobject,
         ]
-        | type[VMobject] = Paragraph,
+        | type[Mobject] = Paragraph,
         element_to_mobject_config: dict = {},
         arrange_in_grid_config: dict = {},
         line_config: dict = {},
@@ -248,7 +249,7 @@ class Table(VGroup):
                 raise ValueError("Not all rows in table have the same length.")
 
         super().__init__(**kwargs)
-        mob_table: list[list[VMobject]] = self._table_to_mob_table(table_data)
+        mob_table: list[list[Mobject]] = self._table_to_mob_table(table_data)
         self.elements_without_labels = VGroup(*it.chain(*mob_table))
         mob_table = self._add_labels(mob_table)
         self._organize_mob_table(mob_table)
@@ -269,9 +270,9 @@ class Table(VGroup):
 
     def _table_to_mob_table(
         self,
-        table: Iterable[Iterable[float | str | VMobject]],
-    ) -> list[list[VMobject]]:
-        """Initializes the entries of ``table`` as :class:`~.VMobject`.
+        table: Iterable[Iterable[float | str | Mobject]],
+    ) -> list[list[Mobject]]:
+        """Initializes the entries of ``table`` as :class:`~.Mobject`.
 
         Parameters
         ----------
@@ -282,30 +283,30 @@ class Table(VGroup):
         Returns
         --------
         List
-            List of :class:`~.VMobject` from the entries of ``table``.
+            List of :class:`~.Mobject` from the entries of ``table``.
         """
         return [
             [
-                # error: Argument 1 has incompatible type "float | str | VMobject"; expected "float | str"  [arg-type]
-                # error: Argument 1 has incompatible type "float | str | VMobject"; expected "VMobject"  [arg-type]
+                # error: Argument 1 has incompatible type "float | str | Mobject"; expected "float | str"  [arg-type]
+                # error: Argument 1 has incompatible type "float | str | Mobject"; expected "Mobject"  [arg-type]
                 self.element_to_mobject(item, **self.element_to_mobject_config)  # type: ignore[arg-type]
                 for item in row
             ]
             for row in table
         ]
 
-    def _organize_mob_table(self, table: Sequence[Sequence[VMobject]]) -> VGroup:
-        """Arranges the :class:`~.VMobject` of ``table`` in a grid.
+    def _organize_mob_table(self, table: Sequence[Sequence[Mobject]]) -> VGroup:
+        """Arranges the :class:`~.Mobject` of ``table`` in a grid.
 
         Parameters
         ----------
         table
-            A 2D iterable object with :class:`~.VMobject` entries.
+            A 2D iterable object with :class:`~.Mobject` entries.
 
         Returns
         --------
         :class:`~.VGroup`
-            The :class:`~.VMobject` of the ``table`` in a :class:`~.VGroup` already
+            The :class:`~.Mobject` of the ``table`` in a :class:`~.VGroup` already
             arranged in a table-like grid.
         """
         help_table = VGroup()
@@ -320,7 +321,7 @@ class Table(VGroup):
         )
         return help_table
 
-    def _add_labels(self, mob_table: list[list[VMobject]]) -> list[list[VMobject]]:
+    def _add_labels(self, mob_table: list[list[Mobject]]) -> list[list[Mobject]]:
         """Adds labels to an in a grid arranged :class:`~.VGroup`.
 
         Parameters
@@ -585,10 +586,14 @@ class Table(VGroup):
             row.set_color(color)
         return self
 
+    @overload
+    def get_entries(self, pos: None = None) -> VGroup: ...
+    @overload
+    def get_entries(self, pos: Sequence[int]) -> Mobject: ...
     def get_entries(
         self,
         pos: Sequence[int] | None = None,
-    ) -> VMobject | VGroup:
+    ) -> Mobject:
         """Return the individual entries of the table (including labels) or one specific entry
         if the parameter, ``pos``,  is set.
 
@@ -600,9 +605,9 @@ class Table(VGroup):
 
         Returns
         -------
-        Union[:class:`~.VMobject`, :class:`~.VGroup`]
+        Union[:class:`~.Mobject`, :class:`~.VGroup`]
             :class:`~.VGroup` containing all entries of the table (including labels)
-            or the :class:`~.VMobject` at the given position if ``pos`` is set.
+            or the :class:`~.Mobject` at the given position if ``pos`` is set.
 
         Examples
         --------
@@ -637,7 +642,7 @@ class Table(VGroup):
         else:
             return self.elements
 
-    def get_entry(self, pos: Sequence[int]) -> VMobject:
+    def get_entry(self, pos: Sequence[int]) -> Mobject:
         """Return one specific entry of the table (including labels).
 
         Parameters
@@ -648,8 +653,8 @@ class Table(VGroup):
 
         Returns
         -------
-        :class:`~.VMobject`
-            The :class:`~.VMobject` at the given position.
+        :class:`~.Mobject`
+            The :class:`~.Mobject` at the given position.
 
         Examples
         --------
@@ -669,10 +674,14 @@ class Table(VGroup):
         """
         return self.get_entries(pos)
 
+    @overload
+    def get_entries_without_labels(self, pos: None = None) -> VGroup: ...
+    @overload
+    def get_entries_without_labels(self, pos: Sequence[int]) -> Mobject: ...
     def get_entries_without_labels(
         self,
         pos: Sequence[int] | None = None,
-    ) -> VMobject | VGroup:
+    ) -> Mobject:
         """Return the individual entries of the table (without labels) or one specific entry
         if the parameter, ``pos``, is set.
 
@@ -684,9 +693,9 @@ class Table(VGroup):
 
         Returns
         -------
-        Union[:class:`~.VMobject`, :class:`~.VGroup`]
+        Union[:class:`~.Mobject`, :class:`~.VGroup`]
             :class:`~.VGroup` containing all entries of the table (without labels)
-            or the :class:`~.VMobject` at the given position if ``pos`` is set.
+            or the :class:`~.Mobject` at the given position if ``pos`` is set.
 
         Examples
         --------
@@ -714,7 +723,7 @@ class Table(VGroup):
         else:
             return self.elements_without_labels
 
-    def get_entry_without_labels(self, pos: Sequence[int]) -> VMobject:
+    def get_entry_without_labels(self, pos: Sequence[int]) -> Mobject:
         """Return one specific entry of the table (without labels).
 
         Parameters
@@ -725,8 +734,8 @@ class Table(VGroup):
 
         Returns
         -------
-        :class:`~.VMobject`
-            The :class:`~.VMobject` at the given position.
+        :class:`~.Mobject`
+            The :class:`~.Mobject` at the given position.
 
         Examples
         --------
@@ -986,10 +995,10 @@ class Table(VGroup):
     def create(
         self,
         lag_ratio: float = 1,
-        line_animation: Callable[[VMobject | VGroup], Animation] = Create,
-        label_animation: Callable[[VMobject | VGroup], Animation] = Write,
-        element_animation: Callable[[VMobject | VGroup], Animation] = Create,
-        entry_animation: Callable[[VMobject | VGroup], Animation] = FadeIn,
+        line_animation: Callable[[VGroup], Animation] = Create,
+        label_animation: Callable[[VGroup], Animation] = Write,
+        element_animation: Callable[[VGroup], Animation] = Create,
+        entry_animation: Callable[[BackgroundRectangle], Animation] = FadeIn,
         **kwargs: Any,
     ) -> AnimationGroup:
         """Customized create-type function for tables.
@@ -1091,8 +1100,7 @@ class MathTable(Table):
     def __init__(
         self,
         table: Iterable[Iterable[float | str]],
-        element_to_mobject: Callable[[float | str], VMobject]
-        | type[VMobject] = MathTex,
+        element_to_mobject: Callable[[float | str], Mobject] | type[Mobject] = MathTex,
         **kwargs: Any,
     ):
         """
@@ -1146,9 +1154,8 @@ class MobjectTable(Table):
 
     def __init__(
         self,
-        table: Iterable[Iterable[VMobject]],
-        element_to_mobject: Callable[[VMobject], VMobject]
-        | type[VMobject] = lambda m: m,
+        table: Iterable[Iterable[Mobject]],
+        element_to_mobject: Callable[[Mobject], Mobject] | type[Mobject] = lambda m: m,
         **kwargs: Any,
     ):
         """
@@ -1197,8 +1204,7 @@ class IntegerTable(Table):
     def __init__(
         self,
         table: Iterable[Iterable[float | str]],
-        element_to_mobject: Callable[[float | str], VMobject]
-        | type[VMobject] = Integer,
+        element_to_mobject: Callable[[float | str], Mobject] | type[Mobject] = Integer,
         **kwargs: Any,
     ):
         """
@@ -1242,8 +1248,8 @@ class DecimalTable(Table):
     def __init__(
         self,
         table: Iterable[Iterable[float | str]],
-        element_to_mobject: Callable[[float | str], VMobject]
-        | type[VMobject] = DecimalNumber,
+        element_to_mobject: Callable[[float | str], Mobject]
+        | type[Mobject] = DecimalNumber,
         element_to_mobject_config: dict = {"num_decimal_places": 1},
         **kwargs: Any,
     ):

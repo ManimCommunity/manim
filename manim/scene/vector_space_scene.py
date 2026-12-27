@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
-from manim.animation.creation import DrawBorderThenFill, Group
+from manim.animation.creation import DrawBorderThenFill
 from manim.mobject.geometry.arc import Dot
 from manim.mobject.geometry.line import Arrow, Line, Vector
 from manim.mobject.geometry.polygram import Rectangle
@@ -25,7 +25,7 @@ from ..animation.growing import GrowArrow
 from ..animation.transform import ApplyFunction, ApplyPointwiseFunction, Transform
 from ..constants import *
 from ..mobject.matrix import Matrix
-from ..mobject.mobject import Mobject
+from ..mobject.mobject import Group, Mobject
 from ..mobject.types.vectorized_mobject import VGroup, VMobject
 from ..scene.scene import Scene
 from ..utils.color import (
@@ -392,20 +392,20 @@ class VectorScene(Scene):
 
     def position_x_coordinate(
         self,
-        x_coord: MathTex,
+        x_coord: Mobject,
         x_line: Line,
         vector: Vector3DLike,
-    ) -> MathTex:  # TODO Write DocStrings for this.
+    ) -> Mobject:  # TODO Write DocStrings for this.
         x_coord.next_to(x_line, -np.sign(vector[1]) * UP)
         x_coord.set_color(X_COLOR)
         return x_coord
 
     def position_y_coordinate(
         self,
-        y_coord: MathTex,
+        y_coord: Mobject,
         y_line: Line,
         vector: Vector3DLike,
-    ) -> MathTex:  # TODO Write DocStrings for this.
+    ) -> Mobject:  # TODO Write DocStrings for this.
         y_coord.next_to(y_line, np.sign(vector[0]) * RIGHT)
         y_coord.set_color(Y_COLOR)
         return y_coord
@@ -478,7 +478,7 @@ class VectorScene(Scene):
 
     def vector_to_coords(
         self,
-        vector: Vector3DLike,
+        vector: Arrow | Vector3DLike,
         integer_labels: bool = True,
         clean_up: bool = True,
     ) -> tuple[Matrix, Line, Line]:
@@ -510,7 +510,9 @@ class VectorScene(Scene):
         else:
             arrow = Vector(vector)
             show_creation = True
-        array = arrow.coordinate_label(integer_labels=integer_labels)
+        # Only Vector provides coordinate_label; a plain Arrow may be passed too.
+        label_vector = arrow if isinstance(arrow, Vector) else Vector(arrow.get_end())
+        array = label_vector.coordinate_label(integer_labels=integer_labels)
         x_line = Line(ORIGIN, vector[0] * RIGHT)
         y_line = Line(x_line.get_end(), arrow.get_end())
         x_line.set_color(X_COLOR)
@@ -966,7 +968,7 @@ class LinearTransformationScene(VectorScene):
             The MathTex of the label.
         """
         # TODO: Clear up types in this function. This is currently a mess.
-        label_mob = self.label_vector(vector, label, **kwargs)
+        label_mob = cast(MathTex, self.label_vector(vector, label, **kwargs))
         label_mob_any = cast(Any, label_mob)
         if new_label:
             label_mob_any.target_text = new_label
@@ -979,7 +981,7 @@ class LinearTransformationScene(VectorScene):
         if "animate" in label_mob_any.kwargs:
             label_mob_any.kwargs.pop("animate")
         self.transformable_labels.append(label_mob)
-        return cast(MathTex, label_mob)
+        return label_mob
 
     def add_title(
         self,

@@ -25,7 +25,7 @@ from manim.mobject.graphing.scale import LinearBase, _ScaleBase
 from manim.mobject.text.numbers import DecimalNumber
 from manim.mobject.text.tex_mobject import MathTex, SingleStringMathTex, Tex
 from manim.mobject.text.typst_mobject import MathTypst, Typst
-from manim.mobject.types.vectorized_mobject import VGroup, VMobject
+from manim.mobject.types.vectorized_mobject import VGroup
 from manim.utils.bezier import interpolate
 from manim.utils.config_ops import merge_dicts_recursively
 from manim.utils.space_ops import normalize
@@ -464,7 +464,7 @@ class NumberLine(Line):
         font_size: float | None = None,
         label_constructor: type[SingleStringMathTex] | None = None,
         **number_config: dict[str, Any],
-    ) -> VMobject:
+    ) -> DecimalNumber:
         """Generates a positioned :class:`~.DecimalNumber` mobject
         generated according to ``label_constructor``.
 
@@ -514,12 +514,16 @@ class NumberLine(Line):
             num_mob.shift(num_mob[0].width * LEFT / 2)
         return num_mob
 
-    def get_number_mobjects(self, *numbers: float, **kwargs: Any) -> VGroup:
-        if len(numbers) == 0:
-            numbers = self.default_numbers_to_display()
-        return VGroup([self.get_number_mobject(number, **kwargs) for number in numbers])
+    def get_number_mobjects(
+        self, *numbers: float, **kwargs: Any
+    ) -> VGroup[DecimalNumber]:
+        if not numbers:
+            numbers = tuple(
+                x for x in self.get_tick_range() if x not in self.numbers_to_exclude
+            )
+        return VGroup(self.get_number_mobject(number, **kwargs) for number in numbers)
 
-    def get_labels(self) -> VGroup:
+    def get_labels(self) -> VGroup[DecimalNumber]:
         return self.get_number_mobjects()
 
     def add_numbers(
@@ -579,7 +583,7 @@ class NumberLine(Line):
 
     def add_labels(
         self,
-        dict_values: dict[float, str | float | VMobject],
+        dict_values: dict[float, str | float | Mobject],
         direction: Point3DLike | None = None,
         buff: float | None = None,
         font_size: float | None = None,
@@ -644,11 +648,11 @@ class NumberLine(Line):
 
     def _create_label_tex(
         self,
-        label_tex: str | float | VMobject,
+        label_tex: str | float | Mobject,
         label_constructor: type[ManimTextLabel] | None = None,
         **kwargs: Any,
-    ) -> VMobject:
-        """Checks if the label is a :class:`~.VMobject`, otherwise, creates a
+    ) -> Mobject:
+        """Checks if the label is a :class:`~.Mobject`, otherwise, creates a
         label by passing ``label_tex`` to ``label_constructor``.
 
         Parameters
@@ -664,10 +668,10 @@ class NumberLine(Line):
 
         Returns
         -------
-        :class:`~.VMobject`
+        :class:`~.Mobject`
             The label.
         """
-        if isinstance(label_tex, VMobject):
+        if isinstance(label_tex, Mobject):
             return label_tex
         if label_constructor is None:
             label_constructor = self.label_constructor

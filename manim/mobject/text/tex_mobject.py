@@ -33,6 +33,7 @@ from typing import Any, Self
 from manim._config import config, logger
 from manim.constants import *
 from manim.mobject.geometry.line import Line
+from manim.mobject.mobject import Mobject
 from manim.mobject.svg.svg_mobject import SVGMobject
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils.tex import TexTemplate
@@ -516,7 +517,7 @@ class MathTex(SingleStringMathTex):
         deeper based on the structure of tex_strings (as a list
         of tex_strings)
         """
-        new_submobjects: list[VMobject] = []
+        new_submobjects: list[Mobject] = []
         try:
             for tex_string, tex_string_id in self._main_matches:
                 mtp = MathTexPart()
@@ -582,7 +583,7 @@ class MathTex(SingleStringMathTex):
                     self.id_to_vgroup_dict[match[1]].set_color(color)
         return self
 
-    def index_of_part(self, part: VMobject) -> int:
+    def index_of_part(self, part: Mobject) -> int:
         index, *_ = next(
             ((i, mob) for i, mob in enumerate(self) if mob == part), [None]
         )
@@ -591,7 +592,13 @@ class MathTex(SingleStringMathTex):
         return index
 
     def sort_alphabetically(self) -> Self:
-        self.submobjects.sort(key=lambda m: m.get_tex_string())
+        self.submobjects.sort(
+            key=lambda m: (
+                m.tex_string
+                if isinstance(m, (MathTexPart, SingleStringMathTex))
+                else ""
+            )
+        )
         return self
 
 
@@ -692,7 +699,7 @@ class BulletedList(Tex):
     def fade_all_but(self, index_or_string: int | str, opacity: float = 0.5) -> Self:
         arg = index_or_string
         if isinstance(arg, str):
-            part: VGroup | VMobject | None = self.get_part_by_tex(arg)
+            part: Mobject | None = self.get_part_by_tex(arg)
             if part is None:
                 raise Exception(
                     f"Could not locate part by provided tex string '{arg}'."

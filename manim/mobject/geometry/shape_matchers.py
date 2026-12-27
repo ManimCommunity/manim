@@ -18,7 +18,7 @@ from manim.constants import (
 from manim.mobject.geometry.line import Line
 from manim.mobject.geometry.polygram import RoundedRectangle
 from manim.mobject.mobject import Group, Mobject
-from manim.mobject.types.vectorized_mobject import VGroup
+from manim.mobject.types.vectorized_mobject import VMobject
 from manim.utils.color import BLACK, PURE_YELLOW, RED, ParsableManimColor
 
 
@@ -159,7 +159,7 @@ class BackgroundRectangle(SurroundingRectangle):
         return self
 
 
-class Cross(VGroup[Line]):
+class Cross(VMobject[Line]):
     """Creates a cross.
 
     Parameters
@@ -192,9 +192,8 @@ class Cross(VGroup[Line]):
         scale_factor: float = 1.0,
         **kwargs: Any,
     ) -> None:
-        super().__init__(
-            Line(UP + LEFT, DOWN + RIGHT), Line(UP + RIGHT, DOWN + LEFT), **kwargs
-        )
+        super().__init__(**kwargs)
+        self.add(Line(UP + LEFT, DOWN + RIGHT), Line(UP + RIGHT, DOWN + LEFT))
         if mobject is not None:
             self.replace(mobject, stretch=True)
         self.scale(scale_factor)
