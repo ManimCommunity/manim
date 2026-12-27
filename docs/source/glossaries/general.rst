@@ -134,24 +134,6 @@ An overview of important topics, concepts and terms.
 
         .. tabs::
 
-            .. tab:: Quadratic Bezier Curve
-
-                .. manim:: QuadraticCurveScene
-                    :save_last_frame:
-                    :hide_source:
-
-                    class QuadraticCurveScene(Scene):
-                        def construct(self) -> None:
-                            points = [LEFT * 4 + DOWN * 2, UP * 2, RIGHT * 4 + DOWN * 2]
-                            curve = VMobject(color=BLUE)
-                            curve.start_new_path(points[0])
-                            curve.add_quadratic_bezier_curve_to(points[1], points[2])
-                            dots = [Dot(point, color=YELLOW) for point in points]
-                            self.add(
-                                curve,
-                                *dots,
-                            )
-
             .. tab:: Cubic Bezier Curve
 
                 .. manim:: CubicCurveScene
