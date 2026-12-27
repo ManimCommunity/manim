@@ -231,6 +231,12 @@ class Animation:
         if self.is_remover():
             scene.remove(self.mobject)
 
+    def _requires_scene_root(self) -> bool:
+        """Does this animation need its group itself, not just its members,
+        registered in the scene? For example, cleanup may remove the group.
+        """
+        return self.is_remover()
+
     def _setup_scene(self, scene: Scene) -> None:
         """Setup up the :class:`~.Scene` before starting the animation.
 

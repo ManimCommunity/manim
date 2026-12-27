@@ -136,6 +136,10 @@ class TransformMatchingAbstractBase(AnimationGroup):
             shape_map[key].add(sm)
         return shape_map
 
+    def _requires_scene_root(self) -> bool:
+        # Cleanup removes the assembled group, not its individual animations.
+        return True
+
     def clean_up_from_scene(self, scene: Scene) -> None:
         # Interpolate all animations back to 0 to ensure source mobjects remain unchanged.
         for anim in self.animations:

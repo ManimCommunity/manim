@@ -102,10 +102,10 @@ class ChangeSpeed(Animation):
         affects_speed_updaters: bool = True,
         **kwargs,
     ) -> None:
-        if issubclass(type(anim), AnimationGroup):
+        if isinstance(anim, AnimationGroup):
             self.anim = type(anim)(
                 *map(self.setup, anim.animations),
-                group=anim.group,
+                group=anim.group if anim._explicit_group else None,
                 run_time=anim.run_time,
                 rate_func=anim.rate_func,
                 lag_ratio=anim.lag_ratio,
@@ -213,7 +213,7 @@ class ChangeSpeed(Animation):
             **kwargs,
         )
 
-    def setup(self, anim):
+    def setup(self, anim: Animation | _AnimationBuilder) -> Animation:
         if type(anim) is Wait:
             anim.interpolate = types.MethodType(
                 lambda self, alpha: self.rate_func(alpha), anim

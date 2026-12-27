@@ -209,6 +209,19 @@ class Transform(Animation):
         # in subclasses
         return self.target_mobject
 
+    def _requires_scene_root(self) -> bool:
+        # Alignment can introduce new members. They would be invisible if
+        # only the original members were registered. Transforms like Rotate
+        # that build their target in begin() have an empty placeholder here.
+        target = self.target_mobject
+        return (
+            super()._requires_scene_root()
+            or self.replace_mobject_with_target_in_scene
+            or bool(target.get_updaters())
+            or target.has_points()
+            or len(target.submobjects) > len(self.mobject.submobjects)
+        )
+
     def clean_up_from_scene(self, scene: Scene) -> None:
         super().clean_up_from_scene(scene)
         if self.replace_mobject_with_target_in_scene:
@@ -896,6 +909,10 @@ class FadeTransform(Transform):
 
     def get_all_families_zipped(self):
         return Animation.get_all_families_zipped(self)
+
+    def _requires_scene_root(self) -> bool:
+        # Cleanup exchanges the temporary pair for the actual target.
+        return True
 
     def clean_up_from_scene(self, scene):
         Animation.clean_up_from_scene(self, scene)

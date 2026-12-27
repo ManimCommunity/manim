@@ -58,6 +58,7 @@ class AnimationGroup(Animation):
         arg_anim = flatten_iterable_parameters(animations)
         self.animations = [prepare_animation(anim) for anim in arg_anim]
         self.rate_func = rate_func
+        self._explicit_group = group is not None
         if group is None:
             mobjects = remove_list_redundancies(
                 [anim.mobject for anim in self.animations if not anim.is_introducer()],
@@ -69,6 +70,9 @@ class AnimationGroup(Animation):
             self.group, rate_func=self.rate_func, lag_ratio=lag_ratio, **kwargs
         )
         self.run_time: float = self.init_run_time(run_time)
+
+    def _requires_scene_root(self) -> bool:
+        return self._explicit_group or super()._requires_scene_root()
 
     def get_all_mobjects(self) -> Sequence[Mobject]:
         return list(self.group)
