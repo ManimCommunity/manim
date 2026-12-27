@@ -83,7 +83,6 @@ import numpy as np
 
 if TYPE_CHECKING:
     from manim.mobject.text.text_mobject import Text
-    from manim.mobject.three_d.mesh import MeshMobject
     from manim.scene.scene import Scene
 
 from manim.constants import RIGHT, TAU
@@ -98,13 +97,43 @@ from ..utils.bezier import integer_interpolate
 from ..utils.rate_functions import double_smooth, linear
 
 
+def _check_drawable(
+    mobject: Mobject | None, animation: str, *, outline: bool = False
+) -> None:
+    """Check the parts the animation will draw, not the container's style API."""
+    if not isinstance(mobject, Mobject):
+        raise TypeError(f"{animation} only works for Mobjects.")
+    parts = mobject.family_members_with_points()
+    # An empty group has nothing to draw. For other empty mobjects (e.g.
+    # Text("")), check the object itself so a bare Mobject still gives an error.
+    if not parts and not isinstance(mobject, Group):
+        parts = [mobject]
+    for part in parts:
+        partial = callable(getattr(part, "pointwise_become_partial", None))
+        if outline and not (
+            partial
+            and _supports(part, "set_fill")
+            and _supports(part, "set_stroke")
+            and _supports(part, "match_style")
+        ):
+            raise TypeError(
+                f"{animation} only works for vectorized Mobjects, meshes, and "
+                f"groups of them; cannot draw {type(part).__name__}."
+            )
+        if not partial:
+            raise TypeError(
+                f"{animation} only works for paths, meshes, point clouds, and "
+                f"groups of them; cannot draw {type(part).__name__}."
+            )
+
+
 class ShowPartial(Animation):
-    """Abstract class for Animations that show the VMobject partially.
+    """Abstract class for animations that show a mobject partially.
 
     Raises
     ------
     :class:`TypeError`
-        If ``mobject`` is not an instance of :class:`~.VMobject`.
+        If any member with points cannot be drawn partially.
 
     See Also
     --------
@@ -112,20 +141,14 @@ class ShowPartial(Animation):
 
     """
 
-    def __init__(
-        self,
-        mobject: VMobject | MeshMobject | None,
-        **kwargs,
-    ):
-        # Each part with points is drawn in part (a group itself has none): paths,
-        # meshes and point clouds can be. A mobject without points is checked itself.
-        parts = [] if mobject is None else mobject.family_members_with_points()
-        if not all(
-            callable(getattr(part, "pointwise_become_partial", None))
-            for part in parts or [mobject]
-        ):
-            raise TypeError(f"{self.__class__.__name__} only works for VMobjects.")
-        super().__init__(mobject, **kwargs)
+    def _typecheck_input(self, mobject: Mobject | None) -> None:
+        _check_drawable(mobject, type(self).__name__)
+
+    def get_all_families_zipped(self) -> Iterable[tuple]:
+        # A partial drawing can temporarily have no points (e.g. a point cloud
+        # at alpha=0). Keep the pairs aligned by filtering on the original only.
+        families = (mob.get_family() for mob in self.get_all_mobjects())
+        return (pair for pair in zip(*families, strict=False) if pair[1].has_points())
 
     def interpolate_submobject(
         self,
@@ -142,17 +165,17 @@ class ShowPartial(Animation):
 
 
 class Create(ShowPartial):
-    """Incrementally show a VMobject.
+    """Incrementally show a mobject.
 
     Parameters
     ----------
     mobject
-        The VMobject to animate.
+        A path, mesh, point cloud, or a group of these mobjects.
 
     Raises
     ------
     :class:`TypeError`
-        If ``mobject`` is not an instance of :class:`~.VMobject`.
+        If any member with points cannot be drawn partially.
 
     Examples
     --------
@@ -170,7 +193,7 @@ class Create(ShowPartial):
 
     def __init__(
         self,
-        mobject: VMobject | MeshMobject,
+        mobject: Mobject,
         lag_ratio: float = 1.0,
         introducer: bool = True,
         **kwargs,
@@ -200,7 +223,7 @@ class Uncreate(Create):
 
     def __init__(
         self,
-        mobject: VMobject,
+        mobject: Mobject,
         reverse_rate_function: bool = True,
         remover: bool = True,
         **kwargs,
@@ -215,7 +238,7 @@ class Uncreate(Create):
 
 
 class DrawBorderThenFill(Animation):
-    """Draw the border first and then show the fill.
+    """Draw the border first and then show the fill of paths, meshes or groups of them.
 
     Examples
     --------
@@ -228,7 +251,7 @@ class DrawBorderThenFill(Animation):
 
     def __init__(
         self,
-        vmobject: VMobject,
+        vmobject: Mobject,
         run_time: float = 2,
         rate_func: Callable[[float], float] = double_smooth,
         stroke_width: float = 2,
@@ -248,18 +271,7 @@ class DrawBorderThenFill(Animation):
         self.outline = self.get_outline()
 
     def _typecheck_input(self, mobject: Mobject | None) -> None:
-        # The outline is drawn in part and styled: each part with points must have
-        # set_stroke and match_style (a path or a mesh). A mobject without points
-        # (an empty Text) is checked itself.
-        parts = [] if mobject is None else mobject.family_members_with_points()
-        if mobject is None or not all(
-            _supports(part, "set_stroke") and _supports(part, "match_style")
-            for part in parts or [mobject]
-        ):
-            raise TypeError(
-                f"{self.__class__.__name__} only works for vectorized Mobjects, "
-                "meshes, and groups of them"
-            )
+        _check_drawable(mobject, type(self).__name__, outline=True)
 
     def begin(self) -> None:
         self.outline = self.get_outline()
@@ -269,10 +281,12 @@ class DrawBorderThenFill(Animation):
         outline = self.mobject.copy()
         for sm in outline.family_members_with_points():
             sm.set_fill(opacity=0, family=False)
-            sm.set_stroke(color=self.get_stroke_color(sm), width=self.stroke_width)
+            sm.set_stroke(
+                color=self.get_stroke_color(sm), width=self.stroke_width, family=False
+            )
         return outline
 
-    def get_stroke_color(self, vmobject: VMobject) -> ManimColor:
+    def get_stroke_color(self, vmobject: Mobject) -> ManimColor | None:
         if self.stroke_color:
             return self.stroke_color
         elif vmobject.get_stroke_width() > 0:
@@ -294,13 +308,13 @@ class DrawBorderThenFill(Animation):
         index, subalpha = integer_interpolate(0, 2, alpha)
         if index == 0:
             submobject.pointwise_become_partial(outline, 0, subalpha)
-            submobject.match_style(outline)
+            submobject.match_style(outline, family=False)
         else:
             submobject.interpolate(outline, starting_submobject, subalpha)
 
 
 class Write(DrawBorderThenFill):
-    """Simulate hand-writing a :class:`~.Text` or hand-drawing a :class:`~.VMobject`.
+    """Simulate hand-writing a :class:`~.Text` or hand-drawing paths, meshes or groups of them.
 
     Examples
     --------
@@ -328,7 +342,7 @@ class Write(DrawBorderThenFill):
 
     def __init__(
         self,
-        vmobject: VMobject,
+        vmobject: Mobject,
         rate_func: Callable[[float], float] = linear,
         reverse: bool = False,
         **kwargs,
@@ -354,7 +368,7 @@ class Write(DrawBorderThenFill):
 
     def _set_default_config_from_length(
         self,
-        vmobject: VMobject,
+        vmobject: Mobject,
         run_time: float | None,
         lag_ratio: float | None,
     ) -> tuple[float, float]:
@@ -380,7 +394,7 @@ class Write(DrawBorderThenFill):
 
 
 class Unwrite(Write):
-    """Simulate erasing by hand a :class:`~.Text` or a :class:`~.VMobject`.
+    """Simulate erasing by hand a :class:`~.Text` or paths, meshes or groups of them.
 
     Parameters
     ----------
@@ -409,7 +423,7 @@ class Unwrite(Write):
 
     def __init__(
         self,
-        vmobject: VMobject,
+        vmobject: Mobject,
         rate_func: Callable[[float], float] = linear,
         reverse: bool = True,
         **kwargs,
@@ -466,7 +480,6 @@ class SpiralIn(Animation):
         fade_in_fraction=0.3,
         **kwargs,
     ) -> None:
-        self.shapes = shapes.copy()
         self.scale_factor = scale_factor
         self.shape_center = shapes.get_center()
         self.fade_in_fraction = fade_in_fraction
@@ -483,21 +496,15 @@ class SpiralIn(Animation):
 
     def interpolate_mobject(self, alpha: float) -> None:
         alpha = self.rate_func(alpha)
-        for original_shape, shape in zip(self.shapes, self.mobject, strict=True):
+        for shape in self.mobject:
             shape.restore()
-            fill_opacity = original_shape.get_fill_opacity()
-            stroke_opacity = original_shape.get_stroke_opacity()
-            new_fill_opacity = min(
-                fill_opacity, alpha * fill_opacity / self.fade_in_fraction
-            )
-            new_stroke_opacity = min(
-                stroke_opacity, alpha * stroke_opacity / self.fade_in_fraction
-            )
             shape.shift((shape.final_position - shape.initial_position) * alpha)
             shape.rotate(TAU * alpha, about_point=self.shape_center)
             shape.rotate(-TAU * alpha, about_point=shape.get_center_of_mass())
-            shape.set_fill(opacity=new_fill_opacity)
-            shape.set_stroke(opacity=new_stroke_opacity)
+            # Fade each member from its own saved style, including images and
+            # nested groups whose members can have different opacities.
+            if alpha < self.fade_in_fraction:
+                shape.fade(1 - alpha / self.fade_in_fraction)
 
 
 class ShowIncreasingSubsets(Animation):

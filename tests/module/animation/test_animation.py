@@ -1,8 +1,18 @@
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
-from manim import Animation, FadeIn, Scene, Square
+from manim import (
+    Animation,
+    Broadcast,
+    Circle,
+    FadeIn,
+    Group,
+    ImageMobject,
+    Scene,
+    Square,
+)
 
 
 def test_animation_zero_total_run_time():
@@ -68,3 +78,19 @@ def test_an_animation_without_run_time_is_complete_during_the_play():
     # After begin() sets the start state, every frame shows the end state.
     assert alphas[0] == 0
     assert alphas[1:] == [1] * (len(alphas) - 1)
+
+
+def test_broadcast_keeps_unfilled_shapes_unfilled_in_mixed_groups() -> None:
+    image = ImageMobject(np.full((2, 2, 4), 255, np.uint8))
+    group = Group(Square(), Circle(fill_opacity=1), image)
+    anim = Broadcast(group, n_mobs=1)
+    anim.begin()
+    outline, filled, picture = anim.animations[0].mobject
+    assert outline.get_fill_opacity() == 0
+    assert outline.get_stroke_opacity() == 1
+    assert filled.get_fill_opacity() == 1
+    assert picture.pixel_array[..., 3].min() == 255
+    anim.finish()
+    assert outline.get_stroke_opacity() == 0
+    assert filled.get_fill_opacity() == 0
+    assert not picture.pixel_array[..., 3].any()

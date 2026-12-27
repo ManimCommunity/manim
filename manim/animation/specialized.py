@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from manim.animation.transform import Restore
-from manim.mobject.mobject import Mobject
+from manim.mobject.mobject import Mobject, _supports
 
 from ..constants import *
 from .composition import LaggedStart
@@ -70,25 +70,29 @@ class Broadcast(LaggedStart):
 
         anims = []
 
-        # Works by saving the mob that is passed into the animation, scaling it to 0 (or the initial_width) and then restoring the original mob.
-        fill_o = bool(mobject.fill_opacity)
+        # Keep unfilled shapes unfilled, even next to filled shapes in a group.
+        # Decide this before changing any opacity: the final one is often zero.
+        stroke_only = [
+            _supports(part, "set_stroke") and not part.get_fill_opacity()
+            for part in mobject.family_members_with_points()
+        ]
+
+        def set_opacity(mob: Mobject, opacity: float) -> None:
+            for part, outline in zip(
+                mob.family_members_with_points(), stroke_only, strict=True
+            ):
+                if outline:
+                    part.set_stroke(opacity=opacity, family=False)
+                elif _supports(part, "set_opacity"):
+                    part.set_opacity(opacity, family=False)
 
         for _ in range(self.n_mobs):
             mob = mobject.copy()
-
-            if fill_o:
-                mob.set_opacity(self.final_opacity)
-            else:
-                mob.set_stroke(opacity=self.final_opacity)
-
+            set_opacity(mob, self.final_opacity)
             mob.move_to(self.focal_point)
             mob.save_state()
             mob.set(width=self.initial_width)
-
-            if fill_o:
-                mob.set_opacity(self.initial_opacity)
-            else:
-                mob.set_stroke(opacity=self.initial_opacity)
+            set_opacity(mob, self.initial_opacity)
 
             anims.append(Restore(mob, remover=remover))
 

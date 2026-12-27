@@ -4,20 +4,18 @@ from __future__ import annotations
 
 __all__ = ["TransformMatchingShapes", "TransformMatchingTex"]
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from manim.mobject.text.tex_mobject import MathTexPart
 
 from ..mobject.mobject import Group, Mobject
-from ..mobject.types.vectorized_mobject import VGroup
 from .composition import AnimationGroup
 from .fading import FadeIn, FadeOut
 from .transform import FadeTransformPieces, Transform
 
 if TYPE_CHECKING:
-    from ..mobject.types.vectorized_mobject import VMobject
     from ..scene.scene import Scene
 
 
@@ -74,8 +72,6 @@ class TransformMatchingAbstractBase(AnimationGroup):
         key_map: dict | None = None,
         **kwargs: Any,
     ):
-        group_type = mobject.get_group_class()
-
         source_map = self.get_shape_map(mobject)
         target_map = self.get_shape_map(target_mobject)
 
@@ -85,16 +81,16 @@ class TransformMatchingAbstractBase(AnimationGroup):
         # Create two mobjects whose submobjects all match each other
         # according to whatever keys are used for source_map and
         # target_map
-        transform_source = group_type()
-        transform_target = group_type()
+        transform_source = Group()
+        transform_target = Group()
         for key in set(source_map).intersection(target_map):
             transform_source.add(source_map[key])
             transform_target.add(target_map[key])
         anims = [Transform(transform_source, transform_target, **kwargs)]
         # User can manually specify when one part should transform
         # into another despite not matching by using key_map
-        key_mapped_source = group_type()
-        key_mapped_target = group_type()
+        key_mapped_source = Group()
+        key_mapped_target = Group()
         for key1, key2 in key_map.items():
             if key1 in source_map and key2 in target_map:
                 key_mapped_source.add(source_map[key1])
@@ -106,8 +102,8 @@ class TransformMatchingAbstractBase(AnimationGroup):
                 FadeTransformPieces(key_mapped_source, key_mapped_target, **kwargs),
             )
 
-        fade_source = group_type()
-        fade_target = group_type()
+        fade_source = Group()
+        fade_target = Group()
         for key in set(source_map).difference(target_map):
             fade_source.add(source_map[key])
         for key in set(target_map).difference(source_map):
@@ -131,13 +127,13 @@ class TransformMatchingAbstractBase(AnimationGroup):
         self.to_remove = [mobject, fade_target_copy]
         self.to_add = target_mobject
 
-    def get_shape_map(self, mobject: Mobject) -> dict:
-        shape_map: dict[int | str, VGroup] = {}
+    def get_shape_map(self, mobject: Mobject) -> dict[int | str, Group]:
+        shape_map: dict[int | str, Group] = {}
         for sm in self.get_mobject_parts(mobject):
             key = self.get_mobject_key(sm)
             if key not in shape_map:
-                shape_map[key] = VGroup()
-            shape_map[key].add(cast("VMobject", sm))
+                shape_map[key] = Group()
+            shape_map[key].add(sm)
         return shape_map
 
     def clean_up_from_scene(self, scene: Scene) -> None:
@@ -270,7 +266,7 @@ class TransformMatchingTex(TransformMatchingAbstractBase):
 
     @staticmethod
     def get_mobject_parts(mobject: Mobject) -> list[Mobject]:
-        if isinstance(mobject, (Group, VGroup)):
+        if isinstance(mobject, Group):
             return [
                 p
                 for s in mobject.submobjects

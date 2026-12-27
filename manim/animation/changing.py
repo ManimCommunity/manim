@@ -7,8 +7,9 @@ __all__ = ["AnimatedBoundary", "TracedPath"]
 from collections.abc import Callable, Sequence
 from typing import Any, Self
 
+from manim.animation.creation import _check_drawable
 from manim.mobject.mobject import Mobject
-from manim.mobject.types.vectorized_mobject import VGroup, VMobject
+from manim.mobject.types.vectorized_mobject import VMobject
 from manim.utils.color import (
     BLUE_B,
     BLUE_D,
@@ -20,8 +21,8 @@ from manim.utils.color import (
 from manim.utils.rate_functions import RateFunction, smooth
 
 
-class AnimatedBoundary(VGroup):
-    """Boundary of a :class:`.VMobject` with animated color change.
+class AnimatedBoundary(VMobject):
+    """Boundary of a path, mesh or group of them with animated color change.
 
     Examples
     --------
@@ -39,7 +40,7 @@ class AnimatedBoundary(VGroup):
 
     def __init__(
         self,
-        vmobject: VMobject,
+        vmobject: Mobject,
         colors: Sequence[ParsableManimColor] = [BLUE_D, BLUE_B, BLUE_E, GREY_BROWN],
         max_stroke_width: float = 3,
         cycle_rate: float = 0.5,
@@ -48,6 +49,7 @@ class AnimatedBoundary(VGroup):
         fade_rate_func: RateFunction = smooth,
         **kwargs: Any,
     ):
+        _check_drawable(vmobject, type(self).__name__, outline=True)
         super().__init__(**kwargs)
         self.colors = colors
         self.max_stroke_width = max_stroke_width
@@ -92,11 +94,12 @@ class AnimatedBoundary(VGroup):
         self.total_time += dt
 
     def full_family_become_partial(
-        self, mob1: VMobject, mob2: VMobject, a: float, b: float
+        self, mob1: Mobject, mob2: Mobject, a: float, b: float
     ) -> Self:
         family1 = mob1.family_members_with_points()
         family2 = mob2.family_members_with_points()
         for sm1, sm2 in zip(family1, family2, strict=False):
+            assert hasattr(sm1, "pointwise_become_partial")
             sm1.pointwise_become_partial(sm2, a, b)
         return self
 

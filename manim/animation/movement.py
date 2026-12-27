@@ -16,12 +16,12 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from ..animation.animation import Animation
+from ..mobject.types.vectorized_mobject import VMobject
 from ..utils.rate_functions import linear
 
 if TYPE_CHECKING:
     from typing import Self
 
-    from manim.mobject.types.vectorized_mobject import VMobject
     from manim.typing import MappingFunction, Point3D
     from manim.utils.rate_functions import RateFunction
 
@@ -109,6 +109,16 @@ class Homotopy(Animation):
 
 
 class SmoothedVectorizedHomotopy(Homotopy):
+    def _typecheck_input(self, mobject: Mobject | None) -> None:
+        super()._typecheck_input(mobject)
+        if mobject is not None and any(
+            not isinstance(part, VMobject)
+            for part in mobject.family_members_with_points()
+        ):
+            raise TypeError(
+                "SmoothedVectorizedHomotopy only works for paths and groups of them."
+            )
+
     def interpolate_submobject(
         self,
         submobject: Mobject,

@@ -4,6 +4,8 @@ a group is not a path, and its class never depends on its members.
 
 from __future__ import annotations
 
+import copy
+import pickle
 
 import numpy as np
 import pytest
@@ -11,22 +13,47 @@ import pytest
 from manim import (
     BLUE,
     GREEN,
+    LEFT,
     ORIGIN,
     PI,
     RED,
     RIGHT,
     UP,
+    WHITE,
+    Axes,
+    CapStyleType,
     Circle,
+    Create,
+    Cube,
+    Dodecahedron,
+    Dot,
+    Dot3D,
+    DrawBorderThenFill,
+    FadeIn,
+    FadeOut,
     Group,
+    GrowFromCenter,
     ImageMobject,
+    Indicate,
+    MathTex,
     Mobject,
+    Octahedron,
     PMobject,
+    PolygonFace,
+    ReplacementTransform,
+    Rotate,
     Sphere,
     Square,
+    Tetrahedron,
     Text,
     Torus,
+    Transform,
+    TransformMatchingShapes,
+    Uncreate,
     VGroup,
     VMobject,
+    Write,
+    tempconfig,
 )
 from manim.appearance.material import PbrMaterial, UnlitMaterial
 
@@ -49,6 +76,13 @@ def _mixed():
 
 def _hex(color):
     return color.to_hex()
+
+
+def _run(animation):
+    animation.begin()
+    animation.interpolate(0.5)
+    animation.finish()
+    return animation
 
 
 # --- One group --------------------------------------------------------------
@@ -132,6 +166,15 @@ def test_style_is_not_stored_on_the_handle():
     assert handle.color == BLUE
     handle.color = RED
     assert b.get_color() == RED
+
+
+def test_color_prefers_drawable_members_of_composites():
+    axes = Axes(axis_config={"color": RED})
+    group = Group(Group(), Mobject(), axes)
+    assert group.get_color() == group.get_stroke_color() == RED
+    assert Group(Mobject(color=BLUE)).color == BLUE
+    with pytest.raises(TypeError, match="no member supporting get_color"):
+        Group(Group()).get_color()
 
 
 def test_family_styling_skips_unsupported_branches_and_visits_shared_members_once():
@@ -333,3 +376,165 @@ def test_bounding_boxes_use_path_anchors():
     assert path.get_top()[1] == pytest.approx(0)
     assert Group(path).get_top()[1] == pytest.approx(0)
     assert Group(path, Square().shift(UP)).get_top()[1] == pytest.approx(2)
+
+
+# --- Solids -----------------------------------------------------------------
+
+
+def test_cube_and_polyhedra_style_as_before():
+    cube = Cube(fill_color=RED, fill_opacity=0.4)
+    assert all(isinstance(face, PolygonFace) for face in cube)
+    assert {round(f.fill_opacity, 6) for f in cube} == {0.4}
+    cube.set_fill(BLUE)
+    assert _hex(cube.get_fill_color()) == _hex(BLUE)
+    for solid in (Tetrahedron(), Octahedron(), Dodecahedron()):
+        solid.set_fill(GREEN, 0.3).set_stroke(WHITE, 1)
+        assert {_hex(f.fill_color) for f in solid.faces} == {_hex(GREEN)}
+        assert isinstance(solid.graph[0], Dot3D)
+        _run(Write(solid))
+
+
+# --- Animations --------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "animation",
+    [FadeIn, FadeOut, GrowFromCenter, Indicate, lambda m: Rotate(m, PI)],
+    ids=["FadeIn", "FadeOut", "GrowFromCenter", "Indicate", "Rotate"],
+)
+@pytest.mark.parametrize(
+    "build", [_paths, _meshes, _mixed], ids=["paths", "meshes", "mixed"]
+)
+def test_general_animations_work_on_every_group(animation, build):
+    _run(animation(build()))
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        _paths,
+        _meshes,
+        lambda: Group(Square(), Sphere()),
+        Cube,
+        lambda: Group(MathTex("x"), Dot()),
+    ],
+    ids=["paths", "meshes", "paths and meshes", "cube", "tex and dot"],
+)
+@pytest.mark.parametrize("animation", [Create, Uncreate, Write, DrawBorderThenFill])
+def test_drawing_in_works_on_groups_of_paths_and_meshes(animation, build):
+    _run(animation(build()))
+
+
+@pytest.mark.parametrize("animation", [Create, Write, DrawBorderThenFill])
+def test_drawing_in_refuses_what_cannot_be_drawn(animation):
+    with pytest.raises(TypeError, match="only works for"):
+        animation(_mixed())
+    if animation is not Create:
+        # Point clouds are drawn in part, but have no outline to draw first.
+        with pytest.raises(TypeError, match="only works for"):
+            animation(Group(Square(), PMobject().add_points([[0, 0, 0], [1, 0, 0]])))
+    with pytest.raises(TypeError, match="only works for"):
+        animation(Mobject())
+
+
+@pytest.mark.parametrize(
+    ("source", "target"),
+    [
+        (_paths, lambda: Square().shift(UP)),
+        (lambda: Square(), lambda: _paths().shift(UP)),
+        (lambda: MathTex("x"), _paths),
+        (_paths, lambda: Group(Square(), Circle(), Dot())),
+        (_mixed, lambda: _mixed().shift(UP)),
+    ],
+    ids=["group to path", "path to group", "tex to group", "2 to 3", "mixed"],
+)
+def test_transforms_between_groups_and_paths(source, target):
+    mobject, goal = source(), target()
+    _run(Transform(mobject, goal))
+    np.testing.assert_allclose(mobject.get_center(), goal.get_center(), atol=1e-6)
+    _run(ReplacementTransform(source(), target()))
+
+
+def test_become_and_matching_shapes_between_groups_and_paths():
+    Square().become(_paths())
+    _paths().become(Square())
+    _run(TransformMatchingShapes(_paths(), Text("ab")))
+
+
+@pytest.mark.parametrize("build", [_paths, _mixed])
+def test_animate_an_empty_selection(build):
+    _run(Transform(Group(), build()))
+    _run(Transform(build(), Group()))
+    group = Group().become(build())
+    assert [type(m) for m in group] == [type(m) for m in build()]
+    empty = Group()
+    group.become(empty)
+    assert not group
+    assert not empty
+    empty.save_state().add(*build()).restore()
+    assert not empty
+
+
+def test_match_points_does_not_turn_a_handle_into_a_path():
+    group = Group(Square())
+    with pytest.raises(TypeError, match="has no points"):
+        group.match_points(Circle())
+    assert not group.has_points()
+
+
+def test_cap_style_reaches_only_paths():
+    image = _image()
+    path = Square()
+    Group(image, path).set_cap_style(CapStyleType.ROUND)
+    assert path.cap_style == CapStyleType.ROUND
+    assert not hasattr(image, "cap_style")
+
+
+# --- Copies ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "build",
+    [_paths, _meshes, _mixed, Cube, Tetrahedron, Group],
+    ids=["paths", "meshes", "mixed", "cube", "tetrahedron", "empty"],
+)
+def test_copies_keep_the_class_and_members(build):
+    group = build()
+    for duplicate in (
+        group.copy(),
+        copy.deepcopy(group),
+        pickle.loads(pickle.dumps(group)),
+    ):
+        assert type(duplicate) is type(group)
+        assert [type(m) for m in duplicate.submobjects] == [
+            type(m) for m in group.submobjects
+        ]
+
+
+# --- Rendering ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("renderer", ["cairo", "opengl"])
+def test_a_group_draws_as_its_members_do(renderer):
+    from manim import Scene
+
+    def frame(*mobjects):
+        with tempconfig(
+            {
+                "renderer": renderer,
+                "dry_run": True,
+                "pixel_width": 64,
+                "pixel_height": 36,
+            }
+        ):
+            scene = Scene()
+            scene.add(*mobjects)
+            return np.asarray(scene.get_image()).astype(int)
+
+    loose = frame(
+        Square().set_fill(RED, 1), Circle().shift(RIGHT), _image().shift(LEFT)
+    )
+    grouped = frame(
+        Group(Square().set_fill(RED, 1), Circle().shift(RIGHT), _image().shift(LEFT))
+    )
+    assert np.abs(loose - grouped).max() == 0
