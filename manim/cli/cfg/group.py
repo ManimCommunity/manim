@@ -9,6 +9,7 @@ group.
 from __future__ import annotations
 
 import contextlib
+import shutil
 from ast import literal_eval
 from pathlib import Path
 from typing import Any, cast
@@ -294,7 +295,7 @@ def show() -> None:
 @cloup.pass_context
 def export(ctx: cloup.Context, directory: str) -> None:
     directory_path = Path(directory)
-    if directory_path.absolute == Path.cwd().absolute:
+    if directory_path.resolve() == Path.cwd().resolve():
         console.print(
             """You are reading the config from the same directory you are exporting to.
 This means that the exported config will overwrite the config for this directory.
@@ -313,6 +314,8 @@ Are you sure you want to continue? (y/n)""",
         ctx.invoke(write)
         from_path = Path.cwd() / "manim.cfg"
         to_path = directory_path / "manim.cfg"
+        if from_path.resolve() != to_path.resolve():
+            shutil.copyfile(from_path, to_path)
 
         console.print(f"Exported final Config at {from_path} to {to_path}.")
     else:

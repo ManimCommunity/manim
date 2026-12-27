@@ -140,6 +140,35 @@ def test_manim_cfg_write_keeps_utf8_values(tmp_path):
         assert "media_dir = ./動画" in cfg_file.read_text(encoding="utf-8")
 
 
+def test_manim_cfg_export_writes_to_directory(tmp_path):
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path) as tmp_dir:
+        result = runner.invoke(
+            main,
+            ["cfg", "export", "-d", "exported"],
+            prog_name="manim",
+            input="\n" * 200,
+        )
+        assert not result.exception
+        exported = Path(tmp_dir) / "exported" / "manim.cfg"
+        assert exported.read_bytes() == (Path(tmp_dir) / "manim.cfg").read_bytes()
+
+
+def test_manim_cfg_export_asks_before_overwriting_cwd(tmp_path):
+    runner = CliRunner()
+    with runner.isolated_filesystem(temp_dir=tmp_path) as tmp_dir:
+        cfg_file = Path(tmp_dir) / "manim.cfg"
+        cfg_file.write_text("[CLI]\nframe_rate = 12\n", encoding="utf-8")
+        result = runner.invoke(
+            main,
+            ["cfg", "export", "-d", "."],
+            prog_name="manim",
+            input="n\n",
+        )
+        assert not result.exception
+        assert cfg_file.read_text(encoding="utf-8") == "[CLI]\nframe_rate = 12\n"
+
+
 def test_manim_init_project(tmp_path):
     command = ["init", "project", "--default", "testproject"]
     runner = CliRunner()
