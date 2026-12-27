@@ -5,7 +5,7 @@ from __future__ import annotations
 __all__ = ["PMobject", "Mobject1D", "Mobject2D", "PGroup", "PointCloudDot", "Point"]
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -112,12 +112,13 @@ class PMobject(Mobject["PMobject"]):
         self.rgbas = np.append(self.rgbas, rgbas, axis=0)
         return self
 
-    def set_color(
+    # Like VMobject.set_color, this takes no ``alpha``, unlike Mobject.set_color.
+    def set_color(  # type: ignore[override]
         self, color: ParsableManimColor = PURE_YELLOW, family: bool = True
     ) -> Self:
         rgba = color_to_rgba(color)
         mobs = self.family_members_with_points() if family else [self]
-        for mob in mobs:
+        for mob in cast("list[PMobject]", mobs):
             mob.rgbas = np.repeat([rgba], len(mob.rgbas), axis=0)
         self.color = ManimColor.parse(color)
         return self
@@ -127,7 +128,7 @@ class PMobject(Mobject["PMobject"]):
 
     def set_stroke_width(self, width: float, family: bool = True) -> Self:
         mobs = self.family_members_with_points() if family else [self]
-        for mob in mobs:
+        for mob in cast("list[PMobject]", mobs):
             mob.stroke_width = width
         return self
 
@@ -147,7 +148,7 @@ class PMobject(Mobject["PMobject"]):
         start_rgba, end_rgba = list(map(color_to_rgba, [inner_color, outer_color]))
         if center is None:
             center = self.get_center()
-        for mob in self.family_members_with_points():
+        for mob in cast("list[PMobject]", self.family_members_with_points()):
             distances = np.abs(self.points - center)
             alphas = np.linalg.norm(distances, axis=1) / radius
 
@@ -164,7 +165,7 @@ class PMobject(Mobject["PMobject"]):
         return self
 
     def filter_out(self, condition: npt.NDArray) -> Self:
-        for mob in self.family_members_with_points():
+        for mob in cast("list[PMobject]", self.family_members_with_points()):
             to_eliminate = ~np.apply_along_axis(condition, 1, mob.points)
             mob.points = mob.points[to_eliminate]
             mob.rgbas = mob.rgbas[to_eliminate]
