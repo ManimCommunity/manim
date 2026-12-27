@@ -42,29 +42,29 @@ An overview of important topics, concepts and terms.
 
         To pass arguments to the transform animation, use `.animate(...)`.
 
-    Anchor Point
+    Critical Point
 
         One of the 27 primary points of a mobjects bounding box.
 
-        A :math:`\{-1,0,1\}^3` vector is often used to refer to a specific anchor and
+        A :math:`\{-1,0,1\}^3` vector is often used to refer to a specific point and
         many of these are predefined as constants, including all on the XY-plane:
 
         .. tabs::
 
             .. tab:: Constants
 
-                .. manim:: AnchorPointsConstantsScene
+                .. manim:: CriticalPointsConstantsScene
                     :save_last_frame:
                     :hide_source:
 
-                    class AnchorPointsConstantsScene(Scene):
+                    class CriticalPointsConstantsScene(Scene):
                         def construct(self) -> None:
                             circle = Circle(radius=2, color=WHITE)
                             self.add(
                                 circle,
                                 SurroundingRectangle(circle, buff=0, color=WHITE, stroke_width=1),
                             )
-                            anchors = (
+                            vectors = (
                                 UL,     UP,      UR,
                                 LEFT, ORIGIN, RIGHT,
                                 DL,    DOWN,     DR,
@@ -73,45 +73,39 @@ An overview of important topics, concepts and terms.
                             def get_label(target: Sequence[float]) -> str:
                                 return next(name for name, val in globals().items() if val is target)
 
-                            for anchor in anchors:
-                                dot = Dot(color=BLUE).move_to(circle.get_critical_point(anchor))
-                                label = Text(get_label(anchor), font_size=24).next_to(
-                                    dot, DOWN if anchor is ORIGIN else anchor, buff=0.1
+                            for vector in vectors:
+                                dot = Dot(color=BLUE).move_to(circle.get_critical_point(vector))
+                                label = Text(get_label(vector), font_size=24).next_to(
+                                    dot, DOWN if vector is ORIGIN else vector, buff=0.1
                                 )
                                 self.add(dot, label)
 
             .. tab:: Vectors
 
-                .. manim:: AnchorPointsVectorScene
+                .. manim:: CriticalPointsVectorScene
                     :save_last_frame:
                     :hide_source:
 
-                    class AnchorPointsVectorScene(Scene):
+                    class CriticalPointsVectorScene(Scene):
                         def construct(self) -> None:
                             circle = Circle(radius=2, color=WHITE)
                             self.add(
                                 circle,
                                 SurroundingRectangle(circle, buff=0, color=WHITE, stroke_width=1),
                             )
-                            anchors = (
-                                UL,
-                                UP,
-                                UR,
-                                LEFT,
-                                ORIGIN,
-                                RIGHT,
-                                DL,
-                                DOWN,
-                                DR,
+                            vectors = (
+                                UL,     UP,      UR,
+                                LEFT, ORIGIN, RIGHT,
+                                DL,    DOWN,     DR,
                             )
 
                             def get_label(target: Sequence[float]) -> str:
                                 return f"{target[0]:.0f},{target[1]:.0f},{target[2]:.0f}"
 
-                            for anchor in anchors:
-                                dot = Dot(color=BLUE).move_to(circle.get_critical_point(anchor))
-                                label = Text(get_label(anchor), font_size=24).next_to(
-                                    dot, DOWN if anchor is ORIGIN else anchor, buff=0.1
+                            for vector in vectors:
+                                dot = Dot(color=BLUE).move_to(circle.get_critical_point(vector))
+                                label = Text(get_label(vector), font_size=24).next_to(
+                                    dot, DOWN if vector is ORIGIN else vector, buff=0.1
                                 )
                                 self.add(dot, label)
 
