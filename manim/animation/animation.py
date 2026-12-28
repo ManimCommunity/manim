@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from manim._config import logger
-from manim.mobject import mobject
-from manim.mobject.mobject import Group, Mobject
+from manim.mobject.mobject import Group, Mobject, _AnimationBuilder
 from manim.utils.rate_functions import linear, smooth
 
 __all__ = ["Animation", "Wait", "Add", "override_animation"]
@@ -526,9 +525,7 @@ class Animation:
             cls.__init__ = cls._original__init__
 
 
-def prepare_animation(
-    anim: Animation | mobject._AnimationBuilder,
-) -> Animation:
+def prepare_animation(anim: Animation | _AnimationBuilder) -> Animation:
     r"""Returns either an unchanged animation, or the animation built
     from a passed animation factory.
 
@@ -555,7 +552,7 @@ def prepare_animation(
         TypeError: Object 42 cannot be converted to an animation
 
     """
-    if isinstance(anim, mobject._AnimationBuilder):
+    if isinstance(anim, _AnimationBuilder):
         return anim.build()
 
     if isinstance(anim, Animation):
