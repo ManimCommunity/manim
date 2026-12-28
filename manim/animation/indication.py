@@ -48,7 +48,6 @@ from manim.mobject.geometry.arc import Circle, Dot
 from manim.mobject.geometry.line import Line
 from manim.mobject.geometry.polygram import Rectangle
 from manim.mobject.geometry.shape_matchers import SurroundingRectangle
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
 
 from .._config import config
 from ..animation.animation import Animation
@@ -163,7 +162,7 @@ class Indicate(Transform):
         self.scale_factor = scale_factor
         super().__init__(mobject, rate_func=rate_func, **kwargs)
 
-    def create_target(self) -> Mobject | OpenGLMobject:
+    def create_target(self) -> Mobject:
         target = self.mobject.copy()
         target.scale(self.scale_factor)
         target.set_color(self.color)
@@ -250,8 +249,8 @@ class Flash(AnimationGroup):
         animations = self.create_line_anims()
         super().__init__(*animations, group=self.lines)
 
-    def create_lines(self) -> VGroup:
-        lines = VGroup()
+    def create_lines(self) -> VGroup[Line]:
+        lines: VGroup[Line] = VGroup()
         for angle in np.arange(0, TAU, TAU / self.num_lines):
             line = Line(self.point, self.point + self.line_length * RIGHT)
             line.shift((self.flash_radius) * RIGHT)
@@ -558,7 +557,7 @@ class Wiggle(Animation):
         starting_submobject: Mobject,
         alpha: float,
     ) -> Self:
-        submobject.points[:, :] = starting_submobject.points
+        submobject.points = starting_submobject.points
         submobject.scale(
             interpolate(1, self.scale_value, there_and_back(alpha)),
             about_point=self.get_scale_about_point(),

@@ -3,20 +3,20 @@
 #include ../include/camera_uniform_declarations.glsl
 
 in vec2 uv_coords;
-in vec2 uv_b2;
+flat in vec2 uv_b2;
 
 in float uv_stroke_width;
 in vec4 color;
-in float uv_anti_alias_width;
+flat in float uv_anti_alias_width;
 
-in float has_prev;
-in float has_next;
-in float bevel_start;
-in float bevel_end;
-in float angle_from_prev;
-in float angle_to_next;
+flat in float has_prev;
+flat in float has_next;
+flat in float bevel_start;
+flat in float bevel_end;
+flat in float angle_from_prev;
+flat in float angle_to_next;
 
-in float bezier_degree;
+flat in float bezier_degree;
 
 out vec4 frag_color;
 
@@ -80,14 +80,20 @@ float modify_distance_for_endpoints(vec2 p, float dist, float t){
 
 
 #include ../include/quadratic_bezier_distance.glsl
+#include ../include/gradient.glsl
+#include ../include/color_field.glsl
 
 
 void main() {
     if (uv_stroke_width == 0) discard;
     float dist_to_curve = min_dist_to_curve(uv_coords, uv_b2, bezier_degree);
-    // An sdf for the region around the curve we wish to color.
-    float signed_dist = abs(dist_to_curve) - 0.5 * uv_stroke_width;
+    // Filter both edges of the stroke, not just the nearest one. Smoothing
+    // abs(distance) - half_width alone leaves a half-opaque center even as
+    // width tends to zero, making subpixel strokes artificially heavy.
+    float half_width = 0.5 * uv_stroke_width;
+    vec2 edges = (abs(dist_to_curve) + vec2(-half_width, half_width)) / uv_anti_alias_width;
+    float coverage = smoothstep(-0.5, 0.5, edges.y) - smoothstep(-0.5, 0.5, edges.x);
 
-    frag_color = color;
-    frag_color.a *= smoothstep(0.5, -0.5, signed_dist / uv_anti_alias_width);
+    frag_color = field_on > 0.5 ? field_color() : path_color(color);
+    frag_color.a *= coverage;
 }

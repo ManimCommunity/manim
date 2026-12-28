@@ -38,8 +38,6 @@ from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils.tex import TexTemplate
 from manim.utils.tex_file_writing import tex_to_svg_file
 
-from ..opengl.opengl_compatibility import ConvertToOpenGL
-
 MATHTEX_SUBSTRING = "substring"
 
 
@@ -74,7 +72,7 @@ class SingleStringMathTex(SVGMobject):
         self.organize_left_to_right = organize_left_to_right
         self.tex_environment = tex_environment
         if tex_template is None:
-            tex_template = config["tex_template"]
+            tex_template = config.tex_template
         self.tex_template: TexTemplate = tex_template
 
         self.tex_string = tex_string
@@ -89,10 +87,6 @@ class SingleStringMathTex(SVGMobject):
             stroke_width=stroke_width,
             height=height,
             color=color,
-            path_string_config={
-                "should_subdivide_sharp_curves": True,
-                "should_remove_null_curves": True,
-            },
             **kwargs,
         )
         self.init_colors()
@@ -217,10 +211,7 @@ class SingleStringMathTex(SVGMobject):
             if submobject.color != BLACK:
                 continue
             submobject.color = self.color
-            if config.renderer == RendererType.OPENGL:
-                submobject.init_colors()
-            elif config.renderer == RendererType.CAIRO:
-                submobject.init_colors(propagate_colors=propagate_colors)
+            submobject.init_colors(propagate_colors=propagate_colors)
         return self
 
 
@@ -284,7 +275,6 @@ class MathTex(SingleStringMathTex):
         tex_environment: str | None = "align*",
         **kwargs: Any,
     ):
-        self.tex_template = kwargs.pop("tex_template", config["tex_template"])
         self.arg_separator = arg_separator
         self.substrings_to_isolate = (
             [] if substrings_to_isolate is None else list(substrings_to_isolate)
@@ -306,7 +296,6 @@ class MathTex(SingleStringMathTex):
             super().__init__(
                 joined_string,
                 tex_environment=self.tex_environment,
-                tex_template=self.tex_template,
                 **kwargs,
             )
             # Save the original tex_string
@@ -604,7 +593,7 @@ class MathTex(SingleStringMathTex):
         return self
 
 
-class MathTexPart(VMobject, metaclass=ConvertToOpenGL):
+class MathTexPart(VMobject):
     tex_string: str
 
     def __repr__(self) -> str:
@@ -751,7 +740,7 @@ class Title(Tex):
         super().__init__(*text_parts, **kwargs)
         self.to_edge(UP)
         if self.include_underline:
-            underline_width = config["frame_width"] - 2
+            underline_width = config.frame_width - 2
             underline = Line(LEFT, RIGHT)
             underline.next_to(self, DOWN, buff=self.underline_buff)
             if self.match_underline_width_to_text:
