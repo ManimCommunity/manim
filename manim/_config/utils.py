@@ -28,7 +28,7 @@ import numpy as np
 
 from manim._config.output import OutputFormat
 from manim.constants import DOWN, LEFT, QUALITIES, RIGHT, UP, RendererType
-from manim.utils.color import ManimColor
+from manim.utils.color.core import ManimColor
 from manim.utils.tex import TexTemplate
 
 if TYPE_CHECKING:

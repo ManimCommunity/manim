@@ -81,7 +81,8 @@ from manim.mobject.text.numbers import DecimalNumber, Integer
 from manim.mobject.text.tex_mobject import MathTex
 from manim.mobject.text.text_mobject import Paragraph
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
-from manim.utils.color import BLACK, PURE_YELLOW, ManimColor, ParsableManimColor
+from manim.utils.color.core import ManimColor, ParsableManimColor
+from manim.utils.color.manim_colors import BLACK, PURE_YELLOW
 
 
 class Table(VGroup):

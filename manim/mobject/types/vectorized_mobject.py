@@ -51,8 +51,8 @@ from manim.utils.bezier import (
     partial_bezier_points,
     proportions_along_bezier_curve_for_point,
 )
-from manim.utils.color import BLACK, WHITE, ManimColor, ParsableManimColor
-from manim.utils.color.core import _are_color_channels
+from manim.utils.color.core import ManimColor, ParsableManimColor, _are_color_channels
+from manim.utils.color.manim_colors import BLACK, WHITE
 from manim.utils.iterables import (
     make_even,
     resize_array,

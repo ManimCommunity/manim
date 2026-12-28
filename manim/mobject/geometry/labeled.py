@@ -19,7 +19,7 @@ from manim.mobject.text.tex_mobject import MathTex
 from manim.mobject.text.text_mobject import Text
 from manim.mobject.text.typst_mobject import Typst
 from manim.mobject.types.vectorized_mobject import VGroup
-from manim.utils.color import WHITE
+from manim.utils.color.manim_colors import WHITE
 from manim.utils.polylabel import polylabel
 
 if TYPE_CHECKING:

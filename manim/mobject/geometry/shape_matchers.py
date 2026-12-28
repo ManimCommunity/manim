@@ -19,7 +19,8 @@ from manim.mobject.geometry.line import Line
 from manim.mobject.geometry.polygram import RoundedRectangle
 from manim.mobject.mobject import Group, Mobject
 from manim.mobject.types.vectorized_mobject import VGroup
-from manim.utils.color import BLACK, PURE_YELLOW, RED, ParsableManimColor
+from manim.utils.color.core import ParsableManimColor
+from manim.utils.color.manim_colors import BLACK, PURE_YELLOW, RED
 
 
 class SurroundingRectangle(RoundedRectangle):

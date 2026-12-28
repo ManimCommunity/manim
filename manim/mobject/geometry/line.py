@@ -33,7 +33,7 @@ from manim.mobject.geometry.arc import Arc, ArcBetweenPoints, Dot, TipableVMobje
 from manim.mobject.geometry.tips import ArrowTriangleFilledTip
 from manim.mobject.mobject import Mobject
 from manim.mobject.types.vectorized_mobject import DashedVMobject, VGroup, VMobject
-from manim.utils.color import WHITE
+from manim.utils.color.manim_colors import WHITE
 from manim.utils.space_ops import angle_of_vector, line_intersection, normalize
 
 if TYPE_CHECKING:
@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 
     from manim.mobject.matrix import Matrix  # Avoid circular import
     from manim.typing import Point3D, Point3DLike, Vector2DLike, Vector3D, Vector3DLike
-    from manim.utils.color import ParsableManimColor
+    from manim.utils.color.core import ParsableManimColor
 
     AngleQuadrant: TypeAlias = tuple[Literal[-1, 1], Literal[-1, 1]]
     r"""A tuple of 2 integers which can be either +1 or -1, allowing to select

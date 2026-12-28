@@ -36,14 +36,8 @@ from manim.mobject.mobject import (
 )
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils._mesh_faces import faces_or_triangles
-from manim.utils.color import (
-    BLUE_D,
-    LIGHT_GREY,
-    PURE_YELLOW,
-    ManimColor,
-    ParsableManimColor,
-    color_to_rgba,
-)
+from manim.utils.color.core import ManimColor, ParsableManimColor, color_to_rgba
+from manim.utils.color.manim_colors import BLUE_D, LIGHT_GREY, PURE_YELLOW
 from manim.utils.images import get_full_raster_image_path
 from manim.utils.iterables import stretch_array_to_length
 from manim.utils.versioned_fields import (

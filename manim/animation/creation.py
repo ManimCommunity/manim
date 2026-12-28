@@ -93,7 +93,7 @@ from manim.constants import RIGHT, TAU
 from manim.mobject.mobject import Group, Mobject, _supports
 from manim.mobject.types.vectorized_mobject import VMobject
 from manim.utils.bezier import integer_interpolate
-from manim.utils.color import ManimColor
+from manim.utils.color.core import ManimColor
 from manim.utils.rate_functions import double_smooth, linear
 
 

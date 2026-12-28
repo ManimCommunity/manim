@@ -23,7 +23,7 @@ from manim.mobject.geometry.shape_matchers import SurroundingRectangle
 from manim.mobject.text.text_mobject import Paragraph
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.typing import StrPath
-from manim.utils.color import BLACK, WHITE
+from manim.utils.color.manim_colors import BLACK, WHITE
 
 
 class Code(VMobject):

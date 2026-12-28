@@ -19,16 +19,14 @@ from manim.constants import (
 )
 from manim.mobject.mobject import Mobject
 from manim.utils.bezier import interpolate
-from manim.utils.color import (
-    BLACK,
-    PURE_YELLOW,
-    WHITE,
+from manim.utils.color.core import (
     ManimColor,
     ParsableManimColor,
     color_gradient,
     color_to_rgba,
     rgba_to_color,
 )
+from manim.utils.color.manim_colors import BLACK, PURE_YELLOW, WHITE
 from manim.utils.iterables import stretch_array_to_length
 from manim.utils.versioned_fields import ArrayField, Field
 

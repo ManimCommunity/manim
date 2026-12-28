@@ -25,7 +25,8 @@ from manim.mobject.mobject import Mobject
 from manim.mobject.text.tex_mobject import MathTex, Tex
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.scene.scene import Scene
-from manim.utils.color import (
+from manim.utils.color.core import ManimColor, ParsableManimColor
+from manim.utils.color.manim_colors import (
     BLACK,
     BLUE_D,
     GREEN_C,
@@ -33,8 +34,6 @@ from manim.utils.color import (
     PURE_YELLOW,
     RED_C,
     WHITE,
-    ManimColor,
-    ParsableManimColor,
 )
 from manim.utils.config_ops import update_dict_recursively
 from manim.utils.rate_functions import rush_from, rush_into

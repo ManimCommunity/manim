@@ -61,7 +61,8 @@ from manim.mobject.mobject import Mobject
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.typing import Point3D, Point3DLike, Vector3DLike
 from manim.utils.bezier import interpolate, inverse_interpolate
-from manim.utils.color import GREY, PURE_YELLOW, ParsableManimColor
+from manim.utils.color.core import ParsableManimColor
+from manim.utils.color.manim_colors import GREY, PURE_YELLOW
 from manim.utils.rate_functions import RateFunction, smooth, there_and_back, wiggle
 from manim.utils.space_ops import normalize
 

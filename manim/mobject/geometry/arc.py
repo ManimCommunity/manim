@@ -62,7 +62,8 @@ from manim.constants import (
     UP,
 )
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
-from manim.utils.color import BLACK, BLUE, RED, WHITE, ParsableManimColor
+from manim.utils.color.core import ParsableManimColor
+from manim.utils.color.manim_colors import BLACK, BLUE, RED, WHITE
 from manim.utils.iterables import adjacent_pairs
 from manim.utils.space_ops import (
     angle_between_vectors,

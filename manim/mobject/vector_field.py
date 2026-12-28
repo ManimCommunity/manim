@@ -29,16 +29,13 @@ from manim.mobject.graphing.coordinate_systems import CoordinateSystem
 from manim.mobject.mobject import Mobject
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils.bezier import interpolate, inverse_interpolate
-from manim.utils.color import (
-    BLUE_E,
-    GREEN,
-    RED,
-    YELLOW,
+from manim.utils.color.core import (
     ManimColor,
     ParsableManimColor,
     color_to_rgb,
     rgb_to_color,
 )
+from manim.utils.color.manim_colors import BLUE_E, GREEN, RED, YELLOW
 from manim.utils.rate_functions import ease_out_sine, linear
 from manim.utils.simple_functions import sigmoid
 

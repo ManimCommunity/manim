@@ -10,7 +10,8 @@ from typing import Any
 from manim.mobject.mobject import Mobject
 from manim.mobject.text.numbers import Integer
 from manim.mobject.types.vectorized_mobject import VGroup
-from manim.utils.color import BLACK, ManimColor
+from manim.utils.color.core import ManimColor
+from manim.utils.color.manim_colors import BLACK
 
 
 def print_family(mobject: Mobject, n_tabs: int = 0) -> None:

@@ -52,18 +52,20 @@ from manim.mobject.types.vectorized_mobject import (
     VGroup,
     VMobject,
 )
-from manim.utils.color import (
+from manim.utils.color.core import (
+    ManimColor,
+    ParsableManimColor,
+    color_gradient,
+    interpolate_color,
+    invert_color,
+)
+from manim.utils.color.manim_colors import (
     BLACK,
     BLUE,
     BLUE_D,
     GREEN,
     PURE_YELLOW,
     WHITE,
-    ManimColor,
-    ParsableManimColor,
-    color_gradient,
-    interpolate_color,
-    invert_color,
 )
 from manim.utils.config_ops import merge_dicts_recursively, update_dict_recursively
 from manim.utils.simple_functions import binary_search

@@ -24,13 +24,8 @@ from manim.constants import (
 from manim.mobject.geometry.shape_matchers import SurroundingRectangle
 from manim.mobject.mobject import Mobject
 from manim.utils.bezier import interpolate
-from manim.utils.color import (
-    WHITE,
-    YELLOW_C,
-    ManimColor,
-    ParsableManimColor,
-    color_to_int_rgb,
-)
+from manim.utils.color.core import ManimColor, ParsableManimColor, color_to_int_rgb
+from manim.utils.color.manim_colors import WHITE, YELLOW_C
 from manim.utils.images import change_to_rgba_array, get_full_raster_image_path
 from manim.utils.versioned_fields import ArrayField, Field
 

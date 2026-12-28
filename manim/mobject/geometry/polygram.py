@@ -25,7 +25,7 @@ import numpy as np
 from manim.constants import DL, DOWN, DR, RIGHT, TAU, UL, UR
 from manim.mobject.geometry.arc import ArcBetweenPoints
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
-from manim.utils.color import BLUE, WHITE, ParsableManimColor
+from manim.utils.color.manim_colors import BLUE, WHITE
 from manim.utils.iterables import adjacent_n_tuples, adjacent_pairs
 from manim.utils.qhull import QuickHull
 from manim.utils.space_ops import angle_between_vectors, normalize, regular_vertices
@@ -42,7 +42,7 @@ if TYPE_CHECKING:
         Point3DLike,
         Point3DLike_Array,
     )
-    from manim.utils.color import ParsableManimColor
+    from manim.utils.color.core import ParsableManimColor
 
 
 class Polygram(VMobject):

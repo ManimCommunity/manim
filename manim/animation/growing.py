@@ -41,7 +41,7 @@ if TYPE_CHECKING:
     from manim.mobject.geometry.line import Arrow
     from manim.mobject.mobject import Mobject
     from manim.typing import Point3DLike, Vector3DLike
-    from manim.utils.color import ParsableManimColor
+    from manim.utils.color.core import ParsableManimColor
 
 
 class GrowFromPoint(Transform):

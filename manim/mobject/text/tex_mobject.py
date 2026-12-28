@@ -12,8 +12,6 @@ r"""Mobjects representing text rendered using LaTeX.
 
 from __future__ import annotations
 
-from manim.utils.color import BLACK, ParsableManimColor
-
 __all__ = [
     "SingleStringMathTex",
     "MathTex",
@@ -45,6 +43,8 @@ from manim.constants import (
 from manim.mobject.geometry.line import Line
 from manim.mobject.svg.svg_mobject import SVGMobject
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
+from manim.utils.color.core import ParsableManimColor
+from manim.utils.color.manim_colors import BLACK
 from manim.utils.tex import TexTemplate
 from manim.utils.tex_file_writing import tex_to_svg_file
 

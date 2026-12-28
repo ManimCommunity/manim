@@ -16,7 +16,7 @@ from manim.mobject.geometry.arc import Circle
 from manim.mobject.geometry.line import Line
 from manim.mobject.geometry.polygram import Polygon, Rectangle, RoundedRectangle
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
-from manim.utils.color import ManimColor, ParsableManimColor
+from manim.utils.color.core import ManimColor, ParsableManimColor
 from manim.utils.images import get_full_vector_image_path
 from manim.utils.iterables import hash_obj
 
