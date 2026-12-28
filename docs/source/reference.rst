@@ -38,10 +38,9 @@ Cameras
 *******
 
 .. inheritance-diagram::
-   manim.renderer.cairo.camera
-   manim.renderer.opengl.camera
+   manim.camera
    :parts: 1
-   :top-classes: manim.renderer.cairo.camera.Camera, manim.mobject.mobject.Mobject, manim.mobject.opengl.opengl_mobject.OpenGLMobject
+   :top-classes: manim.camera.Camera, manim.mobject.mobject.Mobject
 
 Mobjects
 ********
@@ -64,8 +63,8 @@ Mobjects
    manim.mobject.matrix
    manim.mobject.mobject
    manim.mobject.table
+   manim.mobject.three_d.mesh
    manim.mobject.three_d.polyhedra
-   manim.mobject.three_d.three_d_utils
    manim.mobject.three_d.three_dimensions
    manim.mobject.svg.brace
    manim.mobject.svg.svg_mobject

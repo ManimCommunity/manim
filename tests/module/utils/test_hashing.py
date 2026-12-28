@@ -9,9 +9,8 @@ from zlib import crc32
 import numpy as np
 
 import manim.utils.hashing as hashing
-from manim import ImageMobject, Square, tempconfig
+from manim import ImageMobject, Square
 
-ALREADY_PROCESSED_PLACEHOLDER = hashing._Memoizer.ALREADY_PROCESSED_PLACEHOLDER
 _CACHE_IDENTITY = {
     "backend": "cairo",
     "encoder_fingerprint": "encoder-token",
@@ -118,7 +117,7 @@ def test_JSON_with_circular_references():
     B["circular_ref"] = A()
     o_ser = hashing.get_json(B)
     dict_o = json.loads(o_ser)
-    assert dict_o["circular_ref"]["b"] == ALREADY_PROCESSED_PLACEHOLDER
+    assert dict_o["circular_ref"]["b"] == {"$ref": 0}
 
 
 def test_JSON_with_big_np_array():
@@ -265,10 +264,12 @@ def test_play_hash_includes_mobject_pixels_but_not_camera_pixels():
     mobject = ImageMobject(np.zeros((8, 8, 4), dtype=np.uint8))
 
     original = _play_hash(scene, camera, [], [mobject])
-    mobject.pixel_array[4, 4, 0] ^= 1
+    pixels = mobject.pixel_array.copy()
+    pixels[4, 4, 0] ^= 1
+    mobject.pixel_array = pixels
     assert _play_hash(scene, camera, [], [mobject]) != original
 
-    mobject.pixel_array[4, 4, 0] ^= 1
+    mobject.pixel_array = np.zeros((8, 8, 4), dtype=np.uint8)
     camera.pixel_array[0] ^= 1
     assert _play_hash(scene, camera, [], [mobject]) == original
 
@@ -296,23 +297,6 @@ def test_reading_a_cached_property_does_not_change_the_key():
     assert hashing.get_json(untouched) == hashing.get_json(read)
     # The state the value is derived from still participates in the key.
     assert hashing.get_json(Derived(4)) != hashing.get_json(untouched)
-
-
-def test_opengl_camera_key_ignores_its_derived_view_matrices():
-    from manim.renderer.opengl.camera import OpenGLCamera
-
-    with tempconfig({"renderer": "opengl", "pixel_width": 64, "pixel_height": 32}):
-        untouched = OpenGLCamera()
-        drawn = OpenGLCamera()
-        # Rendering reads these; they are just inv(model_matrix) and its shader layout.
-        assert drawn.formatted_view_matrix is not None
-        assert drawn.unformatted_view_matrix is not None
-
-        assert hashing.get_json(untouched) == hashing.get_json(drawn)
-
-        moved = OpenGLCamera()
-        moved.model_matrix = moved.model_matrix * 2
-        assert hashing.get_json(moved) != hashing.get_json(untouched)
 
 
 def test_play_hash_keeps_distinct_mobjects_with_equal_python_hashes():
@@ -355,7 +339,6 @@ def test_play_hash_includes_backend_encoder_and_renderer_state():
         )
 
     renderer_state = {
-        "meshes": [HashableObject("mesh")],
         "background_color": np.array([0.0, 0.0, 0.0, 1.0]),
         "anti_alias_width": 1.5,
     }
@@ -363,7 +346,6 @@ def test_play_hash_includes_backend_encoder_and_renderer_state():
     changed_inputs = [
         cache_key(backend="opengl", **renderer_state),
         cache_key(encoder="other", **renderer_state),
-        cache_key(**{**renderer_state, "meshes": [HashableObject("changed")]}),
         cache_key(
             **{
                 **renderer_state,
@@ -412,6 +394,24 @@ def test_hash_consistency():
     assert_two_objects_produce_same_hash(Square(), Square())
     s = Square()
     assert_two_objects_produce_same_hash(s, s.copy())
+
+
+def test_repeated_values_refer_to_the_right_object() -> None:
+    first, second = [1], [2]
+    assert hashing.get_json([first, second, first]) != hashing.get_json(
+        [first, second, second]
+    )
+
+
+def test_nested_objects_with_equal_hashes_keep_their_own_values() -> None:
+    class Item:
+        def __init__(self, value: int) -> None:
+            self.value = value
+
+        def __hash__(self) -> int:
+            return 1
+
+    assert hashing.get_json([Item(1), Item(2)]) != hashing.get_json([Item(1), Item(3)])
 
 
 def test_memoizer_does_not_confuse_hash_and_id_signatures():
@@ -502,7 +502,7 @@ def test_shared_memoizer_spans_component_serializations():
     shared = {}
     memoizer = hashing._Memoizer()
     assert hashing._get_json([shared], memoizer) == "[{}]"
-    assert hashing._get_json([shared], memoizer) == '["AP"]'
+    assert hashing._get_json([shared], memoizer) == '[{"$ref": 1}]'
 
 
 def test_sibling_closures_are_not_collapsed_to_placeholder():
@@ -522,26 +522,90 @@ def test_sibling_closures_are_not_collapsed_to_placeholder():
     entries = json.loads(hashing.get_json(closures))
     assert len(entries) == 20
     for k, entry in enumerate(entries):
-        assert entry != ALREADY_PROCESSED_PLACEHOLDER
+        assert "$ref" not in entry
         assert entry["nonlocals"] == {"k": k}, (
             f"closure {k} collapsed: {entry['nonlocals']!r}"
         )
 
 
-def test_switching_renderers_recollects_derived_attributes():
-    """``ConvertToOpenGL`` rebases classes, changing what their keys must ignore.
+def test_materials_that_differ_have_different_keys() -> None:
+    # Materials are slotted dataclasses without a __dict__ (review: a mesh's
+    # material must reach the play cache key).
+    from manim import Sphere
+    from manim.appearance.material import PbrMaterial, UnlitMaterial
 
-    ``Indirect`` is not itself rebased, since its base is not one of the swapped
-    classes, but rebasing that base still changes its MRO.
-    """
-    with tempconfig({"renderer": "cairo"}):
+    keys = {
+        hashing.get_json(material)
+        for material in (
+            PbrMaterial(roughness=0.3),
+            PbrMaterial(roughness=0.9),
+            PbrMaterial(roughness=0.3, metallic=1),
+            UnlitMaterial(),
+        )
+    }
+    assert len(keys) == 4
+    assert hashing.get_json(PbrMaterial(roughness=0.3)) == hashing.get_json(
+        PbrMaterial(roughness=0.3)
+    )
+    assert hashing.get_json(
+        Sphere(material=PbrMaterial(roughness=0.3))
+    ) != hashing.get_json(Sphere(material=PbrMaterial(roughness=0.9)))
 
-        class Indirect(Square):
-            pass
 
-        assert "triangulation" not in hashing._derived_attribute_names(Indirect)
+def test_a_function_is_serialized_the_same_in_every_process() -> None:
+    # getclosurevars collects a function's globals in a set, whose order changes
+    # with the hash seed; the serialization must not.
+    import subprocess
+    import sys
+    import textwrap
 
-        with tempconfig({"renderer": "opengl"}):
-            assert "triangulation" in hashing._derived_attribute_names(Indirect)
+    code = textwrap.dedent(
+        """
+        from manim.utils.hashing import get_json
+        A = 1
+        B = 2
+        C = 3
+        def f():
+            return A + B + C
+        print(get_json(f))
+        """
+    )
+    outputs = {
+        subprocess.run(
+            [sys.executable, "-c", code],
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**__import__("os").environ, "PYTHONHASHSEED": str(seed)},
+        ).stdout
+        for seed in range(6)
+    }
+    assert len(outputs) == 1
 
-        assert "triangulation" not in hashing._derived_attribute_names(Indirect)
+
+def test_the_key_of_a_fixed_orientation_follows_its_center() -> None:
+    # Review of #5173 (GniLudio): the placement has no __dict__, so every fixed
+    # orientation was keyed alike and a changed center reused the old play.
+    from manim import ORIGIN, UP, Square
+
+    def key(mobject):
+        return hashing.get_json(mobject)
+
+    def at_origin():
+        return ORIGIN
+
+    def above():
+        return UP
+
+    assert key(Square().fix_orientation(center_func=at_origin)) != key(
+        Square().fix_orientation(center_func=above)
+    )
+    assert key(Square().fix_orientation(use_static_center_func=True)) != key(
+        Square().shift(UP).fix_orientation(use_static_center_func=True)
+    )
+    assert key(Square().fix_orientation()) != key(
+        Square().fix_orientation(use_static_center_func=True)
+    )
+    assert key(Square().fix_orientation(center_func=at_origin)) == key(
+        Square().fix_orientation(center_func=at_origin)
+    )

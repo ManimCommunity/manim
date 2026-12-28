@@ -21,7 +21,7 @@ from manim import (
 )
 
 
-def test_mobject_add():
+def test_mobject_add() -> None:
     """Test Mobject.add()."""
     """Call this function with a Container instance to test its add() method."""
     # check that obj.submobjects is updated correctly
@@ -75,7 +75,7 @@ def test_mobject_add():
     assert len(obj.submobjects) == 0
 
 
-def test_mobject_remove():
+def test_mobject_remove() -> None:
     """Test Mobject.remove()."""
     obj = Mobject()
     to_remove = Mobject()
@@ -90,7 +90,7 @@ def test_mobject_remove():
     assert obj.remove(Mobject()) is obj
 
 
-def test_mobject_insert():
+def test_mobject_insert() -> None:
     obj = Mobject()
     m1, m2, m3, m4 = [Mobject(name=f"m{i}") for i in range(1, 5)]
     # Insert into empty list
@@ -129,7 +129,7 @@ def test_mobject_insert():
     )
 
 
-def test_mobject_add_to_back():
+def test_mobject_add_to_back() -> None:
     obj = Mobject()
     m1, m2, m3, m4 = [Mobject(name=f"m{i}") for i in range(1, 5)]
 
@@ -170,7 +170,7 @@ def test_mobject_add_to_back():
     )
 
 
-def test_mobject_dimensions_single_mobject():
+def test_mobject_dimensions_single_mobject() -> None:
     # A Mobject with no points and no submobjects has no dimensions
     empty = Mobject()
     assert empty.width == 0
@@ -212,7 +212,7 @@ def is_close(x, y):
     return abs(x - y) < 0.00001
 
 
-def test_mobject_dimensions_nested_mobjects():
+def test_mobject_dimensions_nested_mobjects() -> None:
     vg = VGroup()
 
     for x in range(-5, 8, 1):
@@ -242,7 +242,7 @@ def test_mobject_dimensions_nested_mobjects():
     assert is_close(vg.depth, 0.775), vg.depth
 
 
-def test_mobject_dimensions_mobjects_with_no_points():
+def test_mobject_dimensions_mobjects_with_no_points() -> None:
     empty_mob = VMobject()
     assert empty_mob.width == 0
     assert empty_mob.height == 0
@@ -262,7 +262,7 @@ def test_mobject_dimensions_mobjects_with_no_points():
         assert outer_group.height == 3
 
 
-def test_mobject_dimensions_has_points_and_children():
+def test_mobject_dimensions_has_points_and_children() -> None:
     outer_rect = Rectangle(width=3, height=6)
     inner_rect = Rectangle(width=2, height=1)
     inner_rect.align_to(outer_rect.get_corner(UR), DL)
@@ -279,7 +279,7 @@ def test_mobject_dimensions_has_points_and_children():
     assert inner_rect.depth == 0
 
 
-def test_rotate_about_vertex_view():
+def test_rotate_about_vertex_view() -> None:
     """Test that rotating about a vertex obtained from get_vertices() works correctly.
 
     This is a regression test for an issue where get_vertices() returns a view of the points array,
@@ -297,7 +297,7 @@ def test_rotate_about_vertex_view():
     np.testing.assert_allclose(rotated_vertices[0], first_vertex, atol=1e-6)
 
 
-def test_scale_about_vertex_view():
+def test_scale_about_vertex_view() -> None:
     """Test that scaling about a vertex obtained from get_vertices() works correctly.
 
     This is a regression test for an issue where get_vertices() returns a view of the points array,
@@ -315,7 +315,7 @@ def test_scale_about_vertex_view():
     np.testing.assert_allclose(scaled_vertices[0], first_vertex, atol=1e-6)
 
 
-def test_stretch_about_vertex_view():
+def test_stretch_about_vertex_view() -> None:
     """Test that stretching about a vertex obtained from get_vertices() works correctly.
 
     This is a regression test for an issue where get_vertices() returns a view of the points array,
@@ -333,7 +333,7 @@ def test_stretch_about_vertex_view():
     np.testing.assert_allclose(stretched_vertices[0], first_vertex, atol=1e-6)
 
 
-def test_apply_matrix_about_vertex_view():
+def test_apply_matrix_about_vertex_view() -> None:
     """Test that apply_matrix about a vertex obtained from get_vertices() works correctly.
 
     This is a regression test for an issue where get_vertices() returns a view of the points array,
@@ -357,7 +357,9 @@ def test_apply_matrix_about_vertex_view():
 # Tests for methods which provide Mobject's sequence interface
 
 
-def build_mobject(n=10, has_points=False, mob_cls=Mobject):
+def build_mobject(
+    n: int = 10, has_points: bool = False, mob_cls: type[Mobject] = Mobject
+) -> None:
     """Construct a mobject (with/without points) with n submobjects, and return it along with its
     split() result.
     """
@@ -369,7 +371,7 @@ def build_mobject(n=10, has_points=False, mob_cls=Mobject):
 
 
 @pytest.mark.parametrize("has_points", [True, False])
-def test_getitem_single_index(has_points):
+def test_getitem_single_index(has_points: bool) -> None:
     """Test that indexing a mobject behaves the same as indexing Mobject.split()."""
     n = 10
     mob, mob_list = build_mobject(n, has_points=has_points)
@@ -385,7 +387,7 @@ def test_getitem_single_index(has_points):
 
 
 @pytest.mark.parametrize("has_points", [True, False])
-def test_getitem_single_index_no_submobjects(has_points):
+def test_getitem_single_index_no_submobjects(has_points: bool) -> None:
     """Test that indexing into a mobject with no submobjects behaves correctly."""
     mob, _ = build_mobject(0, has_points=has_points)
     if has_points:
@@ -398,7 +400,7 @@ def test_getitem_single_index_no_submobjects(has_points):
 
 
 @pytest.mark.parametrize("has_points", [True, False])
-def test_getitem_slice(has_points):
+def test_getitem_slice(has_points: bool) -> None:
     """Test that slicing a mobject behaves the same as slicing Mobject.split()."""
     n = 10
     mob, mob_list = build_mobject(n, has_points=has_points)
@@ -424,7 +426,7 @@ def test_getitem_slice(has_points):
 
 @pytest.mark.parametrize("has_points", [True, False])
 @pytest.mark.parametrize("mob_cls", [Mobject, VMobject])
-def test_getitem_slice_group_type(has_points, mob_cls):
+def test_getitem_slice_group_type(has_points: bool, mob_cls: type[Mobject]) -> None:
     """Test that the group created from slicing a mobject has the appropriate type
     for the type of the mobject.
     """
@@ -439,7 +441,7 @@ def test_getitem_slice_group_type(has_points, mob_cls):
 
 
 @pytest.mark.parametrize("has_points", [True, False])
-def test_getitem_slice_no_submobjects(has_points):
+def test_getitem_slice_no_submobjects(has_points: bool) -> None:
     """Test that slicing a mobject with no submobjects behaves correctly."""
     mob, _ = build_mobject(0, has_points=has_points)
     expected = [] if not has_points else [mob]
@@ -450,7 +452,7 @@ def test_getitem_slice_no_submobjects(has_points):
 
 
 @pytest.mark.parametrize("has_points", [True, False])
-def test_getitem_index_types(has_points):
+def test_getitem_index_types(has_points: bool) -> None:
     """Test that __getitem__ accepts anything implementing __index__ and rejects
     floats, like the list type does.
     """
@@ -477,7 +479,7 @@ def test_getitem_index_types(has_points):
 
 @pytest.mark.parametrize("has_points", [True, False])
 @pytest.mark.parametrize("n", [0, 10])
-def test_iter_mobject_unpacking(has_points, n):
+def test_iter_mobject_unpacking(has_points: bool, n: int) -> None:
     """Test that unpacking a Mobject behaves correctly."""
     mob, mob_list = build_mobject(n, has_points=has_points)
     assert list(mob) == mob_list
@@ -486,7 +488,7 @@ def test_iter_mobject_unpacking(has_points, n):
 
 @pytest.mark.parametrize("has_points", [True, False])
 @pytest.mark.parametrize("n", [0, 10])
-def test_iter_mobject_iteration(has_points, n):
+def test_iter_mobject_iteration(has_points: bool, n: int) -> None:
     """Test that iterating over a Mobject behaves the same as iterating over Mobject.split()."""
     mob, mob_list = build_mobject(n, has_points=has_points)
     mob_iterator = iter(mob)
@@ -497,7 +499,57 @@ def test_iter_mobject_iteration(has_points, n):
 
 @pytest.mark.parametrize("has_points", [True, False])
 @pytest.mark.parametrize("n", [0, 10])
-def test_len_mobject(has_points, n):
+def test_len_mobject(has_points: bool, n: int) -> None:
     """Test that len(mob) behaves the same as len(mob.split())."""
     mob, mob_list = build_mobject(n, has_points=has_points)
     assert len(mob) == len(mob_list)
+
+
+@pytest.mark.parametrize("family", [True, False])
+def test_fixing_reaches_the_family_if_asked(family: bool) -> None:
+    child = Square()
+    group = VGroup(child)
+    group.fix_in_frame(family=family)
+    assert group.is_fixed_in_frame
+    assert child.is_fixed_in_frame is family
+    group.unfix_from_frame()
+    assert not group.is_fixed_in_frame
+    assert not child.is_fixed_in_frame
+    group.fix_orientation(family=family)
+    assert group.has_fixed_orientation
+    assert child.has_fixed_orientation is family
+    group.unfix_orientation()
+    assert not group.has_fixed_orientation
+    assert not child.has_fixed_orientation
+
+
+def test_family_setters_stop_at_cycles() -> None:
+    x, y, z = VGroup(), VGroup(), VGroup(Square())
+    x.add(y)
+    y.add(z)
+    z.add(x)
+    x.set_z_index(2).fix_in_frame().fix_orientation()
+    assert all(m.z_index == 2 and m.is_fixed_in_frame for m in x.get_family())
+
+
+def test_critical_points_take_the_extremum_rule_of_get_extremum_along_dim() -> None:
+    # Review of #5175: get_critical_point had its own copy of the rule, used only
+    # when get_extremum_along_dim was not overridden.
+    from manim import DL, UR, Mobject
+
+    class Shifted(Mobject):
+        def get_extremum_along_dim(self, points=None, dim=0, key=0):
+            return super().get_extremum_along_dim(points, dim, key) + 1
+
+    mob = Shifted()
+    mob.points = np.array([[0.0, 0, 0], [2, 4, 6]])
+    np.testing.assert_allclose(mob.get_critical_point(UR), [3, 5, 4])
+    plain = Mobject()
+    plain.points = mob.points
+    np.testing.assert_allclose(plain.get_critical_point(DL), [0, 0, 3])
+    np.testing.assert_allclose(plain.get_center(), [1, 2, 3])
+    assert plain.get_extremum_along_dim(dim=2, key=-1) == 0
+    assert isinstance(plain.get_extremum_along_dim(dim=1, key=1), float)
+    np.testing.assert_allclose(
+        plain.get_extremum_along_dim(dim=[0, 2], key=[1, 0]), [2, 3]
+    )
