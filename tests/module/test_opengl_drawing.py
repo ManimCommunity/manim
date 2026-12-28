@@ -227,5 +227,7 @@ def test_the_path_passes_share_their_buffers_through_a_module_of_their_own() -> 
             if isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 for node in ast.walk(function):
                     assert not (
-                        isinstance(node, ast.ImportFrom) and node.module == "_drawing"
+                        isinstance(node, ast.ImportFrom)
+                        and node.module is not None
+                        and node.module.endswith("_drawing")
                     ), f"{script_name}: {function.name} imports _drawing"
