@@ -22,6 +22,7 @@ __all__ = [
 
 from collections.abc import Callable, Sequence
 from functools import reduce
+from math import isclose
 from typing import TYPE_CHECKING, overload
 
 import numpy as np
@@ -2007,7 +2008,8 @@ def proportions_along_bezier_curve_for_point(
             This usually only contains one or zero elements, but if the
             point is, say, at the beginning/end of a closed loop, may return
             a list with more than 1 value, corresponding to the beginning and
-            end etc. of the loop.
+            end etc. of the loop. If the entire curve equals the given
+            point, every parameter is valid and only 0 is returned.
 
     Raises
     ------
@@ -2028,6 +2030,18 @@ def proportions_along_bezier_curve_for_point(
     roots = []
     for dim, coord in enumerate(point):
         control_coords = control_points[:, dim]
+        # Check constant coordinates before expanding the polynomial, since
+        # roundoff can turn a zero coefficient into a small nonzero one.
+        if np.all(control_coords == control_coords[0]):
+            # Allow evaluation roundoff, but never let a large translation
+            # expand the tolerance beyond the requested precision.
+            rel_tol = len(control_coords) * np.finfo(float).eps
+            if not isclose(control_coords[0], coord, rel_tol=rel_tol) or (
+                abs(control_coords[0] - coord) > round_to / 2
+            ):
+                return np.array([])
+            continue
+
         terms = []
         for term_power in range(n, -1, -1):
             outercoeff = choose(n, term_power)
@@ -2041,15 +2055,14 @@ def proportions_along_bezier_curve_for_point(
                 term.append(subterm)
                 sign *= -1
             terms.append(outercoeff * sum(np.array(term)))
-        if all(term == 0 for term in terms):
-            # Then both Bezier curve and Point lie on the same plane.
-            # Roots will be none, but in this specific instance, we don't need to consider that.
-            continue
         bezier_polynom = np.polynomial.Polynomial(terms[::-1])
         polynom_roots = bezier_polynom.roots()
         if len(polynom_roots) > 0:
             polynom_roots = np.around(polynom_roots, int(np.log10(1 / round_to)))
         roots.append(polynom_roots)
+
+    if not roots:
+        return np.array([0.0])
 
     roots = [[root for root in rootlist if root.imag == 0] for rootlist in roots]
     # Get common roots
