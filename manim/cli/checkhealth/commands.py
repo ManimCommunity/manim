@@ -60,30 +60,38 @@ def checkhealth() -> None:
             "Would you like to render and preview a test scene?"
         )
         if render_test_scene:
-            import manim as mn
+            from manim._config import tempconfig
+            from manim.animation.creation import Write
+            from manim.animation.fading import FadeOut
+            from manim.constants import DOWN, RIGHT, UP
+            from manim.mobject.logo import ManimBanner
+            from manim.mobject.text.tex_mobject import MathTex
+            from manim.mobject.text.text_mobject import Text
+            from manim.mobject.types.vectorized_mobject import VGroup
+            from manim.scene.scene import Scene
 
-            class CheckHealthDemo(mn.Scene):
+            class CheckHealthDemo(Scene):
                 def _inner_construct(self) -> None:
-                    banner = mn.ManimBanner().shift(mn.UP * 0.5)
+                    banner = ManimBanner().shift(UP * 0.5)
                     self.play(banner.create())
                     self.wait(0.5)
                     self.play(banner.expand())
                     self.wait(0.5)
-                    text_left = mn.Text("All systems operational!")
-                    formula_right = mn.MathTex(r"\oint_{\gamma} f(z)~dz = 0")
-                    text_tex_group = mn.VGroup(text_left, formula_right)
-                    text_tex_group.arrange(mn.RIGHT, buff=1).next_to(banner, mn.DOWN)
-                    self.play(mn.Write(text_tex_group))
+                    text_left = Text("All systems operational!")
+                    formula_right = MathTex(r"\oint_{\gamma} f(z)~dz = 0")
+                    text_tex_group = VGroup(text_left, formula_right)
+                    text_tex_group.arrange(RIGHT, buff=1).next_to(banner, DOWN)
+                    self.play(Write(text_tex_group))
                     self.wait(0.5)
                     self.play(
-                        mn.FadeOut(banner, shift=mn.UP),
-                        mn.FadeOut(text_tex_group, shift=mn.DOWN),
+                        FadeOut(banner, shift=UP),
+                        FadeOut(text_tex_group, shift=DOWN),
                     )
 
                 def construct(self) -> None:
                     self.execution_time = timeit.timeit(self._inner_construct, number=1)
 
-            with mn.tempconfig({"preview": True, "disable_caching": True}):
+            with tempconfig({"preview": True, "disable_caching": True}):
                 scene = CheckHealthDemo()
                 scene.render()
 
