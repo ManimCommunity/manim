@@ -8,11 +8,14 @@ from _subdivision_matrices import SUBDIVISION_MATRICES
 from manim.typing import ManimFloat
 from manim.utils.bezier import (
     _get_subdivision_matrix,
+    bezier,
     get_quadratic_approximation_of_cubic,
     get_smooth_cubic_bezier_handle_points,
     interpolate,
     is_closed,
     partial_bezier_points,
+    point_lies_on_bezier,
+    proportions_along_bezier_curve_for_point,
     split_bezier,
     subdivide_bezier,
 )
@@ -28,6 +31,35 @@ QUARTIC_BEZIER = np.array(
     ],
     dtype=float,
 )
+
+
+def test_point_on_constant_bezier() -> None:
+    point = np.array([1.0, 2.0, 3.0])
+    controls = np.tile(point, (4, 1))
+    nt.assert_array_equal(
+        proportions_along_bezier_curve_for_point(point, controls), [0.0]
+    )
+    assert point_lies_on_bezier(point, controls)
+    assert not point_lies_on_bezier(point + [0, 0, 1], controls)
+
+
+def test_bezier_with_constant_coordinate() -> None:
+    # Expanding the constant x coordinate as a cubic introduces roundoff.
+    controls = np.array([[0.3, y, 0] for y in range(4)])
+    nt.assert_allclose(
+        proportions_along_bezier_curve_for_point((0.3, 1.5, 0), controls), [0.5]
+    )
+    midpoint = bezier(controls)(0.5)
+    nt.assert_allclose(
+        proportions_along_bezier_curve_for_point(midpoint, controls), [0.5]
+    )
+    assert not point_lies_on_bezier((0.3 + 1e-10, 1.5, 0), controls)
+
+
+def test_constant_coordinate_at_large_offset() -> None:
+    controls = np.array([[1e15, y, 0] for y in range(4)])
+    assert point_lies_on_bezier((1e15, 1.5, 0), controls)
+    assert not point_lies_on_bezier((1e15 + 0.5, 1.5, 0), controls, round_to=1e-12)
 
 
 def test_partial_bezier_points() -> None:
