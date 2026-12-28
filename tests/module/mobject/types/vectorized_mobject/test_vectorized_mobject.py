@@ -699,6 +699,45 @@ def test_proportion_from_point() -> None:
     np.testing.assert_allclose(props, [0, 1 / 3, 2 / 3])
 
 
+def test_lookup_on_a_vertical_line_with_decimal_coordinates() -> None:
+    # Interpolating 0.01 with itself can round a handle to 0.010000000000000002.
+    start = np.array([0.01, 0.0, 0.0])
+    end = np.array([0.01, 1.0, 0.0])
+    for line in (
+        VMobject().set_points_as_corners([start, end]),
+        VMobject().start_new_path(start).add_line_to(end),
+        VMobject().start_new_path(start).add_points_as_corners([end]),
+        VMobject().set_points_as_corners([start, end]).make_jagged(),
+    ):
+        np.testing.assert_array_equal(line.points[:, 0], start[0])
+        assert line.proportion_from_point((start + end) / 2) == pytest.approx(0.5)
+
+
+def test_proportion_from_point_with_zero_length_curves() -> None:
+    start = np.zeros(3)
+    end = np.array([2.0, 0.0, 0.0])
+    path = VMobject().set_points_as_corners([start, start, end])
+    assert path.proportion_from_point(start) == 0
+    assert path.proportion_from_point(end / 2) == pytest.approx(0.5)
+
+    constant = VMobject().set_points_as_corners([start, start])
+    assert constant.proportion_from_point(start) == 0
+    with pytest.raises(ValueError, match="does not lie on this curve"):
+        constant.proportion_from_point(end)
+
+
+def test_disjoint_point_curves_have_zero_length() -> None:
+    first = np.array([0.3, 0.0, 0.0])
+    second = np.array([0.6, 0.0, 0.0])
+    path = VMobject()
+    path.set_points(np.repeat([first, second], 4, axis=0))
+    assert path.get_arc_length() == 0
+    assert path.proportion_from_point(second) == 0
+    parts = CurvesAsSubmobjects(path)
+    np.testing.assert_array_equal(parts.point_from_proportion(0.5), first)
+    np.testing.assert_array_equal(parts.point_from_proportion(1), second)
+
+
 def test_align_points_handles_vmobject_with_no_complete_cubic_curves() -> None:
     """Regression test for #3569 / #4629 (fix 21cf9998 / PR #4630).
 
