@@ -857,6 +857,18 @@ class VMobject(Mobject[VM]):
         )
         return self
 
+    def _straight_line_handles(
+        self, start: Point3D | Point3D_Array, end: Point3D | Point3D_Array
+    ) -> tuple[Point3D | Point3D_Array, Point3D | Point3D_Array]:
+        # Interpolating equal coordinates can round a handle away from the
+        # line, preventing point lookup from recognizing a constant coordinate.
+        constant = start == end
+        t1, t2 = self._bezier_t_values[1:3]
+        return (
+            np.where(constant, start, interpolate(start, end, t1)),
+            np.where(constant, start, interpolate(start, end, t2)),
+        )
+
     def add_line_to(self, point: Point3DLike) -> Self:
         """Add a straight line from the last point of VMobject to the given point.
 
@@ -871,12 +883,8 @@ class VMobject(Mobject[VM]):
         :class:`VMobject`
             ``self``
         """
-        self.add_cubic_bezier_curve_to(
-            *(
-                interpolate(self.get_last_point(), point, t)
-                for t in self._bezier_t_values[1:]
-            )
-        )
+        h1, h2 = self._straight_line_handles(self.get_last_point(), np.asarray(point))
+        self.add_cubic_bezier_curve_to(h1, h2, point)
         return self
 
     def add_smooth_curve_to(self, *points: Point3DLike) -> Self:
@@ -977,8 +985,9 @@ class VMobject(Mobject[VM]):
         new_points = np.empty((nppcc * start_corners.shape[0], self.dim))
         new_points[::nppcc] = start_corners
         new_points[nppcc - 1 :: nppcc] = end_corners
-        for i, t in enumerate(self._bezier_t_values):
-            new_points[i::nppcc] = interpolate(start_corners, end_corners, t)
+        new_points[1::nppcc], new_points[2::nppcc] = self._straight_line_handles(
+            start_corners, end_corners
+        )
 
         self.append_points(new_points)
         return self
@@ -1025,9 +1034,9 @@ class VMobject(Mobject[VM]):
         points = np.array(points)
         # This will set the handles aligned with the anchors.
         # Id est, a bezier curve will be the segment from the two anchors such that the handles belongs to this segment.
-        self.set_anchors_and_handles(
-            *(interpolate(points[:-1], points[1:], t) for t in self._bezier_t_values)
-        )
+        starts, ends = points[:-1], points[1:]
+        h1, h2 = self._straight_line_handles(starts, ends)
+        self.set_anchors_and_handles(starts, h1, h2, ends)
         return self
 
     def set_points_smoothly(self, points: Point3DLike_Array) -> Self:
@@ -1063,8 +1072,7 @@ class VMobject(Mobject[VM]):
                     # The following will make the handles aligned with the anchors, thus making the bezier curve a segment
                     a1 = anchors[:-1]
                     a2 = anchors[1:]
-                    h1 = interpolate(a1, a2, 1.0 / 3)
-                    h2 = interpolate(a1, a2, 2.0 / 3)
+                    h1, h2 = self._straight_line_handles(a1, a2)
                 new_subpath = np.array(subpath)
                 new_subpath[1::nppcc] = h1
                 new_subpath[2::nppcc] = h2
@@ -1351,6 +1359,11 @@ class VMobject(Mobject[VM]):
         if sample_points is None:
             sample_points = 10
 
+        # Sampling a constant cubic can introduce a spurious length by roundoff.
+        controls = self.get_nth_curve_points(n)
+        if np.all(controls == controls[0]):
+            return np.zeros(sample_points - 1)
+
         curve = self.get_nth_curve_function(n)
         points = np.array([curve(a) for a in np.linspace(0, 1, sample_points)])
         diffs = points[1:] - points[:-1]
@@ -1532,6 +1545,7 @@ class VMobject(Mobject[VM]):
         -------
         float
             The proportion along the path of the :class:`VMobject`.
+            Returns 0 for a point on a path of zero length.
 
         Raises
         ------
@@ -1568,9 +1582,9 @@ class VMobject(Mobject[VM]):
         else:
             raise ValueError(f"Point {point} does not lie on this curve.")
 
-        alpha = target_length / total_length
-
-        return alpha
+        if total_length == 0:
+            return 0.0
+        return target_length / total_length
 
     def get_anchors_and_handles(self) -> list[Point3D_Array]:
         """Returns anchors1, handles1, handles2, anchors2,
@@ -2703,6 +2717,8 @@ class CurvesAsSubmobjects(VGroup):
         for i, part in enumerate(submobjs_with_pts):
             part_length = submobjs_arc_lengths[i]
             if current_length + part_length >= target_length:
+                if part_length == 0:
+                    return part.point_from_proportion(0)
                 residue = (target_length - current_length) / part_length
                 return part.point_from_proportion(residue)
 
