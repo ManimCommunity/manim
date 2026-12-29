@@ -11,7 +11,7 @@ import numpy as np
 from moderngl import Framebuffer
 
 from manim._config import logger
-from manim.renderer import _view
+from manim.renderer._view import _FLAT_EYE_DISTANCE, eye, sort_for_display
 from manim.renderer.opengl._drawing import DrawTarget, SnapshotDrawing
 from manim.renderer.opengl.shader import OVER, release_programs
 from manim.renderer.opengl.window_settings import _WindowSettings
@@ -385,7 +385,7 @@ class OpenGLRenderer:
         background = _background_rgba(config)
         self.frame_buffer_object.clear(*background)
         self._snapshot_drawing.draw(
-            _view.sort_for_display(config.camera, nodes),
+            sort_for_display(config.camera, nodes),
             self._target(self.frame_buffer_object, config),
             views,
             background=background,
@@ -411,7 +411,7 @@ class OpenGLRenderer:
             background = _background_rgba(view_config)
             view_target.framebuffer.clear(*background, depth=1.0)
             view_target.drawing.draw(
-                _view.sort_for_display(view_config.camera, view.nodes),
+                sort_for_display(view_config.camera, view.nodes),
                 target,
                 background=background,
             )
@@ -497,13 +497,13 @@ class _CameraView(typing.NamedTuple):
         focal_distance = state.focal_distance
         if focal_distance is None:
             # A flat view: as far as the eye of _view.eye, nearly orthographic.
-            focal_distance = _view._FLAT_EYE_DISTANCE
+            focal_distance = _FLAT_EYE_DISTANCE
         return cls(
             center=np.asarray(state.center, dtype=float),
             rotation=state.rotation,
             frame_shape=(state.frame_width / zoom, state.frame_height / zoom),
             focal_distance=focal_distance,
-            eye=_view.eye(state),
+            eye=eye(state),
         )
 
 
