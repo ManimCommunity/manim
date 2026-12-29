@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from unittest.mock import patch
+
+import manimpango
 import pytest
 
 from manim import RED, WHITE
@@ -15,6 +18,20 @@ def test_font_size():
 
     assert round(text_string.font_size, 5) == 14.4
     assert round(markuptext_string.font_size, 5) == 14.4
+
+
+@pytest.mark.parametrize("dimension", ["pixel_width", "pixel_height"])
+def test_text_svg_cache_depends_on_resolution(config, dimension):
+    """Recreate the SVG when the canvas changes and reuse it at the same size."""
+    with patch.object(manimpango, "text2svg", wraps=manimpango.text2svg) as render:
+        original = Text("Hello")
+        config[dimension] += 1
+        resized = Text("Hello")
+        repeated = Text("Hello")
+
+    assert original.file_name != resized.file_name
+    assert resized.file_name == repeated.file_name
+    assert render.call_count == 2
 
 
 def test_font_warnings(manim_caplog):

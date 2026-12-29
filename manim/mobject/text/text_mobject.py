@@ -682,6 +682,8 @@ class Text(SVGMobject):
         settings += str(self.line_spacing) + str(self._font_size)
         settings += str(self.disable_ligatures)
         settings += str(self.gradient)
+        # Pango uses the canvas width for line wrapping and both dimensions for the SVG.
+        settings += str((config.pixel_width, config.pixel_height))
         id_str = self.text + settings
         hasher = hashlib.sha256()
         hasher.update(id_str.encode())
