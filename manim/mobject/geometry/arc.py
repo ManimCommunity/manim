@@ -232,9 +232,9 @@ class TipableVMobject(VMobject):
 
     # Getters
 
-    def pop_tips(self) -> VGroup:
+    def pop_tips(self) -> VGroup[tips.ArrowTip]:
         start, end = self.get_start_and_end()
-        result = self.get_group_class()()
+        result = cast("VGroup[tips.ArrowTip]", self.get_group_class()())
         if self.has_tip():
             result.add(self.tip)
             self.remove(self.tip)
@@ -245,18 +245,18 @@ class TipableVMobject(VMobject):
             self.put_start_and_end_on(start, end)
         return result
 
-    def get_tips(self) -> VGroup:
+    def get_tips(self) -> VGroup[tips.ArrowTip]:
         """Returns a VGroup (collection of VMobjects) containing
         the TipableVMObject instance's tips.
         """
-        result = self.get_group_class()()
+        result = cast("VGroup[tips.ArrowTip]", self.get_group_class()())
         if hasattr(self, "tip"):
             result.add(self.tip)
         if hasattr(self, "start_tip"):
             result.add(self.start_tip)
         return result
 
-    def get_tip(self) -> VMobject:
+    def get_tip(self) -> tips.ArrowTip:
         """Returns the TipableVMobject instance's (first) tip,
         otherwise throws an exception.
         """
@@ -264,8 +264,7 @@ class TipableVMobject(VMobject):
         if len(tips) == 0:
             raise Exception("tip not found")
         else:
-            # Tips are VMobjects; a VGroup may hold meshes too.
-            return cast(VMobject, tips[0])
+            return tips[0]
 
     def get_default_tip_length(self) -> float:
         return self.tip_length
@@ -1103,7 +1102,7 @@ class CubicBezier(VMobject):
         self.add_cubic_bezier_curve(start_anchor, start_handle, end_handle, end_anchor)
 
 
-class ArcPolygon(VMobject):
+class ArcPolygon(VMobject[ArcBetweenPoints]):
     """A generalized polygon allowing for points to be connected with arcs.
 
     This version tries to stick close to the way :class:`Polygon` is used. Points
@@ -1224,7 +1223,7 @@ class ArcPolygon(VMobject):
         self.arcs = arcs
 
 
-class ArcPolygonFromArcs(VMobject):
+class ArcPolygonFromArcs(VMobject[Arc]):
     """A generalized polygon allowing for points to be connected with arcs.
 
     This version takes in pre-defined arcs to generate the arcpolygon and introduces

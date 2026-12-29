@@ -102,7 +102,7 @@ class SurfaceExample(ThreeDScene):
         )
         # Surfaces with the same resolution can be transformed into each other.
         surfaces = [
-            ParametricSurface(
+            Surface(
                 func,
                 u_range=[0, TAU],
                 v_range=v_range,

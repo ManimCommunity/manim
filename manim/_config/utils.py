@@ -672,7 +672,9 @@ class ManimConfig(MutableMapping):
 
         # plugins
         plugins = parser["CLI"].get("plugins", fallback="", raw=True)
-        plugin_list = [] if plugins is None or plugins == "" else plugins.split(",")
+        plugin_list = (
+            [] if not plugins else [plugin.strip() for plugin in plugins.split(",")]
+        )
         self.plugins = plugin_list
         # the next two must be set AFTER digesting pixel_width and pixel_height
         self["frame_height"] = parser["CLI"].getfloat("frame_height", 8.0)
@@ -1512,7 +1514,7 @@ class ManimConfig(MutableMapping):
         Some directories depend on information that is not available to
         :class:`ManimConfig`. For example, the default value of `video_dir`
         includes the name of the input file and the video quality
-        (e.g. 480p15). This informamtion has to be supplied via ``kwargs``:
+        (e.g. 480p15). This information has to be supplied via ``kwargs``:
 
         .. code-block:: pycon
 

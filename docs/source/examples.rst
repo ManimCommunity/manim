@@ -624,8 +624,8 @@ Special Camera Settings
                     1.5 * np.cos(u) * np.sin(v),
                     1.5 * np.sin(u)
                 ]), v_range=[0, TAU], u_range=[-PI / 2, PI / 2],
-                checkerboard_colors=[RED_D, RED_E], resolution=(15, 32)
-            )
+                resolution=(15, 32)
+            ).set_fill_by_checkerboard(RED_D, RED_E)
             self.light.move_to(3*IN)
             self.set_camera_orientation(phi=75 * DEGREES, theta=30 * DEGREES)
             self.add(axes, sphere)

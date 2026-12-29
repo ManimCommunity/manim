@@ -1,4 +1,8 @@
+from __future__ import annotations
+
+import inspect
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import pytest
@@ -29,7 +33,6 @@ from manim import (
     Line3D,
     ManimColor,
     MeshMobject,
-    ParametricSurface,
     PolygonFace,
     Prism,
     Sphere,
@@ -49,7 +52,7 @@ from manim.utils.versioned_fields import field_version
 
 
 def _saddle(resolution=(4, 3), **kwargs):
-    return ParametricSurface(
+    return Surface(
         lambda u, v: [u, v, u * v],
         u_range=[-1, 1],
         v_range=[0, 3],
@@ -90,6 +93,29 @@ def test_checkerboard_alternates_between_neighbouring_quads() -> None:
     np.testing.assert_array_equal(is_red, np.add.outer(range(4), range(3)) % 2 == 0)
 
 
+def test_value_coloring_depends_on_the_grid_not_how_it_became_flat() -> None:
+    axes = ThreeDAxes(x_range=[-2, 2])
+    options = {"fill_opacity": 0.25, "stroke_opacity": 0.75}
+    checkered = _saddle(**options).set_fill_by_checkerboard(RED, BLUE)
+    flat = _saddle(flat=True, **options)
+    for surface in (checkered, flat):
+        surface.set_fill_by_value(axes, colors=[RED, WHITE], axis=0)
+        assert np.all(surface.rgbas[:, 3] == 0.25)
+        assert np.all(surface.stroke_rgbas[:, 3] == 0.75)
+    np.testing.assert_array_equal(flat.rgbas, checkered.rgbas)
+    np.testing.assert_array_equal(flat.stroke_rgbas, checkered.stroke_rgbas)
+
+
+def test_checkerboard_recolors_a_flat_grid_without_rebuilding_it() -> None:
+    surface = _saddle(resolution=(2, 2), flat=True)
+    points = surface.points
+    surface.set_fill_by_checkerboard(BLUE, GREEN, opacity=0.25)
+    assert surface.points is points
+    expected = [color.to_rgb() for color in (BLUE, GREEN, GREEN, BLUE)]
+    np.testing.assert_array_equal(surface.rgbas[::4, :3], expected)
+    assert np.all(surface.rgbas[:, 3] == 0.25)
+
+
 def test_color_by_xyz_func_maps_values_onto_the_colorscale() -> None:
     surface = _saddle().set_color_by_xyz_func(lambda p: p[:, 2], [BLUE, WHITE], 0, 3)
 
@@ -108,7 +134,7 @@ def test_partial_surface_keeps_triangles_and_stops_at_the_given_proportion() -> 
 
 
 def test_partial_surface_requires_a_parametric_surface() -> None:
-    with pytest.raises(TypeError, match="ParametricSurface"):
+    with pytest.raises(TypeError, match="Surface"):
         _saddle().pointwise_become_partial(Square(), 0, 0.5)
 
 
@@ -152,10 +178,9 @@ def test_redrawing_a_group_can_replace_its_mesh_topology() -> None:
     resolution = 4
 
     def build() -> Group:
-        surface = Sphere(
-            resolution=(resolution, resolution),
-            checkerboard_colors=[RED, BLUE] if resolution == 2 else False,
-        )
+        surface = Sphere(resolution=resolution)
+        if resolution == 2:
+            surface.set_fill_by_checkerboard(RED, BLUE)
         return Group(
             surface.set_stroke(RED if resolution == 2 else BLUE, width=resolution)
         )
@@ -166,7 +191,7 @@ def test_redrawing_a_group_can_replace_its_mesh_topology() -> None:
     group.update(0.1)
     target = build()[0]
     assert group[0] is sphere
-    assert sphere.checkerboard_colors == target.checkerboard_colors
+    np.testing.assert_array_equal(sphere.rgbas, target.rgbas)
     np.testing.assert_array_equal(sphere.faces, target.faces)
     np.testing.assert_array_equal(sphere.triangles, target.triangles)
     np.testing.assert_array_equal(sphere.stroke_rgbas, target.stroke_rgbas)
@@ -321,16 +346,144 @@ def test_meshes_are_lit_by_default() -> None:
     assert _saddle().material == PbrMaterial()
 
 
+@pytest.mark.parametrize(
+    ("shape", "default"), [(Sphere, (24, 12)), (Torus, (24, 24)), (Dot3D, (8, 8))]
+)
+def test_surface_resolution_defaults(
+    shape: Callable[..., Surface], default: tuple[int, int]
+) -> None:
+    assert inspect.signature(shape).parameters["resolution"].default == default
+    assert shape().resolution == default
+    assert shape(resolution=6).resolution == (6, 6)
+    assert shape(resolution=(6, 4)).resolution == (6, 4)
+    with pytest.raises(TypeError):
+        shape(resolution=None)
+
+
 @pytest.mark.parametrize("name", ["u_range", "v_range", "resolution"])
 def test_parametric_surface_ranges_and_resolution_are_pairs(name: str) -> None:
     kwargs = {name: (0, 1, 2)}
     with pytest.raises(ValueError, match=f"{name} needs two values"):
-        ParametricSurface(lambda u, v: np.array([u, v, 0]), **kwargs)
-    surface = ParametricSurface(
+        Surface(lambda u, v: np.array([u, v, 0]), **kwargs)
+    surface = Surface(
         lambda u, v: np.array([u, v, 0]), u_range=[0, 2], resolution=[3, 4]
     )
     assert surface.u_range == (0, 2)
     assert surface.resolution == (3, 4)
+
+
+def test_surface_func_is_a_method_that_copies_rebind() -> None:
+    np.testing.assert_array_equal(_saddle().func(0.5, 2), [0.5, 2, 1])
+    sphere = Sphere()
+    assert "func" not in vars(sphere)
+    larger = sphere.copy()
+    larger.radius = 3
+    larger.generate_points()
+    assert larger.width == pytest.approx(6)
+    assert sphere.width == pytest.approx(2)
+
+
+@pytest.mark.parametrize("name", ["points", "triangles", "uvs"])
+def test_surface_generates_its_own_grid(name: str) -> None:
+    with pytest.raises(TypeError, match=name):
+        _saddle(**{name: np.zeros((3, 3))})
+
+
+def test_surface_rejects_the_old_checkerboard_argument() -> None:
+    with pytest.raises(TypeError, match="checkerboard_colors"):
+        _saddle(checkerboard_colors=[RED, BLUE])
+    # Don't interpret the former seventh argument as a stroke color.
+    with pytest.raises(TypeError):
+        Surface(lambda u, v: (u, v, 0), (0, 1), (0, 1), 2, RED, 1, False)
+
+
+def test_surface_takes_its_style_by_keyword() -> None:
+    with pytest.raises(TypeError, match="positional"):
+        Surface(lambda u, v: (u, v, 0), (0, 2), (0, 3), (2, 3), RED)
+    surface = Surface(
+        lambda u, v: (u, v, 0),
+        (0, 2),
+        (0, 3),
+        (2, 3),
+        fill_color=RED,
+        fill_opacity=0.25,
+        stroke_color=BLUE,
+        stroke_width=2,
+        stroke_opacity=0.75,
+        flat=True,
+    )
+    assert len(surface.points) == 4 * 2 * 3
+    assert surface.fill_color == RED
+    assert surface.fill_opacity == 0.25
+    assert surface.stroke_color == BLUE
+    assert surface.stroke_width == 2
+    assert surface.stroke_opacity == 0.75
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        Square,
+        lambda **kwargs: PolygonFace(ORIGIN, RIGHT, UP, **kwargs),
+        lambda **kwargs: _saddle(**kwargs),
+        Sphere,
+        Dot3D,
+        Cone,
+        Cylinder,
+        Line3D,
+        Arrow3D,
+        lambda **kwargs: Arrow3D(**kwargs).cone,
+        Torus,
+        lambda **kwargs: Cube(**kwargs)[0],
+        lambda **kwargs: Prism(**kwargs)[0],
+        lambda **kwargs: Tetrahedron(faces_config=kwargs).faces[0],
+    ],
+    ids=[
+        "Square",
+        "PolygonFace",
+        "Surface",
+        "Sphere",
+        "Dot3D",
+        "Cone",
+        "Cylinder",
+        "Line3D",
+        "Arrow3D",
+        "Arrow3D-cone",
+        "Torus",
+        "Cube",
+        "Prism",
+        "Tetrahedron",
+    ],
+)
+def test_fill_and_stroke_color_take_precedence_over_color(
+    make: Callable[..., Any],
+) -> None:
+    def colors(**kwargs: Any) -> tuple[ManimColor, ManimColor]:
+        mobject = make(**kwargs)
+        return mobject.get_fill_color(), mobject.get_stroke_color()
+
+    assert colors(color=RED) == (RED, RED)
+    assert colors(color=RED, fill_color=GREEN) == (GREEN, RED)
+    assert colors(color=RED, stroke_color=BLUE) == (RED, BLUE)
+    assert colors(color=RED, fill_color=GREEN, stroke_color=BLUE) == (GREEN, BLUE)
+    # Not lost to a default color of the class either.
+    assert colors(fill_color=GREEN)[0] == GREEN
+    assert colors(stroke_color=BLUE)[1] == BLUE
+
+
+def test_surface_opacity_defaults_to_the_colors_alpha() -> None:
+    # 0 is black, not a missing color.
+    np.testing.assert_array_equal(_saddle(color=0).rgbas, [[0, 0, 0, 1]])
+    rgba = np.array([1.0, 0.0, 0.0, 0.25])
+    embedded = _saddle(color=rgba)
+    assert embedded.fill_opacity == embedded.stroke_opacity == 0.25
+    assert _saddle(fill_color=rgba, fill_opacity=0).fill_opacity == 0
+    assert _saddle(color=rgba, fill_opacity=1).fill_opacity == 1
+
+
+def test_cube_takes_the_opacity_of_its_strokes() -> None:
+    cube = Cube(stroke_width=1, stroke_opacity=0.5)
+    assert {face.get_stroke_opacity() for face in cube} == {0.5}
 
 
 def test_checkered_surface_colors_faces_by_value_at_their_outlines_middle() -> None:
@@ -340,8 +493,7 @@ def test_checkered_surface_colors_faces_by_value_at_their_outlines_middle() -> N
         u_range=[0, 4],
         v_range=[0, 4],
         resolution=4,
-        checkerboard_colors=[RED, BLUE],
-    )
+    ).set_fill_by_checkerboard(RED, BLUE)
     # Halfway around a face's outline, as get_midpoint of the face as a path.
     for corners, point in zip(
         surface.points[surface.get_faces()], surface._face_middles(), strict=True
@@ -365,7 +517,6 @@ def test_coloring_a_smooth_surface_by_value_keeps_where_it_was_moved() -> None:
         u_range=[0, 4],
         v_range=[0, 4],
         resolution=4,
-        checkerboard_colors=False,
     ).shift(2 * UP)
     center = surface.get_center()
 
@@ -376,9 +527,7 @@ def test_coloring_a_smooth_surface_by_value_keeps_where_it_was_moved() -> None:
 
 def test_surfaces_are_smooth_and_without_outlines_unless_asked() -> None:
     smooth = Surface(lambda u, v: [u, v, 0], resolution=4)
-    checkered = Surface(
-        lambda u, v: [u, v, 0], resolution=4, checkerboard_colors=[RED, BLUE]
-    )
+    checkered = smooth.copy().set_fill_by_checkerboard()
 
     assert not smooth.flat
     assert len(smooth.points) == 5 * 5
@@ -576,19 +725,17 @@ def test_smooth_surface_colors_its_points_by_value() -> None:
 def test_lines_in_space_are_white_as_lines_are() -> None:
     assert {part.fill_color for part in _meshes(Line3D())} == {ManimColor(WHITE)}
     assert {part.fill_color for part in _meshes(Line3D(color=RED))} == {ManimColor(RED)}
-    # Review of #5178 (GniLudio): fill_color and a checkerboard are taken too.
     assert {part.fill_color for part in _meshes(Line3D(fill_color=RED))} == {
         ManimColor(RED)
     }
-    checkered = Line3D(checkerboard_colors=[RED, BLUE])
+    checkered = Line3D().set_fill_by_checkerboard(RED, BLUE)
+    assert checkered.base_top.fill_color == checkered.base_bottom.fill_color == WHITE
     colors = {ManimColor(rgba[:3]) for rgba in np.asarray(checkered.rgbas)}
     assert colors == {ManimColor(RED), ManimColor(BLUE)}
 
 
 def test_partial_surfaces_show_whole_faces_with_their_outlines() -> None:
-    surface = Surface(
-        lambda u, v: [u, v, 0], resolution=4, checkerboard_colors=[RED, BLUE]
-    )
+    surface = Surface(lambda u, v: [u, v, 0], resolution=4, flat=True)
     surface.set_fill_by_value(
         ThreeDAxes(x_range=[0, 1], y_range=[0, 1], z_range=[0, 1]), [RED, WHITE], axis=0
     )
@@ -689,10 +836,21 @@ def test_polyhedron_faces_follow_their_vertices_and_keep_their_style() -> None:
     )
 
 
+def test_set_color_without_family_leaves_both_cap_paints_alone() -> None:
+    cylinder = Cylinder()
+    caps = (cylinder.base_top, cylinder.base_bottom)
+    before = [(cap.fill, cap.stroke) for cap in caps]
+    cylinder.set_color(RED, family=False)
+    assert cylinder.fill_color == cylinder.stroke_color == RED
+    for cap, (fill, stroke) in zip(caps, before, strict=True):
+        assert cap.fill is fill
+        assert cap.stroke is stroke
+
+
 def test_set_color_with_an_alpha_reaches_the_caps_of_a_cylinder() -> None:
     cylinder = Cylinder().set_color(RED, 0.3)
     for cap in (cylinder.base_top, cylinder.base_bottom):
-        assert cap.fill_color == RED
+        assert cap.fill_color == cap.stroke_color == RED
         assert cap.fill_opacity == pytest.approx(0.3)
 
 
@@ -794,7 +952,7 @@ def test_surfaces_color_each_face_by_value_and_by_checkerboard() -> None:
         lambda u, v: [u, v, u],
         u_range=[0, 1],
         v_range=[0, 1],
-        checkerboard_colors=[BLUE, WHITE],
+        flat=True,
     )
     axes = ThreeDAxes(x_range=[0, 1], y_range=[0, 1], z_range=[0, 1])
     surface.set_fill_by_value(axes, [RED, WHITE], axis=0)

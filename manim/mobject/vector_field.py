@@ -13,7 +13,7 @@ import random
 import warnings
 from collections.abc import Callable, Iterable, Sequence
 from math import ceil, floor
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any, Self, cast
 
 import numpy as np
 
@@ -1005,7 +1005,7 @@ class StreamLines(VectorField):
             line.time = random.random() * self.virtual_time
             if warm_up:
                 line.time *= -1
-            self.add(anim.mobject)
+            self.add(cast("VMobject", anim.mobject))
 
         def updater(mob: Mobject, dt: float) -> object:
             assert isinstance(mob, StreamLines)

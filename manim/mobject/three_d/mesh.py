@@ -12,10 +12,9 @@ colors as they are.
 
 from __future__ import annotations
 
-import itertools as it
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, NamedTuple, TypeVar
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import numpy as np
 from PIL import Image
@@ -39,7 +38,6 @@ from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils._mesh_faces import faces_or_triangles
 from manim.utils.color import (
     BLUE_D,
-    BLUE_E,
     LIGHT_GREY,
     PURE_YELLOW,
     ManimColor,
@@ -58,7 +56,6 @@ from manim.utils.versioned_fields import (
 if TYPE_CHECKING:
     from typing import Self
 
-    from manim.mobject.graphing.coordinate_systems import CoordinateSystem
     from manim.typing import (
         Face_Array,
         FloatArray,
@@ -66,7 +63,6 @@ if TYPE_CHECKING:
         FloatRGBALike_Array,
         PixelArray,
         Point3D_Array,
-        Point3DGrid,
         Point3DLike,
         TriangleIndices_Array,
         UV_Array,
@@ -74,9 +70,7 @@ if TYPE_CHECKING:
         Vector3DLike,
     )
 
-__all__ = ["MeshMobject", "ParametricSurface", "PolygonFace"]
-
-T = TypeVar("T")
+__all__ = ["MeshMobject", "PolygonFace"]
 
 
 class _MeshPaint(NamedTuple):
@@ -138,8 +132,9 @@ class MeshMobject(Mobject):
         The vertices, shape ``(n, 3)``.
     triangles
         Indices into ``points``, three per triangle, shape ``(m, 3)``.
-    color, opacity
-        One color for the whole mesh. :meth:`set_vertex_colors` sets one per vertex.
+    fill_color, fill_opacity
+        One color and opacity for the whole mesh. The opacity defaults to the color's
+        alpha, or 1. :meth:`set_vertex_colors` sets one color per vertex.
     material
         How the mesh is lit: :class:`.PbrMaterial` (by default ``PbrMaterial()``) or
         :class:`.UnlitMaterial`.
@@ -152,6 +147,9 @@ class MeshMobject(Mobject):
         upper left of the image to ``(1, 1)`` at the lower right.
     stroke_color, stroke_width, stroke_opacity
         The outlines of the faces (see :attr:`faces`); no outlines by default.
+    color
+        The color of the fill and the outlines. As for a :class:`.VMobject`,
+        ``fill_color`` and ``stroke_color`` take precedence.
     """
 
     #: Vertex indices, three per triangle (int32, as renderers upload them).
@@ -172,22 +170,27 @@ class MeshMobject(Mobject):
         self,
         points: Point3D_Array | None = None,
         triangles: TriangleIndices_Array | None = None,
-        color: ParsableManimColor = BLUE_D,
-        opacity: float | None = None,
+        fill_color: ParsableManimColor | None = None,
+        fill_opacity: float | None = None,
         material: Material | None = None,
         depth_test: bool = True,
         texture: str | Path | PixelArray | None = None,
         uvs: UVLike_Array | None = None,
-        stroke_color: ParsableManimColor = LIGHT_GREY,
+        stroke_color: ParsableManimColor | None = None,
         stroke_width: float = 0,
         stroke_opacity: float | None = None,
+        color: ParsableManimColor | None = None,
         **kwargs: Any,
     ) -> None:
+        if fill_color is None:
+            fill_color = BLUE_D if color is None else color
+        if stroke_color is None:
+            stroke_color = LIGHT_GREY if color is None else color
         self.triangles = np.zeros((0, 3)) if triangles is None else triangles
         self.faces = np.zeros((0, 3))
         self.stroke_width = stroke_width
         self.stroke = SolidColor(stroke_color, stroke_opacity)
-        self.fill = SolidColor(color, opacity)
+        self.fill = SolidColor(fill_color, fill_opacity)
         # Paints are sampled at the vertices when set (see fill): they stay on the
         # vertices as the mesh moves.
         self.uvs = np.zeros((0, 2)) if uvs is None else np.asarray(uvs)
@@ -511,7 +514,7 @@ class MeshMobject(Mobject):
         of RGBA values, one row per face.
 
         Each face needs corners of its own (as the flat quads of a
-        :class:`.ParametricSurface` have); a :class:`ValueError` says when faces share one.
+        :class:`.Surface` have); a :class:`ValueError` says when faces share one.
         """
         faces = self.get_faces()
         colors = np.asarray(rgbas, dtype=float)
@@ -646,227 +649,6 @@ class MeshMobject(Mobject):
         return lines.set_stroke(color, stroke_width)
 
 
-class ParametricSurface(MeshMobject):
-    """A surface given by a function of two parameters, drawn as a smooth mesh.
-
-    Parameters
-    ----------
-    func
-        Maps parameters ``(u, v)`` to a point in space.
-    u_range, v_range
-        The ranges of the parameters.
-    resolution
-        Number of steps in ``u`` and ``v``.
-    flat
-        Give every quad its own vertices, so that faces can have their own color
-        (needed for checkerboards) and are shaded flat.
-    texture
-        An image drawn onto the surface: ``u`` runs left to right across it, ``v``
-        bottom to top.
-
-    Examples
-    --------
-    .. code-block:: python
-
-        sphere = ParametricSurface(
-            lambda u, v: [np.cos(u) * np.sin(v), np.sin(u) * np.sin(v), np.cos(v)],
-            u_range=[0, TAU],
-            v_range=[0, PI],
-        )
-    """
-
-    def __init__(
-        self,
-        func: Callable[[float, float], Point3DLike],
-        u_range: Sequence[float] = (0, 1),
-        v_range: Sequence[float] = (0, 1),
-        resolution: int | Sequence[int] = 32,
-        flat: bool = False,
-        **kwargs: Any,
-    ) -> None:
-        self.func = func
-        self.u_range: tuple[float, float] = _pair(u_range, "u_range")
-        self.v_range: tuple[float, float] = _pair(v_range, "v_range")
-        self.resolution: tuple[int, int] = (
-            (resolution, resolution)
-            if isinstance(resolution, int)
-            else _pair(resolution, "resolution")
-        )
-        self.flat = flat
-        super().__init__(**kwargs)
-
-    def _become(self, mobject: Mobject, *, match_style: bool) -> None:
-        if not isinstance(mobject, ParametricSurface):
-            raise TypeError("A parametric surface can only become another surface.")
-        super()._become(mobject, match_style=match_style)
-        if match_style:
-            self.resolution = mobject.resolution
-            self.flat = mobject.flat
-            self.u_range = mobject.u_range
-            self.v_range = mobject.v_range
-
-    def generate_points(self) -> Self:
-        nu, nv = self.resolution
-        us = np.linspace(*self.u_range, nu + 1)
-        vs = np.linspace(*self.v_range, nv + 1)
-        grid = np.array([[self.func(u, v) for v in vs] for u in us], dtype=float)
-        return self._build(grid)
-
-    def _build(self, grid: Point3DGrid) -> Self:
-        """Make the mesh through ``grid``, the points at the corners of the parameter
-        grid (shape ``(nu + 1, nv + 1, 3)``): smooth, or with :attr:`flat` quads.
-        """
-        nu, nv = self.resolution
-        us = np.linspace(*self.u_range, nu + 1)
-        vs = np.linspace(*self.v_range, nv + 1)
-        uv = np.stack(np.meshgrid(us, vs, indexing="ij"), axis=-1)
-        if self.flat:
-            # Four vertices per quad: (u, v), (u + 1, v), (u, v + 1), (u + 1, v + 1).
-            quads = [(i, j) for i in range(nu) for j in range(nv)]
-            corners = [(0, 0), (1, 0), (0, 1), (1, 1)]
-            points = np.array(
-                [grid[i + di, j + dj] for i, j in quads for di, dj in corners]
-            )
-            params = np.array(
-                [uv[i + di, j + dj] for i, j in quads for di, dj in corners]
-            )
-            base = 4 * np.arange(len(quads))[:, None]
-            triangles = np.concatenate(
-                (base + [0, 1, 2], base + [1, 3, 2]), axis=1
-            ).reshape(-1, 3)
-            faces = base + [0, 1, 3, 2]
-        else:
-            points = grid.reshape(-1, 3)
-            params = uv.reshape(-1, 2)
-            index = np.arange((nu + 1) * (nv + 1)).reshape(nu + 1, nv + 1)
-            a, b = index[:-1, :-1].ravel(), index[1:, :-1].ravel()
-            c, d = index[:-1, 1:].ravel(), index[1:, 1:].ravel()
-            # Two triangles per quad, in order, so that a quad's triangles stay
-            # together when part of the surface is shown.
-            triangles = np.stack((a, b, c, b, d, c), axis=1).reshape(-1, 3)
-            faces = np.stack((a, b, d, c), axis=1)
-        self.points = points
-        self.triangles = triangles
-        self.faces = faces
-        if len(self.texture):
-            u0, u1 = self.u_range
-            v0, v1 = self.v_range
-            self.uvs = np.stack(
-                ((params[:, 0] - u0) / (u1 - u0), 1 - (params[:, 1] - v0) / (v1 - v0)),
-                axis=1,
-            )
-        return self
-
-    def set_fill_by_checkerboard(
-        self, *colors: ParsableManimColor, opacity: float | None = None
-    ) -> Self:
-        """Color the quads alternately with ``colors`` (default: two blues).
-
-        A smooth surface gets :attr:`flat` quads through its current points.
-        """
-        if not self.flat:
-            # From the surface as it is now (it may have been moved or deformed),
-            # not from ``func``.
-            grid = self._grid()
-            self.flat = True
-            self._build(grid)
-        colors = colors or (BLUE_D, BLUE_E)
-        alpha = self.rgbas[:, 3].max() if opacity is None else opacity
-        nu, nv = self.resolution
-        pattern = [
-            color_to_rgba(colors[(i + j) % len(colors)], alpha)
-            for i, j in it.product(range(nu), range(nv))
-        ]
-        return self.set_face_colors(pattern)
-
-    def set_fill_by_value(
-        self,
-        axes: CoordinateSystem,
-        colorscale: Sequence[ParsableManimColor],
-        axis: int = 2,
-    ) -> Self:
-        """Color the surface by one coordinate of its points, measured on ``axes``.
-
-        Parameters
-        ----------
-        axes
-            The axes the surface is plotted on.
-        colorscale
-            Colors evenly spread over the range of that coordinate on the axes.
-        axis
-            The coordinate: 0, 1 or 2 for x, y or z.
-        """
-        values = np.asarray(axes.point_to_coords(self.points))[:, axis]
-        low, high = getattr(axes, ("x_range", "y_range", "z_range")[axis])[:2]
-        return self.set_vertex_colors(
-            _colorscale(values, colorscale, low, high, self.rgbas[0, 3])
-        )
-
-    def pointwise_become_partial(self, mobject: Mobject, a: float, b: float) -> Self:
-        """Show the part of ``mobject`` from proportion ``a`` to ``b`` of ``v``.
-
-        Points outside are moved onto the edge of the shown part, so the triangles stay
-        the same and the partial surface can be animated like the whole one.
-        """
-        if not isinstance(mobject, ParametricSurface):
-            raise TypeError("A partial surface requires a ParametricSurface.")
-        if mobject.flat:
-            return super().pointwise_become_partial(mobject, a, b)
-        nu, nv = mobject.resolution
-        grid = mobject.points.reshape(nu + 1, nv + 1, 3).copy()
-        low, high = a * nv, b * nv
-        for bound, side in ((low, "low"), (high, "high")):
-            index = min(int(bound), nv - 1)
-            residue = bound - index
-            edge = (1 - residue) * grid[:, index] + residue * grid[:, index + 1]
-            if side == "low":
-                grid[:, : index + 1] = edge[:, None]
-            else:
-                grid[:, index + 1 :] = edge[:, None]
-        self.points = grid.reshape(-1, 3)
-        self.triangles = mobject.triangles
-        self.faces = mobject.faces
-        return self
-
-    def get_wireframe(
-        self, color: ParsableManimColor = LIGHT_GREY, stroke_width: float = 1
-    ) -> VGroup:
-        """The parameter lines of constant ``u`` and ``v``, through the surface's
-        current points.
-        """
-        grid = self._grid()
-        lines = VGroup()
-        for line in (*grid, *grid.transpose(1, 0, 2)):
-            lines.add(VMobject().set_points_as_corners(line))
-        return lines.set_stroke(color, stroke_width)
-
-    def _grid(self) -> Point3DGrid:
-        """The surface's current points at the corners of its parameter grid, shape
-        ``(nu + 1, nv + 1, 3)``.
-
-        A :attr:`flat` surface has every inner grid point four times, once per
-        quad around it: the point is taken from the quad it is the first corner
-        of (from the last quads along the far edges).
-        """
-        nu, nv = self.resolution
-        points = self.points
-        if not self.flat and len(points) == (nu + 1) * (nv + 1):
-            return points.reshape(nu + 1, nv + 1, 3)
-        if self.flat and len(points) == 4 * nu * nv:
-            quads = points.reshape(nu, nv, 4, 3)
-            grid = np.empty((nu + 1, nv + 1, 3))
-            grid[:nu, :nv] = quads[:, :, 0]
-            grid[nu, :nv] = quads[-1, :, 1]
-            grid[:nu, nv] = quads[:, -1, 2]
-            grid[nu, nv] = quads[-1, -1, 3]
-            return grid
-        raise ValueError(
-            f"The {len(points)} points of the surface are not those of a "
-            f"{'flat' if self.flat else 'smooth'} surface of resolution "
-            f"{self.resolution}."
-        )
-
-
 class PolygonFace(MeshMobject):
     """A flat polygon as a mesh: one face, its corners in order around it.
 
@@ -878,8 +660,8 @@ class PolygonFace(MeshMobject):
     corners
         The corners of the polygon, in order around it.
     kwargs
-        Further arguments of :class:`MeshMobject`, for example ``color``, ``opacity``
-        or ``material``.
+        Further arguments of :class:`MeshMobject`, for example ``fill_color``,
+        ``fill_opacity`` or ``material``.
     """
 
     def __init__(self, *corners: Point3DLike, **kwargs: Any) -> None:
@@ -894,13 +676,6 @@ class PolygonFace(MeshMobject):
         """Move the corners of the polygon, keeping their number."""
         self.points = np.asarray(corners, dtype=float)
         return self
-
-
-def _pair(values: Sequence[T], name: str) -> tuple[T, T]:
-    """``values`` as a pair; raises if it does not have two entries."""
-    if len(values) != 2:
-        raise ValueError(f"{name} needs two values, not {len(values)}: {values!r}")
-    return values[0], values[1]
 
 
 def _mixed_rgbas(

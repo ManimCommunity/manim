@@ -101,10 +101,9 @@ Removed classes
    * - ``OpenGLImageMobject``
      - :class:`.ImageMobject`
    * - ``OpenGLSurface``
-     - :class:`.ParametricSurface`, a smooth lit surface, or :class:`.Surface`,
-       its checkerboard-colored version
+     - :class:`.Surface`, smooth by default, or faceted with ``flat=True``
    * - ``OpenGLTexturedSurface``
-     - :class:`.ParametricSurface` with ``texture=``. One texture: the separate
+     - :class:`.Surface` with ``texture=``. One texture: the separate
        night-side texture is gone.
    * - ``OpenGLSurfaceMesh``
      - :meth:`.MeshMobject.get_wireframe`
@@ -130,7 +129,7 @@ Removed functions and options
   CLI flags.
 - Raw GPU meshes: ``Object3D``, ``Mesh`` and ``FullScreenQuad`` (from
   ``manim.opengl``), ``Scene.meshes`` and ``Scene.update_meshes``. Use
-  :class:`.MeshMobject` or :class:`.ParametricSurface`, which both renderers draw.
+  :class:`.MeshMobject` or :class:`.Surface`, which both renderers draw.
   Custom GLSL shaders in scenes are no longer supported.
 - The ``long_lines``, ``should_subdivide_sharp_curves`` and
   ``should_remove_null_curves`` arguments of :class:`.VMobjectFromSVGPath`, which
@@ -173,8 +172,7 @@ Things that look different
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 - :class:`.Sphere` and :class:`.Torus` have the same default resolution on both
-  renderers; on OpenGL it used to be much finer. Use :class:`.ParametricSurface`
-  for smooth spheres.
+  renderers; on OpenGL it used to be much finer.
 - Under :class:`.ThreeDScene`, lines and other paths are drawn in the order they
   are added, as with Cairo; only :class:`.MeshMobject` takes part in the depth
   test.
@@ -185,9 +183,13 @@ Surfaces are meshes
 :class:`.Surface` and the mobjects built on it (:class:`.Sphere`, :class:`.Dot3D`,
 :class:`.Torus`, :class:`.Cone`, :class:`.Cylinder`, :class:`.Line3D`,
 :class:`.Arrow3D`) used to be a :class:`.VGroup` of
-one :class:`.VMobject` per face. They are now :class:`.ParametricSurface` meshes,
+one :class:`.VMobject` per face. They are now :class:`.MeshMobject` instances,
 drawn as meshes on OpenGL and as sorted faces on Cairo:
 
+- Instead of passing ``resolution=None``, omit the argument for the default:
+  ``(24, 12)`` for :class:`.Sphere`, ``(24, 24)`` for :class:`.Torus` and ``(8, 8)``
+  for :class:`.Dot3D`. To use the sphere's resolution for a dot, pass
+  ``Dot3D(resolution=(24, 12))`` explicitly.
 - The faces are not submobjects anymore: ``surface[i]``, iterating over a surface
   and ``list_of_faces`` are gone. Color faces with
   :meth:`~.Surface.set_fill_by_checkerboard`, :meth:`~.Surface.set_fill_by_value`
@@ -206,11 +208,21 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
   surfaces are not shaded.
 - Surfaces are smooth, in one color and without outlines by default: they used to
   have a ``[BLUE_D, BLUE_E]`` checkerboard and light grey outlines of width 0.5.
-  ``checkerboard_colors=[BLUE_D, BLUE_E]`` and ``stroke_width=0.5`` give that look
-  back; with a checkerboard, each face is lit flat.
+  Use ``Surface(func, stroke_width=0.5).set_fill_by_checkerboard()`` to get
+  that look back.
+- Replace ``checkerboard_colors=[RED, BLUE]`` with
+  ``.set_fill_by_checkerboard(RED, BLUE)`` after construction. Omit
+  ``checkerboard_colors=False``. Pass the arguments after ``resolution`` by
+  keyword. The method colors the surface, not its end caps.
+  A checkerboard gives each face its own vertices and flat shading; use
+  ``flat=True`` for flat shading without a checkerboard.
 - :meth:`~.Surface.set_fill_by_value` colors the points of a smooth surface, so the
   colors blend across faces on OpenGL (Cairo draws each face in the mean color of
-  its corners); on a surface with a checkerboard it colors each face.
+  its corners). On a flat surface it colors each face, with or without a
+  checkerboard.
+- ``color`` sets the color of the faces and their outlines, as it does for paths, and
+  ``fill_color`` and ``stroke_color`` take precedence over it. This holds for all
+  surfaces and for :class:`.Cube` and :class:`.Prism`.
 - :class:`.Line3D` is white by default, as :class:`.Line` and :class:`.Arrow3D`
   are; it was the blue of the surface.
 - The end caps of :class:`.Cylinder` (``base_top``, ``base_bottom``) and the base of
@@ -219,7 +231,7 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
 - The sides of the faces are straight lines between the sampled points (they were
   slightly curved).
 - A surface can only be transformed into a mesh with the same triangles: a surface
-  of the same resolution and the same kind (smooth, or with a checkerboard). A
+  of the same resolution and the same kind (smooth or flat). A
   surface and a path cannot be transformed into each other. In contrast,
   :meth:`.Mobject.become` replaces a surface's geometry, including its triangles,
   so it also works between surfaces of different resolutions.

@@ -287,7 +287,7 @@ class NumberLine(Line):
         """Adds ticks to the number line. Ticks can be accessed after creation
         via ``self.ticks``.
         """
-        ticks = VGroup()
+        ticks: VGroup[Line] = VGroup()
         elongated_tick_size = self.tick_size * self.longer_tick_multiple
         elongated_tick_offsets = (
             np.array(self.numbers_with_elongated_ticks) - self.x_min
@@ -324,7 +324,7 @@ class NumberLine(Line):
         result.match_style(self)
         return result
 
-    def get_tick_marks(self) -> VGroup:
+    def get_tick_marks(self) -> VGroup[Line]:
         return self.ticks
 
     def get_tick_range(self) -> np.ndarray:

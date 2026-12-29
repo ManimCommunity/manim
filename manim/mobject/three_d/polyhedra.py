@@ -167,7 +167,7 @@ class Polyhedron(Group):
     def create_faces(
         self,
         face_coords: Point3DLike_Array,
-    ) -> Group:
+    ) -> Group[PolygonFace]:
         """Creates a group of faces (:class:`.PolygonFace` meshes, lit by their
         ``material``) from a list of face coordinates.
         """

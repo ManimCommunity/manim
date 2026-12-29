@@ -18,9 +18,9 @@ from manim import (
     TAU,
     ImageMobject,
     MeshMobject,
-    ParametricSurface,
     Scene,
     Square,
+    Surface,
     ThreeDScene,
     config,
     tempconfig,
@@ -63,7 +63,7 @@ def _pixel(pixels, x, y):
 
 
 def _plane(z, color, resolution=4, **kwargs):
-    return ParametricSurface(
+    return Surface(
         lambda u, v: [u, v, z],
         u_range=[-3, 3],
         v_range=[-2, 2],
@@ -75,7 +75,7 @@ def _plane(z, color, resolution=4, **kwargs):
 
 
 def _sphere(radius=2, resolution=(48, 24), **kwargs):
-    return ParametricSurface(
+    return Surface(
         lambda u, v: (
             radius
             * np.array([np.cos(u) * np.sin(v), np.sin(u) * np.sin(v), -np.cos(v)])
@@ -165,7 +165,7 @@ def test_faces_of_a_mesh_hide_those_behind_them(
 def test_translucent_meshes_show_only_their_front_layer(
     using_opengl_renderer: None,
 ) -> None:
-    sphere = _sphere(opacity=0.5, material=UnlitMaterial())
+    sphere = _sphere(fill_opacity=0.5, material=UnlitMaterial())
     top = sphere.points[:, 2] > 0
     rgbas = np.zeros((len(top), 4))
     rgbas[:, 0], rgbas[:, 2], rgbas[:, 3] = top, ~top, 0.5
@@ -225,7 +225,7 @@ def test_the_mesh_shader_shades_as_the_lighting_function(
     from manim.renderer._lighting import shade
 
     material = PbrMaterial(roughness=0.4, metallic=0.3)
-    plane = ParametricSurface(
+    plane = Surface(
         lambda u, v: [u, v, 0],
         u_range=[-3, 3],
         v_range=[-2, 2],
@@ -260,7 +260,7 @@ def test_the_mesh_shader_draws_the_highlight_of_the_lighting_function(
     from manim.renderer._lighting import shade
 
     material = PbrMaterial(roughness=0.3, metallic=0.0)
-    plane = ParametricSurface(
+    plane = Surface(
         lambda u, v: [u, v, 0],
         u_range=[-6, 6],
         v_range=[-4, 4],
@@ -312,7 +312,7 @@ def test_faces_are_lit_as_the_lighting_function(renderer: str) -> None:
     from manim.renderer._lighting import shade
 
     material = PbrMaterial(roughness=0.4, metallic=0.3)
-    plane = ParametricSurface(
+    plane = Surface(
         lambda u, v: [u, v, 0],
         u_range=[-3, 3],
         v_range=[-2, 2],
@@ -370,7 +370,7 @@ FACE_CHANGES = {
 
 @pytest.mark.parametrize("change", FACE_CHANGES.values(), ids=FACE_CHANGES)
 def test_face_keys_follow_every_change_of_the_mesh(
-    change: Callable[[ParametricSurface], object],
+    change: Callable[[Surface], object],
 ) -> None:
     from manim.renderer.cairo._mesh_faces import mesh_faces
     from manim.renderer.extract import snapshot
@@ -533,9 +533,7 @@ def _tilted_view(build):
 
 
 def _height_field(z, resolution, **kwargs):
-    from manim import ParametricSurface, UnlitMaterial
-
-    return ParametricSurface(
+    return Surface(
         lambda u, v: np.array([u, v, z(u, v)]),
         u_range=(-3, 3),
         v_range=(-3, 3),
@@ -616,14 +614,7 @@ def test_a_mesh_reaching_behind_the_camera_is_clipped_where_it_passes_it(
     # the camera, as near things do). How far it reaches behind the camera does not
     # change the image: while clip z was the depth times w (not linear along an
     # edge), the strip was cut short, the more the further it reached.
-    from manim import (
-        DEGREES,
-        ORANGE,
-        ParametricSurface,
-        ThreeDScene,
-        UnlitMaterial,
-        tempconfig,
-    )
+    from manim import ORANGE
 
     def strip(u_max, resolution):
         with tempconfig(
@@ -637,7 +628,7 @@ def test_a_mesh_reaching_behind_the_camera_is_clipped_where_it_passes_it(
             scene = ThreeDScene()
             scene.set_camera_orientation(phi=0, theta=-90 * DEGREES, focal_distance=4)
             # From x = -3 (z = 0) rising to z = 4, the camera's plane, at x = -1.
-            surface = ParametricSurface(
+            surface = Surface(
                 lambda u, v: np.array([u + shift, v, 2 * (u + 3)]),
                 u_range=(-3, u_max),
                 v_range=(-0.5, 0.5),

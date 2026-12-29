@@ -227,7 +227,7 @@ class CoordinateSystem:
         """Abbreviation for :meth:`point_to_polar`"""
         return self.point_to_polar(point)
 
-    def get_axes(self) -> VGroup:
+    def get_axes(self) -> VGroup[NumberLine]:
         raise NotImplementedError()
 
     def get_axis(self, index: int) -> NumberLine:
@@ -595,7 +595,7 @@ class CoordinateSystem:
         """
         return self.get_line_from_axis_to_point(1, point, **kwargs)
 
-    def get_lines_to_point(self, point: Point3DLike, **kwargs: Any) -> VGroup:
+    def get_lines_to_point(self, point: Point3DLike, **kwargs: Any) -> VGroup[Line]:
         """Generate both horizontal and vertical lines from the axis to a point.
 
         Parameters
@@ -1186,7 +1186,7 @@ class CoordinateSystem:
         bounded_graph: ParametricFunction | None = None,
         blend: bool = False,
         width_scale_factor: float = 1.001,
-    ) -> VGroup:
+    ) -> VGroup[Rectangle]:
         """Generates a :class:`~.VGroup` of the Riemann Rectangles for a given curve.
 
         Parameters
@@ -1276,7 +1276,7 @@ class CoordinateSystem:
 
         x_range = [*x_range[:2], dx]
 
-        rectangles = VGroup()
+        rectangles: VGroup[Rectangle] = VGroup()
         x_range_array = np.arange(*x_range)
 
         if isinstance(color, (list, tuple)):
@@ -1724,7 +1724,7 @@ class CoordinateSystem:
         x_range: Sequence[float] | None = None,
         num_lines: int = 20,
         **kwargs: Any,
-    ) -> VGroup:
+    ) -> VGroup[Line]:
         """Obtains multiple lines from the x-axis to the curve.
 
         Parameters
@@ -2230,7 +2230,7 @@ class Axes(VGroup, CoordinateSystem):
             return result.T
         return result
 
-    def get_axes(self) -> VGroup:
+    def get_axes(self) -> VGroup[NumberLine]:
         """Gets the axes.
 
         Returns
@@ -2809,7 +2809,7 @@ class NumberPlane(Axes):
             self.background_lines,
         )
 
-    def _get_lines(self) -> tuple[VGroup, VGroup]:
+    def _get_lines(self) -> tuple[VGroup[Line], VGroup[Line]]:
         """Generate all the lines, faded and not faded.
          Two sets of lines are generated: one parallel to the X-axis, and parallel to the Y-axis.
 
@@ -2850,7 +2850,7 @@ class NumberPlane(Axes):
         axis_perpendicular_to: NumberLine,
         freq: float,
         ratio_faded_lines: int,
-    ) -> tuple[VGroup, VGroup]:
+    ) -> tuple[VGroup[Line], VGroup[Line]]:
         """Generate a set of lines parallel to an axis.
 
         Parameters
@@ -2874,8 +2874,8 @@ class NumberPlane(Axes):
         if ratio_faded_lines == 0:  # don't show faded lines
             ratio_faded_lines = 1  # i.e. set ratio to 1
         step = (1 / ratio_faded_lines) * freq
-        lines1 = VGroup()
-        lines2 = VGroup()
+        lines1: VGroup[Line] = VGroup()
+        lines2: VGroup[Line] = VGroup()
         unit_vector_axis_perp_to = axis_perpendicular_to.get_unit_vector()
 
         # need to unpack all three values
@@ -3105,7 +3105,7 @@ class PolarPlane(Axes):
             self.background_lines,
         )
 
-    def _get_lines(self) -> tuple[VGroup, VGroup]:
+    def _get_lines(self) -> tuple[VGroup[Line | Circle], VGroup[Line | Circle]]:
         """Generate all the lines and circles, faded and not faded.
 
         Returns
@@ -3121,10 +3121,10 @@ class PolarPlane(Axes):
             ratio_faded_lines = 1  # i.e. set ratio to 1
         rstep = (1 / ratio_faded_lines) * self.x_axis.x_range[2]
         astep = (1 / ratio_faded_lines) * (TAU * (1 / self.azimuth_step))
-        rlines1 = VGroup()
-        rlines2 = VGroup()
-        alines1 = VGroup()
-        alines2 = VGroup()
+        rlines1: VGroup[Line] = VGroup()
+        rlines2: VGroup[Line] = VGroup()
+        alines1: VGroup[Circle] = VGroup()
+        alines2: VGroup[Circle] = VGroup()
 
         rinput = np.arange(0, self.x_axis.x_range[1] + rstep, rstep)
         ainput = np.arange(0, TAU, astep)
@@ -3148,11 +3148,11 @@ class PolarPlane(Axes):
             else:
                 rlines2.add(new_line)
 
-        lines1 = VGroup(*rlines1, *alines1)
-        lines2 = VGroup(*rlines2, *alines2)
+        lines1: VGroup[Line | Circle] = VGroup(*rlines1, *alines1)
+        lines2: VGroup[Line | Circle] = VGroup(*rlines2, *alines2)
         return lines1, lines2
 
-    def get_axes(self) -> VGroup:
+    def get_axes(self) -> VGroup[NumberLine]:
         """Gets the axes.
 
         Returns

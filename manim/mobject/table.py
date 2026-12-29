@@ -68,7 +68,7 @@ __all__ = [
 
 import itertools as it
 from collections.abc import Callable, Iterable, Sequence
-from typing import Any, cast
+from typing import Any
 
 from manim.mobject.geometry.line import Line
 from manim.mobject.geometry.polygram import Polygon
@@ -354,7 +354,7 @@ class Table(VGroup):
         """Adds the horizontal lines to the table."""
         anchor_left = self.get_left()[0] - 0.5 * self.h_buff
         anchor_right = self.get_right()[0] + 0.5 * self.h_buff
-        line_group = VGroup()
+        line_group: VGroup[Line] = VGroup()
         if self.include_outer_lines:
             anchor = self.get_rows()[0].get_top()[1] + 0.5 * self.v_buff
             line = Line(
@@ -388,7 +388,7 @@ class Table(VGroup):
         """Adds the vertical lines to the table"""
         anchor_top = self.get_rows().get_top()[1] + 0.5 * self.v_buff
         anchor_bottom = self.get_rows().get_bottom()[1] - 0.5 * self.v_buff
-        line_group = VGroup()
+        line_group: VGroup[Line] = VGroup()
         if self.include_outer_lines:
             anchor = self.get_columns()[0].get_left()[0] - 0.5 * self.h_buff
             line = Line(
@@ -418,7 +418,7 @@ class Table(VGroup):
         self.vertical_lines = line_group
         return self
 
-    def get_horizontal_lines(self) -> VGroup:
+    def get_horizontal_lines(self) -> VGroup[Line]:
         """Return the horizontal lines of the table.
 
         Returns
@@ -444,7 +444,7 @@ class Table(VGroup):
         """
         return self.horizontal_lines
 
-    def get_vertical_lines(self) -> VGroup:
+    def get_vertical_lines(self) -> VGroup[Line]:
         """Return the vertical lines of the table.
 
         Returns
@@ -470,7 +470,7 @@ class Table(VGroup):
         """
         return self.vertical_lines
 
-    def get_columns(self) -> VGroup:
+    def get_columns(self) -> VGroup[VGroup]:
         """Return columns of the table as a :class:`~.VGroup` of :class:`~.VGroup`.
 
         Returns
@@ -501,7 +501,7 @@ class Table(VGroup):
             )
         )
 
-    def get_rows(self) -> VGroup:
+    def get_rows(self) -> VGroup[VGroup]:
         """Return the rows of the table as a :class:`~.VGroup` of :class:`~.VGroup`.
 
         Returns
@@ -630,12 +630,44 @@ class Table(VGroup):
                 and self.top_left_entry is None
             ):
                 index = len(self.mob_table[0]) * (pos[0] - 1) + pos[1] - 2
-                return cast(VMobject, self.elements[index])
+                return self.elements[index]
             else:
                 index = len(self.mob_table[0]) * (pos[0] - 1) + pos[1] - 1
-                return cast(VMobject, self.elements[index])
+                return self.elements[index]
         else:
             return self.elements
+
+    def get_entry(self, pos: Sequence[int]) -> VMobject:
+        """Return one specific entry of the table (including labels).
+
+        Parameters
+        ----------
+        pos
+            The position of a specific entry on the table. ``(1,1)`` being the top left entry
+            of the table.
+
+        Returns
+        -------
+        :class:`~.VMobject`
+            The :class:`~.VMobject` at the given position.
+
+        Examples
+        --------
+
+        .. manim:: GetEntryExample
+            :save_last_frame:
+
+            class GetEntryExample(Scene):
+                def construct(self):
+                    table = Table(
+                        [["First", "Second"],
+                        ["Third","Fourth"]],
+                        row_labels=[Text("R1"), Text("R2")],
+                        col_labels=[Text("C1"), Text("C2")])
+                    table.get_entry((2,2)).rotate(PI)
+                    self.add(table)
+        """
+        return self.get_entries(pos)
 
     def get_entries_without_labels(
         self,
@@ -678,9 +710,41 @@ class Table(VGroup):
         """
         if pos is not None:
             index = self.col_dim * (pos[0] - 1) + pos[1] - 1
-            return cast(VMobject, self.elements_without_labels[index])
+            return self.elements_without_labels[index]
         else:
             return self.elements_without_labels
+
+    def get_entry_without_labels(self, pos: Sequence[int]) -> VMobject:
+        """Return one specific entry of the table (without labels).
+
+        Parameters
+        ----------
+        pos
+            The position of a specific entry on the table. ``(1,1)`` being the top left entry
+            of the table (without labels).
+
+        Returns
+        -------
+        :class:`~.VMobject`
+            The :class:`~.VMobject` at the given position.
+
+        Examples
+        --------
+
+        .. manim:: GetEntryWithoutLabelsExample
+            :save_last_frame:
+
+            class GetEntryWithoutLabelsExample(Scene):
+                def construct(self):
+                    table = Table(
+                        [["First", "Second"],
+                        ["Third","Fourth"]],
+                        row_labels=[Text("R1"), Text("R2")],
+                        col_labels=[Text("C1"), Text("C2")])
+                    table.get_entry_without_labels((2,2)).rotate(PI)
+                    self.add(table)
+        """
+        return self.get_entries_without_labels(pos)
 
     def get_row_labels(self) -> VGroup:
         """Return the row labels of the table.
