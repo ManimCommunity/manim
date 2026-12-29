@@ -94,8 +94,10 @@ class VideoSegmentEncoder:
             self.spec.frame_rate.numerator,
         )
         try:
+            frame = av.VideoFrame.from_ndarray(pixels, format="rgba").reformat(
+                format=self.spec.pixel_format
+            )
             for _ in range(repeat):
-                frame = av.VideoFrame.from_ndarray(pixels, format="rgba")
                 frame.pts = self._next_pts
                 frame.time_base = time_base
                 self._next_pts += 1

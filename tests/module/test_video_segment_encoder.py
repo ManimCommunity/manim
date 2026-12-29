@@ -38,11 +38,11 @@ def _frame():
 
 def test_write_frame_owns_repeat_and_segment_local_pts(tmp_path):
     packet = object()
-    encoded_frames = []
+    encoded_times = []
     stream = Mock()
 
     def encode(frame):
-        encoded_frames.append(frame)
+        encoded_times.append((frame.pts, frame.time_base))
         return [packet]
 
     stream.encode.side_effect = encode
@@ -51,10 +51,23 @@ def test_write_frame_owns_repeat_and_segment_local_pts(tmp_path):
 
     encoder.write_frame(_frame(), repeat=3)
 
-    assert [frame.pts for frame in encoded_frames] == [0, 1, 2]
-    assert [frame.time_base for frame in encoded_frames] == [Fraction(1, 30)] * 3
+    assert encoded_times == [(pts, Fraction(1, 30)) for pts in range(3)]
     assert encoder._next_pts == 3
     assert container.mux.call_args_list == [call(packet)] * 3
+
+
+def test_repeated_frames_decode_to_the_same_picture_at_increasing_times(tmp_path):
+    spec = _spec(width=64, height=32)
+    encoder = VideoSegmentEncoder(target=tmp_path / "segment.mp4", spec=spec)
+    for value, repeat in ((0, 1), (255, 5), (0, 2)):
+        encoder.write_frame(np.full((32, 64, 4), value, dtype=np.uint8), repeat=repeat)
+    encoder.finish()
+
+    with av.open(str(encoder.target)) as container:
+        frames = list(container.decode(video=0))
+    assert [frame.time for frame in frames] == pytest.approx([i / 30 for i in range(8)])
+    is_white = [frame.to_ndarray(format="gray").mean() > 127 for frame in frames]
+    assert is_white == [False] + [True] * 5 + [False] * 2
 
 
 @pytest.mark.parametrize(
