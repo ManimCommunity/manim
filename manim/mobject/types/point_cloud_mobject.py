@@ -4,8 +4,8 @@ from __future__ import annotations
 
 __all__ = ["PMobject", "Mobject1D", "Mobject2D", "PGroup", "PointCloudDot", "Point"]
 
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -88,6 +88,9 @@ class PMobject(Mobject["PMobject"]):
     def get_array_attrs(self) -> list[str]:
         return super().get_array_attrs() + ["rgbas"]
 
+    def family_members_with_points(self) -> Sequence[PMobject]:
+        return cast("Sequence[PMobject]", super().family_members_with_points())
+
     def add_points(
         self,
         points: Point3DLike_Array,
@@ -112,7 +115,8 @@ class PMobject(Mobject["PMobject"]):
         self.rgbas = np.append(self.rgbas, rgbas, axis=0)
         return self
 
-    def set_color(
+    # Like VMobject.set_color, this takes no ``alpha``, unlike Mobject.set_color.
+    def set_color(  # type: ignore[override]
         self, color: ParsableManimColor = PURE_YELLOW, family: bool = True
     ) -> Self:
         rgba = color_to_rgba(color)
