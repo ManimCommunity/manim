@@ -561,20 +561,13 @@ def test_get_subpath_split_indices_from_points() -> None:
         points = mob.points
         nppcc = mob.n_points_per_cubic_curve
         # The vectorized splitter must agree with the scalar reference, and
-        # so must the public getters built on top of it.
-        getters = {
-            3: (mob.get_subpaths_from_points(points),),
-            2: (
-                mob.get_subpaths_from_points(points, n_dims=2),
-                list(mob.gen_subpaths_from_points_2d(points)),
-            ),
-        }
-        for n_dims, getter_results in getters.items():
+        # so must the public getter built on top of it.
+        for n_dims in (2, 3):
             reference = _reference_subpaths(mob, points, n_dims)
-            for getter_result in getter_results:
-                assert len(getter_result) == len(reference)
-                for got, expected in zip(getter_result, reference, strict=True):
-                    np.testing.assert_array_equal(got, expected)
+            subpaths = mob.get_subpaths_from_points(points, n_dims=n_dims)
+            assert len(subpaths) == len(reference)
+            for got, expected in zip(subpaths, reference, strict=True):
+                np.testing.assert_array_equal(got, expected)
             split_indices = mob.get_subpath_split_indices_from_points(
                 points, n_dims=n_dims
             )

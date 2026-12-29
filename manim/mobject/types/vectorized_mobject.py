@@ -1247,11 +1247,6 @@ class VMobject(Mobject[VM]):
             ).tolist()
         return [points[i1:i2] for i1, i2 in split_indices if (i2 - i1) >= nppcc]
 
-    def gen_subpaths_from_points_2d(
-        self, points: CubicBezierPath
-    ) -> Iterable[CubicSpline]:
-        return self.get_subpaths_from_points(points, n_dims=2)
-
     def get_subpath_split_indices_from_points(
         self, points: CubicBezierPathLike, n_dims: int = 3
     ) -> npt.NDArray[np.int_]:
