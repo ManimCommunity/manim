@@ -232,6 +232,7 @@ class SVGMobject(VMobject):
             "stroke",
             "stroke-opacity",
             "stroke-width",
+            "opacity",
             "style",
         )
         root = element_tree.getroot()
@@ -272,14 +273,18 @@ class SVGMobject(VMobject):
             The parsed SVG file.
         """
         result: list[VMobject] = []
-        stack: list[tuple[se.SVGElement, int]] = []
-        stack.append((svg, 1))
+        # Each entry also carries the product of the ``opacity`` of the
+        # element's ancestors: unlike ``fill-opacity``, ``opacity`` is not
+        # inherited, it applies to the element and everything inside it.
+        stack: list[tuple[se.SVGElement, int, float]] = []
+        stack.append((svg, 1, 1.0))
         group_id_number = 0
         vgroup_stack: list[str] = ["root"]
         vgroup_names: list[str] = ["root"]
         vgroups: dict[str, VGroup] = {"root": VGroup()}
         while len(stack) > 0:
-            element, depth = stack.pop()
+            element, depth, parent_opacity = stack.pop()
+            opacity = parent_opacity * self._get_own_opacity(element)
             # Reduce stack heights
             vgroup_stack = vgroup_stack[0:(depth)]
             try:
@@ -293,7 +298,9 @@ class SVGMobject(VMobject):
             vgroups[group_name] = vg
 
             if isinstance(element, (se.Group, se.Use)):
-                stack.extend((subelement, depth + 1) for subelement in element[::-1])
+                stack.extend(
+                    (subelement, depth + 1, opacity) for subelement in element[::-1]
+                )
             # Add element to the parent vgroup
             try:
                 if isinstance(
@@ -311,6 +318,9 @@ class SVGMobject(VMobject):
                 ):
                     mob = self.get_mob_from_shape_element(element)
                     if mob is not None:
+                        if opacity < 1:
+                            mob.set_fill(opacity=mob.get_fill_opacity() * opacity)
+                            mob.set_stroke(opacity=mob.get_stroke_opacity() * opacity)
                         result.append(mob)
                         for parent_name in vgroup_stack[:-1]:
                             vgroups[parent_name].add(mob)
@@ -318,6 +328,23 @@ class SVGMobject(VMobject):
                 logger.error(f"Exception occurred in 'get_mobjects_from'. Details: {e}")
 
         return result, vgroups
+
+    @staticmethod
+    def _get_own_opacity(element: se.SVGElement) -> float:
+        """Return the value of the ``opacity`` attribute or style property set
+        on ``element`` itself (not inherited from its parents), or 1 if there is
+        none or it cannot be parsed.
+        """
+        attributes = element.values.get("attributes", {})
+        value = attributes.get("opacity") if isinstance(attributes, dict) else None
+        if value is None:
+            return 1.0
+        value = str(value).strip()
+        try:
+            opacity = float(value[:-1]) / 100 if value.endswith("%") else float(value)
+        except ValueError:
+            return 1.0
+        return min(max(opacity, 0.0), 1.0)
 
     def get_mob_from_shape_element(self, shape: se.SVGElement) -> VMobject | None:
         if isinstance(shape, se.Path):
