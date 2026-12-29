@@ -609,3 +609,17 @@ def test_the_key_of_a_fixed_orientation_follows_its_center() -> None:
     assert key(Square().fix_orientation(center_func=at_origin)) == key(
         Square().fix_orientation(center_func=at_origin)
     )
+
+
+def test_svg_paths_are_keyed_by_their_points() -> None:
+    import svgelements as se
+
+    from manim.mobject.svg.svg_mobject import VMobjectFromSVGPath
+
+    # The parsed path is large, and only the points made from it are drawn.
+    path = VMobjectFromSVGPath(se.Path("M 0 0 L 1 0 L 1 1 Z"))
+    key = hashing.get_json(path)
+    path.path_obj = se.Path("M 0 0 L 2 0")
+    assert hashing.get_json(path) == key
+    path.shift([1, 0, 0])
+    assert hashing.get_json(path) != key
