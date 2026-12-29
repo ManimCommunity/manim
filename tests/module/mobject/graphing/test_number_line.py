@@ -59,6 +59,26 @@ def test_whole_numbers_step_size_default_to_0_decimal_places():
     )
 
 
+def test_exclude_decimal_labels():
+    line = NumberLine(
+        x_range=[0, 0.5, 0.1],
+        include_numbers=True,
+        numbers_to_exclude=[0.3],
+    )
+
+    assert [label.get_value() for label in line.numbers] == pytest.approx(
+        [0, 0.1, 0.2, 0.4, 0.5]
+    )
+
+
+def test_exclude_zero_from_rounded_values():
+    line = NumberLine(x_range=[-1, 1, 0.1])
+    line.add_numbers(np.arange(-1, 1.05, 0.1), excluding=[0])
+
+    assert len(line.numbers) == 20
+    assert all(abs(label.get_value()) > 0.05 for label in line.numbers)
+
+
 def test_add_labels():
     expected_label_length = 6
     num_line = NumberLine(x_range=[-4, 4])

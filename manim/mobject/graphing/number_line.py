@@ -8,6 +8,7 @@ __all__ = ["NumberLine", "UnitInterval"]
 
 
 from collections.abc import Iterable, Sequence
+from math import isclose
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
@@ -540,7 +541,8 @@ class NumberLine(Line):
             An iterable of the values used to position and create the labels.
             Defaults to the output produced by :meth:`~.NumberLine.get_tick_range`
         excluding
-            A list of values to exclude from :attr:`x_values`.
+            Values to exclude from :attr:`x_values`, allowing for floating-point
+            rounding in the generated ticks.
         font_size
             The font size of the labels. Defaults to the ``font_size`` attribute
             of the number line.
@@ -561,9 +563,16 @@ class NumberLine(Line):
         if label_constructor is None:
             label_constructor = cast(type[SingleStringMathTex], self.label_constructor)
 
+        excluded_values = tuple(excluding)
+        # Ticks carry rounding errors: 3 * 0.1 is 0.30000000000000004, and a tick
+        # near 0 needs an absolute tolerance.
+        abs_tol = 1e-12 * abs(self.x_range[2])
         numbers = VGroup()
         for x in x_values:
-            if x in excluding:
+            if any(
+                isclose(x, value, rel_tol=1e-12, abs_tol=abs_tol)
+                for value in excluded_values
+            ):
                 continue
             numbers.add(
                 self.get_number_mobject(
