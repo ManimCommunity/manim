@@ -37,6 +37,7 @@ from manim.mobject.mobject import (
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils._mesh_faces import faces_or_triangles
 from manim.utils.color import (
+    BLACK,
     BLUE_D,
     LIGHT_GREY,
     PURE_YELLOW,
@@ -133,8 +134,9 @@ class MeshMobject(Mobject):
     triangles
         Indices into ``points``, three per triangle, shape ``(m, 3)``.
     fill_color, fill_opacity
-        One color and opacity for the whole mesh. The opacity defaults to the color's
-        alpha, or 1. :meth:`set_vertex_colors` sets one color per vertex.
+        The fill, as :meth:`set_fill` takes it: one color and opacity for the whole
+        mesh, or several for a gradient. The opacity defaults to the color's alpha, or
+        1. :meth:`set_vertex_colors` sets one color per vertex.
     material
         How the mesh is lit: :class:`.PbrMaterial` (by default ``PbrMaterial()``) or
         :class:`.UnlitMaterial`.
@@ -146,7 +148,8 @@ class MeshMobject(Mobject):
         Texture coordinates of the vertices, shape ``(n, 2)``, from ``(0, 0)`` at the
         upper left of the image to ``(1, 1)`` at the lower right.
     stroke_color, stroke_width, stroke_opacity
-        The outlines of the faces (see :attr:`faces`); no outlines by default.
+        The outlines of the faces (see :attr:`faces`), as :meth:`set_stroke` takes
+        them; no outlines by default.
     color
         The color of the fill and the outlines. As for a :class:`.VMobject`,
         ``fill_color`` and ``stroke_color`` take precedence.
@@ -170,18 +173,26 @@ class MeshMobject(Mobject):
         self,
         points: Point3D_Array | None = None,
         triangles: TriangleIndices_Array | None = None,
-        fill_color: ParsableManimColor | None = None,
-        fill_opacity: float | None = None,
+        fill_color: ParsableManimColor
+        | Iterable[ParsableManimColor]
+        | Paint
+        | None = None,
+        fill_opacity: float | Iterable[float] | None = None,
         material: Material | None = None,
         depth_test: bool = True,
         texture: str | Path | PixelArray | None = None,
         uvs: UVLike_Array | None = None,
-        stroke_color: ParsableManimColor | None = None,
+        stroke_color: ParsableManimColor
+        | Iterable[ParsableManimColor]
+        | Paint
+        | None = None,
         stroke_width: float = 0,
-        stroke_opacity: float | None = None,
-        color: ParsableManimColor | None = None,
+        stroke_opacity: float | Iterable[float] | None = None,
+        color: ParsableManimColor | Iterable[ParsableManimColor] | Paint | None = None,
         **kwargs: Any,
     ) -> None:
+        if isinstance(color, Iterator):
+            color = list(color)  # used twice
         if fill_color is None:
             fill_color = BLUE_D if color is None else color
         if stroke_color is None:
@@ -189,10 +200,11 @@ class MeshMobject(Mobject):
         self.triangles = np.zeros((0, 3)) if triangles is None else triangles
         self.faces = np.zeros((0, 3))
         self.stroke_width = stroke_width
-        self.stroke = SolidColor(stroke_color, stroke_opacity)
-        self.fill = SolidColor(fill_color, fill_opacity)
         # Paints are sampled at the vertices when set (see fill): they stay on the
-        # vertices as the mesh moves.
+        # vertices as the mesh moves. There are none yet: see _sample_paints.
+        opaque = SolidColor(BLACK)
+        self.stroke = painted(opaque, stroke_color, stroke_opacity)
+        self.fill = painted(opaque, fill_color, fill_opacity)
         self.uvs = np.zeros((0, 2)) if uvs is None else np.asarray(uvs)
         self.texture = _load_texture(texture)
         self.material = PbrMaterial() if material is None else material
@@ -200,8 +212,23 @@ class MeshMobject(Mobject):
         super().__init__(color=self.fill.colors[0], **kwargs)
         if points is not None:
             self.points = points
+            self._sample_paints()
 
     # Colors
+
+    def init_colors(self, propagate_colors: bool = True) -> Self:
+        """Put the paints the constructor was given on the generated points."""
+        self._sample_paints()
+        return self
+
+    def _sample_paints(self) -> None:
+        """Sample the paints of the constructor, which were set before there were
+        points to sample them at.
+        """
+        if not isinstance(self.fill, SolidColor):
+            self.fill = self.fill
+        if not isinstance(self.stroke, SolidColor):
+            self.stroke = self.stroke
 
     def _parts(self, method: str) -> list[Mobject]:
         """The submobjects that have ``method`` (paths and meshes; a cylinder's
@@ -671,6 +698,8 @@ class PolygonFace(MeshMobject):
         triangles = np.array([[0, i, i + 1] for i in range(1, count - 1)])
         super().__init__(points=corners_array, triangles=triangles, **kwargs)
         self.faces = np.arange(count)[None, :]
+        # The outline is that of the polygon now, not those of the triangles.
+        self._sample_paints()
 
     def set_corners(self, *corners: Point3DLike) -> Self:
         """Move the corners of the polygon, keeping their number."""
