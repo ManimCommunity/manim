@@ -6,7 +6,7 @@ These colors form Manim's default color space.
     :save_last_frame:
     :hide_source:
 
-    import manim.utils.color.manim_colors as Colors
+    from manim.utils.color import manim_colors as Colors
 
     class ColorsOverview(Scene):
         def construct(self):
