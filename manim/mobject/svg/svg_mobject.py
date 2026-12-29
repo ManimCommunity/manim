@@ -13,7 +13,7 @@ import svgelements as se
 from manim._config import logger
 from manim.utils.color import ManimColor, ParsableManimColor
 
-from ...constants import RIGHT
+from ...constants import RIGHT, CapStyleType, LineJointType
 from ...utils.images import get_full_vector_image_path
 from ...utils.iterables import hash_obj
 from ..geometry.arc import Circle
@@ -26,6 +26,18 @@ if TYPE_CHECKING:
 
 __all__ = ["SVGMobject", "VMobjectFromSVGPath"]
 
+
+_SVG_LINE_JOIN_MAP = {
+    "round": LineJointType.ROUND,
+    "bevel": LineJointType.BEVEL,
+    "miter": LineJointType.MITER,
+}
+
+_SVG_LINE_CAP_MAP = {
+    "round": CapStyleType.ROUND,
+    "butt": CapStyleType.BUTT,
+    "square": CapStyleType.SQUARE,
+}
 
 SVG_HASH_TO_MOB_MAP: dict[int, SVGMobject] = {}
 
@@ -230,6 +242,8 @@ class SVGMobject(VMobject):
             "fill",
             "fill-opacity",
             "stroke",
+            "stroke-linecap",
+            "stroke-linejoin",
             "stroke-opacity",
             "stroke-width",
             "style",
@@ -381,6 +395,16 @@ class SVGMobject(VMobject):
             fill_color=shape.fill.hexrgb,
             fill_opacity=shape.fill.opacity,
         )
+        line_join = shape.values.get("stroke-linejoin")
+        if isinstance(line_join, str):
+            joint_type = _SVG_LINE_JOIN_MAP.get(line_join.strip().lower())
+            if joint_type is not None:
+                mob.joint_type = joint_type
+        line_cap = shape.values.get("stroke-linecap")
+        if isinstance(line_cap, str):
+            cap_style = _SVG_LINE_CAP_MAP.get(line_cap.strip().lower())
+            if cap_style is not None:
+                mob.cap_style = cap_style
         return mob
 
     def path_to_mobject(self, path: se.Path) -> VMobjectFromSVGPath:
