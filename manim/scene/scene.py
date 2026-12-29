@@ -1164,7 +1164,7 @@ class Scene:
         return (
             isinstance(self.animations[0], Wait)
             and len(self.animations) == 1
-            and self.animations[0].is_static_wait
+            and bool(self.animations[0].is_static_wait)
         )
 
     def _preview(self) -> Preview | None:
