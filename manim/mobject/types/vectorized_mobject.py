@@ -13,8 +13,8 @@ __all__ = [
 
 import itertools as it
 import sys
-from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, Literal, cast, overload
+from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, ValuesView
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 from typing_extensions import TypeVar
@@ -28,7 +28,7 @@ from manim.appearance.paint import (
     painted,
 )
 from manim.constants import *
-from manim.mobject.mobject import Mobject
+from manim.mobject.mobject import Group, Mobject, _match_submobject_styles
 from manim.utils._path_points import (
     path_anchors,
     points_equal_2d,
@@ -45,11 +45,7 @@ from manim.utils.bezier import (
 )
 from manim.utils.color import BLACK, WHITE, ManimColor, ParsableManimColor
 from manim.utils.color.core import _are_color_channels
-from manim.utils.iterables import (
-    make_even,
-    resize_array,
-    tuplify,
-)
+from manim.utils.iterables import resize_array
 from manim.utils.space_ops import rotate_vector, shoelace_direction
 from manim.utils.versioned_fields import CoercedField, Field, _non_negative_float
 
@@ -84,7 +80,7 @@ if TYPE_CHECKING:
 
 
 #: The type of the submobjects of a :class:`VMobject`.
-VM = TypeVar("VM", bound="VMobject[Any]", default="VMobject", covariant=True)
+VM = TypeVar("VM", bound="Mobject[Any]", default="Mobject", covariant=True)
 
 #: The color stops of a missing paint.
 _NO_RGBAS = np.zeros((1, 4))
@@ -216,19 +212,10 @@ class VMobject(Mobject[VM]):
         if stroke_color is not None:
             self.set_stroke(stroke_color, opacity=stroke_opacity)
 
-    def _assert_valid_submobjects(self, submobjects: Iterable[VMobject]) -> Self:
-        return self._assert_valid_submobjects_internal(submobjects, VMobject)
-
-    def __iter__(self) -> Iterator[VMobject]:
-        return cast("Iterator[VMobject]", super().__iter__())
-
     # Alias of n_points_per_cubic_curve.
     @property
     def n_points_per_curve(self) -> int:
         return self.n_points_per_cubic_curve
-
-    def get_group_class(self) -> type[VGroup]:
-        return VGroup
 
     @staticmethod
     def get_mobject_type_class() -> type[VMobject]:
@@ -307,8 +294,8 @@ class VMobject(Mobject[VM]):
         if isinstance(opacity, Iterator):
             opacity = list(opacity)
         if family:
-            for submobject in self.submobjects:
-                submobject.set_fill(color, opacity, family)
+            for submobject in self._style_members("set_fill"):
+                submobject.set_fill(color, opacity, family=False)
         self.fill = painted(self.__dict__.get("fill"), color, opacity)
         return self
 
@@ -325,8 +312,8 @@ class VMobject(Mobject[VM]):
         if isinstance(opacity, Iterator):
             opacity = list(opacity)
         if family:
-            for submobject in self.submobjects:
-                submobject.set_stroke(color, width, opacity, background, family)
+            for submobject in self._style_members("set_stroke"):
+                submobject.set_stroke(color, width, opacity, background, family=False)
         if background:
             paint_name, width_name = "background_stroke", "background_stroke_width"
         else:
@@ -340,7 +327,7 @@ class VMobject(Mobject[VM]):
             setattr(self, width_name, width)
         return self
 
-    def set_cap_style(self, cap_style: CapStyleType) -> Self:
+    def set_cap_style(self, cap_style: CapStyleType, family: bool = True) -> Self:
         """
         Sets the cap style of the :class:`VMobject`.
 
@@ -366,6 +353,8 @@ class VMobject(Mobject[VM]):
                     self.add(line)
         """
         self.cap_style = cap_style
+        for part in self._style_members("set_cap_style", family):
+            part.set_cap_style(cap_style, family=False)
         return self
 
     def set_background_stroke(self, **kwargs) -> Self:
@@ -436,95 +425,30 @@ class VMobject(Mobject[VM]):
             ret["background_stroke_width"] = self.get_stroke_width(background=True)
         return ret
 
-    def match_style(self, vmobject: VMobject, family: bool = True) -> Self:
-        self.set_style(**vmobject.get_style(), family=False)
-
+    def match_style(self, mobject: Mobject, family: bool = True) -> Self:
+        self.set_style(**mobject.get_style(), family=False)
         if family:
-            # Does its best to match up submobject lists, and
-            # match styles accordingly
-            submobs1, submobs2 = self.submobjects, vmobject.submobjects
-            if len(submobs1) == 0:
-                return self
-            elif len(submobs2) == 0:
-                submobs2 = [vmobject]
-            for sm1, sm2 in zip(*make_even(submobs1, submobs2), strict=True):
-                sm1.match_style(sm2)
+            _match_submobject_styles(self.submobjects, mobject)
         return self
 
     def set_color(self, color: ParsableManimColor, family: bool = True) -> Self:
-        self.set_fill(color, family=family)
-        self.set_stroke(color, family=family)
+        self.set_fill(color, family=False)
+        self.set_stroke(color, family=False)
+        if family and self.submobjects:
+            self._color_children(color)
         return self
 
     def set_opacity(self, opacity: float, family: bool = True) -> Self:
-        self.set_fill(opacity=opacity, family=family)
-        self.set_stroke(opacity=opacity, family=family)
-        self.set_stroke(opacity=opacity, family=family, background=True)
+        self.set_fill(opacity=opacity, family=False)
+        self.set_stroke(opacity=opacity, family=False)
+        self.set_stroke(opacity=opacity, family=False, background=True)
+        for part in self._style_members("set_opacity", family):
+            part.set_opacity(opacity, family=False)
         return self
 
     def _scale_own_stroke(self, factor: float) -> None:
         self.stroke_width *= factor
         self.background_stroke_width *= factor
-
-    def scale(
-        self,
-        scale_factor: float,
-        scale_stroke: bool = False,
-        *,
-        about_point: Point3DLike | None = None,
-        about_edge: Vector3DLike | None = None,
-    ) -> Self:
-        r"""Scale the size by a factor.
-
-        Default behavior is to scale about the center of the vmobject.
-
-        Parameters
-        ----------
-        scale_factor
-            The scaling factor :math:`\alpha`. If :math:`0 < |\alpha| < 1`, the mobject
-            will shrink, and for :math:`|\alpha| > 1` it will grow. Furthermore,
-            if :math:`\alpha < 0`, the mobject is also flipped.
-        scale_stroke
-            Boolean determining if each submobject's outline is scaled when the object
-            is scaled. If enabled, each submobject keeps its relative stroke width (for
-            example, a submobject with a 2px outline scaled by a factor of .5 will have
-            a 1px outline, while a submobject with 0px stroke remains at 0px).
-
-        Returns
-        -------
-        :class:`VMobject`
-            ``self``
-
-        Examples
-        --------
-
-        .. manim:: MobjectScaleExample
-            :save_last_frame:
-
-            class MobjectScaleExample(Scene):
-                def construct(self):
-                    c1 = Circle(1, RED).set_x(-1)
-                    c2 = Circle(1, GREEN).set_x(1)
-
-                    vg = VGroup(c1, c2)
-                    vg.set_stroke(width=50)
-                    self.add(vg)
-
-                    self.play(
-                        c1.animate.scale(.25),
-                        c2.animate.scale(.25,
-                            scale_stroke=True)
-                    )
-
-        See also
-        --------
-        :meth:`move_to`
-
-        """
-        if scale_stroke:
-            self._scale_stroke_widths(abs(scale_factor))
-        super().scale(scale_factor, about_point=about_point, about_edge=about_edge)
-        return self
 
     def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
         self.fill = self.fill.faded(darkness)
@@ -630,17 +554,6 @@ class VMobject(Mobject[VM]):
 
     color: ManimColor = property(get_color, set_color)
 
-    def nonempty_submobjects(self) -> Sequence[VMobject]:
-        return [
-            submob
-            for submob in self.submobjects
-            if len(submob.submobjects) != 0 or len(submob.points) != 0
-        ]
-
-    def split(self) -> list[VMobject]:
-        result: list[VMobject] = [self] if len(self.points) > 0 else []
-        return result + self.submobjects
-
     def set_material(self, material: Material, family: bool = True) -> Self:
         """Set how the mobject (and, with ``family``, its submobjects) is lit.
 
@@ -649,9 +562,9 @@ class VMobject(Mobject[VM]):
         of a gradient alike; :class:`.UnlitMaterial` shows its colors as they are.
         Mobjects fixed in the frame are never lit.
         """
-        # The family of a path holds paths only.
-        for mob in self.get_family() if family else [self]:
-            mob.material = material
+        self.material = material
+        for mob in self._style_members("set_material", family):
+            mob.set_material(material, family=False)
         return self
 
     def set_sort_by_depth(self, value: bool = True, family: bool = True) -> Self:
@@ -660,9 +573,9 @@ class VMobject(Mobject[VM]):
         after scene order. Two intersecting shapes are not resolved: one is drawn
         over the other.
         """
-        for mob in self.get_family() if family else [self]:
-            if isinstance(mob, VMobject):
-                mob.sort_by_depth = value
+        self.sort_by_depth = value
+        for mob in self._style_members("set_sort_by_depth", family):
+            mob.set_sort_by_depth(value, family=False)
         return self
 
     def set_points(self, points: Point3DLike_Array) -> Self:
@@ -1622,18 +1535,9 @@ class VMobject(Mobject[VM]):
         e = self.get_end_anchors()
         return list(it.chain.from_iterable(zip(s, e, strict=True)))
 
-    def get_points_defining_boundary(self) -> Point3D_Array:
-        """The anchors of the curves of the family, as :meth:`get_anchors` orders them
-        (and the points of meshes in it).
-        """
-        anchors = [
-            sm._anchor_array() if isinstance(sm, VMobject) else sm.points.copy()
-            for sm in self.get_family()
-        ]
-        anchors = [a for a in anchors if len(a)]
-        if not anchors:
-            return np.array(())
-        return np.concatenate(anchors) if len(anchors) > 1 else anchors[0]
+    def _own_boundary_points(self) -> Point3D_Array:
+        # Handles may lie off the curve; only anchors determine a path's bounds.
+        return self._anchor_array() if len(self.points) else self.points
 
     def _anchor_array(self) -> Point3D_Array:
         """:meth:`get_anchors` as an array: start and end anchor of each curve."""
@@ -1686,6 +1590,8 @@ class VMobject(Mobject[VM]):
         --------
         :meth:`~.Mobject.interpolate`, :meth:`~.Mobject.align_data`
         """
+        if self.has_no_points() and mobject.has_no_points():
+            return self
         # align_data passes the other mobject of a transform, whatever its type; only
         # vectorized mobjects can be aligned with this one.
         if not isinstance(mobject, VMobject):
@@ -1806,8 +1712,13 @@ class VMobject(Mobject[VM]):
         return point
 
     def interpolate_color(
-        self, mobject1: VMobject, mobject2: VMobject, alpha: float
+        self, mobject1: Mobject, mobject2: Mobject, alpha: float
     ) -> Self:
+        if not (isinstance(mobject1, VMobject) and isinstance(mobject2, VMobject)):
+            # After null_point_align a path facing a group has no points either.
+            if self.has_no_points():
+                return self
+            raise TypeError("A path can only interpolate its style with another path.")
         for attr in ("fill", "stroke", "background_stroke"):
             setattr(
                 self,
@@ -2021,241 +1932,11 @@ class VMobject(Mobject[VM]):
         return self
 
 
-class VGroup(VMobject[VM]):
-    """A group of vectorized mobjects.
+#: Historical name for :class:`~.Group`. Both names accept all mobjects.
+VGroup = Group
 
-    This can be used to group multiple :class:`~.VMobject` instances together
-    in order to scale, move, ... them together.
 
-    Notes
-    -----
-    When adding the same mobject more than once, repetitions are ignored.
-    Use :meth:`.Mobject.copy` to create a separate copy which can then
-    be added to the group.
-
-    Examples
-    --------
-
-    To add :class:`~.VMobject`s to a :class:`~.VGroup`, you can either use the
-    :meth:`~.VGroup.add` method, or use the `+` and `+=` operators. Similarly, you
-    can subtract elements of a VGroup via :meth:`~.VGroup.remove` method, or
-    `-` and `-=` operators:
-
-        >>> from manim import Triangle, Square, VGroup
-        >>> vg = VGroup()
-        >>> triangle, square = Triangle(), Square()
-        >>> vg.add(triangle)
-        VGroup(Triangle)
-        >>> vg + square  # a new VGroup is constructed
-        VGroup(Triangle, Square)
-        >>> vg  # not modified
-        VGroup(Triangle)
-        >>> vg += square
-        >>> vg  # modifies vg
-        VGroup(Triangle, Square)
-        >>> vg.remove(triangle)
-        VGroup(Square)
-        >>> vg - square  # a new VGroup is constructed
-        VGroup()
-        >>> vg  # not modified
-        VGroup(Square)
-        >>> vg -= square
-        >>> vg  # modifies vg
-        VGroup()
-
-    .. manim:: ArcShapeIris
-        :save_last_frame:
-
-        class ArcShapeIris(Scene):
-            def construct(self):
-                colors = [DARK_BROWN, BLUE_E, BLUE_D, BLUE_A, TEAL_B, GREEN_B, YELLOW_E]
-                radius = [1 + rad * 0.1 for rad in range(len(colors))]
-
-                circles_group = VGroup()
-
-                # zip(radius, color) makes the iterator [(radius[i], color[i]) for i in range(radius)]
-                circles_group.add(*[Circle(radius=rad, stroke_width=10, color=col)
-                                    for rad, col in zip(radius, colors)])
-                self.add(circles_group)
-
-    """
-
-    # A VMobject is itself iterable: without the first overload, type checkers infer
-    # ``VGroup[VMobject]`` instead of ``VGroup[Square]`` for ``VGroup(Square())``.
-    @overload
-    def __init__(self, *vmobjects: VM, **kwargs: Any) -> None: ...
-    @overload
-    def __init__(self, *vmobjects: VM | Iterable[VM], **kwargs: Any) -> None: ...
-    def __init__(self, *vmobjects: VM | Iterable[VM], **kwargs: Any) -> None:
-        super().__init__(**kwargs)
-        self.add(*vmobjects)
-
-    def __repr__(self) -> str:
-        return f"{self.__class__.__name__}({', '.join(str(mob) for mob in self.submobjects)})"
-
-    def __str__(self) -> str:
-        return (
-            f"{self.__class__.__name__} of {len(self.submobjects)} "
-            f"submobject{'' if len(self.submobjects) == 1 else 's'}"
-        )
-
-    def add(
-        self,
-        *vmobjects: VM | Iterable[VM],
-    ) -> Self:
-        """Checks if all passed elements are an instance, or iterables of VMobject and then adds them to submobjects
-
-        Parameters
-        ----------
-        vmobjects
-            List or iterable of VMobjects to add
-
-        Returns
-        -------
-        :class:`VGroup`
-
-        Raises
-        ------
-        TypeError
-            If one element of the list, or iterable is not an instance of VMobject
-
-        Examples
-        --------
-        The following example shows how to add individual or multiple `VMobject` instances through the `VGroup`
-        constructor and its `.add()` method.
-
-        .. manim:: AddToVGroup
-
-            class AddToVGroup(Scene):
-                def construct(self):
-                    circle_red = Circle(color=RED)
-                    circle_green = Circle(color=GREEN)
-                    circle_blue = Circle(color=BLUE)
-                    circle_red.shift(LEFT)
-                    circle_blue.shift(RIGHT)
-                    gr = VGroup(circle_red, circle_green)
-                    gr2 = VGroup(circle_blue) # Constructor uses add directly
-                    self.add(gr,gr2)
-                    self.wait()
-                    gr += gr2 # Add group to another
-                    self.play(
-                        gr.animate.shift(DOWN),
-                    )
-                    gr -= gr2 # Remove group
-                    self.play( # Animate groups separately
-                        gr.animate.shift(LEFT),
-                        gr2.animate.shift(UP),
-                    )
-                    self.play( #Animate groups without modification
-                        (gr+gr2).animate.shift(RIGHT)
-                    )
-                    self.play( # Animate group without component
-                        (gr-circle_red).animate.shift(RIGHT)
-                    )
-
-        A `VGroup` can be created using iterables as well. Keep in mind that all generated values from an
-        iterable must be an instance of `VMobject`. This is demonstrated below:
-
-        .. manim:: AddIterableToVGroupExample
-            :save_last_frame:
-
-            class AddIterableToVGroupExample(Scene):
-                def construct(self):
-                    v = VGroup(
-                        Square(),               # Singular VMobject instance
-                        [Circle(), Triangle()], # List of VMobject instances
-                        Dot(),
-                        (Dot() for _ in range(2)), # Iterable that generates VMobjects
-                    )
-                    v.arrange()
-                    self.add(v)
-
-        To facilitate this, the iterable is unpacked before its individual instances are added to the `VGroup`.
-        As a result, when you index a `VGroup`, you will never get back an iterable.
-        Instead, you will always receive `VMobject` instances, including those
-        that were part of the iterable/s that you originally added to the `VGroup`.
-        """
-
-        def get_type_error_message(invalid_obj, invalid_indices):
-            return (
-                "Only values of type VMobject can be added "
-                "as submobjects of VGroup, but the value "
-                f"{repr(invalid_obj)} (at index {invalid_indices[1]} of "
-                f"parameter {invalid_indices[0]}) is of type "
-                f"{type(invalid_obj).__name__}."
-            )
-
-        valid_vmobjects = []
-
-        for i, vmobject in enumerate(vmobjects):
-            if isinstance(vmobject, VMobject):
-                valid_vmobjects.append(vmobject)
-            elif isinstance(vmobject, Iterable) and not isinstance(vmobject, Mobject):
-                for j, subvmobject in enumerate(vmobject):
-                    if not isinstance(subvmobject, VMobject):
-                        raise TypeError(get_type_error_message(subvmobject, (i, j)))
-                    valid_vmobjects.append(subvmobject)
-            elif isinstance(vmobject, Iterable) and isinstance(vmobject, Mobject):
-                raise TypeError(
-                    f"{get_type_error_message(vmobject, (i, 0))} "
-                    "You can try adding this value into a Group instead."
-                )
-            else:
-                raise TypeError(get_type_error_message(vmobject, (i, 0)))
-
-        return super().add(*valid_vmobjects)
-
-    def __add__(self, vmobject: VMobject) -> Self:
-        return VGroup(*self.submobjects, vmobject)
-
-    def __iadd__(self, vmobject: VMobject) -> Self:
-        return self.add(vmobject)
-
-    def __sub__(self, vmobject: VMobject) -> Self:
-        copy = VGroup(*self.submobjects)
-        copy.remove(vmobject)
-        return copy
-
-    def __isub__(self, vmobject: VMobject) -> Self:
-        return self.remove(vmobject)
-
-    def __setitem__(self, key: int, value: VMobject | Sequence[VMobject]) -> None:
-        """Override the [] operator for item assignment.
-
-        Parameters
-        ----------
-        key
-            The index of the submobject to be assigned
-        value
-            The vmobject value to assign to the key
-
-        Returns
-        -------
-        None
-
-        Tests
-        -----
-        Check that item assignment does not raise error::
-            >>> vgroup = VGroup(VMobject())
-            >>> new_obj = VMobject()
-            >>> vgroup[0] = new_obj
-        """
-        self._assert_valid_submobjects(tuplify(value))
-        self.submobjects[key] = value
-
-    # Groups have no points of their own, so these give only submobjects.
-    @overload
-    def __getitem__(self, key: int) -> VM: ...
-    @overload
-    def __getitem__(self, key: slice) -> VGroup[VM]: ...
-    def __getitem__(self, key: int | slice) -> VM | VGroup[VM]:
-        return cast("VM | VGroup[VM]", super().__getitem__(key))
-
-    def __iter__(self) -> Iterator[VM]:
-        return cast("Iterator[VM]", super().__iter__())
-
-    def split(self) -> list[VM]:
-        return cast("list[VM]", super().split())
+_Key = TypeVar("_Key", bound=Hashable)
 
 
 class VDict(VMobject):
@@ -2359,14 +2040,14 @@ class VDict(VMobject):
     def __init__(
         self,
         mapping_or_iterable: (
-            Mapping[Hashable, VMobject] | Iterable[tuple[Hashable, VMobject]]
+            Mapping[_Key, Mobject] | Iterable[tuple[_Key, Mobject]]
         ) = {},
         show_keys: bool = False,
         **kwargs,
     ) -> None:
         super().__init__(**kwargs)
         self.show_keys = show_keys
-        self.submob_dict = {}
+        self.submob_dict: dict[Hashable, Mobject] = {}
         self.add(mapping_or_iterable)
 
     def __repr__(self) -> str:
@@ -2374,9 +2055,7 @@ class VDict(VMobject):
 
     def add(
         self,
-        mapping_or_iterable: (
-            Mapping[Hashable, VMobject] | Iterable[tuple[Hashable, VMobject]]
-        ),
+        mapping_or_iterable: Mapping[_Key, Mobject] | Iterable[tuple[_Key, Mobject]],
     ) -> Self:
         """Adds the key-value pairs to the :class:`VDict` object.
 
@@ -2433,7 +2112,7 @@ class VDict(VMobject):
         del self.submob_dict[key]
         return self
 
-    def __getitem__(self, key: Hashable):
+    def __getitem__(self, key: Hashable) -> Mobject:
         """Override the [] operator for item retrieval.
 
         Parameters
@@ -2443,7 +2122,7 @@ class VDict(VMobject):
 
         Returns
         -------
-        :class:`VMobject`
+        :class:`Mobject`
            The submobject corresponding to the key `key`
 
         Examples
@@ -2455,7 +2134,7 @@ class VDict(VMobject):
         submob = self.submob_dict[key]
         return submob
 
-    def __setitem__(self, key: Hashable, value: VMobject) -> None:
+    def __setitem__(self, key: Hashable, value: Mobject) -> None:
         """Override the [] operator for item assignment.
 
         Parameters
@@ -2536,7 +2215,7 @@ class VDict(VMobject):
         """
         return key in self.submob_dict
 
-    def get_all_submobjects(self) -> list[list]:
+    def get_all_submobjects(self) -> ValuesView[Mobject]:
         """To get all the submobjects associated with a particular :class:`VDict` object
 
         Returns
@@ -2554,7 +2233,7 @@ class VDict(VMobject):
         submobjects = self.submob_dict.values()
         return submobjects
 
-    def add_key_value_pair(self, key: Hashable, value: VMobject) -> Self:
+    def add_key_value_pair(self, key: Hashable, value: Mobject) -> Self:
         """A utility function used by :meth:`add` to add the key-value pair
         to :attr:`submob_dict`. Not really meant to be used externally.
 
@@ -2572,7 +2251,7 @@ class VDict(VMobject):
         Raises
         ------
         TypeError
-            If the value is not an instance of VMobject
+            If the value is not an instance of Mobject
 
         Examples
         --------
@@ -2633,7 +2312,7 @@ class VectorizedPoint(VMobject):
         return self
 
 
-class CurvesAsSubmobjects(VGroup):
+class CurvesAsSubmobjects(VMobject[VMobject]):
     """Convert a curve's elements to submobjects.
 
     Examples

@@ -42,4 +42,6 @@ repos:
             types-requests,
             types-setuptools,
           ]
-        files: ^manim/
+        # Check the public typing examples against changes to the library too.
+        files: ^(manim/|tests/typing/)
+        pass_filenames: false

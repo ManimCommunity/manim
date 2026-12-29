@@ -55,7 +55,7 @@ embedded alpha, even when the opacity is zero.
             sideways.fill = LinearGradient([GREEN, BLUE], direction=RIGHT)
             outlined = Circle().set_stroke([PINK, ORANGE], width=12)
             self.add(
-                VGroup(solid, default_direction, sideways, outlined).arrange(
+                Group(solid, default_direction, sideways, outlined).arrange(
                     RIGHT, buff=0.5
                 )
             )

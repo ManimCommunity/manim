@@ -28,7 +28,7 @@ from ..animation.indication import ShowPassingFlash
 from ..appearance.paint import ColorField
 from ..constants import OUT, RIGHT, UP
 from ..mobject.mobject import Mobject
-from ..mobject.types.vectorized_mobject import VGroup, VMobject
+from ..mobject.types.vectorized_mobject import VMobject
 from ..utils.bezier import interpolate, inverse_interpolate
 from ..utils.color import (
     BLUE_E,
@@ -60,7 +60,7 @@ DEFAULT_SCALAR_FIELD_COLORS: list[ManimColor] = [BLUE_E, GREEN, YELLOW, RED]
 _FIELD_PIXELS_PER_TEXEL = 5
 
 
-class VectorField(VGroup):
+class VectorField(VMobject):
     """A vector field.
 
     Vector fields are based on a function defining a vector at every position.
@@ -82,7 +82,7 @@ class VectorField(VGroup):
     colors
         The colors defining the color gradient of the vector field.
     kwargs
-        Additional arguments to be passed to the :class:`~.VGroup` constructor
+        Additional arguments to be passed to the :class:`~.VMobject` constructor
 
     """
 
@@ -374,7 +374,9 @@ class VectorField(VGroup):
 
         """
         self.stop_submobject_movement()
-        self.submob_movement_updater = lambda mob, dt: mob.nudge_submobjects(
+        self.submob_movement_updater = lambda mob, dt: cast(
+            "VectorField", mob
+        ).nudge_submobjects(
             dt * speed,
             pointwise=pointwise,
         )
@@ -478,7 +480,7 @@ class ArrowVectorField(VectorField):
     vector_config
         Additional arguments to be passed to the :class:`~.Vector` constructor
     kwargs
-        Additional arguments to be passed to the :class:`~.VGroup` constructor
+        Additional arguments to be passed to the :class:`~.VMobject` constructor
 
     Examples
     --------

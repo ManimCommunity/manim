@@ -50,6 +50,7 @@ from manim.mobject.text.tex_mobject import MathTex, Tex
 from manim.typing import Vector2DLike, Vector3DLike
 
 from ..constants import *
+from ..mobject.mobject import Mobject
 from ..mobject.types.vectorized_mobject import VGroup, VMobject
 
 # TO DO : The following two functions are not used in this file.
@@ -170,7 +171,7 @@ class Matrix(VMobject):
         bracket_v_buff: float = MED_SMALL_BUFF,
         add_background_rectangles_to_entries: bool = False,
         include_background_rectangle: bool = False,
-        element_to_mobject: type[VMobject] | Callable[..., VMobject] = MathTex,
+        element_to_mobject: type[Mobject] | Callable[..., Mobject] = MathTex,
         element_to_mobject_config: dict[str, Any] = {},
         element_alignment_corner: Vector3DLike = DR,
         left_bracket: str = "[",
@@ -207,7 +208,7 @@ class Matrix(VMobject):
 
     def _matrix_to_mob_matrix(
         self, matrix: Iterable[Iterable[Any]]
-    ) -> list[list[VMobject]]:
+    ) -> list[list[Mobject]]:
         return [
             [
                 self.element_to_mobject(item, **self.element_to_mobject_config)
@@ -216,7 +217,7 @@ class Matrix(VMobject):
             for row in matrix
         ]
 
-    def _organize_mob_matrix(self, matrix: list[list[VMobject]]) -> Self:
+    def _organize_mob_matrix(self, matrix: list[list[Mobject]]) -> Self:
         for i, row in enumerate(matrix):
             for j, _ in enumerate(row):
                 mob = matrix[i][j]
@@ -271,7 +272,7 @@ class Matrix(VMobject):
         l_bracket = MathTex(tex_left, **kwargs)
         r_bracket = MathTex(tex_right, **kwargs)
 
-        bracket_pair = VGroup(l_bracket, r_bracket)
+        bracket_pair: VGroup[MathTex] = VGroup(l_bracket, r_bracket)
         if self.stretch_brackets:
             bracket_pair.stretch_to_fit_height(self.height + 2 * self.bracket_v_buff)
         l_bracket.next_to(self, LEFT, self.bracket_h_buff)
@@ -402,13 +403,13 @@ class Matrix(VMobject):
             mob.add_background_rectangle()
         return self
 
-    def get_mob_matrix(self) -> list[list[VMobject]]:
+    def get_mob_matrix(self) -> list[list[Mobject]]:
         """Return the underlying mob matrix mobjects.
 
         Returns
         --------
-        List[:class:`~.VGroup`]
-            Each VGroup contains a row of the matrix.
+        list[list[:class:`~.Mobject`]]
+            Each inner list contains a row of the matrix.
         """
         return self.mob_matrix
 
@@ -485,7 +486,7 @@ class DecimalMatrix(Matrix):
     def __init__(
         self,
         matrix: Iterable[Iterable[Any]],
-        element_to_mobject: type[VMobject] | Callable[..., VMobject] = DecimalNumber,
+        element_to_mobject: type[Mobject] | Callable[..., Mobject] = DecimalNumber,
         element_to_mobject_config: dict[str, Any] = {"num_decimal_places": 1},
         **kwargs: Any,
     ):
@@ -530,7 +531,7 @@ class IntegerMatrix(Matrix):
     def __init__(
         self,
         matrix: Iterable[Iterable[Any]],
-        element_to_mobject: type[VMobject] | Callable[..., VMobject] = Integer,
+        element_to_mobject: type[Mobject] | Callable[..., Mobject] = Integer,
         **kwargs: Any,
     ):
         """
@@ -568,7 +569,7 @@ class MobjectMatrix(Matrix):
     def __init__(
         self,
         matrix: Iterable[Iterable[Any]],
-        element_to_mobject: type[VMobject] | Callable[..., VMobject] = lambda m: m,
+        element_to_mobject: type[Mobject] | Callable[..., Mobject] = lambda m: m,
         **kwargs: Any,
     ):
         super().__init__(matrix, element_to_mobject=element_to_mobject, **kwargs)

@@ -43,7 +43,6 @@ from ..constants import (
     OUT,
 )
 from ..mobject.mobject import Group, Mobject
-from ..mobject.types.vectorized_mobject import VGroup
 from ..utils.paths import path_along_arc, path_along_circles
 from ..utils.rate_functions import smooth, squish_rate_func
 
@@ -209,6 +208,19 @@ class Transform(Animation):
         # Has no meaningful effect here, but may be useful
         # in subclasses
         return self.target_mobject
+
+    def _requires_scene_root(self) -> bool:
+        # Alignment can introduce new members. They would be invisible if
+        # only the original members were registered. Transforms like Rotate
+        # that build their target in begin() have an empty placeholder here.
+        target = self.target_mobject
+        return (
+            super()._requires_scene_root()
+            or self.replace_mobject_with_target_in_scene
+            or bool(target.get_updaters())
+            or target.has_points()
+            or len(target.submobjects) > len(self.mobject.submobjects)
+        )
 
     def clean_up_from_scene(self, scene: Scene) -> None:
         super().clean_up_from_scene(scene)
@@ -728,15 +740,15 @@ class CyclicReplace(Transform):
     def __init__(
         self, *mobjects: Mobject, path_arc: float = 90 * DEGREES, **kwargs
     ) -> None:
-        if len(mobjects) == 1 and isinstance(mobjects[0], (Group, VGroup)):
+        if len(mobjects) == 1 and isinstance(mobjects[0], Group):
             self.group = mobjects[0]
         else:
             self.group = Group(*mobjects)
         super().__init__(self.group, path_arc=path_arc, **kwargs)
 
-    def create_target(self) -> Group | VGroup:
+    def create_target(self) -> Group:
         target = self.group.copy()
-        cycled_targets = [target[-1], *target[:-1]]
+        cycled_targets = target.submobjects[-1:] + target.submobjects[:-1]
         for m1, m2 in zip(cycled_targets, self.group, strict=True):
             m1.move_to(m2)
         return target
@@ -897,6 +909,10 @@ class FadeTransform(Transform):
 
     def get_all_families_zipped(self):
         return Animation.get_all_families_zipped(self)
+
+    def _requires_scene_root(self) -> bool:
+        # Cleanup exchanges the temporary pair for the actual target.
+        return True
 
     def clean_up_from_scene(self, scene):
         Animation.clean_up_from_scene(self, scene)

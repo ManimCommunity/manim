@@ -43,7 +43,7 @@ from watchdog.observers import Observer
 
 from manim._version import __version__
 from manim.data_structures import MethodWithArgs
-from manim.mobject.mobject import Mobject
+from manim.mobject.mobject import Group, Mobject
 
 from .._config import config, logger
 from .._config.output_plan import (
@@ -56,6 +56,8 @@ from .._config.output_plan import (
 from .._config.render_session import resolve_render_session
 from .._run.frames import frame_count
 from ..animation.animation import Animation, Wait, prepare_animation
+from ..animation.composition import AnimationGroup
+from ..animation.speedmodifier import ChangeSpeed
 from ..camera import Camera, ThreeDCamera
 from ..constants import *
 from ..constants import DEFAULT_AMBIENT_LIGHT
@@ -92,6 +94,24 @@ if TYPE_CHECKING:
     - a :class:`~.SceneInteractRerun` object, indicating that the scene should
       render again.
     """
+
+
+def _missing_members(mob: Mobject, present: set[Mobject]) -> list[Mobject]:
+    """Keep whole new groups, but look through handles on existing members.
+
+    Groups with their own updaters need to be in the scene themselves.
+    """
+    if mob in present:
+        return []
+    if isinstance(mob, Group) and not mob.get_updaters():
+        missing = [
+            part
+            for child in mob.submobjects
+            for part in _missing_members(child, present)
+        ]
+        if missing != mob.submobjects:
+            return missing
+    return [mob]
 
 
 def _detach_log_handler(handler: logging.Handler) -> None:
@@ -573,16 +593,47 @@ class Scene:
         return self
 
     def add_mobjects_from_animations(self, animations: list[Animation]) -> None:
-        curr_mobjects = self.get_mobject_family_members()
-        for animation in animations:
-            if animation.is_introducer():
-                continue
-            # Anything animated that's not already in the
-            # scene gets added to the scene
+        """Add animated mobjects that aren't already in the scene.
+
+        ``Group(a, b).animate.shift(UP)`` leaves existing members in place
+        in the scene hierarchy. To group them explicitly, use :meth:`add`.
+        """
+        present = set(self.get_mobject_family_members())
+
+        def register(animation: Animation) -> None:
             mob = animation.mobject
-            if mob is not None and mob not in curr_mobjects:
-                self.add(mob)
-                curr_mobjects += mob.get_family()
+            if (
+                isinstance(animation, Wait)
+                or animation.is_introducer()
+                or mob is None
+                or mob in present
+            ):
+                return
+            if isinstance(animation, ChangeSpeed):
+                register(animation.anim)
+                return
+            if (
+                isinstance(mob, Group)
+                and not mob.get_updaters()
+                and not animation._requires_scene_root()
+            ):
+                # An implicit AnimationGroup is a timing device. A sibling
+                # that replaces or introduces a mobject must not turn a
+                # selection of graph vertices into a new scene parent.
+                if isinstance(animation, AnimationGroup):
+                    for child in animation.animations:
+                        register(child)
+                    return
+                additions = list(dict.fromkeys(_missing_members(mob, present)))
+            else:
+                additions = [mob]
+            if additions:
+                self.add(*additions)
+                for addition in additions:
+                    present.update(addition.get_family())
+
+        for animation in animations:
+            register(animation)
 
     def remove(self, *mobjects: Mobject) -> Self:
         """

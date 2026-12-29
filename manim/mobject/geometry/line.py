@@ -1089,7 +1089,7 @@ class Angle(VMobject):
             >>> line_1, line_2 = Line(ORIGIN, RIGHT), Line(ORIGIN, UR)
             >>> angle = Angle(line_1, line_2)
             >>> angle.get_lines()
-            VGroup(Line, Line)
+            Group(Line, Line)
         """
         return VGroup(*self.lines)
 

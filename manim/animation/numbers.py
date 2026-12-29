@@ -50,6 +50,8 @@ class ChangingDecimal(Animation):
                 self.wait()
     """
 
+    mobject: DecimalNumber
+
     def __init__(
         self,
         decimal_mob: DecimalNumber,

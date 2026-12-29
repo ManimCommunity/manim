@@ -70,6 +70,7 @@ from manimpango import MarkupUtils, PangoUtils, TextSetting
 from manim._config import config, logger
 from manim.constants import *
 from manim.mobject.geometry.arc import Dot
+from manim.mobject.mobject import Mobject
 from manim.mobject.svg.svg_mobject import SVGMobject
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.typing import Point3D
@@ -87,18 +88,18 @@ TEXT2SVG_ADJUSTMENT_FACTOR = 4.8
 __all__ = ["Text", "Paragraph", "MarkupText", "register_font"]
 
 
-def remove_invisible_chars(mobject: VMobject) -> VMobject:
+def remove_invisible_chars(mobject: Mobject) -> VGroup:
     """Function to remove unwanted invisible characters from some mobjects.
 
     Parameters
     ----------
     mobject
-        Any SVGMobject from which we want to remove unwanted invisible characters.
+        The text or group of characters to filter.
 
     Returns
     -------
-    :class:`~.SVGMobject`
-        The SVGMobject without unwanted invisible characters.
+    :class:`~.VGroup`
+        A group without the invisible characters.
     """
     mobject_without_dots = VGroup()
     if isinstance(mobject[0], VGroup):
@@ -111,7 +112,7 @@ def remove_invisible_chars(mobject: VMobject) -> VMobject:
     return mobject_without_dots
 
 
-class Paragraph(VGroup[VGroup]):
+class Paragraph(VMobject[VGroup]):
     r"""Display a paragraph of text.
 
     For a given :class:`.Paragraph` ``par``, the attribute ``par.chars`` is a

@@ -19,7 +19,7 @@ class OpeningManim(Scene):
     def construct(self):
         title = Tex(r"This is some \LaTeX")
         basel = MathTex(r"\sum_{n=1}^\infty \frac{1}{n^2} = \frac{\pi^2}{6}")
-        VGroup(title, basel).arrange(DOWN)
+        Group(title, basel).arrange(DOWN)
         self.play(
             Write(title),
             FadeIn(basel, shift=DOWN),
@@ -102,7 +102,7 @@ class WriteStuff(Scene):
         example_tex = MathTex(
             "\\sum_{k=1}^\\infty {1 \\over k^2} = {\\pi^2 \\over 6}",
         )
-        group = VGroup(example_text, example_tex)
+        group = Group(example_text, example_tex)
         group.arrange(DOWN)
         group.width = config["frame_width"] - 2 * LARGE_BUFF
 
@@ -157,7 +157,7 @@ class SpiralInExample(Scene):
             fill_opacity=1,
             stroke_width=0,
         ).shift(UP + 2 * RIGHT)
-        shapes = VGroup(triangle, square, circle, pentagon, pi)
+        shapes = Group(triangle, square, circle, pentagon, pi)
         self.play(SpiralIn(shapes, fade_in_fraction=0.9))
         self.wait()
         self.play(FadeOut(shapes))
@@ -172,7 +172,7 @@ class LineJoints(Scene):
         t2 = Triangle(joint_type=LineJointType.ROUND)
         t3 = Triangle(joint_type=LineJointType.BEVEL)
 
-        grp = VGroup(t1, t2, t3).arrange(RIGHT)
+        grp = Group(t1, t2, t3).arrange(RIGHT)
         grp.set(width=config.frame_width - 1)
 
         self.add(grp)

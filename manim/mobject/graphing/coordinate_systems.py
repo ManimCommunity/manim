@@ -261,7 +261,7 @@ class CoordinateSystem:
 
     def get_x_axis_label(
         self,
-        label: float | str | VMobject,
+        label: float | str | Mobject,
         edge: Vector3D = UR,
         direction: Vector3D = UR,
         buff: float = SMALL_BUFF,
@@ -304,7 +304,7 @@ class CoordinateSystem:
 
     def get_y_axis_label(
         self,
-        label: float | str | VMobject,
+        label: float | str | Mobject,
         edge: Vector3D = UR,
         direction: Vector3D = UP * 0.5 + RIGHT,
         buff: float = SMALL_BUFF,
@@ -350,7 +350,7 @@ class CoordinateSystem:
 
     def _get_axis_label(
         self,
-        label: float | str | VMobject,
+        label: float | str | Mobject,
         axis: Mobject,
         edge: Vector3DLike,
         direction: Vector3DLike,
@@ -1093,7 +1093,7 @@ class CoordinateSystem:
     def get_graph_label(
         self,
         graph: ParametricFunction,
-        label: float | str | VMobject = "f(x)",
+        label: float | str | Mobject = "f(x)",
         x_val: float | None = None,
         direction: Sequence[float] = RIGHT,
         buff: float = MED_SMALL_BUFF,
@@ -1602,8 +1602,8 @@ class CoordinateSystem:
         dx: float | None = None,
         dx_line_color: ParsableManimColor = PURE_YELLOW,
         dy_line_color: ParsableManimColor | None = None,
-        dx_label: float | str | None = None,
-        dy_label: float | str | None = None,
+        dx_label: float | str | Mobject | None = None,
+        dy_label: float | str | Mobject | None = None,
         include_secant_line: bool = True,
         secant_line_color: ParsableManimColor = GREEN,
         secant_line_length: float = 10,
@@ -1859,7 +1859,7 @@ class CoordinateSystem:
     def _origin_shift(axis_range: Sequence[float]) -> float: ...
 
 
-class Axes(VGroup, CoordinateSystem):
+class Axes(VMobject, CoordinateSystem):
     """Creates a set of axes.
 
     Parameters
@@ -1881,7 +1881,7 @@ class Axes(VGroup, CoordinateSystem):
     tips
         Whether or not to include the tips on both axes.
     kwargs
-        Additional arguments to be passed to :class:`CoordinateSystem` and :class:`~.VGroup`.
+        Additional arguments to be passed to :class:`CoordinateSystem` and :class:`~.VMobject`.
 
     Examples
     --------
@@ -1926,7 +1926,7 @@ class Axes(VGroup, CoordinateSystem):
         tips: bool = True,
         **kwargs: Any,
     ):
-        VGroup.__init__(self, **kwargs)
+        VMobject.__init__(self, **kwargs)
         CoordinateSystem.__init__(self, x_range, y_range, x_length, y_length)
 
         self.axis_config = {
@@ -1981,7 +1981,7 @@ class Axes(VGroup, CoordinateSystem):
         # Add as a separate group in case various other
         # mobjects are added to self, as for example in
         # NumberPlane below
-        self.axes = VGroup(self.x_axis, self.y_axis)
+        self.axes: VGroup[NumberLine] = VGroup(self.x_axis, self.y_axis)
         self.add(*self.axes)
 
         # finds the middle-point on each axis
@@ -2357,7 +2357,7 @@ class Axes(VGroup, CoordinateSystem):
             z_values = np.zeros(x_values.shape)
 
         line_graph = VDict()
-        graph = VGroup(color=line_color, **kwargs)
+        graph = VMobject(color=line_color, **kwargs)
 
         vertices = [
             self.coords_to_point(x, y, z)
@@ -2494,7 +2494,7 @@ class ThreeDAxes(Axes):
 
     def _add_3d_pieces(self) -> None:
         for axis in self.axes:
-            axis.pieces = VGroup(*axis.get_pieces(self.num_axis_pieces))
+            axis.pieces = axis.get_pieces(self.num_axis_pieces)
             axis.add(axis.pieces)
             axis.set_stroke(width=0, family=False)
             # Ordered by depth, unlit.
@@ -2502,7 +2502,7 @@ class ThreeDAxes(Axes):
 
     def get_y_axis_label(
         self,
-        label: float | str | VMobject,
+        label: float | str | Mobject,
         edge: Vector3DLike = UR,
         direction: Vector3DLike = UR,
         buff: float = SMALL_BUFF,
@@ -2552,7 +2552,7 @@ class ThreeDAxes(Axes):
 
     def get_z_axis_label(
         self,
-        label: float | str | VMobject,
+        label: float | str | Mobject,
         edge: Vector3DLike = OUT,
         direction: Vector3DLike = RIGHT,
         buff: float = SMALL_BUFF,
@@ -2602,9 +2602,9 @@ class ThreeDAxes(Axes):
 
     def get_axis_labels(
         self,
-        x_label: float | str | VMobject = "x",
-        y_label: float | str | VMobject = "y",
-        z_label: float | str | VMobject = "z",
+        x_label: float | str | Mobject = "x",
+        y_label: float | str | Mobject = "y",
+        z_label: float | str | Mobject = "z",
     ) -> VGroup:
         """Defines labels for the x_axis and y_axis of the graph.
 
@@ -2913,6 +2913,8 @@ class NumberPlane(Axes):
 
     def prepare_for_nonlinear_transform(self, num_inserted_curves: int = 50) -> Self:
         for mob in self.family_members_with_points():
+            if not isinstance(mob, VMobject):
+                continue
             num_curves = mob.get_num_curves()
             if num_inserted_curves > num_curves:
                 mob.insert_n_curves(num_inserted_curves - num_curves)
@@ -3170,6 +3172,8 @@ class PolarPlane(Axes):
 
     def prepare_for_nonlinear_transform(self, num_inserted_curves: int = 50) -> Self:
         for mob in self.family_members_with_points():
+            if not isinstance(mob, VMobject):
+                continue
             num_curves = mob.get_num_curves()
             if num_inserted_curves > num_curves:
                 mob.insert_n_curves(num_inserted_curves - num_curves)

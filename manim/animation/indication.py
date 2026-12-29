@@ -58,8 +58,7 @@ from ..animation.movement import Homotopy
 from ..animation.transform import Transform
 from ..animation.updaters.update import UpdateFromFunc
 from ..constants import *
-from ..mobject.mobject import Mobject
-from ..mobject.types.vectorized_mobject import VGroup, VMobject
+from ..mobject.mobject import Group, Mobject
 from ..typing import Point3D, Point3DLike, Vector3DLike
 from ..utils.bezier import interpolate, inverse_interpolate
 from ..utils.color import GREY, PURE_YELLOW, ParsableManimColor
@@ -249,8 +248,8 @@ class Flash(AnimationGroup):
         animations = self.create_line_anims()
         super().__init__(*animations, group=self.lines)
 
-    def create_lines(self) -> VGroup[Line]:
-        lines: VGroup[Line] = VGroup()
+    def create_lines(self) -> Group[Line]:
+        lines: Group[Line] = Group()
         for angle in np.arange(0, TAU, TAU / self.num_lines):
             line = Line(self.point, self.point + self.line_length * RIGHT)
             line.shift((self.flash_radius) * RIGHT)
@@ -273,7 +272,7 @@ class Flash(AnimationGroup):
 
 
 class ShowPassingFlash(ShowPartial):
-    r"""Show only a sliver of the VMobject each frame.
+    r"""Show only a sliver of each drawable part of a mobject per frame.
 
     Parameters
     ----------
@@ -307,7 +306,7 @@ class ShowPassingFlash(ShowPartial):
     """
 
     def __init__(
-        self, mobject: VMobject, time_width: float = 0.1, **kwargs: Any
+        self, mobject: Mobject, time_width: float = 0.1, **kwargs: Any
     ) -> None:
         self.time_width = time_width
         super().__init__(mobject, remover=True, introducer=True, **kwargs)
@@ -329,7 +328,7 @@ class ShowPassingFlash(ShowPartial):
 class ShowPassingFlashWithThinningStrokeWidth(AnimationGroup):
     def __init__(
         self,
-        vmobject: VMobject,
+        vmobject: Mobject,
         n_segments: int = 10,
         time_width: float = 0.1,
         remover: bool = True,

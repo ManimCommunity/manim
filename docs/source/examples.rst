@@ -44,7 +44,7 @@ Basic Concepts
             circle = Circle(color=logo_green, fill_opacity=1).shift(LEFT)
             square = Square(color=logo_blue, fill_opacity=1).shift(UP)
             triangle = Triangle(color=logo_red, fill_opacity=1).shift(RIGHT)
-            logo = VGroup(triangle, square, circle, ds_m)  # order matters
+            logo = Group(triangle, square, circle, ds_m)  # order matters
             logo.move_to(ORIGIN)
             self.add(logo)
 
@@ -220,7 +220,7 @@ Animations
     class MovingDots(Scene):
         def construct(self):
             d1,d2=Dot(color=BLUE),Dot(color=GREEN)
-            dg=VGroup(d1,d2).arrange(RIGHT,buff=1)
+            dg=Group(d1,d2).arrange(RIGHT,buff=1)
             l1=Line(d1.get_center(),d2.get_center()).set_color(RED)
             x=ValueTracker(0)
             y=ValueTracker(0)
@@ -236,7 +236,7 @@ Animations
 
     class MovingGroupToDestination(Scene):
         def construct(self):
-            group = VGroup(Dot(LEFT), Dot(ORIGIN), Dot(RIGHT, color=RED), Dot(2 * RIGHT)).scale(1.4)
+            group = Group(Dot(LEFT), Dot(ORIGIN), Dot(RIGHT, color=RED), Dot(2 * RIGHT)).scale(1.4)
             dest = Dot([4, 3, 0], color=YELLOW)
             self.add(group, dest)
             self.play(group.animate.shift(dest.get_center() - group[2].get_center()))
@@ -344,8 +344,8 @@ Plotting with Manim
                 cos_graph, r"x=2\pi", x_val=TAU, direction=UR, color=WHITE
             )
 
-            plot = VGroup(axes, sin_graph, cos_graph, vert_line)
-            labels = VGroup(axes_labels, sin_label, cos_label, line_label)
+            plot = Group(axes, sin_graph, cos_graph, vert_line)
+            labels = Group(axes_labels, sin_label, cos_label, line_label)
             self.add(plot, labels)
 
 
@@ -706,7 +706,7 @@ Advanced Projects
         def construct(self):
             title = Tex(r"This is some \LaTeX")
             basel = MathTex(r"\sum_{n=1}^\infty \frac{1}{n^2} = \frac{\pi^2}{6}")
-            VGroup(title, basel).arrange(DOWN)
+            Group(title, basel).arrange(DOWN)
             self.play(
                 Write(title),
                 FadeIn(basel, shift=DOWN),
@@ -756,7 +756,7 @@ Advanced Projects
             self.wait()
 
 .. manim:: SineCurveUnitCircle
-    :ref_classes: MathTex Circle Dot Line VGroup
+    :ref_classes: MathTex Circle Dot Line Group
     :ref_methods: Mobject.add_updater Mobject.remove_updater
     :ref_functions: always_redraw
 
@@ -823,7 +823,7 @@ Advanced Projects
                 return Line(dot.get_center(), np.array([x,y,0]), color=YELLOW_A, stroke_width=2 )
 
 
-            self.curve = VGroup()
+            self.curve = Group()
             self.curve.add(Line(self.curve_start,self.curve_start))
             def get_curve():
                 last_line = self.curve[-1]

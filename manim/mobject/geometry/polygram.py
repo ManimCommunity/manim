@@ -658,7 +658,7 @@ class Rectangle(Polygon):
         if grid_xstep:
             grid_xstep = abs(grid_xstep)
             count = int(width / grid_xstep)
-            grid = VGroup(
+            grid = VGroup[Line](
                 *(
                     Line(
                         v[1] + i * grid_xstep * RIGHT,
@@ -673,7 +673,7 @@ class Rectangle(Polygon):
         if grid_ystep:
             grid_ystep = abs(grid_ystep)
             count = int(height / grid_ystep)
-            grid = VGroup(
+            grid = VGroup[Line](
                 *(
                     Line(
                         v[1] + i * grid_ystep * DOWN,

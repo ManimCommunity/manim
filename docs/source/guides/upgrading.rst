@@ -3,6 +3,66 @@ Upgrading from Manim 0.22
 
 This page lists what code written for Manim 0.22 needs to change.
 
+One group for all mobjects
+--------------------------
+
+``VGroup`` is now an alias for :class:`.Group`. You can keep using either
+name. Both accept any mix of mobjects, including paths, meshes and images.
+
+A group has no style of its own. Its constructor still accepts ``name`` and
+``z_index``, but passing style arguments now raises an error. For example,
+replace ``VGroup(a, b, stroke_width=3)`` with ``Group(a, b).set_stroke(width=3)``.
+Style methods affect only the current members that support the operation:
+
+.. code-block:: python
+
+    square = Square()
+    shapes = Group(square, Sphere(), name="shapes").set_color(RED)
+    shapes.add(Circle(color=BLUE))  # stays blue
+    shapes.arrange(RIGHT)
+
+- A group is a :class:`.Mobject`, not a :class:`.VMobject`. Call path methods
+  on a member, for example ``square.get_anchors()``, not on ``shapes``.
+  To check for a collection, use ``isinstance(mob, Group)``.
+- If your ``VGroup`` subclass just collects mobjects, it can stay as it is.
+  If it needs its own path or vector style, inherit from :class:`.VMobject`
+  instead. Replace ``super().__init__(a, b)`` with ``super().__init__()``
+  followed by ``self.add(a, b)``. A vector mobject can now have non-vector
+  children too. :class:`.Axes`, :class:`.Table` and :class:`.Graph` are
+  vector mobjects, not groups.
+- In a group subclass, keep construction parameters in a local variable or
+  a named attribute such as ``self.node_color``. Assigning ``self.color``
+  colors existing members; it does not store a default for future members.
+  When styling a surrounding group, Manim visits each member once, skipping
+  nested groups' collection-wide overrides. Put per-shape styling on the
+  shape itself, and accept ``family=False`` to style just that shape.
+- Animating a selection such as ``Group(graph[1], graph[2]).animate.shift(UP)``
+  or ``Rotate(Group(graph[1], graph[2]))`` keeps the graph and its updaters
+  in the scene, even inside :class:`.AnimationGroup`. Call ``self.add(group)``
+  to explicitly regroup the members. Groups with their own updaters and
+  animations that remove or replace the group still need the group itself.
+- To style one member without its children, use
+  ``group[0].set_fill(RED, family=False)``. A group has no local fill to set.
+- Indexing a group gives its members. Indexing a shape with points still
+  counts the shape itself first. Use ``mob.submobjects`` for just the children.
+- Type checkers treat the members of ``Group(Square())`` as ``Mobject`` so
+  you can add other shapes later. Write ``Group[Square]().add(Square())``
+  to check the initial members and get ``Square`` when indexing or iterating.
+  The constructor itself accepts any mobject, even with an explicit type.
+  There is no runtime enforcement: changing the children through a general
+  ``Mobject`` reference or adding a background rectangle can invalidate the
+  declared type. Use ``group.add(*other)`` to add the members of another
+  group; ``group.add(other)`` adds the group itself.
+
+Automatic getters and setters are removed
+-----------------------------------------
+
+The deprecated automatic ``get_*`` and ``set_*`` methods on :class:`.Mobject`
+are gone. For example, replace ``mob.get_width()`` with ``mob.width`` and
+``mob.set_width(3)`` with ``mob.width = 3`` or ``mob.set(width=3)`` when
+chaining calls. Explicit methods such as ``get_center()`` and ``set_color()``
+still work.
+
 Mobject arrays are replaced, not changed in place
 -------------------------------------------------
 
@@ -92,7 +152,7 @@ Removed classes
      - :class:`.Mobject`, :class:`.Group`, :class:`.Point`
    * - ``OpenGLVMobject``, ``OpenGLVGroup``, ``OpenGLVectorizedPoint``,
        ``OpenGLCurvesAsSubmobjects``, ``OpenGLDashedVMobject``
-     - :class:`.VMobject`, :class:`.VGroup`, :class:`.VectorizedPoint`,
+     - :class:`.VMobject`, :class:`.Group`, :class:`.VectorizedPoint`,
        :class:`.CurvesAsSubmobjects`, :class:`.DashedVMobject`
    * - ``OpenGLPMobject``, ``OpenGLPGroup``, ``OpenGLPMPoint``
      - :class:`.PMobject`, :class:`.PGroup`, :class:`.Point`
@@ -182,7 +242,7 @@ Surfaces are meshes
 
 :class:`.Surface` and the mobjects built on it (:class:`.Sphere`, :class:`.Dot3D`,
 :class:`.Torus`, :class:`.Cone`, :class:`.Cylinder`, :class:`.Line3D`,
-:class:`.Arrow3D`) used to be a :class:`.VGroup` of
+:class:`.Arrow3D`) used to be a ``VGroup`` of
 one :class:`.VMobject` per face. They are now :class:`.MeshMobject` instances,
 drawn as meshes on OpenGL and as sorted faces on Cairo:
 
@@ -195,9 +255,8 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
   :meth:`~.Surface.set_fill_by_checkerboard`, :meth:`~.Surface.set_fill_by_value`
   or :meth:`.MeshMobject.set_vertex_colors`.
 - ``set_fill``, ``set_stroke``, ``set_style``, ``set_color`` and ``set_opacity`` set
-  the colors of the faces and of their outlines, as they do for paths. A
-  :class:`.VGroup` holds paths only; put surfaces in a :class:`.Group`, whose
-  styling methods reach the paths and surfaces in it.
+  the colors of the faces and of their outlines, as they do for paths. You can
+  style paths and surfaces together in a :class:`.Group`.
 - The arguments ``should_make_jagged``, ``surface_piece_config`` and
   ``pre_function_handle_to_anchor_scale_factor`` are gone.
 - They are lit by their ``material`` (:class:`.PbrMaterial` by default) under the
@@ -245,15 +304,13 @@ The faces of :class:`.Cube`, :class:`.Prism` and the polyhedra
 now :class:`.PolygonFace` meshes, lit by a ``material`` (:class:`.PbrMaterial` by
 default; ``Cube(material=...)`` and ``faces_config={"material": ...}`` set another):
 
-- ``cube[i]`` and ``polyhedron.faces[i]`` are still the faces, now in a
-  :class:`.Group`: :class:`.Cube`, :class:`.Prism`, :class:`.Polyhedron` and
-  ``polyhedron.faces`` are groups, not :class:`.VGroup` instances. The styling
-  methods of groups (``set_fill``, ``set_stroke``, ``set_color``, ``set_opacity``,
-  ``match_style``, ...) work on them as before, and so do ``Create`` and
-  ``Write``. Methods of paths (``get_vertices``, ``point_from_proportion``, ...)
-  do not; a face's corners are its ``points``.
-- :class:`.Graph` and :class:`.DiGraph` are groups too, so their vertices can be
-  meshes (polyhedra use :class:`.Dot3D`).
+- ``cube[i]`` and ``polyhedron.faces[i]`` still give the individual faces.
+  Styling methods such as ``set_fill`` and ``set_stroke`` work on them as
+  before, and so do ``Create`` and ``Write``. Methods of paths such as
+  ``get_vertices`` and ``point_from_proportion`` do not; a face's corners are
+  its ``points``.
+- :class:`.Graph` and :class:`.DiGraph` can have meshes as vertices
+  (polyhedra use :class:`.Dot3D`).
 - ``faces_config`` takes the styling arguments it took
   (``fill_color``, ``fill_opacity``, ``stroke_color``, ``stroke_width``,
   ``stroke_opacity``) and the other arguments of :class:`.PolygonFace`; other

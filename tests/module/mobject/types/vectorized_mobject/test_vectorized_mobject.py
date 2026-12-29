@@ -26,43 +26,13 @@ def test_vmobject_add() -> None:
     obj.add(VMobject())
     assert len(obj.submobjects) == 1
 
-    # Can't add non-VMobject values to a VMobject.
-    with pytest.raises(TypeError) as add_int_info:
-        obj.add(3)
-    assert str(add_int_info.value) == (
-        "Only values of type VMobject can be added as submobjects of VMobject, "
-        "but the value 3 (at index 0) is of type int."
-    )
+    with pytest.raises(TypeError, match="at index 1"):
+        obj.add(Mobject(), 3)
     assert len(obj.submobjects) == 1
-
-    # Plain Mobjects can't be added to a VMobject if they're not
-    # VMobjects. Suggest adding them into a Group instead.
-    with pytest.raises(TypeError) as add_mob_info:
-        obj.add(Mobject())
-    assert str(add_mob_info.value) == (
-        "Only values of type VMobject can be added as submobjects of VMobject, "
-        "but the value Mobject (at index 0) is of type Mobject. You can try "
-        "adding this value into a Group instead."
-    )
-    assert len(obj.submobjects) == 1
-
-    with pytest.raises(TypeError) as add_vmob_and_mob_info:
-        # If only one of the added objects is not an instance of VMobject, none of them should be added
-        obj.add(VMobject(), Mobject())
-    assert str(add_vmob_and_mob_info.value) == (
-        "Only values of type VMobject can be added as submobjects of VMobject, "
-        "but the value Mobject (at index 1) is of type Mobject. You can try "
-        "adding this value into a Group instead."
-    )
-    assert len(obj.submobjects) == 1
-
-    # A VMobject or VGroup cannot contain itself.
-    with pytest.raises(ValueError) as add_self_info:
+    with pytest.raises(ValueError, match="itself"):
         obj.add(obj)
-    assert str(add_self_info.value) == (
-        "Cannot add VMobject as a submobject of itself (at index 0)."
-    )
-    assert len(obj.submobjects) == 1
+    obj.add(Mobject(), VGroup())
+    assert len(obj.submobjects) == 3
 
 
 def test_vmobject_add_points_as_corners() -> None:
@@ -148,7 +118,7 @@ def test_vmobject_point_from_proportion() -> None:
 
 def test_no_points_error_reports_pointful_family_members() -> None:
     child = VMobject().set_points_as_corners([[0, 0, 0], [1, 0, 0]])
-    group = VGroup(VGroup(child))
+    group = VMobject().add(VGroup(child))
 
     with pytest.raises(ValueError) as error:
         group.point_from_proportion(0)
@@ -161,7 +131,7 @@ def test_no_points_error_reports_pointful_family_members() -> None:
 
 
 def test_curves_as_submobjects_point_from_proportion() -> None:
-    obj = CurvesAsSubmobjects(VGroup())
+    obj = CurvesAsSubmobjects(VMobject())
 
     with pytest.raises(ValueError, match="between 0 and 1"):
         obj.point_from_proportion(2)
@@ -198,29 +168,9 @@ def test_vgroup_init() -> None:
     VGroup(VMobject())
     VGroup(VMobject(), VMobject())
 
-    # A VGroup cannot contain non-VMobject values.
-    with pytest.raises(TypeError) as init_with_float_info:
-        VGroup(3.0)
-    assert str(init_with_float_info.value) == (
-        "Only values of type VMobject can be added as submobjects of VGroup, "
-        "but the value 3.0 (at index 0 of parameter 0) is of type float."
-    )
-
-    with pytest.raises(TypeError) as init_with_mob_info:
-        VGroup(Mobject())
-    assert str(init_with_mob_info.value) == (
-        "Only values of type VMobject can be added as submobjects of VGroup, "
-        "but the value Mobject (at index 0 of parameter 0) is of type Mobject. You can try "
-        "adding this value into a Group instead."
-    )
-
-    with pytest.raises(TypeError) as init_with_vmob_and_mob_info:
-        VGroup(VMobject(), Mobject())
-    assert str(init_with_vmob_and_mob_info.value) == (
-        "Only values of type VMobject can be added as submobjects of VGroup, "
-        "but the value Mobject (at index 0 of parameter 1) is of type Mobject. You can try "
-        "adding this value into a Group instead."
-    )
+    VGroup(Mobject(), VMobject())
+    with pytest.raises(TypeError, match="parameter 1"):
+        VGroup(VMobject(), 3.0)
 
 
 def test_vgroup_init_with_iterable() -> None:
@@ -244,76 +194,20 @@ def test_vgroup_init_with_iterable() -> None:
     obj = VGroup(VMobject(), [VMobject(), VMobject()], type_generator(VMobject, 38))
     assert len(obj.submobjects) == 41
 
-    # A VGroup cannot be initialised with an iterable containing a Mobject
-    with pytest.raises(TypeError) as init_with_mob_iterable:
-        VGroup(type_generator(Mobject, 5))
-    assert str(init_with_mob_iterable.value) == (
-        "Only values of type VMobject can be added as submobjects of VGroup, "
-        "but the value Mobject (at index 0 of parameter 0) is of type Mobject."
-    )
-
-    # A VGroup cannot be initialised with an iterable containing a Mobject in any position
-    with pytest.raises(TypeError) as init_with_mobs_and_vmobs_iterable:
-        VGroup(mixed_type_generator(VMobject, Mobject, [3, 5], 7))
-    assert str(init_with_mobs_and_vmobs_iterable.value) == (
-        "Only values of type VMobject can be added as submobjects of VGroup, "
-        "but the value Mobject (at index 3 of parameter 0) is of type Mobject."
-    )
-
-    # A VGroup cannot be initialised with an iterable containing non VMobject's in any position
-    with pytest.raises(TypeError) as init_with_float_and_vmobs_iterable:
+    assert len(VGroup(mixed_type_generator(VMobject, Mobject, [3, 5], 7))) == 7
+    with pytest.raises(TypeError, match="index 6 of parameter 0"):
         VGroup(mixed_type_generator(VMobject, float, [6, 7], 9))
-    assert str(init_with_float_and_vmobs_iterable.value) == (
-        "Only values of type VMobject can be added as submobjects of VGroup, "
-        "but the value 0.0 (at index 6 of parameter 0) is of type float."
-    )
 
 
 def test_vgroup_add() -> None:
-    """Test the VGroup add method."""
-    obj = VGroup()
-    assert len(obj.submobjects) == 0
-
-    obj.add(VMobject())
-    assert len(obj.submobjects) == 1
-
-    # Can't add non-VMobject values to a VMobject or VGroup.
-    with pytest.raises(TypeError) as add_int_info:
-        obj.add(3)
-    assert str(add_int_info.value) == (
-        "Only values of type VMobject can be added as submobjects of VGroup, "
-        "but the value 3 (at index 0 of parameter 0) is of type int."
-    )
-    assert len(obj.submobjects) == 1
-
-    # Plain Mobjects can't be added to a VMobject or VGroup if they're not
-    # VMobjects. Suggest adding them into a Group instead.
-    with pytest.raises(TypeError) as add_mob_info:
-        obj.add(Mobject())
-    assert str(add_mob_info.value) == (
-        "Only values of type VMobject can be added as submobjects of VGroup, "
-        "but the value Mobject (at index 0 of parameter 0) is of type Mobject. You can try "
-        "adding this value into a Group instead."
-    )
-    assert len(obj.submobjects) == 1
-
-    with pytest.raises(TypeError) as add_vmob_and_mob_info:
-        # If only one of the added objects is not an instance of VMobject, none of them should be added
-        obj.add(VMobject(), Mobject())
-    assert str(add_vmob_and_mob_info.value) == (
-        "Only values of type VMobject can be added as submobjects of VGroup, "
-        "but the value Mobject (at index 0 of parameter 1) is of type Mobject. You can try "
-        "adding this value into a Group instead."
-    )
-    assert len(obj.submobjects) == 1
-
-    # A VMobject or VGroup cannot contain itself.
-    with pytest.raises(ValueError) as add_self_info:
+    obj = VGroup(VMobject())
+    with pytest.raises(TypeError, match="parameter 1"):
+        obj.add(Mobject(), 3)
+    with pytest.raises(ValueError, match="itself"):
         obj.add(obj)
-    assert str(add_self_info.value) == (
-        "Cannot add VGroup as a submobject of itself (at index 0)."
-    )
     assert len(obj.submobjects) == 1
+    obj.add(Mobject())
+    assert len(obj.submobjects) == 2
 
 
 def test_vgroup_add_dunder() -> None:
@@ -324,13 +218,11 @@ def test_vgroup_add_dunder() -> None:
     assert len(obj.submobjects) == 0
     obj += VMobject()
     assert len(obj.submobjects) == 1
+    obj += Mobject()
+    assert len(obj.submobjects) == 2
     with pytest.raises(TypeError):
-        obj += Mobject()
-    assert len(obj.submobjects) == 1
-    with pytest.raises(TypeError):
-        # If only one of the added object is not an instance of VMobject, none of them should be added
-        obj += (VMobject(), Mobject())
-    assert len(obj.submobjects) == 1
+        obj += (VMobject(), 42)
+    assert len(obj.submobjects) == 2
     with pytest.raises(ValueError):
         # a Mobject cannot contain itself
         obj += obj
@@ -410,9 +302,9 @@ def test_vdict_init() -> None:
     VDict({"a": VMobject(), "b": VMobject(), "c": VMobject()})
     # Test VDict made using zip
     VDict(zip(["a", "b", "c"], [VMobject(), VMobject(), VMobject()], strict=True))
-    # If the value is of type Mobject, must raise a TypeError
+    VDict({"a": Mobject(), "b": VGroup()})
     with pytest.raises(TypeError):
-        VDict({"a": Mobject()})
+        VDict({"a": 1})
 
 
 def test_vdict_add() -> None:
@@ -421,8 +313,10 @@ def test_vdict_add() -> None:
     assert len(obj.submob_dict) == 0
     obj.add([("a", VMobject())])
     assert len(obj.submob_dict) == 1
+    obj.add([("b", Mobject())])
+    assert len(obj.submob_dict) == 2
     with pytest.raises(TypeError):
-        obj.add([("b", Mobject())])
+        obj.add([("c", 42)])
 
 
 def test_vdict_remove() -> None:
@@ -458,13 +352,13 @@ def test_vgroup_item_assignment_at_correct_position() -> None:
     assert len(vgroup) == n_items
 
 
-def test_vgroup_item_assignment_only_allows_vmobjects() -> None:
+def test_vgroup_item_assignment_only_allows_mobjects() -> None:
     """Test VGroup item-assignment raises TypeError when invalid type is passed"""
     vgroup = VGroup(VMobject())
     with pytest.raises(TypeError) as assign_str_info:
         vgroup[0] = "invalid object"
     assert str(assign_str_info.value) == (
-        "Only values of type VMobject can be added as submobjects of VGroup, "
+        "Only values of type Mobject can be added as submobjects of Group, "
         "but the value invalid object (at index 0) is of type str."
     )
 
@@ -475,7 +369,7 @@ def test_vgroup_str_name() -> None:
     class VGroupSubclass(VGroup):
         pass
 
-    for cls, name in (VGroup, "VGroup"), (VGroupSubclass, "VGroupSubclass"):
+    for cls, name in (VGroup, "Group"), (VGroupSubclass, "VGroupSubclass"):
         group = cls(VMobject())
         expected = f"{name} of"
         actual = str(group)

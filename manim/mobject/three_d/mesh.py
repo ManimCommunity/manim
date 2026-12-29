@@ -31,8 +31,6 @@ from manim.appearance.paint import (
 from manim.mobject.mobject import (
     Mobject,
     _match_submobject_styles,
-    _parts_supporting,
-    _supports,
 )
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.utils._mesh_faces import faces_or_triangles
@@ -67,7 +65,6 @@ if TYPE_CHECKING:
         TriangleIndices_Array,
         UV_Array,
         UVLike_Array,
-        Vector3DLike,
     )
 
 __all__ = ["MeshMobject", "PolygonFace"]
@@ -203,12 +200,6 @@ class MeshMobject(Mobject):
 
     # Colors
 
-    def _parts(self, method: str) -> list[Mobject]:
-        """The submobjects that have ``method`` (paths and meshes; a cylinder's
-        caps), looking into the submobjects of those that do not.
-        """
-        return _parts_supporting(self, method)
-
     def _own_points(self) -> Point3D_Array:
         """The points, or none while the constructor has not set them yet."""
         points: Point3D_Array | None = self.__dict__.get("points")
@@ -271,9 +262,8 @@ class MeshMobject(Mobject):
             color = list(color)
         if isinstance(opacity, Iterator):
             opacity = list(opacity)
-        if family:
-            for part in self._parts("set_fill"):
-                part.set_fill(color, opacity, family=True)
+        for part in self._style_members("set_fill", family):
+            part.set_fill(color, opacity, family=False)
         if color is None and opacity is None:
             return self
         # A list of opacities can turn a solid into a gradient, which
@@ -301,9 +291,8 @@ class MeshMobject(Mobject):
             color = list(color)
         if isinstance(opacity, Iterator):
             opacity = list(opacity)
-        if family:
-            for part in self._parts("set_stroke"):
-                part.set_stroke(color, width, opacity, background, family=True)
+        for part in self._style_members("set_stroke", family):
+            part.set_stroke(color, width, opacity, background, family=False)
         if background:
             return self
         if color is not None or (
@@ -386,10 +375,10 @@ class MeshMobject(Mobject):
         self.set_fill(color, alpha, family=False)
         self.set_stroke(color, family=False)
         if family:
-            for submob in self.submobjects:
-                submob.set_color(color, family=True)
-                if alpha is not None and _supports(submob, "set_fill"):
-                    submob.set_fill(opacity=alpha, family=True)
+            self._color_children(color)
+            if alpha is not None:
+                for part in self._style_members("set_fill"):
+                    part.set_fill(opacity=alpha, family=False)
         return self
 
     def set_opacity(self, opacity: float, family: bool = True) -> Self:
@@ -398,9 +387,8 @@ class MeshMobject(Mobject):
         """
         self.set_fill(opacity=opacity, family=False)
         self.set_stroke(opacity=opacity, family=False)
-        if family:
-            for part in self._parts("set_opacity"):
-                part.set_opacity(opacity, family=True)
+        for part in self._style_members("set_opacity", family):
+            part.set_opacity(opacity, family=False)
         return self
 
     def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
@@ -414,32 +402,14 @@ class MeshMobject(Mobject):
     def _scale_own_stroke(self, factor: float) -> None:
         self.stroke_width *= factor
 
-    def scale(
-        self,
-        scale_factor: float,
-        scale_stroke: bool = False,
-        *,
-        about_point: Point3DLike | None = None,
-        about_edge: Vector3DLike | None = None,
-    ) -> Self:
-        """Scale the size by a factor (see :meth:`.Mobject.scale`). With
-        ``scale_stroke``, the outlines scale too, as for :meth:`.VMobject.scale`.
-        """
-        if scale_stroke:
-            self._scale_stroke_widths(abs(scale_factor))
-        return super().scale(
-            scale_factor, about_point=about_point, about_edge=about_edge
-        )
-
     def set_material(self, material: Material, family: bool = True) -> Self:
         """Set how the mesh (and, with ``family``, the submobjects that have a
         material) is lit: :class:`.PbrMaterial` by the scene's lights,
         :class:`.UnlitMaterial` in its colors as they are.
         """
         self.material = material
-        if family:
-            for part in self._parts("set_material"):
-                part.set_material(material, family=True)
+        for part in self._style_members("set_material", family):
+            part.set_material(material, family=False)
         return self
 
     def get_fill_color(self) -> ManimColor:

@@ -239,8 +239,8 @@ class ImageMobject(AbstractImageMobject):
         if alpha is not None:
             pixels[:, :, 3] = int(255 * alpha)
         self.pixel_array = pixels
-        for submob in self.submobjects:
-            submob.set_color(color, alpha, family)
+        if family:
+            self._color_children(color)
         self.color = ManimColor(color)
         return self
 
@@ -259,10 +259,8 @@ class ImageMobject(AbstractImageMobject):
         pixels[:, :, 3] = self.orig_alpha_pixel_array * alpha
         self.pixel_array = pixels
         self.stroke_opacity = alpha
-        if family:
-            for mob in self.get_family()[1:]:
-                if hasattr(type(mob), "set_opacity"):
-                    mob.set_opacity(alpha, family=False)
+        for mob in self._style_members("set_opacity", family):
+            mob.set_opacity(alpha, family=False)
         return self
 
     def fade(self, darkness: float = 0.5, family: bool = True) -> Self:
@@ -321,7 +319,7 @@ class ImageMobject(AbstractImageMobject):
         ).astype(self.pixel_array_dtype)
         return self
 
-    def get_style(self) -> dict[str, Any]:
+    def get_style(self, simple: bool = False) -> dict[str, Any]:
         return {
             "fill_color": ManimColor(self.color.to_rgb()).to_hex(),
             "fill_opacity": self.fill_opacity,

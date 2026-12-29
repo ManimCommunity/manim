@@ -40,7 +40,7 @@ _FACE_ARGUMENTS = frozenset(
 ) - {"self", "points", "triangles"}
 
 
-class Polyhedron(Group):
+class Polyhedron(Mobject):
     """An abstract polyhedra class.
 
     In this implementation, polyhedra are defined with a list of vertex coordinates in space, and a list
@@ -135,7 +135,7 @@ class Polyhedron(Group):
             defaults.pop("fill_color", None)
             defaults.pop("stroke_color", None)
         self.faces_config = {**defaults, **faces_config}
-        self.graph_config = dict(
+        self.graph_config: dict[str, Any] = dict(
             {
                 "vertex_type": Dot3D,
                 "edge_config": {
@@ -172,7 +172,7 @@ class Polyhedron(Group):
         ``material``) from a list of face coordinates.
         """
         style, mesh_config = _face_style(self.faces_config)
-        faces = Group(
+        faces: Group[PolygonFace] = Group(
             *(
                 PolygonFace(*corners, **mesh_config).set_style(**style)
                 for corners in face_coords
