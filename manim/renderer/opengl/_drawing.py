@@ -21,11 +21,11 @@ import numpy as np
 from PIL.Image import Resampling
 
 from manim.appearance.material import PbrMaterial
-from manim.renderer import _view
 from manim.renderer._lighting import is_lit, lighting_for
 from manim.renderer._mesh import NormalAccumulator, faces_of
 from manim.renderer._paint import check_path_paints, paint_colors, shows
 from manim.renderer._reuse import Generations, PrefixMemo, node_key, view_key
+from manim.renderer._view import is_3d
 from manim.renderer.opengl._path_buffers import (
     Geometry,
     GradientTable,
@@ -539,7 +539,7 @@ class SnapshotDrawing:
             return "frame", None
         camera = frame.base.camera
         placement = node.placement
-        if isinstance(placement, FacingCamera) and _view.is_3d(camera):
+        if isinstance(placement, FacingCamera) and is_3d(camera):
             center = placement.center
             projected = project_points(camera, np.asarray(center).reshape((1, 3)))[0]
             return "frame", projected - center
@@ -550,7 +550,7 @@ class SnapshotDrawing:
         if target is None:
             base = frame.base
             camera = base.camera
-            if _view.is_3d(camera):
+            if is_3d(camera):
                 # Its view transform is centered at the origin with its frame size.
                 shape = (camera.frame_width, camera.frame_height)
             else:
@@ -862,7 +862,7 @@ class SnapshotDrawing:
             return {"field_on": 0.0}
         corners = np.asarray(paint.corners, dtype=float)
         if (
-            _view.is_3d(target.camera)
+            is_3d(target.camera)
             or kind != "normal"
             or not np.allclose(corners[:, 2], corners[0, 2])
         ):
