@@ -4,7 +4,7 @@ from __future__ import annotations
 
 __all__ = ["PMobject", "Mobject1D", "Mobject2D", "PGroup", "PointCloudDot", "Point"]
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
@@ -88,6 +88,9 @@ class PMobject(Mobject["PMobject"]):
     def get_array_attrs(self) -> list[str]:
         return super().get_array_attrs() + ["rgbas"]
 
+    def family_members_with_points(self) -> Sequence[PMobject]:
+        return cast("Sequence[PMobject]", super().family_members_with_points())
+
     def add_points(
         self,
         points: Point3DLike_Array,
@@ -118,7 +121,7 @@ class PMobject(Mobject["PMobject"]):
     ) -> Self:
         rgba = color_to_rgba(color)
         mobs = self.family_members_with_points() if family else [self]
-        for mob in cast("list[PMobject]", mobs):
+        for mob in mobs:
             mob.rgbas = np.repeat([rgba], len(mob.rgbas), axis=0)
         self.color = ManimColor.parse(color)
         return self
@@ -128,7 +131,7 @@ class PMobject(Mobject["PMobject"]):
 
     def set_stroke_width(self, width: float, family: bool = True) -> Self:
         mobs = self.family_members_with_points() if family else [self]
-        for mob in cast("list[PMobject]", mobs):
+        for mob in mobs:
             mob.stroke_width = width
         return self
 
@@ -148,7 +151,7 @@ class PMobject(Mobject["PMobject"]):
         start_rgba, end_rgba = list(map(color_to_rgba, [inner_color, outer_color]))
         if center is None:
             center = self.get_center()
-        for mob in cast("list[PMobject]", self.family_members_with_points()):
+        for mob in self.family_members_with_points():
             distances = np.abs(self.points - center)
             alphas = np.linalg.norm(distances, axis=1) / radius
 
@@ -165,7 +168,7 @@ class PMobject(Mobject["PMobject"]):
         return self
 
     def filter_out(self, condition: npt.NDArray) -> Self:
-        for mob in cast("list[PMobject]", self.family_members_with_points()):
+        for mob in self.family_members_with_points():
             to_eliminate = ~np.apply_along_axis(condition, 1, mob.points)
             mob.points = mob.points[to_eliminate]
             mob.rgbas = mob.rgbas[to_eliminate]
