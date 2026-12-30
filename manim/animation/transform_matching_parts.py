@@ -205,7 +205,7 @@ class TransformMatchingShapes(TransformMatchingAbstractBase):
 
     @staticmethod
     def get_mobject_parts(mobject: Mobject) -> list[Mobject]:
-        return mobject.family_members_with_points()
+        return list(mobject.family_members_with_points())
 
     @staticmethod
     def get_mobject_key(mobject: Mobject) -> int:
