@@ -14,18 +14,19 @@ To facilitate this, the attributes used to render a mobject, such as ``points``,
 descriptor (a generalization of Python's ``property``) which increments the
 attribute's *version* when its value is modified.
 
-For the most part, these attributes behave exactly as before, with a few notable
+For the most part these attributes behave exactly as before, with a few notable
 exceptions described below.
 
-Array attributes are now read-only fields
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Array attributes are immutable
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 To prevent situations where, e.g., a mobject's points are modified in-place
 without triggering a version update, several of a mobject's array-valued
-attributes have been made read-only using an :class:`.ArrayField` descriptor. The
-affected attributes are ``points``, ``mob.fill.rgbas`` (color stops of paints,
-see below), and the ``pixel_array`` of an :class:`.ImageMobject`. Attempting to
-modify one of these arrays in-place will raise the error
+attributes have been made immutable using an :class:`.ArrayField` descriptor.
+These arrays can be overridden, but not mutated. The affected attributes are
+``points``, ``mob.fill.rgbas`` (color stops of paints, see below), and the
+``pixel_array`` of :class:`.ImageMobject`.
+Attempting to modify one of these arrays in-place will raise the error
 ``ValueError: assignment destination is read-only``:
 
 .. code-block:: python
@@ -49,14 +50,14 @@ the mobject. To give the array another shape, assign a reshaped copy
 the array directly is not supported.
 
 Field-backed attributes should be set at instance level
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Descriptors are defined on the class level, so a subclass which sets a
+Descriptors are defined on the class level, so a subclass which overrides a
 descriptor-backed attribute in its class body will lose the descriptor behavior.
 Therefore, if you want to set one of these attributes for all instances of a
 given subclass, it should be set per-instance and not as a class member.
-Attempting to overwrite a :class:`.Field`-backed attribute in the class body of a
-subclass will raise a ``TypeError`` as soon as the class is defined:
+Attempting to overwrite a :class:`.Field`-backed attribute in the class body of
+a subclass will raise a ``TypeError`` as soon as the class is defined:
 
 .. code-block:: python
 

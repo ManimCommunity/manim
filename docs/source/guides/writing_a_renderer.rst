@@ -98,7 +98,8 @@ Nodes which are **fixed in the frame** (``node.is_fixed_in_frame``) are drawn
 after all others, in scene order among themselves, and are never ordered or
 hidden by the depth of the scene.
 They are drawn as if the camera had its default frame, centered at the origin.
-A mesh that is fixed in the frame will not be used for depth testing.
+A mesh that is fixed in the frame will occlude its own geometry, but it will not
+be used in depth tests for other mobjects.
 
 ``node.key`` tells the renderer whether a node has changed since it was last
 drawn: equal keys mean the same drawing from the same view, so a renderer can
