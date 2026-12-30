@@ -314,6 +314,7 @@ def make_even_by_cycling(
 
         >>> make_even_by_cycling([1, 2], [3, 4, 5, 6])
         ([1, 2, 1, 2], [3, 4, 5, 6])
+
         >>> make_even_by_cycling([1, 2], [3, 4, 5, 6, 7])
         ([1, 2, 1, 2, 1], [3, 4, 5, 6, 7])
     """
@@ -455,9 +456,9 @@ def resize_with_interpolation(nparray: npt.NDArray[F], length: int) -> npt.NDArr
         >>> nparray = np.array([[1, 2], [3, 4], [1, 2]])
         >>> resize_with_interpolation(nparray, 4)
         array([[1.        , 2.        ],
-               [2.33333333, 2.33333333],
                [2.33333333, 3.33333333],
-               [3.        , 4.        ]])
+               [2.33333333, 3.33333333],
+               [1.        , 2.        ]])
     """
     if len(nparray) == length:
         return nparray
