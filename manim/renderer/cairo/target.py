@@ -14,7 +14,7 @@ from PIL import Image
 from manim.renderer._reuse import Generations
 from manim.renderer._view import view_transform_center
 from manim.renderer.protocol import CapabilityError
-from manim.utils.color import color_to_int_rgba
+from manim.utils.color.core import color_to_int_rgba
 from manim.utils.images import get_full_raster_image_path
 
 if TYPE_CHECKING:

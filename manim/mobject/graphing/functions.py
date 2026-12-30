@@ -14,14 +14,13 @@ from isosurfaces import plot_isoline
 from manim._config import config
 from manim.mobject.graphing.scale import LinearBase, _ScaleBase
 from manim.mobject.types.vectorized_mobject import VMobject
+from manim.utils.color.manim_colors import PURE_YELLOW
 
 if TYPE_CHECKING:
     from typing import Any, Self
 
     from manim.typing import Point3D, Point3DLike
-    from manim.utils.color import ParsableManimColor
-
-from manim.utils.color import PURE_YELLOW
+    from manim.utils.color.core import ParsableManimColor
 
 
 class ParametricFunction(VMobject):

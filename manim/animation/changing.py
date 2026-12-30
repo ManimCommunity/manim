@@ -9,13 +9,13 @@ from typing import Any, Self
 
 from manim.mobject.mobject import Mobject
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
-from manim.utils.color import (
+from manim.utils.color.core import ParsableManimColor
+from manim.utils.color.manim_colors import (
     BLUE_B,
     BLUE_D,
     BLUE_E,
     GREY_BROWN,
     WHITE,
-    ParsableManimColor,
 )
 from manim.utils.rate_functions import RateFunction, smooth
 

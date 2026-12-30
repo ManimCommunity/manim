@@ -20,7 +20,23 @@ import numpy as np
 
 from manim._config import config
 from manim.appearance.paint import LinearGradient
-from manim.constants import *
+from manim.constants import (
+    DEFAULT_DOT_RADIUS,
+    DEGREES,
+    DL,
+    DOWN,
+    DR,
+    LEFT,
+    MED_SMALL_BUFF,
+    ORIGIN,
+    OUT,
+    PI,
+    RIGHT,
+    SMALL_BUFF,
+    TAU,
+    UP,
+    UR,
+)
 from manim.mobject.geometry.arc import Circle, Dot
 from manim.mobject.geometry.line import Arrow, DashedLine, Line
 from manim.mobject.geometry.polygram import Polygon, Rectangle, RegularPolygon
@@ -36,18 +52,20 @@ from manim.mobject.types.vectorized_mobject import (
     VGroup,
     VMobject,
 )
-from manim.utils.color import (
+from manim.utils.color.core import (
+    ManimColor,
+    ParsableManimColor,
+    color_gradient,
+    interpolate_color,
+    invert_color,
+)
+from manim.utils.color.manim_colors import (
     BLACK,
     BLUE,
     BLUE_D,
     GREEN,
     PURE_YELLOW,
     WHITE,
-    ManimColor,
-    ParsableManimColor,
-    color_gradient,
-    interpolate_color,
-    invert_color,
 )
 from manim.utils.config_ops import merge_dicts_recursively, update_dict_recursively
 from manim.utils.simple_functions import binary_search

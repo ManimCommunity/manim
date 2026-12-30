@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
+from manim.mobject.mobject import _AnimationBuilder
 from manim.utils.parameter_parsing import flatten_iterable_parameters
-
-from ..mobject.mobject import _AnimationBuilder
 
 __all__ = ["Scene"]
 
@@ -41,33 +40,37 @@ from tqdm import tqdm
 from watchdog.events import DirModifiedEvent, FileModifiedEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
-from manim._version import __version__
-from manim.data_structures import MethodWithArgs
-from manim.mobject.mobject import Mobject
-
-from .._config import config, logger
-from .._config.output_plan import (
+from manim._config import config, logger
+from manim._config.output_plan import (
     resolve_file_log_path,
     resolve_media_layout,
     resolve_module_name,
     resolve_output_plan,
     resolve_requested_output_name,
 )
-from .._config.render_session import resolve_render_session
-from .._run.frames import frame_count
-from ..animation.animation import Animation, Wait, prepare_animation
-from ..camera import Camera, ThreeDCamera
-from ..constants import *
-from ..constants import DEFAULT_AMBIENT_LIGHT
-from ..manager import Manager
-from ..mobject.types.point_cloud_mobject import Point
-from ..renderer.backends import backend
-from ..renderer.protocol import PreviewRequest
-from ..scene.scene_file_writer import _SceneFileWriterSettings
-from ..utils.deprecation import deprecated
-from ..utils.exceptions import RerunSceneException
-from ..utils.family import extract_mobject_family_members
-from ..utils.module_ops import scene_classes_from_file
+from manim._config.render_session import resolve_render_session
+from manim._run.frames import frame_count
+from manim._version import __version__
+from manim.animation.animation import Animation, Wait, prepare_animation
+from manim.camera import Camera, ThreeDCamera
+from manim.constants import (
+    DEFAULT_AMBIENT_LIGHT,
+    DEFAULT_WAIT_TIME,
+    PI,
+    SHIFT_VALUE,
+    RendererType,
+)
+from manim.data_structures import MethodWithArgs
+from manim.manager import Manager
+from manim.mobject.mobject import Mobject
+from manim.mobject.types.point_cloud_mobject import Point
+from manim.renderer.backends import backend
+from manim.renderer.protocol import PreviewRequest
+from manim.scene.scene_file_writer import _SceneFileWriterSettings
+from manim.utils.deprecation import deprecated
+from manim.utils.exceptions import RerunSceneException
+from manim.utils.family import extract_mobject_family_members
+from manim.utils.module_ops import scene_classes_from_file
 
 if TYPE_CHECKING:
     from typing import Self, TypeAlias

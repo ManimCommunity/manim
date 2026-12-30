@@ -9,21 +9,26 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
-from ...constants import *
-from ...mobject.mobject import Mobject
-from ...utils.bezier import interpolate
-from ...utils.color import (
-    BLACK,
-    PURE_YELLOW,
-    WHITE,
+from manim.constants import (
+    DEFAULT_POINT_DENSITY_1D,
+    DEFAULT_POINT_DENSITY_2D,
+    DEFAULT_STROKE_WIDTH,
+    ORIGIN,
+    RIGHT,
+    UP,
+)
+from manim.mobject.mobject import Mobject
+from manim.utils.bezier import interpolate
+from manim.utils.color.core import (
     ManimColor,
     ParsableManimColor,
     color_gradient,
     color_to_rgba,
     rgba_to_color,
 )
-from ...utils.iterables import stretch_array_to_length
-from ...utils.versioned_fields import ArrayField, Field
+from manim.utils.color.manim_colors import BLACK, PURE_YELLOW, WHITE
+from manim.utils.iterables import stretch_array_to_length
+from manim.utils.versioned_fields import ArrayField, Field
 
 __all__ = ["PMobject", "Mobject1D", "Mobject2D", "PGroup", "PointCloudDot", "Point"]
 

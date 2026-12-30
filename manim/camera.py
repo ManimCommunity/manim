@@ -21,7 +21,8 @@ from manim.mobject.types.image_mobject import ImageMobjectFromCamera
 from manim.mobject.value_tracker import ValueTracker
 from manim.renderer.projection import project_points
 from manim.renderer.protocol import CameraState
-from manim.utils.color import WHITE, ManimColor, ParsableManimColor
+from manim.utils.color.core import ManimColor, ParsableManimColor
+from manim.utils.color.manim_colors import WHITE
 from manim.utils.deprecation import deprecated
 from manim.utils.space_ops import rotation_matrix_zxz
 

@@ -8,17 +8,16 @@ from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
+from manim.animation.composition import AnimationGroup
+from manim.animation.fading import FadeIn, FadeOut
+from manim.animation.transform import FadeTransformPieces, Transform
+from manim.mobject.mobject import Group, Mobject
 from manim.mobject.text.tex_mobject import MathTexPart
-
-from ..mobject.mobject import Group, Mobject
-from ..mobject.types.vectorized_mobject import VGroup
-from .composition import AnimationGroup
-from .fading import FadeIn, FadeOut
-from .transform import FadeTransformPieces, Transform
+from manim.mobject.types.vectorized_mobject import VGroup
 
 if TYPE_CHECKING:
-    from ..mobject.types.vectorized_mobject import VMobject
-    from ..scene.scene import Scene
+    from manim.mobject.types.vectorized_mobject import VMobject
+    from manim.scene.scene import Scene
 
 
 class TransformMatchingAbstractBase(AnimationGroup):

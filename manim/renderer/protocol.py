@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 
     from manim.renderer.snapshot import MobjectUid, RNode
     from manim.typing import MatrixMN, Point3D, RGBAPixelArray
-    from manim.utils.color import ManimColor
+    from manim.utils.color.core import ManimColor
 
 
 class CapabilityError(Exception):

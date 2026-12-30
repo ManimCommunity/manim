@@ -135,7 +135,8 @@ from manim._config import config
 from manim.constants import DEFAULT_FONT_SIZE, SCALE_FACTOR_PER_FONT_POINT
 from manim.mobject.svg.svg_mobject import SVGMobject
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
-from manim.utils.color import BLACK, ParsableManimColor
+from manim.utils.color.core import ParsableManimColor
+from manim.utils.color.manim_colors import BLACK
 from manim.utils.typst_file_writing import typst_to_svg_file
 
 # Pattern for the label part of {{ content : label }}.
