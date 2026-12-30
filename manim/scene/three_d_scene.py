@@ -10,14 +10,13 @@ from typing import Any
 
 import numpy as np
 
+from manim.animation.animation import Animation
+from manim.camera import ThreeDCamera
+from manim.constants import DEFAULT_LIGHT_POSITION, DEGREES
+from manim.mobject.light import PointLight
+from manim.mobject.mobject import Mobject
 from manim.mobject.value_tracker import ValueTracker
-
-from ..animation.animation import Animation
-from ..camera import ThreeDCamera
-from ..constants import DEFAULT_LIGHT_POSITION, DEGREES
-from ..mobject.light import PointLight
-from ..mobject.mobject import Mobject
-from ..scene.scene import Scene
+from manim.scene.scene import Scene
 
 
 class ThreeDScene(Scene):

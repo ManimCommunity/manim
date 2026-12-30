@@ -17,13 +17,13 @@ from pygments.style import Style
 from pygments.styles import get_all_styles, get_style_by_name
 from pygments.token import Text as TextToken
 
-from manim.constants import *
+from manim.constants import LEFT, RIGHT, UP
 from manim.mobject.geometry.arc import Dot
 from manim.mobject.geometry.shape_matchers import SurroundingRectangle
 from manim.mobject.text.text_mobject import Paragraph
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.typing import StrPath
-from manim.utils.color import BLACK, WHITE
+from manim.utils.color.manim_colors import BLACK, WHITE
 
 
 class Code(VMobject):

@@ -12,12 +12,12 @@ from manim.mobject.graph import Graph
 from manim.mobject.mobject import Group, Mobject
 from manim.mobject.three_d.mesh import MeshMobject, PolygonFace
 from manim.mobject.three_d.three_dimensions import Dot3D
-from manim.utils.color import BLUE
+from manim.utils.color.manim_colors import BLUE
 from manim.utils.qhull import QuickHull
 
 if TYPE_CHECKING:
     from manim.typing import Point3D, Point3DLike_Array
-    from manim.utils.color import ParsableManimColor
+    from manim.utils.color.core import ParsableManimColor
     from manim.utils.qhull import Facet, QuickHullPoint
 
 __all__ = [
