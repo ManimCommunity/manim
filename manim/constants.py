@@ -276,11 +276,10 @@ CONTEXT_SETTINGS = Context.settings(
 
 
 class RendererType(Enum):
-    """An enumeration of all renderer types that can be assigned to
-    the ``config.renderer`` attribute.
+    """The built-in renderers. Names of installed renderers remain strings.
 
-    Manim's configuration allows assigning string values to the renderer
-    setting, the values are then replaced by the corresponding enum object.
+    Manim's configuration replaces the names of built-in renderers with the
+    corresponding enum object.
     In other words, you can run::
 
         config.renderer = "opengl"
@@ -293,6 +292,9 @@ class RendererType(Enum):
 
     CAIRO = "cairo"  #: A renderer based on the cairo backend.
     OPENGL = "opengl"  #: An OpenGL-based renderer.
+
+
+_BUILTIN_RENDERERS = {renderer.value: renderer for renderer in RendererType}
 
 
 class LineJointType(Enum):

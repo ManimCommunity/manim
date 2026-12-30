@@ -1,14 +1,14 @@
-"""Renderer selection: the factories of the built-in renderers.
+"""Renderer selection by factory or by name.
 
 A factory is a renderer selection with its options. It is immutable and knows what
 its renderers can do without creating one; :meth:`create` makes a renderer (each
-scene gets its own). A scene is given a factory, or the name of a built-in renderer::
+scene gets its own). A scene is given a factory or a renderer name::
 
     Scene(renderer="opengl")
     Scene(renderer=OpenGL(anti_alias_width=2))
 
-This module is composition code: it names the renderer packages and imports them
-only when a renderer is created.
+Built-in renderers are imported when created. For other names only the selected
+``manim.renderers`` entry point is loaded, to configure the factory.
 """
 
 from __future__ import annotations
@@ -17,9 +17,11 @@ import atexit
 import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cache
+from importlib.metadata import EntryPoint, entry_points
 from typing import TYPE_CHECKING, Any
 
-from manim.constants import RendererType
+from manim.constants import _BUILTIN_RENDERERS, RendererType
 from manim.renderer.opengl.window_settings import _WindowSettings
 from manim.renderer.protocol import (
     PreviewRequest,
@@ -126,14 +128,55 @@ class OpenGL:
         return renderer
 
 
+# Repeated get_image() calls should not rescan all installed distributions.
+@cache
+def _renderer_entry_point(name: str) -> EntryPoint:
+    """Find one provider by name, without importing any renderer packages."""
+    entries = entry_points(group="manim.renderers")
+    matches = [ep for ep in entries if ep.name.lower() == name]
+    if not matches:
+        names = set(_BUILTIN_RENDERERS)
+        names.update(ep.name.lower() for ep in entries)
+        raise ValueError(
+            f"Unknown renderer {name!r}. Available renderers: {', '.join(sorted(names))}."
+        )
+    if len(matches) > 1:
+        providers = sorted(ep.dist.name if ep.dist else ep.value for ep in matches)
+        raise ValueError(
+            f"Multiple providers for renderer {name!r}: {', '.join(providers)}."
+        )
+    return matches[0]
+
+
+def _installed_factory(name: str, options: Mapping[str, str]) -> RendererFactory:
+    entry = _renderer_entry_point(name)
+    try:
+        configure = entry.load()
+    except Exception as exc:
+        raise ImportError(
+            f"Cannot load renderer {name!r} from {entry.value!r}: {exc}"
+        ) from exc
+    if not callable(configure):
+        raise TypeError(f"Entry point for renderer {name!r} must be callable.")
+    try:
+        factory = configure(options)
+    except ValueError as exc:
+        raise ValueError(f"Invalid options for renderer {name!r}: {exc}") from exc
+    if not isinstance(factory, RendererFactory) or factory.name != name:
+        raise TypeError(
+            f"The provider for {name!r} must return a RendererFactory named {name!r}."
+        )
+    return factory
+
+
 def backend(
     selection: str | RendererType | RendererFactory | None, config: ManimConfig
 ) -> RendererFactory:
     """The factory a scene's ``renderer`` argument selects.
 
-    ``None`` selects ``config.renderer``; the name of a built-in renderer selects
-    its factory with the options the configuration has for it; a factory selects
-    itself.
+    ``None`` selects ``config.renderer``. A name selects the built-in factory or
+    the one configured by an installed ``manim.renderers`` entry point. An
+    explicit factory selects itself.
 
     Raises
     ------
@@ -142,8 +185,11 @@ def backend(
     """
     if selection is None:
         selection = config.renderer
-    if isinstance(selection, str) and not isinstance(selection, RendererType):
-        selection = RendererType(selection.lower())
+    if isinstance(selection, str):
+        name = selection.lower()
+        if name not in _BUILTIN_RENDERERS:
+            return _installed_factory(name, {})
+        selection = _BUILTIN_RENDERERS[name]
     if selection is RendererType.CAIRO:
         return Cairo()
     if selection is RendererType.OPENGL:

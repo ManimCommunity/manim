@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING
 from click import BadParameter
 from cloup import Choice, IntRange, option, option_group
 
-from manim.constants import QUALITIES, RendererType
+from manim.constants import _BUILTIN_RENDERERS, QUALITIES
+from manim.renderer.backends import _renderer_entry_point
 
 if TYPE_CHECKING:
     from click import Context, Option
@@ -62,6 +63,19 @@ def validate_scene_range(
         sys.exit()
 
     return start, end
+
+
+def validate_renderer(ctx: Context, param: Option, value: str | None) -> str | None:
+    """Check explicit CLI selections against metadata without loading providers."""
+    if value is None:
+        return None
+    name = value.lower()
+    if name not in _BUILTIN_RENDERERS:
+        try:
+            _renderer_entry_point(name)
+        except ValueError as exc:
+            raise BadParameter(str(exc), ctx=ctx, param=param) from exc
+    return name
 
 
 def validate_encoder_options(
@@ -249,11 +263,9 @@ render_options = option_group(
     ),
     option(
         "--renderer",
-        type=Choice(
-            [renderer_type.value for renderer_type in RendererType],
-            case_sensitive=False,
-        ),
-        help="Select a renderer for your Scene.",
+        metavar="NAME",
+        callback=validate_renderer,
+        help="Select cairo, opengl or an installed renderer by name.",
         default=None,
     ),
     option(

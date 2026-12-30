@@ -27,7 +27,15 @@ from typing import TYPE_CHECKING, Any, ClassVar, NoReturn
 import numpy as np
 
 from manim._config.output import OutputFormat
-from manim.constants import DOWN, LEFT, QUALITIES, RIGHT, UP, RendererType
+from manim.constants import (
+    _BUILTIN_RENDERERS,
+    DOWN,
+    LEFT,
+    QUALITIES,
+    RIGHT,
+    UP,
+    RendererType,
+)
 from manim.utils.color.core import ManimColor
 from manim.utils.tex import TexTemplate
 
@@ -1353,10 +1361,12 @@ class ManimConfig(MutableMapping):
         self._set_boolean("dry_run", val)
 
     @property
-    def renderer(self) -> RendererType:
+    def renderer(self) -> RendererType | str:
         """The currently active renderer.
 
-        Populated with one of the available renderers in :class:`.RendererType`.
+        Built-ins use :class:`.RendererType`; installed renderers use their
+        lower-case entry point name. Lookups happen at selection, not while
+        reading the configuration.
 
         Tests::
 
@@ -1383,8 +1393,11 @@ class ManimConfig(MutableMapping):
         """The setter of the renderer property."""
         if isinstance(value, str):
             value = value.lower()
-        renderer = RendererType(value)
-        self._set_from_enum("renderer", renderer, RendererType)
+            if not re.fullmatch(r"[\w.-]+", value):
+                raise ValueError(f"Invalid renderer name: {value!r}")
+            self._d["renderer"] = _BUILTIN_RENDERERS.get(value, value)
+        else:
+            self._d["renderer"] = RendererType(value)
 
     @property
     def media_dir(self) -> str:
