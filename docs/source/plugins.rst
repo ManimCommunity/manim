@@ -116,8 +116,11 @@ for details) is to include the following in your ``pyproject.toml``:
 A note on Renderer Compatibility
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Custom mobjects created in a plugin by subclassing :class:`.Mobject`,
-:class:`.VMobject` or any other mobject work with either renderer. The currently
-active renderer can be queried by checking the value of
-``manim.config.renderer``; all possible renderer types are given by
-:class:`.constants.RendererType`.
+Both built-in renderers support custom mobjects that subclass :class:`.Mobject`
+or :class:`.VMobject`. To find out which renderer a scene uses, check
+``scene.backend.name``. The default, ``config.renderer``, is a
+:class:`.constants.RendererType` for the built-in renderers and a string for
+third-party renderers.
+
+If you're writing a renderer, register it under ``manim.renderers`` rather
+than ``manim.plugins``. See :ref:`registering-a-renderer` for an example.

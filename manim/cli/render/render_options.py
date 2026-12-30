@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING
 from click import BadParameter
 from cloup import Choice, IntRange, option, option_group
 
-from manim.constants import _BUILTIN_RENDERERS, QUALITIES
+from manim._config.utils import _BUILTIN_RENDERERS, _renderer_name
+from manim.constants import QUALITIES
 from manim.renderer.backends import _renderer_entry_point
 
 if TYPE_CHECKING:
@@ -67,15 +68,15 @@ def validate_scene_range(
 
 
 def validate_renderer(ctx: Context, param: Option, value: str | None) -> str | None:
-    """Check explicit CLI selections against metadata without loading providers."""
+    """Check names and reference syntax without importing renderer code."""
     if value is None:
         return None
-    name = value.lower()
-    if name not in _BUILTIN_RENDERERS:
-        try:
+    try:
+        name = _renderer_name(value)
+        if ":" not in name and name not in _BUILTIN_RENDERERS:
             _renderer_entry_point(name)
-        except ValueError as exc:
-            raise BadParameter(str(exc), ctx=ctx, param=param) from exc
+    except ValueError as exc:
+        raise BadParameter(str(exc), ctx=ctx, param=param) from exc
     return name
 
 
@@ -267,9 +268,9 @@ render_options = option_group(
     ),
     option(
         "--renderer",
-        metavar="NAME",
+        metavar="NAME|MODULE:CALLABLE",
         callback=validate_renderer,
-        help="Select cairo, opengl or an installed renderer by name.",
+        help="Select cairo, opengl, an installed renderer or a callable such as boxes:configure.",
         default=None,
     ),
     option(

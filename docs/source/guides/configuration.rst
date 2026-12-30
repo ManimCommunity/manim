@@ -328,38 +328,42 @@ config file system.
 Choosing a renderer
 ===================
 
-Manim comes with two renderers, ``cairo`` and ``opengl``. You can also
-install third-party renderers in the same Python environment as Manim.
-Only install packages you trust: selecting a renderer runs its code.
-
-For example, the :ref:`plain renderer <registering-a-renderer>` draws a gray
-rectangle in place of each mobject. Once you've installed it, add these
-settings to ``manim.cfg`` to use it by default:
+Use ``--renderer`` to select a built-in renderer (``cairo`` or ``opengl``),
+an installed renderer by name, or a Python callable that returns a renderer
+factory. For example, the :ref:`local renderer <local-renderer>` in
+``plain_renderer.py`` draws a gray rectangle in place of each mobject.
+To use it by default, put the following in ``manim.cfg``:
 
 .. code-block:: ini
 
    [CLI]
-   renderer = plain
+   renderer = plain_renderer:configure
 
-   [renderer.plain]
+   [renderer.plain_renderer:configure]
    shade = 200
 
-To try a darker gray for a single render, override ``shade`` on the command
-line. To see the same scene with Cairo, switch renderers instead:
+Use the full ``module:callable`` reference in both places, preserving case.
+Manim uses Python's import path, which includes the scene file's directory
+when you render a script. Only use renderers and configuration files you
+trust: selecting a callable runs Python code.
+
+To try a darker gray for one render, override ``shade`` on the command line.
+To see the same scene with Cairo, switch renderers instead:
 
 .. code-block:: bash
 
    manim --renderer-option shade=80 scene.py MyScene
    manim --renderer=cairo scene.py MyScene
 
-Each ``--renderer-option KEY=VALUE`` overrides one setting in the selected
-renderer's section. Repeat the flag to set more than one option. The second
-command ignores ``[renderer.plain]`` entirely. Cairo and OpenGL use their
-usual command-line flags and don't accept ``--renderer-option``.
+Repeat ``--renderer-option KEY=VALUE`` to override several settings. Manim
+reads options only from the section for the selected renderer. For instance,
+if you :ref:`install the example as a package <registering-a-renderer>` and
+use ``--renderer=plain``, put its settings in ``[renderer.plain]`` instead.
+Cairo and OpenGL use their usual flags and don't accept custom options.
 
-In Python, ``MyScene(renderer="plain")`` picks up ``shade=200`` from the
-config file. Passing a factory bypasses the file's renderer settings, so
-``MyScene(renderer=Plain())`` uses the factory's default shade of ``255``.
+In Python, ``MyScene(renderer="plain_renderer:configure")`` picks up
+``shade=200`` from the file above. Passing a factory bypasses these settings,
+so ``MyScene(renderer=Plain())`` uses the factory's default shade of ``255``.
 
 
 Order of operations

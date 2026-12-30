@@ -259,19 +259,11 @@ The implementation instantiates the requested scene and calls its render method;
 the scene attaches a manager lazily through that entry point.
 
 
-**Choosing a renderer.** When we call ``ToyExample()``, Python runs the
-`constructor our example inherits from Scene
-<https://github.com/ManimCommunity/manim/blob/main/manim/scene/scene.py>`__.
-It creates the scene's camera (a :class:`.Camera` by default) and makes it
-available as ``scene.camera``. Since we didn't pass a ``renderer`` argument,
-Manim looks up the renderer named by ``config.renderer``.
-
-The result of that lookup is a *renderer factory*. Manim provides two
-factories, :class:`~.backends.Cairo` and :class:`~.backends.OpenGL`. For a
-:ref:`third-party renderer <registering-a-renderer>`, Manim loads the selected
-package's entry point and passes it the options for that renderer.
-
-We can override the default by passing a name or a factory directly:
+**Choosing a renderer.** Our ``ToyExample`` inherits its
+`constructor <https://github.com/ManimCommunity/manim/blob/main/manim/scene/scene.py>`__
+from :class:`.Scene`. It creates the camera (``scene.camera``), then looks up
+the renderer named by ``config.renderer``. We could also pass a renderer
+name or a factory directly:
 
 .. code-block:: python
 
@@ -280,13 +272,14 @@ We can override the default by passing a name or a factory directly:
     by_name = ToyExample(renderer="opengl")
     by_factory = ToyExample(renderer=OpenGL(anti_alias_width=2))
 
-The scene stores the factory as ``scene.backend``. The factory describes the
-renderer's capabilities, so Manim can check the requested settings before
-creating the renderer. The scene uses these capabilities and the current
-configuration to build an immutable *render-session specification*. Here's
-an abbreviated version of that step:
+Either way, the scene stores a *renderer factory* as ``scene.backend``.
+For :ref:`third-party renderers <renderer-options>`, Manim calls the selected
+provider with the renderer options to obtain this factory.
 
-::
+The factory describes the renderer's capabilities, so Manim can check the
+requested settings before creating the renderer. The scene uses these
+capabilities and the current configuration to build an immutable
+*render-session specification*. In abbreviated form::
 
     self.session_spec = resolve_render_session(
         config,

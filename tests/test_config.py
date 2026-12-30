@@ -366,15 +366,20 @@ predictor = 1
         assert config.video_encoder_options == {"predictor": "1"}
 
 
-@pytest.mark.parametrize("flag", ["--encoder-option", "--renderer-option"])
 @pytest.mark.parametrize(
-    "values",
-    [["missing-separator"], ["=missing-key"], ["missing-value="], ["crf=18", "crf=20"]],
+    "options",
+    [
+        ["--encoder-option", "missing-separator"],
+        ["--encoder-option", "=missing-key"],
+        ["--encoder-option", "missing-value="],
+        ["--encoder-option", "crf=18", "--encoder-option", "crf=20"],
+        ["--renderer-option", "Shade=1", "--renderer-option", "shade=2"],
+    ],
 )
-def test_cli_options_reject_malformed_or_duplicate_entries(tmp_path, flag, values):
+def test_cli_options_reject_malformed_or_duplicate_entries(tmp_path, options):
     scene_file = tmp_path / "trivial_scene.py"
     scene_file.touch()
-    options = [f"{flag}={value}" for value in values]
+
     result = CliRunner().invoke(render, [str(scene_file), *options])
 
     assert result.exit_code == 2
@@ -384,43 +389,35 @@ def test_cli_options_reject_malformed_or_duplicate_entries(tmp_path, flag, value
 def test_renderer_cli_options_merge_only_the_selected_section(tmp_path, config):
     cfg = tmp_path / "manim.cfg"
     cfg.write_text(
-        "[CLI]\nrenderer = missing\n"
-        "[renderer.missing]\nshade = 42\nother = keep\n"
-        "[renderer.plain]\nshade = 16\nlabel = 50%\n"
+        "[CLI]\nrenderer = Other:configure\n"
+        "[renderer.Other:configure]\nshade = 42\n"
+        "[renderer.Local:Plain.from_options]\nshade = 16\nlabel = 50%\n"
     )
-    args = ["scene.py", "--jupyter", "--config_file", str(cfg)]
+    config.digest_file(cfg)
+    assert config.renderer == "Other:configure"
+    # The scene directory isn't on the import path at argument parsing time.
+    args = [
+        "scene.py",
+        "--jupyter",
+        "--renderer-option",
+        "Shade=48",
+        "--renderer=Local:Plain.from_options",
+        "--renderer-option",
+        "text=a=b",
+    ]
+    result = CliRunner().invoke(render, args, standalone_mode=False)
+    assert result.exception is None
+    original = config.renderer_options
     with tempconfig({}):
-        # No discovery is needed to read settings for an uninstalled renderer.
-        result = CliRunner().invoke(
-            render, [*args, "--renderer-option", "shade=24"], standalone_mode=False
-        )
-        assert result.exception is None
         config.digest_args(result.return_value)
-        assert config.renderer_options == {
-            "missing": {"shade": "24", "other": "keep"},
-            "plain": {"shade": "16", "label": "50%"},
+        assert config.renderer == "Local:Plain.from_options"
+        assert config.renderer_options[config.renderer] == {
+            "shade": "48",
+            "label": "50%",
+            "text": "a=b",
         }
-        result = CliRunner().invoke(
-            render,
-            [
-                *args,
-                "--renderer-option",
-                "Shade=48",
-                "--renderer=cairo",
-                "--renderer-option",
-                "text=a=b",
-            ],
-            standalone_mode=False,
-        )
-        assert result.exception is None
-        config.digest_args(result.return_value)
-        assert config.renderer is RendererType.CAIRO
-        assert config.renderer_options == {
-            "missing": {"shade": "42", "other": "keep"},
-            "plain": {"shade": "16", "label": "50%"},
-            "cairo": {"shade": "48", "text": "a=b"},
-        }
-    assert config.renderer_options == {}
+        assert config.renderer_options["Other:configure"]["shade"] == "42"
+    assert config.renderer_options == original
 
 
 def test_renderer_options_are_copied(config):

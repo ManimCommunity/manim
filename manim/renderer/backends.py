@@ -7,8 +7,8 @@ scene gets its own). A scene is given a factory or a renderer name::
     Scene(renderer="opengl")
     Scene(renderer=OpenGL(anti_alias_width=2))
 
-Built-in renderers are imported when created. For other names only the selected
-``manim.renderers`` entry point is loaded, to configure the factory.
+For third-party renderers, select an installed ``manim.renderers`` entry point
+or refer to the same callable directly, e.g. ``"plain_renderer:configure"``.
 """
 
 from __future__ import annotations
@@ -19,9 +19,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cache
 from importlib.metadata import EntryPoint, entry_points
+from pkgutil import resolve_name
 from typing import TYPE_CHECKING, Any
 
-from manim.constants import _BUILTIN_RENDERERS, RendererType
+from manim._config.utils import _BUILTIN_RENDERERS, _renderer_name
+from manim.constants import RendererType
 from manim.renderer.opengl.window_settings import _WindowSettings
 from manim.renderer.protocol import (
     PreviewRequest,
@@ -148,23 +150,24 @@ def _renderer_entry_point(name: str) -> EntryPoint:
     return matches[0]
 
 
-def _installed_factory(name: str, options: Mapping[str, str]) -> RendererFactory:
-    entry = _renderer_entry_point(name)
+def _configured_factory(name: str, options: Mapping[str, str]) -> RendererFactory:
+    # Resolve references here, after the CLI has added the scene directory to sys.path.
+    entry = None if ":" in name else _renderer_entry_point(name)
     try:
-        configure = entry.load()
+        configure = entry.load() if entry is not None else resolve_name(name)
     except Exception as exc:
-        raise ImportError(
-            f"Cannot load renderer {name!r} from {entry.value!r}: {exc}"
-        ) from exc
+        raise ImportError(f"Cannot load renderer {name!r}: {exc}") from exc
     if not callable(configure):
-        raise TypeError(f"Entry point for renderer {name!r} must be callable.")
+        raise TypeError(f"Renderer provider {name!r} must be callable.")
     try:
         factory = configure(options)
     except ValueError as exc:
         raise ValueError(f"Invalid options for renderer {name!r}: {exc}") from exc
-    if not isinstance(factory, RendererFactory) or factory.name != name:
-        raise TypeError(
-            f"The provider for {name!r} must return a RendererFactory named {name!r}."
+    if not isinstance(factory, RendererFactory):
+        raise TypeError(f"Renderer provider {name!r} must return a RendererFactory.")
+    if entry is not None and factory.name != name:
+        raise ValueError(
+            f"Renderer {name!r} returned a factory named {factory.name!r}."
         )
     return factory
 
@@ -174,9 +177,9 @@ def backend(
 ) -> RendererFactory:
     """The factory a scene's ``renderer`` argument selects.
 
-    ``None`` selects ``config.renderer``. A name selects the built-in factory or
-    the one configured by an installed ``manim.renderers`` entry point. An
-    explicit factory selects itself.
+    ``None`` selects ``config.renderer``. Names and ``module:callable``
+    references use the options configured for that selection. An explicit
+    factory selects itself.
 
     Raises
     ------
@@ -185,13 +188,11 @@ def backend(
     """
     if selection is None:
         selection = config.renderer
-    if isinstance(selection, RendererType):
-        selection = selection.value
-    if isinstance(selection, str):
-        name = selection.lower()
+    if isinstance(selection, (RendererType, str)):
+        name = _renderer_name(selection)
         options = config.renderer_options.get(name, {})
         if name not in _BUILTIN_RENDERERS:
-            return _installed_factory(name, options)
+            return _configured_factory(name, options)
         if options:
             raise ValueError(
                 f"Unsupported options for renderer {name!r}: {', '.join(sorted(options))}."

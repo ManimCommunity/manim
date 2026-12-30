@@ -217,15 +217,15 @@ shell without installing or registering the renderer:
 
     MyScene(renderer=Plain(shade=200)).render()
 
-.. _registering-a-renderer:
+.. _local-renderer:
 
-Registering a renderer
-----------------------
+Trying the renderer from the command line
+-----------------------------------------
 
-To let users select ``Plain`` on the command line, add a function to
-``plain_renderer.py`` that returns a configured factory. Manim passes the
-option keys in lowercase and the values as strings. Your function decides
-which options to accept, how to parse them and what defaults to use:
+To use ``Plain`` with the Manim CLI, we need a way to turn command-line
+options into a factory. Manim passes a mapping with lowercase keys and string
+values. Add this function to ``plain_renderer.py`` to check the options and
+convert ``shade`` to an integer:
 
 .. code-block:: python
 
@@ -238,8 +238,30 @@ which options to accept, how to parse them and what defaults to use:
             raise ValueError("shade must be between 0 and 255")
         return Plain(shade=shade)
 
-Manim finds renderers through Python entry points. To package this example,
-save the following as ``pyproject.toml`` next to ``plain_renderer.py``:
+Run this command from the directory containing both files:
+
+.. code-block:: bash
+
+    manim --renderer=plain_renderer:configure --renderer-option shade=200 scene.py MyScene
+
+The part before the colon names the Python module, without the ``.py`` suffix.
+The part after it names the callable. Manim imports ``plain_renderer`` and
+calls ``configure({"shade": "200"})``, giving us the same ``Plain(shade=200)``
+factory we used in the Python shell. No installation is necessary.
+
+This also works with a package or a class method. For example, if you move
+``configure`` onto ``Plain`` as a class method in ``mypackage.boxes``, use
+``--renderer=mypackage.boxes:Plain.configure``. Python names are case-sensitive.
+
+.. _registering-a-renderer:
+
+Sharing the renderer
+--------------------
+
+If you want to use the renderer across projects, you can give it a short
+name and distribute it as a Python package. Register the same ``configure``
+function as an entry point in the ``manim.renderers`` group. For our example,
+save this ``pyproject.toml`` next to ``plain_renderer.py``:
 
 .. code-block:: toml
 
@@ -271,11 +293,10 @@ directory containing ``pyproject.toml`` to install the package and render
     uv pip install .
     manim --renderer=plain --renderer-option shade=200 scene.py MyScene
 
-Manim loads the entry point for ``plain`` and calls ``configure`` with
-``{"shade": "200"}``. The result is the same ``Plain(shade=200)`` factory
-we used in the Python shell. Its ``cache_identity`` contains the integer
-``200``, so spelling the value ``0200`` won't invalidate a cached animation.
-See :ref:`renderer-options` to set a default shade in ``manim.cfg``.
+You can now use ``--renderer=plain`` from any project in this environment.
+Both forms call the same function and use the resulting factory's ``name``
+and ``cache_identity`` for the animation cache. See :ref:`renderer-options`
+to set a default shade in ``manim.cfg``.
 
 The preview window
 ------------------

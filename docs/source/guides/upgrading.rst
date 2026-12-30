@@ -463,10 +463,10 @@ Selecting a renderer
   ``OpenGL(anti_alias_width=2)`` as the ``renderer`` argument. Passing a
   renderer instance now raises a ``TypeError``.
 - If you omit ``renderer``, the scene still uses ``config.renderer``. Both
-  ``config.renderer`` and ``--renderer`` now accept :ref:`third-party renderer
-  names <renderer-options>`. If your code reads ``config.renderer``, expect a
-  :class:`.RendererType` for Cairo and OpenGL and a lowercase string for
-  third-party renderers.
+  ``config.renderer`` and ``--renderer`` now accept :ref:`installed names and
+  module:callable references <renderer-options>`. If your code reads
+  ``config.renderer``, expect a :class:`.RendererType` for Cairo and OpenGL
+  and a string for third-party renderers.
 - ``CairoRenderer`` is no longer exported from ``manim``: select the renderer with
   ``renderer="cairo"``, or import the class from :mod:`manim.renderer.cairo` where
   you need the renderer itself.

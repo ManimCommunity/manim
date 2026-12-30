@@ -277,15 +277,13 @@ def show() -> None:
     rich_non_style_entries = [a.replace(".", "_") for a in RICH_NON_STYLE_ENTRIES]
     for category in parser:
         console.print(f"{category}", style="bold green underline")
-        for entry in parser[category]:
+        raw = category.startswith("renderer.") or category == "video_encoder.options"
+        for entry, value in parser.items(category, raw=raw):
             if category == "logger" and entry not in rich_non_style_entries:
                 console.print(f"{entry} :", end="")
-                console.print(
-                    f" {parser[category][entry]}",
-                    style=parser[category][entry],
-                )
+                console.print(f" {value}", style=value)
             else:
-                console.print(f"{entry} : {parser[category][entry]}")
+                console.print(f"{entry} : {value}")
         console.print("\n")
 
 

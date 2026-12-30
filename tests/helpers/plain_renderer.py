@@ -103,16 +103,15 @@ class Plain(RendererFactory):
             raise ValueError("The plain renderer has no preview window.")
         return PlainRenderer(self.shade)
 
-
-def configure(options: Mapping[str, str]) -> Plain:
-    """The manim.renderers entry point of the example renderer."""
-    unknown = options.keys() - {"shade"}
-    if unknown:
-        raise ValueError(f"Unknown options: {', '.join(sorted(unknown))}")
-    shade = int(options.get("shade", "255"))
-    if not 0 <= shade <= 255:
-        raise ValueError("shade must be between 0 and 255")
-    return Plain(shade=shade)
+    @classmethod
+    def from_options(cls, options: Mapping[str, str]) -> Plain:
+        unknown = options.keys() - {"shade"}
+        if unknown:
+            raise ValueError(f"Unknown options: {', '.join(sorted(unknown))}")
+        shade = int(options.get("shade", "255"))
+        if not 0 <= shade <= 255:
+            raise ValueError("shade must be between 0 and 255")
+        return cls(shade=shade)
 
 
 @dataclass(frozen=True, eq=False)

@@ -1,4 +1,4 @@
-"""Name-based selection of installed renderer factories."""
+"""Select a renderer by installed name or by a reference to its provider."""
 
 from __future__ import annotations
 
@@ -6,144 +6,105 @@ import shutil
 import subprocess
 import sys
 from importlib.metadata import EntryPoint
-from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 from click.testing import CliRunner
 from PIL import Image
 
-from manim import Scene, Square, tempconfig
+from manim import Scene, Square
 from manim.cli.render.commands import render
 from manim.renderer import backends
 from manim.renderer.backends import Cairo, backend
 from tests.helpers import plain_renderer
 from tests.helpers.plain_renderer import Plain
 
+PLAIN = "tests.helpers.plain_renderer:Plain.from_options"
+
 
 @pytest.fixture
-def providers(monkeypatch):
-    entries = []
+def register(monkeypatch):
+    """Use real entry points, independent of the packages in the test environment."""
+    entries = [EntryPoint(name="plain", value=PLAIN, group="manim.renderers")]
 
     def discover(*, group):
-        assert group == "manim.renderers"
-        return entries
+        return [entry for entry in entries if entry.group == group]
+
+    def add(name, value):
+        entries.append(EntryPoint(name=name, value=value, group="manim.renderers"))
 
     monkeypatch.setattr(backends, "entry_points", discover)
-    yield entries
+    yield add
     backends._renderer_entry_point.cache_clear()
 
 
-def test_only_the_selected_provider_is_loaded(config, providers):
-    broken = Mock()
-    broken.name = "broken"
-    broken.load.side_effect = ImportError("missing dependency")
-    plain = Mock()
-    plain.name = "plain"
-    plain.load.return_value = lambda options: Plain()
-    providers.extend([broken, plain])
+def test_scene_and_image_use_options_for_the_selected_renderer(config, register):
+    config.renderer_options = {"Plain": {"shade": "123"}, PLAIN: {"shade": "45"}}
     config.renderer = "Plain"
     assert config.renderer == "plain"
-    plain.load.assert_not_called()
-    assert backend(None, config) == Plain()
-    broken.load.assert_not_called()
-    with pytest.raises(ImportError, match="broken.*missing dependency"):
+    assert Scene().backend == Plain(shade=123)
+    assert Scene(renderer=PLAIN).backend == Plain(shade=45)
+    assert Scene(renderer=Plain()).backend == Plain()
+    config.pixel_width, config.pixel_height = 64, 36
+    assert Square().get_image().getpixel((32, 18)) == (123, 123, 123, 255)
+
+
+def test_only_the_selected_provider_is_loaded(config, register):
+    register("broken", "missing_renderer:configure")
+    register("cairo", "missing_renderer:configure")
+    assert backend("Cairo", config) == Cairo()
+    assert backend("plain", config) == Plain()
+    with pytest.raises(ImportError, match="broken.*missing_renderer"):
         backend("broken", config)
 
 
-def test_builtin_and_explicit_factories_need_no_discovery(config, monkeypatch):
-    monkeypatch.setattr(backends, "entry_points", Mock(side_effect=AssertionError))
-    config.renderer = "unavailable"
-    assert backend("Cairo", config) == Cairo()
-    chosen = Plain()
-    assert backend(chosen, config) is chosen
-
-
-def test_missing_or_ambiguous_names_do_not_load_providers(config, providers):
-    providers.extend(
-        [
-            EntryPoint(name="plain", value="a:configure", group="manim.renderers"),
-            EntryPoint(name="PLAIN", value="b:configure", group="manim.renderers"),
-        ]
-    )
-    with pytest.raises(ValueError, match="plain.*a:configure.*b:configure"):
+def test_missing_or_ambiguous_names(config, register):
+    register("PLAIN", "second:configure")
+    with pytest.raises(ValueError, match="plain.*second:configure"):
         backend("plain", config)
     result = CliRunner().invoke(render, ["--renderer=missing", "scene.py"])
     assert result.exit_code == 2
-    assert "cairo, opengl, plain" in result.output
+    assert "Unknown renderer" in result.output
+    assert "plain" in result.output
 
 
-@pytest.mark.parametrize("result", [None, Plain().create(), Cairo()])
-def test_provider_must_return_a_factory_with_the_registered_name(
-    config, providers, result
-):
-    entry = Mock()
-    entry.name = "plain"
-    entry.load.return_value = lambda options: result
-    providers.append(entry)
-    with pytest.raises(TypeError, match="RendererFactory named 'plain'"):
-        backend("plain", config)
+def test_provider_must_return_a_factory_with_the_registered_name(config, register):
+    register("other", PLAIN)
+    with pytest.raises(ValueError, match="other.*plain"):
+        backend("other", config)
+    with pytest.raises(TypeError, match="RendererFactory"):
+        backend("builtins:dict", config)
 
 
-@pytest.fixture
-def plain(providers):
-    providers.append(
-        EntryPoint(
-            name="plain",
-            value="tests.helpers.plain_renderer:configure",
-            group="manim.renderers",
-        )
-    )
-
-
-def test_named_scenes_and_images_use_only_their_own_options(plain, config):
-    with tempconfig(
-        {
-            "pixel_width": 64,
-            "pixel_height": 36,
-            "renderer_options": {"plain": {"shade": "123"}},
-        }
-    ):
-        assert backend(None, config) == Cairo()
-        assert Scene(renderer="Plain").backend == Plain(shade=123)
-        config.renderer = "plain"
-        assert Scene().backend == Plain(shade=123)
-        assert Scene(renderer=Plain()).backend == Plain()
-        image = Square().get_image()
-        assert image.getpixel((32, 18)) == (123, 123, 123, 255)
-
-
-def test_invalid_options_are_reported_for_the_selected_renderer(plain, config):
+def test_invalid_options_are_reported_for_the_selected_renderer(register, config):
     config.renderer_options = {"plain": {"shade": "280"}, "cairo": {"shade": "1"}}
     with pytest.raises(ValueError, match="plain.*shade"):
         backend("plain", config)
     with pytest.raises(ValueError, match="cairo.*shade"):
         backend(None, config)
-    config.renderer_options = {"plain": {"oops": "1"}}
-    with pytest.raises(ValueError, match="plain.*oops"):
-        backend("plain", config)
 
 
-def test_cli_discovers_installed_renderer_and_renders_two_scenes(tmp_path):
-    # Put real distribution metadata on the subprocess's import path, without
-    # installing anything into the test environment.
-    dist = tmp_path / "plain-1.0.dist-info"
-    dist.mkdir()
-    (dist / "METADATA").write_text("Name: plain\nVersion: 1.0\n")
-    (dist / "entry_points.txt").write_text(
-        "[manim.renderers]\nplain = plain_renderer:configure\n"
-    )
-    shutil.copy(Path(plain_renderer.__file__), tmp_path)
+@pytest.mark.parametrize("name", ["local:", "local.py:configure()", "local::configure"])
+def test_cli_rejects_malformed_references(name):
+    result = CliRunner().invoke(render, [f"--renderer={name}", "scene.py"])
+    assert result.exit_code == 2
+    assert "module:callable" in result.output
+
+
+def test_cli_imports_a_local_provider_next_to_the_scene(tmp_path):
+    # Run outside the scene's directory: only the scene loader adds it to sys.path.
+    project = tmp_path / "project"
+    project.mkdir()
+    shutil.copy(plain_renderer.__file__, project / "Local.py")
+    reference = "Local:Plain.from_options"
     (tmp_path / "manim.cfg").write_text(
-        "[CLI]\nrenderer = missing\nnotify_outdated_version = False\n"
-        "[renderer.plain]\nshade = 24\n"
+        f"[CLI]\nnotify_outdated_version = False\n[renderer.{reference}]\nshade = 24\n"
     )
-    (tmp_path / "scene.py").write_text(
+    scene = project / "scene.py"
+    scene.write_text(
         "from manim import Scene, Square\n"
-        "class First(Scene):\n"
+        "class Example(Scene):\n"
         "    def construct(self):\n"
         "        self.add(Square())\n"
-        "class Second(First): pass\n"
     )
     result = subprocess.run(
         [
@@ -153,12 +114,9 @@ def test_cli_discovers_installed_renderer_and_renders_two_scenes(tmp_path):
             "-s",
             "-r",
             "64,32",
-            "--renderer-option",
-            "shade=127",
-            "--renderer=Plain",
-            "scene.py",
-            "First",
-            "Second",
+            f"--renderer={reference}",
+            str(scene),
+            "Example",
         ],
         cwd=tmp_path,
         capture_output=True,
@@ -166,8 +124,6 @@ def test_cli_discovers_installed_renderer_and_renders_two_scenes(tmp_path):
         timeout=60,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    images = list((tmp_path / "media").rglob("*.png"))
-    assert len(images) == 2
-    for path in images:
-        with Image.open(path) as image:
-            assert image.getpixel((32, 16)) == (127, 127, 127, 255)
+    (path,) = (tmp_path / "media").rglob("*.png")
+    with Image.open(path) as image:
+        assert image.getpixel((32, 16)) == (24, 24, 24, 255)

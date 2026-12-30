@@ -27,20 +27,11 @@ from typing import TYPE_CHECKING, Any, ClassVar, NoReturn
 import numpy as np
 
 from manim._config.output import OutputFormat
-from manim.constants import (
-    _BUILTIN_RENDERERS,
-    DOWN,
-    LEFT,
-    QUALITIES,
-    RIGHT,
-    UP,
-    RendererType,
-)
+from manim.constants import DOWN, LEFT, QUALITIES, RIGHT, UP, RendererType
 from manim.utils.color.core import ManimColor
 from manim.utils.tex import TexTemplate
 
 if TYPE_CHECKING:
-    from enum import EnumMeta
     from typing import Self
 
     from manim.typing import StrPath, Vector3D
@@ -140,6 +131,23 @@ def make_config_parser(
     parser.read(other_files, encoding="utf-8-sig")  # optional files
 
     return parser
+
+
+_BUILTIN_RENDERERS = {renderer.value: renderer for renderer in RendererType}
+
+
+def _renderer_name(value: str | RendererType) -> str:
+    """Normalize names, but preserve case in Python references. Never import here."""
+    if not isinstance(value, str):
+        return RendererType(value).value
+    if ":" in value:
+        parts = value.replace(":", ".", 1).split(".")
+        if not all(part.isidentifier() for part in parts):
+            raise ValueError(f"Expected module:callable, got {value!r}")
+        return value
+    if not re.fullmatch(r"[\w.-]+", value):
+        raise ValueError(f"Invalid renderer name: {value!r}")
+    return value.lower()
 
 
 def _determine_quality(qual: str | None) -> str:
@@ -449,31 +457,6 @@ class ManimConfig(MutableMapping):
             self._d[key] = val
         else:
             raise ValueError(f"attempted to set {key} to {val}; must be in {values}")
-
-    def _set_from_enum(self, key: str, enum_value: Any, enum_class: EnumMeta) -> None:
-        """Set ``key`` to the enum object with value ``enum_value`` in the given
-        ``enum_class``.
-
-        Tests::
-
-            >>> from enum import Enum
-            >>> class Fruit(Enum):
-            ...     APPLE = 1
-            ...     BANANA = 2
-            ...     CANTALOUPE = 3
-            >>> test_config = ManimConfig()
-            >>> test_config._set_from_enum("fruit", 1, Fruit)
-            >>> test_config._d['fruit']
-            <Fruit.APPLE: 1>
-            >>> test_config._set_from_enum("fruit", Fruit.BANANA, Fruit)
-            >>> test_config._d['fruit']
-            <Fruit.BANANA: 2>
-            >>> test_config._set_from_enum("fruit", 42, Fruit)
-            Traceback (most recent call last):
-            ...
-            ValueError: 42 is not a valid Fruit
-        """
-        self._d[key] = enum_class(enum_value)
 
     def _set_boolean(self, key: str, val: Any) -> None:
         """Set ``key`` to ``val`` if ``val`` is Boolean."""
@@ -814,8 +797,7 @@ class ManimConfig(MutableMapping):
 
         # Bind CLI options to the selected name, after --renderer has taken effect.
         if overrides := getattr(args, "renderer_options", None):
-            renderer = self.renderer
-            name = renderer.value if isinstance(renderer, RendererType) else renderer
+            name = _renderer_name(self.renderer)
             options = self.renderer_options
             options.setdefault(name, {}).update(overrides)
             self.renderer_options = options
@@ -1377,11 +1359,11 @@ class ManimConfig(MutableMapping):
 
     @property
     def renderer(self) -> RendererType | str:
-        """The currently active renderer.
+        """The default renderer for scenes and images.
 
-        Built-ins use :class:`.RendererType`; installed renderers use their
-        lower-case entry point name. Lookups happen at selection, not while
-        reading the configuration.
+        Built-ins use :class:`.RendererType`. Installed names are lowercase;
+        explicit ``module:callable`` references are case-sensitive. Manim
+        loads the selected provider only when it needs a factory.
 
         Tests::
 
@@ -1396,23 +1378,22 @@ class ManimConfig(MutableMapping):
             ...
             ValueError: 42 is not a valid RendererType
 
-        Check that capitalization of renderer types is irrelevant::
+        Built-in and installed names ignore case. Python references do not::
 
             >>> test_config.renderer = 'OpenGL'
-            >>> test_config.renderer = 'cAirO'
+            >>> test_config.renderer
+            <RendererType.OPENGL: 'opengl'>
+            >>> test_config.renderer = 'local:Plain.from_options'
+            >>> test_config.renderer
+            'local:Plain.from_options'
         """
         return self._d["renderer"]
 
     @renderer.setter
     def renderer(self, value: str | RendererType) -> None:
         """The setter of the renderer property."""
-        if isinstance(value, str):
-            value = value.lower()
-            if not re.fullmatch(r"[\w.-]+", value):
-                raise ValueError(f"Invalid renderer name: {value!r}")
-            self._d["renderer"] = _BUILTIN_RENDERERS.get(value, value)
-        else:
-            self._d["renderer"] = RendererType(value)
+        name = _renderer_name(value)
+        self._d["renderer"] = _BUILTIN_RENDERERS.get(name, name)
 
     @property
     def renderer_options(self) -> dict[str, dict[str, str]]:
@@ -1430,7 +1411,7 @@ class ManimConfig(MutableMapping):
         for name, options in value.items():
             if not isinstance(name, str) or not isinstance(options, Mapping):
                 raise TypeError("renderer_options must map renderer names to options")
-            target = result.setdefault(name.lower(), {})
+            target = result.setdefault(_renderer_name(name), {})
             for key, option in options.items():
                 if not isinstance(key, str) or not isinstance(option, str):
                     raise TypeError(f"Options for {name!r} must map strings to strings")
