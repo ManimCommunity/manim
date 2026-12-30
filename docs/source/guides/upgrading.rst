@@ -457,16 +457,16 @@ Preview window
 Selecting a renderer
 ~~~~~~~~~~~~~~~~~~~~
 
-- A scene takes a renderer *factory* or the name of a built-in renderer, not a
-  renderer instance: ``Scene(renderer="opengl")`` or
-  ``Scene(renderer=OpenGL(anti_alias_width=2))`` with the factories of
-  :mod:`manim.renderer.backends` (``Cairo()``, ``OpenGL(wireframe=...,
-  anti_alias_width=...)``). Without it, ``config.renderer`` decides, as before.
-  Passing a renderer instance raises a ``TypeError``. The scene keeps its factory
-  as ``scene.backend`` and uses its to create its own renderer.
-- ``config.renderer`` and ``--renderer`` only accept the list of built-in names;
-  other renderers are selected in code with their factory (see
-  :class:`.RendererFactory`).
+- If you used to pass a renderer instance to ``Scene``, pass its name or a
+  :class:`.RendererFactory` instead. For example, use ``Scene(renderer="opengl")``
+  or import ``OpenGL`` from :mod:`manim.renderer.backends` and pass
+  ``OpenGL(anti_alias_width=2)`` as the ``renderer`` argument. Passing a
+  renderer instance now raises a ``TypeError``.
+- If you omit ``renderer``, the scene still uses ``config.renderer``. Both
+  ``config.renderer`` and ``--renderer`` now accept :ref:`third-party renderer
+  names <renderer-options>`. If your code reads ``config.renderer``, expect a
+  :class:`.RendererType` for Cairo and OpenGL and a lowercase string for
+  third-party renderers.
 - ``CairoRenderer`` is no longer exported from ``manim``: select the renderer with
   ``renderer="cairo"``, or import the class from :mod:`manim.renderer.cairo` where
   you need the renderer itself.

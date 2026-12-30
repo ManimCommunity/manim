@@ -259,33 +259,32 @@ The implementation instantiates the requested scene and calls its render method;
 the scene attaches a manager lazily through that entry point.
 
 
-Now that we know that either way, a :class:`.Scene` object is created, let us investigate
-what Manim does when that happens. When instantiating our scene object
+**Choosing a renderer.** When we call ``ToyExample()``, Python runs the
+`constructor our example inherits from Scene
+<https://github.com/ManimCommunity/manim/blob/main/manim/scene/scene.py>`__.
+It creates the scene's camera (a :class:`.Camera` by default) and makes it
+available as ``scene.camera``. Since we didn't pass a ``renderer`` argument,
+Manim looks up the renderer named by ``config.renderer``.
 
-::
+The result of that lookup is a *renderer factory*. Manim provides two
+factories, :class:`~.backends.Cairo` and :class:`~.backends.OpenGL`. For a
+:ref:`third-party renderer <registering-a-renderer>`, Manim loads the selected
+package's entry point and passes it the options for that renderer.
 
-    scene = ToyExample()
+We can override the default by passing a name or a factory directly:
 
-the ``Scene.__init__`` method is called, given that we did not implement our own initialization
-method. Inspecting the corresponding code (see
-`here <https://github.com/ManimCommunity/manim/blob/main/manim/scene/scene.py>`__)
-reveals that ``Scene.__init__`` first sets several attributes of the scene objects that do not
-depend on any configuration options set in ``config``. It creates the scene's camera
-(``camera_class``, :class:`.Camera` by default), which the scene keeps and exposes as
-``scene.camera``. Then it selects a renderer: the ``renderer`` argument of the scene,
-or ``config.renderer``, names a *renderer factory* from
-:mod:`manim.renderer.backends` (:class:`~.backends.Cairo` or
-:class:`~.backends.OpenGL`).
-A factory is an immutable value that knows what its renderers can do; it is stored as
-``scene.backend``, and its :meth:`~.RendererFactory.create` method makes the scene's
-renderer, exposed by the read-only ``renderer`` property::
+.. code-block:: python
 
-    Scene(renderer="opengl")
-    Scene(renderer=OpenGL(anti_alias_width=2))
+    from manim.renderer.backends import OpenGL
 
-After selecting the renderer, the scene resolves the mutable configuration into
-an immutable *render-session specification*. In abbreviated form, initialization
-continues as follows:
+    by_name = ToyExample(renderer="opengl")
+    by_factory = ToyExample(renderer=OpenGL(anti_alias_width=2))
+
+The scene stores the factory as ``scene.backend``. The factory describes the
+renderer's capabilities, so Manim can check the requested settings before
+creating the renderer. The scene uses these capabilities and the current
+configuration to build an immutable *render-session specification*. Here's
+an abbreviated version of that step:
 
 ::
 
@@ -342,8 +341,10 @@ needed; it is the same writer for the rest of the scene.
 The writer uses the saved settings to encode and assemble media through ``libav``.
 It creates directories as it writes files.
 
-**Creating graphics resources.** A renderer allocates its drawing resources when it
-draws its first frame, at the size that frame asks for:
+**Creating graphics resources.** Once the scene has its output settings, it
+calls :meth:`~.RendererFactory.create` on the factory. The resulting renderer
+is available through the read-only ``scene.renderer`` property. It allocates
+its drawing resources when it draws the first frame, at the requested size:
 
 - Cairo allocates an image buffer and drawing context.
 - OpenGL creates its context and an offscreen framebuffer. With a live-preview
