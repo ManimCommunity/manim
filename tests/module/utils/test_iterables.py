@@ -212,3 +212,55 @@ def test_list_update_with_key_function_matches_different_types(l1, l2, key, expe
 
 def test_uniq_chain_keeps_unhashable_items():
     assert list(uniq_chain([[1], [2], [1], [3]])) == [[1], [2], [3]]
+
+
+def test_uniq_chain_keeps_unhashable_lists_and_nested_containers():
+    assert list(uniq_chain([[1, 2], [1, 2], [2, 1]])) == [[1, 2], [2, 1]]
+    assert list(
+        uniq_chain(
+            [
+                [[1], {"a": [2]}],
+                [[1], {"a": [2]}],
+                [[2], {"a": [1]}],
+            ]
+        )
+    ) == [[[1], {"a": [2]}], [[2], {"a": [1]}]]
+
+
+def test_uniq_chain_dedupes_unhashable_dicts_ignoring_insertion_order():
+    assert list(uniq_chain([{"a": 1, "b": 2}, {"b": 2, "a": 1}, {"a": 1}])) == [
+        {"a": 1, "b": 2},
+        {"a": 1},
+    ]
+
+
+def test_uniq_chain_dedupes_unhashable_sets():
+    assert list(uniq_chain([{1, 2}, {2, 1}, {1}])) == [{1, 2}, {1}]
+
+
+def test_uniq_chain_keeps_list_and_tuple_distinct():
+    assert list(uniq_chain([[1, 2], (1, 2), [1, 2], (1, 2)])) == [[1, 2], (1, 2)]
+
+
+def test_uniq_chain_handles_mixed_hashable_and_unhashable_items():
+    assert list(uniq_chain([1, [1], 2, [1], "a", "a", 1])) == [1, [1], 2, "a"]
+
+
+def test_uniq_chain_custom_unhashable_uses_equality():
+    class UnhashableItem:
+        def __init__(self, value):
+            self.value = value
+
+        def __eq__(self, other):
+            return isinstance(other, UnhashableItem) and self.value == other.value
+
+    first = UnhashableItem(1)
+    second = UnhashableItem(2)
+    duplicate = UnhashableItem(1)
+    assert list(uniq_chain([first, second, duplicate])) == [first, second]
+
+
+def test_uniq_chain_handles_self_referential_unhashable_items():
+    cyclic = []
+    cyclic.append(cyclic)
+    assert list(uniq_chain([cyclic, cyclic])) == [cyclic]
