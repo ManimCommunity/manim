@@ -185,10 +185,17 @@ def backend(
     """
     if selection is None:
         selection = config.renderer
+    if isinstance(selection, RendererType):
+        selection = selection.value
     if isinstance(selection, str):
         name = selection.lower()
+        options = config.renderer_options.get(name, {})
         if name not in _BUILTIN_RENDERERS:
-            return _installed_factory(name, {})
+            return _installed_factory(name, options)
+        if options:
+            raise ValueError(
+                f"Unsupported options for renderer {name!r}: {', '.join(sorted(options))}."
+            )
         selection = _BUILTIN_RENDERERS[name]
     if selection is RendererType.CAIRO:
         return Cairo()

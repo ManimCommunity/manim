@@ -8,6 +8,7 @@ from unittest.mock import Mock
 import pytest
 from click.testing import CliRunner
 
+from manim import Scene, Square, tempconfig
 from manim.cli.render.commands import render
 from manim.renderer import backends
 from manim.renderer.backends import Cairo, backend
@@ -75,4 +76,43 @@ def test_provider_must_return_a_factory_with_the_registered_name(
     entry.load.return_value = lambda options: result
     providers.append(entry)
     with pytest.raises(TypeError, match="RendererFactory named 'plain'"):
+        backend("plain", config)
+
+
+@pytest.fixture
+def plain(providers):
+    providers.append(
+        EntryPoint(
+            name="plain",
+            value="tests.helpers.plain_renderer:configure",
+            group="manim.renderers",
+        )
+    )
+
+
+def test_named_scenes_and_images_use_only_their_own_options(plain, config):
+    with tempconfig(
+        {
+            "pixel_width": 64,
+            "pixel_height": 36,
+            "renderer_options": {"plain": {"shade": "123"}},
+        }
+    ):
+        assert backend(None, config) == Cairo()
+        assert Scene(renderer="Plain").backend == Plain(shade=123)
+        config.renderer = "plain"
+        assert Scene().backend == Plain(shade=123)
+        assert Scene(renderer=Plain()).backend == Plain()
+        image = Square().get_image()
+        assert image.getpixel((32, 18)) == (123, 123, 123, 255)
+
+
+def test_invalid_options_are_reported_for_the_selected_renderer(plain, config):
+    config.renderer_options = {"plain": {"shade": "280"}, "cairo": {"shade": "1"}}
+    with pytest.raises(ValueError, match="plain.*shade"):
+        backend("plain", config)
+    with pytest.raises(ValueError, match="cairo.*shade"):
+        backend(None, config)
+    config.renderer_options = {"plain": {"oops": "1"}}
+    with pytest.raises(ValueError, match="plain.*oops"):
         backend("plain", config)

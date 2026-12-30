@@ -104,6 +104,17 @@ class Plain(RendererFactory):
         return PlainRenderer(self.shade)
 
 
+def configure(options: Mapping[str, str]) -> Plain:
+    """The manim.renderers entry point of the example renderer."""
+    unknown = options.keys() - {"shade"}
+    if unknown:
+        raise ValueError(f"Unknown options: {', '.join(sorted(unknown))}")
+    shade = int(options.get("shade", "255"))
+    if not 0 <= shade <= 255:
+        raise ValueError("shade must be between 0 and 255")
+    return Plain(shade=shade)
+
+
 @dataclass(frozen=True, eq=False)
 class Given:
     """A factory whose renderer is given (a mock, in tests of the Manager)."""

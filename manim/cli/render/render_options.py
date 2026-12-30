@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import re
 import sys
+from functools import partial
 from typing import TYPE_CHECKING
 
 from click import BadParameter
@@ -78,12 +79,13 @@ def validate_renderer(ctx: Context, param: Option, value: str | None) -> str | N
     return name
 
 
-def validate_encoder_options(
+def validate_options(
+    kind: str,
     ctx: Context,
     param: Option,
     value: tuple[str, ...],
 ) -> dict[str, str] | None:
-    """Parse repeatable ``KEY=VALUE`` encoder options."""
+    """Parse repeatable ``KEY=VALUE`` encoder or renderer options."""
     if not value:
         return None
 
@@ -91,15 +93,17 @@ def validate_encoder_options(
     for entry in value:
         key, separator, option_value = entry.partition("=")
         key = key.strip()
+        if kind == "renderer":
+            key = key.lower()  # Match ConfigParser option names.
         if not separator or not key or not option_value:
             raise BadParameter(
-                "encoder options must use KEY=VALUE with nonempty key and value",
+                f"{kind} options must use KEY=VALUE with nonempty key and value",
                 ctx=ctx,
                 param=param,
             )
         if key in options:
             raise BadParameter(
-                f"encoder option {key!r} was supplied more than once",
+                f"{kind} option {key!r} was supplied more than once",
                 ctx=ctx,
                 param=param,
             )
@@ -241,7 +245,7 @@ render_options = option_group(
         "video_encoder_options",
         multiple=True,
         default=None,
-        callback=validate_encoder_options,
+        callback=partial(validate_options, "encoder"),
         metavar="KEY=VALUE",
         help="Set a codec option; repeat to set multiple options.",
     ),
@@ -267,6 +271,14 @@ render_options = option_group(
         callback=validate_renderer,
         help="Select cairo, opengl or an installed renderer by name.",
         default=None,
+    ),
+    option(
+        "--renderer-option",
+        "renderer_options",
+        multiple=True,
+        callback=partial(validate_options, "renderer"),
+        metavar="KEY=VALUE",
+        help="Set an option for the selected renderer; repeat to set multiple options.",
     ),
     option(
         "--save_sections",

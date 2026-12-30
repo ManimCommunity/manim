@@ -313,6 +313,7 @@ class ManimConfig(MutableMapping):
         "text_dir",
         "upto_animation_number",
         "renderer",
+        "renderer_options",
         "enable_gui",
         "gui_location",
         "verbosity",
@@ -597,6 +598,12 @@ class ManimConfig(MutableMapping):
             parser.items("video_encoder.options", raw=True),
         )
 
+        self.renderer_options = {
+            section.removeprefix("renderer."): dict(parser.items(section, raw=True))
+            for section in parser.sections()
+            if section.startswith("renderer.")
+        }
+
         # boolean keys
         for key in [
             "notify_outdated_version",
@@ -804,6 +811,14 @@ class ManimConfig(MutableMapping):
                 # not change the current config
                 if attr is not None:
                     self[key] = attr
+
+        # Bind CLI options to the selected name, after --renderer has taken effect.
+        if overrides := getattr(args, "renderer_options", None):
+            renderer = self.renderer
+            name = renderer.value if isinstance(renderer, RendererType) else renderer
+            options = self.renderer_options
+            options.setdefault(name, {}).update(overrides)
+            self.renderer_options = options
 
         for key in [
             "media_dir",  # always set this one first
@@ -1398,6 +1413,29 @@ class ManimConfig(MutableMapping):
             self._d["renderer"] = _BUILTIN_RENDERERS.get(value, value)
         else:
             self._d["renderer"] = RendererType(value)
+
+    @property
+    def renderer_options(self) -> dict[str, dict[str, str]]:
+        """String options by renderer name, from ``[renderer.<name>]`` sections."""
+        return {
+            name: dict(options)
+            for name, options in (self._d["renderer_options"] or {}).items()
+        }
+
+    @renderer_options.setter
+    def renderer_options(self, value: Mapping[str, Mapping[str, str]]) -> None:
+        if not isinstance(value, Mapping):
+            raise TypeError("renderer_options must map renderer names to options")
+        result: dict[str, dict[str, str]] = {}
+        for name, options in value.items():
+            if not isinstance(name, str) or not isinstance(options, Mapping):
+                raise TypeError("renderer_options must map renderer names to options")
+            target = result.setdefault(name.lower(), {})
+            for key, option in options.items():
+                if not isinstance(key, str) or not isinstance(option, str):
+                    raise TypeError(f"Options for {name!r} must map strings to strings")
+                target[key.lower()] = option
+        self._d["renderer_options"] = result
 
     @property
     def media_dir(self) -> str:
