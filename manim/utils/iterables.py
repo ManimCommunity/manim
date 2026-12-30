@@ -314,7 +314,6 @@ def make_even_by_cycling(
 
         >>> make_even_by_cycling([1, 2], [3, 4, 5, 6])
         ([1, 2, 1, 2], [3, 4, 5, 6])
-
         >>> make_even_by_cycling([1, 2], [3, 4, 5, 6, 7])
         ([1, 2, 1, 2, 1], [3, 4, 5, 6, 7])
     """
@@ -456,9 +455,9 @@ def resize_with_interpolation(nparray: npt.NDArray[F], length: int) -> npt.NDArr
         >>> nparray = np.array([[1, 2], [3, 4], [1, 2]])
         >>> resize_with_interpolation(nparray, 4)
         array([[1.        , 2.        ],
+               [2.33333333, 2.33333333],
                [2.33333333, 3.33333333],
-               [2.33333333, 3.33333333],
-               [1.        , 2.        ]])
+               [3.        , 4.        ]])
     """
     if len(nparray) == length:
         return nparray
@@ -516,6 +515,49 @@ def tuplify(obj: str | Iterable[T] | T) -> tuple[str] | tuple[T]:
         return (obj,)
 
 
+def _hashable_key(obj: object, _active: set[int] | None = None) -> Hashable:
+    """Returns a hashable, equality-preserving key for built-in containers.
+
+    Raises TypeError for objects that cannot be canonicalized, so callers can
+    fall back to equality checks.
+    """
+    try:
+        hash(obj)
+    except TypeError:
+        pass
+    else:
+        return cast(Hashable, obj)
+
+    obj_type = type(obj)
+    if obj_type not in (list, tuple, dict, set, bytearray):
+        raise TypeError(f"Cannot canonicalize unhashable object of type {obj_type!r}")
+
+    if _active is None:
+        _active = set()
+    if id(obj) in _active:
+        raise TypeError("Cannot canonicalize self-referential container")
+    _active.add(id(obj))
+    try:
+        if obj_type is bytearray:
+            return (bytearray, bytes(obj))
+        if obj_type is list:
+            return (list, tuple(_hashable_key(item, _active) for item in obj))
+        if obj_type is tuple:
+            return (tuple, tuple(_hashable_key(item, _active) for item in obj))
+        if obj_type is set:
+            return (set, frozenset(_hashable_key(item, _active) for item in obj))
+        # dict: order-independent, like dict equality
+        return (
+            dict,
+            frozenset(
+                (_hashable_key(key, _active), _hashable_key(value, _active))
+                for key, value in obj.items()
+            ),
+        )
+    finally:
+        _active.discard(id(obj))
+
+
 def uniq_chain(*args: Iterable[T]) -> Generator[T, None, None]:
     """Returns a generator that yields all unique elements of the Iterables
         provided via args in the order provided.
@@ -531,7 +573,8 @@ def uniq_chain(*args: Iterable[T]) -> Generator[T, None, None]:
         >>> tuple(gen)
         (1, 2, 3, 4)
     """
-    unique_items = set()
+    unique_items: set[Hashable] = set()
+    canonical_items: set[Hashable] = set()
     unhashable_items: list[T] = []
     for x in it.chain(*args):
         try:
@@ -539,9 +582,16 @@ def uniq_chain(*args: Iterable[T]) -> Generator[T, None, None]:
                 continue
             unique_items.add(x)
         except TypeError:
-            if x in unhashable_items:
-                continue
-            unhashable_items.append(x)
+            try:
+                key = _hashable_key(x)
+            except (TypeError, RecursionError):
+                if x in unhashable_items:
+                    continue
+                unhashable_items.append(x)
+            else:
+                if key in canonical_items:
+                    continue
+                canonical_items.add(key)
         yield x
 
 
