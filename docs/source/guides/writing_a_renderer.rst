@@ -102,7 +102,7 @@ A mesh that is fixed in the frame will not be used for depth testing.
 
 ``node.key`` tells the renderer whether a node has changed since it was last
 drawn: equal keys mean the same drawing from the same view, so a renderer can
-keep what it made for a node (a path, a texture, etc.)and reuse it as long as
+keep what it made for a node (a path, a texture, etc.) and reuse it as long as
 the key is unchanged. A key of ``None`` is never equal to another key; a node
 with such a key is drawn anew every frame.
 
@@ -139,7 +139,7 @@ method that returns the frame as an RGBA array, with row zero at the top.
 
 The manager calls ``pixels()`` before it asks for the next frame or closes the
 renderer, so the frame only needs to stay readable until then.
-The array returned by``pixels()`` belongs to the caller: the renderer must not
+The array returned by ``pixels()`` belongs to the caller: the renderer must not
 change it afterwards.
 
 The factory
