@@ -539,19 +539,33 @@ def _hashable_key(obj: object, _active: set[int] | None = None) -> Hashable:
     _active.add(id(obj))
     try:
         if obj_type is bytearray:
-            return (bytearray, bytes(obj))
+            return (bytearray, bytes(cast(bytearray, obj)))
         if obj_type is list:
-            return (list, tuple(_hashable_key(item, _active) for item in obj))
+            return (
+                list,
+                tuple(_hashable_key(item, _active) for item in cast(list[object], obj)),
+            )
         if obj_type is tuple:
-            return (tuple, tuple(_hashable_key(item, _active) for item in obj))
+            return (
+                tuple,
+                tuple(
+                    _hashable_key(item, _active)
+                    for item in cast(tuple[object, ...], obj)
+                ),
+            )
         if obj_type is set:
-            return (set, frozenset(_hashable_key(item, _active) for item in obj))
+            return (
+                set,
+                frozenset(
+                    _hashable_key(item, _active) for item in cast(set[object], obj)
+                ),
+            )
         # dict: order-independent, like dict equality
         return (
             dict,
             frozenset(
                 (_hashable_key(key, _active), _hashable_key(value, _active))
-                for key, value in obj.items()
+                for key, value in cast(dict[object, object], obj).items()
             ),
         )
     finally:
