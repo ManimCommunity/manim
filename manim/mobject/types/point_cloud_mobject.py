@@ -152,7 +152,7 @@ class PMobject(Mobject["PMobject"]):
         if center is None:
             center = self.get_center()
         for mob in self.family_members_with_points():
-            distances = np.abs(self.points - center)
+            distances = np.abs(mob.points - center)
             alphas = np.linalg.norm(distances, axis=1) / radius
 
             mob.rgbas = np.array(
@@ -177,7 +177,7 @@ class PMobject(Mobject["PMobject"]):
     def thin_out(self, factor: int = 5) -> Self:
         """Removes all but every nth point for n = factor"""
         for mob in self.family_members_with_points():
-            num_points = self.get_num_points()
+            num_points = mob.get_num_points()
             mob.apply_over_attr_arrays(
                 lambda arr, n=num_points: arr[np.arange(0, n, factor)],  # type: ignore[misc]
             )
