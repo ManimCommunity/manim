@@ -1,15 +1,16 @@
 Upgrading from Manim 0.22
 =========================
 
-This page lists what code written for Manim 0.22 needs to change.
+This page lists relevant changes that may require modification of your code when
+upgrading from Manim 0.22.
 
-Mobject rendering attributes are backed by ``Field`` descriptors
+Mobject rendering attributes are backed by field descriptors
 ----------------------------------------------------------------
 
 To improve rendering performance, a renderer may now choose to only redraw a
 mobject if the mobject has changed since the last frame.
 To facilitate this, the attributes used to render a mobject, such as ``points``,
-``stroke_width``, and ``z_index``, are now implemented using the new ``Field``
+``stroke_width``, and ``z_index``, are now implemented using the new :class:`.Field`
 descriptor (a generalization of Python's ``property``) which increments the
 attribute's *version* when its value is modified.
 
@@ -21,7 +22,7 @@ Array attributes are now read-only fields
 
 To prevent situations where, e.g., a mobject's points are modified in-place
 without triggering a version update, several of a mobject's array-valued
-attributes have been made read-only using an ``ArrayField`` descriptor. The
+attributes have been made read-only using an :class:`.ArrayField` descriptor. The
 affected attributes are ``points``, ``mob.fill.rgbas`` (color stops of paints,
 see below), and the ``pixel_array`` of an :class:`.ImageMobject`. Attempting to
 modify one of these arrays in-place will raise the error
@@ -32,7 +33,7 @@ modify one of these arrays in-place will raise the error
     mob.points[0] = ORIGIN  # raises ValueError
     mob.points += RIGHT  # raises ValueError
 
-Assign a new array instead:
+Instead, assign a new array directly to the attribute. For example:
 
 .. code-block:: python
 
@@ -42,10 +43,10 @@ Assign a new array instead:
 
     mob.points = mob.points + RIGHT
 
-The assigned array is copied, so changing it afterwards does not change the
-mobject. To give the array another shape, assign a reshaped copy
+The new array is copied on assignment, so changing it afterwards does not affect
+the mobject. To give the array another shape, assign a reshaped copy
 (``mob.points = mob.points.reshape(...)``); changing ``shape`` or ``dtype`` of
-the array itself is not supported.
+the array directly is not supported.
 
 Field-backed attributes should be set at instance level
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -54,7 +55,7 @@ Descriptors are defined on the class level, so a subclass which sets a
 descriptor-backed attribute in its class body will lose the descriptor behavior.
 Therefore, if you want to set one of these attributes for all instances of a
 given subclass, it should be set per-instance and not as a class member.
-Attempting to overwrite a ``Field``-backed attribute in the class body of a
+Attempting to overwrite a :class:`.Field`-backed attribute in the class body of a
 subclass will raise a ``TypeError`` as soon as the class is defined:
 
 .. code-block:: python
@@ -94,8 +95,8 @@ Copies of fixed mobjects inherit the camera-relative properties of the original.
 
 .. _upgrading-opengl-mobjects:
 
-The OpenGL mobject classes are removed
---------------------------------------
+OpenGL-specific mobject classes are removed
+-------------------------------------------
 
 Earlier versions of Manim had two sets of mobject classes: the common ones
 (:class:`.Mobject`, :class:`.VMobject`, etc.) and OpenGL ones
@@ -177,15 +178,15 @@ deleted. The most common ones are listed below:
      - Common classes
    * - ``mob.fix_in_frame()``, ``mob.unfix_from_frame()``,
        ``mob.fix_orientation()``
-     - The same methods exist on :class:`.Mobject`, and now work on both
-       renderers and with every camera.
+     - The same methods now exist on :class:`.Mobject`, working on both
+       renderers and with every camera class.
    * - ``mob.set_color(..., recurse=False)``
      - ``mob.set_color(..., family=False)``
    * - ``mob.data[...]``, ``mob.uniforms[...]``
      - The attributes themselves (``mob.points``, ``mob.fill``, ...).
    * - ``mob.set_color_by_code(glsl)``
      - :meth:`.MeshMobject.set_color_by_xyz_func`, which takes a Python function
-       of the points.
+       that maps a position to a color.
    * - ``set_gloss``, ``set_shadow``
      - The ``material`` of :class:`.MeshMobject` (:meth:`.MeshMobject.set_material`):
        :class:`.PbrMaterial` with ``roughness`` and ``metallic`` for lit surfaces,
@@ -197,8 +198,8 @@ deleted. The most common ones are listed below:
    * - ``get_shader_wrapper_list()`` and other shader-wrapper methods
      - None.
 
-Things that look different
-~~~~~~~~~~~~~~~~~~~~~~~~~~
+Visual differences
+~~~~~~~~~~~~~~~~~~
 
 - :class:`.Sphere` and :class:`.Torus` have the same default resolution on both
   renderers; on OpenGL it used to be much finer.
@@ -213,7 +214,7 @@ Surfaces are meshes
 :class:`.Torus`, :class:`.Cone`, :class:`.Cylinder`, :class:`.Line3D`,
 :class:`.Arrow3D`) used to be a :class:`.VGroup` of
 one :class:`.VMobject` per face. They are now :class:`.MeshMobject` instances,
-drawn as meshes on OpenGL and as sorted faces on Cairo:
+drawn as meshes on OpenGL and as sorted faces on Cairo.
 
 - Instead of passing ``resolution=None`` to use the default resolution, simply
   omit the argument. Default resolutions are:
@@ -224,19 +225,20 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
   Faces should be colored using
   :meth:`~.Surface.set_fill_by_checkerboard`, :meth:`~.Surface.set_fill_by_value`,
   or :meth:`.MeshMobject.set_vertex_colors`.
-- ``set_fill``, ``set_stroke``, ``set_style``, ``set_color`` and ``set_opacity`` set
+- ``set_fill``, ``set_stroke``, ``set_style``, ``set_color``, and ``set_opacity`` set
   the colors of the faces and of their outlines, as they do for paths. A
   :class:`.VGroup` holds paths only; put surfaces in a :class:`.Group`, whose
   styling methods reach the paths and surfaces in it.
 - The arguments ``should_make_jagged``, ``surface_piece_config`` and
   ``pre_function_handle_to_anchor_scale_factor`` are gone.
-- They are lit by their ``material`` (:class:`.PbrMaterial` by default) under the
-  scene's lights (:mod:`manim.mobject.light`; a :class:`.ThreeDScene` has one):
+- Surfaces are lit as defined by their ``material`` (:class:`.PbrMaterial` by default)
+  under the scene's lights (:mod:`manim.mobject.light`; by default a
+  :class:`.ThreeDScene` has a single light):
   faces turned away from the light are darker than before, and the surface has
   highlights.
   ``material=UnlitMaterial()`` shows its colors as they are. Without lights,
   surfaces are not shaded.
-- Surfaces are smooth, in one color and without outlines by default: they used to
+- By default, surfaces are smooth, in one color and without outlines: they used to
   have a ``[BLUE_D, BLUE_E]`` checkerboard and light grey outlines of width 0.5.
   Use ``Surface(func, stroke_width=0.5).set_fill_by_checkerboard()`` to restore the
   previous look.
@@ -247,34 +249,33 @@ drawn as meshes on OpenGL and as sorted faces on Cairo:
   A checkerboard gives each face its own vertices and flat shading; use
   ``flat=True`` for flat shading without a checkerboard.
 - :meth:`~.Surface.set_fill_by_value` colors the points of a smooth surface, so the
-  colors blend across faces on OpenGL (Cairo draws each face in the mean color of
-  its corners). On a flat surface it colors each face, with or without a
-  checkerboard.
+  colors blend across faces on OpenGL (Cairo draws each face in the average color of
+  its corners). On a flat surface it colors each face, with or without a checkerboard.
 - ``color`` sets the color of the faces and their outlines, as it does for paths, and
   ``fill_color`` and ``stroke_color`` take precedence over it. This holds for all
   surfaces and for :class:`.Cube` and :class:`.Prism`.
-- :class:`.Line3D` is white by default, as :class:`.Line` and :class:`.Arrow3D`
-  are; it was the blue of the surface.
+- :class:`.Line3D` is now white by default; previously it was blue.
 - The end caps of :class:`.Cylinder` (``base_top``, ``base_bottom``) and the base of
   :class:`.Cone` (``base_circle``) are discs of the same kind, lit as the side is,
   not :class:`.Circle` paths.
 - The sides of the faces are straight lines between the sampled points (they were
   slightly curved).
-- A surface can only be transformed into a mesh with the same triangles: a surface
-  of the same resolution and the same kind (smooth or flat). A
+- A surface can only be transformed into a mesh with the same triangles, meaning a
+  surface of the same resolution and the same kind (smooth or flat). A
   surface and a path cannot be transformed into each other. In contrast,
   :meth:`.Mobject.become` replaces a surface's geometry, including its triangles,
   so it also works between surfaces of different resolutions.
 
-The faces of solids are meshes
-------------------------------
+3D solids use meshes for their faces
+------------------------------------
 
 The faces of :class:`.Cube`, :class:`.Prism` and the polyhedra
 (:class:`.Polyhedron` and its subclasses, :class:`.ConvexHull3D`) used to be
 :class:`.Square` and :class:`.Polygon` paths shaded with ``shade_in_3d``. They
 are
 now :class:`.PolygonFace` meshes, lit by a ``material`` (:class:`.PbrMaterial` by
-default; ``Cube(material=...)`` and ``faces_config={"material": ...}`` set another):
+default; the material can be changed using ``Cube(material=...)`` and
+``faces_config={"material": ...}``):
 
 - ``cube[i]`` and ``polyhedron.faces[i]`` are still the faces, now in a
   :class:`.Group`: :class:`.Cube`, :class:`.Prism`, :class:`.Polyhedron` and
@@ -290,13 +291,13 @@ default; ``Cube(material=...)`` and ``faces_config={"material": ...}`` set anoth
   ``stroke_opacity``) and the other arguments of :class:`.PolygonFace`; other
   keys raise a ``TypeError``. The defaults (outlines 4 wide in the fill color) are
   in ``Polyhedron.default_faces_config``.
-- A face is transformed only into a face with as many corners; ``Create`` shows a
-  face at once instead of drawing its outline.
+- A face can only be transformed into a face with the same number of corners; ``Create``
+  shows a face at once instead of drawing its outline.
 
 .. _upgrading-renderers:
 
-Renderers only draw
--------------------
+Rendering changes
+-----------------
 
 The Cairo and OpenGL renderers are now only responsible for drawing the scene.
 The :class:`.Manager` runs the scene, is responsible for the animation clock and
@@ -307,8 +308,8 @@ scene classes directly.
 Removed scene classes and camera options
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-- ``SpecialThreeDScene``: use :class:`.ThreeDScene` and create the axes and
-  spheres it offered directly.
+- ``SpecialThreeDScene``: use :class:`.ThreeDScene` and create all axes and
+  spheres manually.
 - ``ThreeDCamera.exponential_projection``: points are projected with the factor
   ``focal_distance / (focal_distance - z)``.
 
@@ -337,8 +338,8 @@ display to 1 when zooming is activated, and
 mobjects it is given;
 ``LinearTransformationScene.foreground_mobjects`` stays its own list.
 
-Changed drawing
-~~~~~~~~~~~~~~~
+Changes to drawing behavior
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 - Both renderers fill the background of a frame with the camera's
   ``background_color`` and ``background_opacity``. The OpenGL renderer previously
@@ -357,10 +358,10 @@ Drawing frames
 ~~~~~~~~~~~~~~
 
 - Renderers draw what they are given:
-  :meth:`renderer.render(nodes, config) <.Renderer.render>` draws the render
-  snapshots of a frame as its :class:`.RenderConfig` sets them up and returns a
-  :class:`.Frame`; :meth:`.Frame.pixels` reads its RGBA pixels. The
-  manager's :class:`.FrameBuilder` makes both from the scene's mobjects and
+  :meth:`renderer.render(nodes, config) <.Renderer.render>` draws the *render
+  snapshots* of a frame as its :class:`.RenderConfig` sets them up and returns a
+  :class:`.Frame`.
+  The manager's :class:`.FrameBuilder` makes both from the scene's mobjects and
   camera. ``update_frame()``, ``render_mobjects()``, ``get_frame()``,
   ``get_image()`` and ``render(scene, time)`` of the renderers have been removed; use
   :meth:`.Scene.get_image` for an image of the scene's current state instead.
@@ -370,7 +371,7 @@ Drawing frames
   The scene camera is still ``scene.camera``.
 - :class:`.OpenGLRenderer` takes its options as arguments (``wireframe``,
   ``anti_alias_width``); the scene passes ``config.enable_wireframe`` when it
-  creates one. Both options are part of the play cache's key.
+  creates one.
 - Frames are drawn at the size the scene was created with
   (``scene.session_spec.pixel_size``); renderers have no pixel size of their own.
 
@@ -418,8 +419,7 @@ make use of these methods should be rewritten:
        ``apply_function``); :meth:`.ThreeDCamera.project_points` still projects
        points as the renderers do
    * - ``get_mobjects_to_display``
-     - Nothing: what is drawn is the scene's mobjects; leave a mobject out by
-       removing it from the scene
+     - Nothing: a mobject is displayed if it is added to the scene and hidden otherwise.
    * - ``get_fill_rgbas``, ``get_stroke_rgbas``, ``modified_rgbas``
      - Set the colors on the mobjects; lighting comes from the scene's lights
    * - ``get_mobjects_indicating_movement``, ``get_view_transform_center``
@@ -451,8 +451,7 @@ Preview window
 - ``renderer.pressed_keys``, ``renderer.pixel_coords_to_space_coords()``,
   ``renderer.animation_start_time`` and ``renderer.animation_elapsed_time``,
   ``renderer.clear_screen()`` and ``renderer.init_scene()`` are gone; the
-  window maps its positions to scene points itself. ``Scene.get_image()`` and
-  evaluation never open a window.
+  window maps its positions to scene points itself.
 
 Selecting a renderer
 ~~~~~~~~~~~~~~~~~~~~
