@@ -263,15 +263,15 @@ def test_play_hash_includes_mobject_pixels_but_not_camera_pixels():
     camera = HashableObject("camera", np.arange(8, dtype=np.uint8))
     mobject = ImageMobject(np.zeros((8, 8, 4), dtype=np.uint8))
 
-    original = _play_hash(scene, camera, [], [mobject])
+    original = _play_hash(scene, camera, None, [mobject])
     pixels = mobject.pixel_array.copy()
     pixels[4, 4, 0] ^= 1
     mobject.pixel_array = pixels
-    assert _play_hash(scene, camera, [], [mobject]) != original
+    assert _play_hash(scene, camera, None, [mobject]) != original
 
     mobject.pixel_array = np.zeros((8, 8, 4), dtype=np.uint8)
     camera.pixel_array[0] ^= 1
-    assert _play_hash(scene, camera, [], [mobject]) == original
+    assert _play_hash(scene, camera, None, [mobject]) == original
 
 
 def test_reading_a_cached_property_does_not_change_the_key():
@@ -314,9 +314,9 @@ def test_play_hash_keeps_distinct_mobjects_with_equal_python_hashes():
     camera = CollidingObject("camera")
     mobjects = [CollidingObject("first"), CollidingObject("second")]
 
-    original = _play_hash(scene, camera, [], mobjects)
+    original = _play_hash(scene, camera, None, mobjects)
     mobjects[1].name = "changed"
-    assert _play_hash(scene, camera, [], mobjects) != original
+    assert _play_hash(scene, camera, None, mobjects) != original
 
 
 def test_play_hash_includes_backend_encoder_and_renderer_state():
@@ -331,7 +331,7 @@ def test_play_hash_includes_backend_encoder_and_renderer_state():
         return hashing.get_hash_from_play_call(
             scene,
             camera,
-            [],
+            None,
             [],
             backend=backend,
             encoder_fingerprint=encoder,

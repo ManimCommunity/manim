@@ -67,7 +67,7 @@ class _SegmentCache(Generic[_SceneT]):
         return get_hash_from_play_call(
             scene,
             manager.camera,
-            list(play.animations),
+            play.animation,
             scene.mobjects,
             backend=factory.name,
             encoder_fingerprint=video_encoder_fingerprint(

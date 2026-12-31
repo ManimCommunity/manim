@@ -215,10 +215,13 @@ def test_a_play_that_goes_back_ends_at_the_start(scene, make):
 
 def test_animations_in_a_play_with_different_run_times(scene):
     short, long = Recording(run_time=0.5), Recording(run_time=1)
-    scene.play(short, long, rate_func=linear)
-    middle = len(short.alphas) // 2 + 1
-    assert set(short.alphas[middle:]) == {1}
-    assert long.alphas[middle] == pytest.approx(0.5, abs=0.1)
+    ends = []
+    scene.add_updater(lambda dt: ends.append((short.alphas[-1], long.alphas[-1])))
+    scene.play(short, long)
+    # The rate function applies to the play as a whole.
+    times = np.arange(len(ends)) / len(ends)
+    expected = [(min(2 * smooth(t), 1), smooth(t)) for t in times]
+    np.testing.assert_allclose(ends, expected)
 
 
 def test_different_rate_functions_in_one_play(scene):

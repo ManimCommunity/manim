@@ -398,7 +398,7 @@ def get_json(obj: Any, *, include_pixel_array: bool = False) -> str:
 def get_hash_from_play_call(
     scene_object: Scene,
     camera_object: Camera,
-    animations_list: Iterable[Animation],
+    animation: Animation,
     current_mobjects_list: Iterable[Mobject],
     *,
     backend: str,
@@ -415,8 +415,8 @@ def get_hash_from_play_call(
     camera_object
         The camera object used in the scene.
 
-    animations_list
-        The list of animations.
+    animation
+        The animation that is played.
 
     current_mobjects_list
         The list of mobjects.
@@ -442,10 +442,7 @@ def get_hash_from_play_call(
     memoizer = _Memoizer()
     memoizer.check_already_processed(scene_object)
     camera_json = _get_json(camera_object, memoizer)
-    animations_list_json = [
-        _get_json(animation, memoizer, include_pixel_array=True)
-        for animation in sorted(animations_list, key=str)
-    ]
+    animation_json = _get_json(animation, memoizer, include_pixel_array=True)
     current_mobjects_list_json = [
         _get_json(mobject, memoizer, include_pixel_array=True)
         for mobject in current_mobjects_list
@@ -466,7 +463,7 @@ def get_hash_from_play_call(
         ("backend", [backend]),
         ("encoder", [encoder_fingerprint]),
         ("camera", [camera_json]),
-        ("animations", animations_list_json),
+        ("animation", [animation_json]),
         ("mobjects", current_mobjects_list_json),
         ("renderer", [renderer_state_json]),
     ):

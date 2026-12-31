@@ -195,15 +195,10 @@ class _Progress(_RunListener):
             description = f"Waiting for {stop_condition.__name__}"
             total = None
         else:
-            animations = play.animations
-            if len(animations) == 1 and isinstance(animations[0], Wait):
+            if isinstance(play.animation, Wait):
                 description = f"Waiting {play.index}"
             else:
-                description = f"Animation {play.index}" + "".join(
-                    [": ", str(animations[0]), ", etc." if len(animations) > 1 else ""]
-                    if animations
-                    else []
-                )
+                description = f"Animation {play.index}: {play.animation}"
             total = frame_count(play.run_time, self._manager.session_spec.frame_rate)
         self._bar = tqdm(
             total=total,
@@ -231,7 +226,7 @@ class _Progress(_RunListener):
 
 
 def _stop_condition(play: _Play) -> Callable[[], bool] | None:
-    """The stop condition of a play that is a single wait with one, else None."""
-    if len(play.animations) == 1 and isinstance(play.animations[0], Wait):
-        return play.animations[0].stop_condition
+    """The stop condition of a play that is a wait with one, else None."""
+    if isinstance(play.animation, Wait):
+        return play.animation.stop_condition
     return None

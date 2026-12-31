@@ -56,18 +56,18 @@ def test_static_wait_detection(using_temp_config, disabling_caching):
     scene = SceneWithStaticWait()
     scene.render()
     # Test is is_static_wait of the Wait animation has been set to True by compile_animation_ata
-    assert scene.animations[0].is_static_wait
+    assert scene.animation.is_static_wait
     assert scene.is_current_animation_frozen_frame()
 
 
 def test_non_static_wait_detection(using_temp_config, disabling_caching):
     scene = SceneWithNonStaticWait()
     scene.render()
-    assert not scene.animations[0].is_static_wait
+    assert not scene.animation.is_static_wait
     assert not scene.is_current_animation_frozen_frame()
     scene = SceneWithSceneUpdater()
     scene.render()
-    assert not scene.animations[0].is_static_wait
+    assert not scene.animation.is_static_wait
     assert not scene.is_current_animation_frozen_frame()
 
 

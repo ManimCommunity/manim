@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from manim import Manager, Scene, logger, tempconfig
+from manim import Manager, Scene, Wait, logger, tempconfig
 from manim.manager import _State
 from manim.renderer.protocol import RendererState
 
@@ -192,7 +192,7 @@ def test_a_failed_close_after_a_render_is_not_cleaned_up_again(
     assert close.call_count == 1
     assert manager._state is _State.CLOSE_FAILED
     with pytest.raises(RuntimeError, match="close failed"):
-        manager.play()
+        manager.play(Wait())
     monkeypatch.undo()
     manager.close()
     assert manager._state is _State.CLOSED

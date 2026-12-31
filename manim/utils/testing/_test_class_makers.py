@@ -58,8 +58,8 @@ def _make_test_scene_class(
 
             # The frames of a play end one frame before its end: go to the end of
             # the last play, and check that state too.
-            if self.animations is not None:
-                self.update_to_time(self.get_run_time(self.animations))
+            if self.animation is not None:
+                self.update_to_time(self.get_run_time(self.animation))
                 if self._frame_checker is not None:
                     self._frame_checker.check(np.asarray(self.get_image()))
 

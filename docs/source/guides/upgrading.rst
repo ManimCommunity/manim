@@ -446,6 +446,8 @@ by default. This changes how some animations look:
   ``self.play(LaggedStart(Smooth(a), Smooth(b)), rate_func=linear)``.
 - In the same way, the submobjects of an animation with a ``lag_ratio``, for example
   :class:`.Create` with a group, are no longer smoothed one by one.
+- Several animations in one play are also smoothed as a whole, see
+  :ref:`upgrading-one-animation`.
 
 .. list-table::
    :header-rows: 1
@@ -647,6 +649,50 @@ scene:
 
 :class:`.Add` with several mobjects now adds them to the scene one by one, and no longer in
 a group.
+
+.. _upgrading-one-animation:
+
+A play has one animation
+------------------------
+
+:meth:`.Scene.play` still takes several animations, but plays them as one
+:class:`.AnimationGroup`. You notice this only if they have different run times: the
+``rate_func`` of the play now applies to the play as a whole, and no longer to each
+animation. A shorter animation ends at another time, and no longer slows down at its
+end. To have each animation smoothed on its own, write
+
+.. code-block:: python
+
+    # before
+    self.play(FadeIn(square, run_time=1), Create(circle, run_time=3))
+
+    # after
+    self.play(
+        Smooth(FadeIn(square, run_time=1)),
+        Smooth(Create(circle, run_time=3)),
+        rate_func=linear,
+    )
+
+A ``run_time`` that you pass to :meth:`.Scene.play` is still set on each animation, so
+they all take equally long.
+
+The progress bar and the :doc:`timeline <timeline>` show such a play as an
+``AnimationGroup``, without its animations.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - ``Scene.animations``, a list
+     - ``Scene.animation``
+   * - ``Scene.compile_animations()``
+     - None. :meth:`.Scene.play` does this.
+   * - ``Scene.begin_animations()``
+     - ``scene.animation.begin()``
+   * - Several animations as arguments of :meth:`.Manager.play` and
+       :meth:`.Scene.compile_animation_data`, or a list for :meth:`.Scene.get_run_time`
+     - A single animation
 
 .. _upgrading-opengl-mobjects:
 

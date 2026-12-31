@@ -90,8 +90,7 @@ def test_removed_mobjects_are_shown_while_they_disappear(
     disappearing = [anim.mobject for anim in animation.animations]
     assert disappearing
 
-    scene.compile_animation_data(animation)
-    scene.begin_animations()
+    animation.begin()
     shown = scene.get_mobject_family_members()
     assert all(mobject in shown for mobject in disappearing)
 

@@ -829,7 +829,11 @@ reuses a cached partial movie file; the *preview* shows frames in OpenGL's
 window; and a progress bar shows how far the play has come. A frame is drawn
 when a listener needs its image, and once per step.
 
-:meth:`.Scene.play` passes the request to :meth:`.Manager.play`. During OpenGL
+:meth:`.Scene.play` first makes sure that all of its arguments are actually animations.
+Calls with the ``.animate`` syntax are assembled to :class:`.Animation`-objects at this
+point. It also sets animation-related keyword arguments (like ``run_time``) on each of
+them. Several animations are put into an :class:`.AnimationGroup`, so from here on, a play
+has exactly one animation. The scene passes it to :meth:`.Manager.play`. During OpenGL
 interaction, calls from another thread are queued for the rendering thread first.
 The manager records the start time so that, after playback, it can place an
 optional subcaption using the elapsed animation time (see
@@ -863,27 +867,19 @@ of the track that the movie shows are kept. A play left out of the output
 therefore cuts sound like it cuts the video, and reusing a cached segment does
 not change the audio. Subcaptions and section videos are placed the same way.
 
-Next, the manager calls :meth:`.Scene.compile_animation_data` to prepare the
-animations. This happens once per play call and includes the following steps:
+Next, the run loop calls :meth:`.Scene.compile_animation_data` to prepare the
+play. This happens once per play call and includes the following steps:
 
-- The method processes all animations and the keyword arguments passed
-  to the initial :meth:`.Scene.play` call. In particular, this means
-  that it makes sure all arguments passed to the play call are actually
-  animations (or ``.animate`` syntax calls, which are also assembled to
-  be actual :class:`.Animation`-objects at that point). It also propagates
-  any animation-related keyword arguments (like ``run_time``)
-  passed to :meth:`.Scene.play` to each individual
-  animation, and stores the ``rate_func`` of the play. The processed animations are then stored in the ``animations``
-  attribute of the scene for the manager to use during playback.
+- The method stores the animation in the ``animation`` attribute of the scene, and also
+  the ``rate_func`` of the play.
 - In case the played animation is a :class:`.Wait` animation (this is the
   case in a :meth:`.Scene.wait` call), the method checks whether a static
   image should be rendered, or whether the render loop should be processed
   as usual (see :meth:`.Scene.should_update_mobjects` for the exact conditions,
   basically it checks whether there are any time-dependent updater functions
   and so on).
-- Finally, the method determines the total run time of the play call (which
-  at this point is computed as the maximum of the run times of the passed
-  animations). This is stored in the ``duration`` attribute of the scene.
+- Finally, the method determines the run time of the play call, which is the one
+  of the animation. This is stored in the ``duration`` attribute of the scene.
 
 
 **Caching.** If caching is enabled, the encoder computes a key with
@@ -978,10 +974,9 @@ also holds the frame in its preview window for the requested wait duration.
 For a non-frozen animation, such as our transformation, the manager steps through
 the animation and requests a frame at each time stamp. Here is how it does that:
 
-- The manager determines the run time of the animations by calling
-  :meth:`.Scene.get_run_time`. This method basically takes the maximum
-  ``run_time`` attribute of all of the animations passed to the
-  :meth:`.Scene.play` call.
+- The run loop determines the run time of the animation by calling
+  :meth:`.Scene.get_run_time`. For an :class:`.AnimationGroup`, this is by default the
+  time at which the last of its animations ends.
 - The time stamps of the frames are ``i / frame_rate`` for ``i = 0, 1, ...``,
   relative to the start of the play, for every frame that starts before the total
   run time (see ``manim._run.frames.frame_count``, which allows for rounding, so
@@ -993,12 +988,11 @@ the animation and requests a frame at each time stamp. Here is how it does that:
 
   - ... first computes the time passed since the last update (which might be 0,
     especially for the initial call) and references it as ``dt``,
-  - then, for each animation (in the order in which they are passed to
-    :meth:`.Scene.play`), computes the relative time progression
-    (``t / animation.run_time``), applies the ``rate_func`` of the play to it, and
-    updates the state of the animation with a call to :meth:`.Animation.interpolate`.
-  - After all of the passed animations have been processed, the updater functions
-    of all mobjects in the scene are run.
+  - then computes the relative time progression (``t / animation.run_time``), applies
+    the ``rate_func`` of the play to it, and updates the state of the animation with a
+    call to :meth:`.Animation.interpolate`. An :class:`.AnimationGroup` calls this
+    method of its animations in turn.
+  - After that, the updater functions of all mobjects in the scene are run.
   - Finally, the updater functions attached to the scene itself are run.
 
 At this point, the internal (Python) state of all mobjects has been updated

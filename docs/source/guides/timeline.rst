@@ -171,8 +171,9 @@ The other fields depend on the kind:
         ``self.wait()`` without updaters. Manim draws such a wait once and repeats
         that frame.
     ``animations``
-        The animations of the call, each with its ``type`` (class name) and
-        ``run_time``. A wait has a single :class:`.Wait` animation.
+        A list with the animation of the call: its ``type`` (class name) and
+        ``run_time``. For a wait, this is a :class:`.Wait`, and for a call with
+        several animations an :class:`.AnimationGroup`.
     ``skipped``
         ``true`` if the call is left out of the rendered output, for example
         because of the ``-n`` option or a section with ``skip_animations=True``.

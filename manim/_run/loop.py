@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from manim._run.frames import frame_count
 from manim.renderer.protocol import PixelFrame
@@ -20,7 +20,6 @@ if TYPE_CHECKING:
     from manim._run.selection import _OutputSelection
     from manim.animation.animation import Animation
     from manim.manager import Manager
-    from manim.mobject.mobject import Mobject, _AnimationBuilder
     from manim.renderer.protocol import Frame
     from manim.scene.scene import Scene
     from manim.typing import RGBAPixelArray
@@ -38,7 +37,7 @@ class _Play:
     """The index of the play's first frame in the scene's frame sequence."""
     run_time: float
     """The requested run time in seconds."""
-    animations: tuple[Animation, ...]
+    animation: Animation
     rate_func: Callable[[float], float]
     frozen: bool
     """Whether the play is a frozen wait: one frame shown for its whole duration."""
@@ -122,13 +121,13 @@ class _RunListener:
     """
 
     def play_started(self, play: _Play) -> None:
-        """A play's animations are prepared but have not begun yet."""
+        """A play's animation is prepared but has not begun yet."""
 
     def frame(self, frame: _Frame) -> None:
         """The scene shows the state of ``frame``; time is at the frame's start."""
 
     def play_finished(self, play: _Play) -> None:
-        """The play's animations have finished and were cleaned up."""
+        """The play's animation has finished and was cleaned up."""
 
     def play_failed(self, play: _Play) -> None:
         """The play raised an exception after it started; it does not finish."""
@@ -215,7 +214,7 @@ class _RunLoop:
         self._playing = False
 
     def play(
-        self, *args: Animation | Mobject | _AnimationBuilder, **kwargs: Any
+        self, animation: Animation, *, rate_func: Callable[[float], float] = smooth
     ) -> None:
         if self._playing:
             raise RuntimeError(
@@ -224,28 +223,22 @@ class _RunLoop:
             )
         self._playing = True
         try:
-            self._play(*args, **kwargs)
+            self._play(animation, rate_func)
         finally:
             self._playing = False
 
-    def _play(
-        self,
-        *args: Animation | Mobject | _AnimationBuilder,
-        rate_func: Callable[[float], float] = smooth,
-        **kwargs: Any,
-    ) -> None:
+    def _play(self, animation: Animation, rate_func: Callable[[float], float]) -> None:
         manager = self.manager
         scene = manager.scene
         state = manager._execution
         index = manager.num_plays
         in_output = self.selection.start_play(index)
-        scene.compile_animation_data(*args, rate_func=rate_func, **kwargs)
-        assert scene.animations is not None
+        scene.compile_animation_data(animation, rate_func=rate_func)
         play = _Play(
             index=index,
             first_frame=state.frame,
             run_time=scene.duration,
-            animations=tuple(scene.animations),
+            animation=animation,
             rate_func=rate_func,
             frozen=scene.is_current_animation_frozen_frame(),
             in_output=in_output,
@@ -260,7 +253,7 @@ class _RunLoop:
             for listener in self.listeners:
                 started.append(listener)
                 listener.play_started(play)
-            scene.begin_animations()
+            animation.begin()
             try:
                 if play.frozen:
                     repeat = frame_count(
@@ -285,8 +278,7 @@ class _RunLoop:
     def _step(self, play: _Play) -> None:
         scene = self.manager.scene
         state = self.manager._execution
-        assert scene.animations is not None
-        scene.duration = scene.get_run_time(scene.animations)
+        scene.duration = scene.get_run_time(play.animation)
         rate = self.manager.session_spec.frame_rate
         count = frame_count(scene.duration, rate)
         if count and self._unobserved(play, scene):
@@ -306,9 +298,8 @@ class _RunLoop:
             state.frame += 1
             if scene.stop_condition is not None and scene.stop_condition():
                 break
-        for animation in scene.animations:
-            animation.interpolate(play.rate_func(1.0))
-            animation.finish()
+        play.animation.interpolate(play.rate_func(1.0))
+        play.animation.finish()
         scene.update_mobjects(0)
 
     def _unobserved(self, play: _Play, scene: Scene) -> bool:
@@ -322,10 +313,7 @@ class _RunLoop:
             return False
         if scene.updaters or scene.always_update_mobjects:
             return False
-        assert scene.animations is not None
-        roots: list[Mobject] = [*scene.mobjects]
-        for animation in scene.animations:
-            roots += animation.get_mobjects()
+        roots = [*scene.mobjects, *play.animation.get_mobjects()]
         return not any(
             mobject.get_updaters() for root in roots for mobject in root.get_family()
         )

@@ -48,7 +48,6 @@ if TYPE_CHECKING:
     from manim._config.render_session import RenderSessionSpec
     from manim.animation.animation import Animation
     from manim.camera import Camera
-    from manim.mobject.mobject import Mobject, _AnimationBuilder
     from manim.renderer.protocol import RenderConfig, Renderer
     from manim.renderer.snapshot import RNode
     from manim.scene.scene import Scene
@@ -808,23 +807,23 @@ class Manager(Generic[SceneT]):
 
     def play(
         self,
-        *args: Animation | Mobject | _AnimationBuilder,
+        animation: Animation,
+        *,
         subcaption: str | None = None,
         subcaption_duration: float | None = None,
         subcaption_offset: float = 0,
         rate_func: Callable[[float], float] = smooth,
-        **kwargs: Any,
     ) -> None:
-        """Play animations and add an optional subcaption.
+        """Play an animation and add an optional subcaption.
 
         A play outside :meth:`render` and ``with manager:`` blocks appends to the
         scene's log file and closes it again when it ends.
 
         Parameters
         ----------
-        args
-            Animations, mobjects, or animation builders passed by
-            :meth:`~manim.scene.scene.Scene.play`.
+        animation
+            The animation to play. :meth:`.Scene.play` also takes several animations and
+            ``.animate`` calls, and makes one animation of them.
         subcaption
             Content to add to the external subcaption file for this play call.
         subcaption_duration
@@ -834,9 +833,6 @@ class Manager(Generic[SceneT]):
             Offset in seconds from the beginning of the play call.
         rate_func
             The rate function of the play, see :meth:`.Scene.play`.
-        kwargs
-            Animation options such as ``run_time``, applied by
-            :meth:`.Scene.compile_animations`.
         """
         self._validate_execution()
         # Outside render() and ``with manager:`` blocks, which close the log
@@ -845,11 +841,11 @@ class Manager(Generic[SceneT]):
         self._open_log_handler()
         try:
             self._captioned_play(
+                animation,
+                rate_func,
                 subcaption,
                 subcaption_duration,
                 subcaption_offset,
-                args,
-                {**kwargs, "rate_func": rate_func},
             )
         finally:
             if closes_log:
@@ -857,16 +853,16 @@ class Manager(Generic[SceneT]):
 
     def _captioned_play(
         self,
+        animation: Animation,
+        rate_func: Callable[[float], float],
         subcaption: str | None,
         subcaption_duration: float | None,
         subcaption_offset: float,
-        args: tuple[Animation | Mobject | _AnimationBuilder, ...],
-        kwargs: dict[str, Any],
     ) -> None:
         start_time = self.time
         rollback = self._play_rollback()
         try:
-            self._play(*args, **kwargs)
+            self._play(animation, rate_func)
             run_time = self.time - start_time
 
             if subcaption:
@@ -978,11 +974,9 @@ class Manager(Generic[SceneT]):
         loop = self._loop
         loop.listeners = (*loop.listeners, listener)
 
-    def _play(
-        self, *args: Animation | Mobject | _AnimationBuilder, **kwargs: Any
-    ) -> None:
-        """Play animations through the run loop; :meth:`play` checks and rolls back."""
-        self._loop.play(*args, **kwargs)
+    def _play(self, animation: Animation, rate_func: Callable[[float], float]) -> None:
+        """Play through the run loop; :meth:`play` checks and rolls back."""
+        self._loop.play(animation, rate_func=rate_func)
 
     @cached_property
     def _wants_frame_pixels(self) -> bool:
