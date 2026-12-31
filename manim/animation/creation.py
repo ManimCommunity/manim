@@ -204,16 +204,10 @@ class Uncreate(Create):
 
     """
 
-    def __init__(
-        self,
-        mobject: VMobject,
-        reverse_rate_function: bool = True,
-        **kwargs,
-    ) -> None:
-        super().__init__(
-            mobject,
-            reverse_rate_function=reverse_rate_function,
-            **kwargs,
+    def get_sub_alpha(self, alpha: float, index: int, num_submobjects: int) -> float:
+        # Go backwards in time, but still begin with the first submobject.
+        return super().get_sub_alpha(
+            1 - alpha, num_submobjects - 1 - index, num_submobjects
         )
 
 
@@ -434,9 +428,14 @@ class Unwrite(Write):
             rate_func=rate_func,
             run_time=run_time,
             lag_ratio=lag_ratio,
-            reverse_rate_function=True,
             reverse=reverse,
             **kwargs,
+        )
+
+    def get_sub_alpha(self, alpha: float, index: int, num_submobjects: int) -> float:
+        # Go backwards in time, but still begin with the first submobject.
+        return super().get_sub_alpha(
+            1 - alpha, num_submobjects - 1 - index, num_submobjects
         )
 
 
@@ -530,27 +529,19 @@ class ShowIncreasingSubsets(Animation):
         self,
         group: Mobject,
         int_func: Callable[[np.ndarray], np.ndarray] = np.floor,
-        reverse_rate_function=False,
         **kwargs,
     ) -> None:
         self.all_submobs = list(group.submobjects)
         self.int_func = int_func
         for mobj in self.all_submobs:
             mobj.set_opacity(0)
-        super().__init__(
-            group,
-            reverse_rate_function=reverse_rate_function,
-            **kwargs,
-        )
+        super().__init__(group, **kwargs)
 
     def interpolate_mobject(self, alpha: float) -> None:
-        n_submobs = len(self.all_submobs)
-        value = (
-            1 - self.rate_func(alpha)
-            if self.reverse_rate_function
-            else self.rate_func(alpha)
-        )
-        index = int(self.int_func(value * n_submobs))
+        self._show_fraction(self.rate_func(alpha))
+
+    def _show_fraction(self, fraction: float) -> None:
+        index = int(self.int_func(fraction * len(self.all_submobs)))
         self.update_submobject_list(index)
 
     def update_submobject_list(self, index: int) -> None:
@@ -581,7 +572,6 @@ class AddTextLetterByLetter(ShowIncreasingSubsets):
         rate_func: Callable[[float], float] = linear,
         time_per_char: float = 0.1,
         run_time: float | None = None,
-        reverse_rate_function=False,
         **kwargs,
     ) -> None:
         self.time_per_char = time_per_char
@@ -599,7 +589,6 @@ class AddTextLetterByLetter(ShowIncreasingSubsets):
             int_func=int_func,
             rate_func=rate_func,
             run_time=run_time,
-            reverse_rate_function=reverse_rate_function,
             **kwargs,
         )
 
@@ -620,25 +609,8 @@ class RemoveTextLetterByLetter(AddTextLetterByLetter):
 
     """
 
-    def __init__(
-        self,
-        text: Text,
-        int_func: Callable[[np.ndarray], np.ndarray] = np.ceil,
-        rate_func: Callable[[float], float] = linear,
-        time_per_char: float = 0.1,
-        run_time: float | None = None,
-        reverse_rate_function=True,
-        **kwargs,
-    ) -> None:
-        super().__init__(
-            text,
-            int_func=int_func,
-            rate_func=rate_func,
-            time_per_char=time_per_char,
-            run_time=run_time,
-            reverse_rate_function=reverse_rate_function,
-            **kwargs,
-        )
+    def interpolate_mobject(self, alpha: float) -> None:
+        self._show_fraction(1 - self.rate_func(alpha))
 
 
 class ShowSubmobjectsOneByOne(ShowIncreasingSubsets):
@@ -737,7 +709,6 @@ class TypeWithCursor(AddTextLetterByLetter):
         keep_cursor_y: bool = True,
         leave_cursor_on: bool = True,
         time_per_char: float = 0.1,
-        reverse_rate_function=False,
         **kwargs,
     ) -> None:
         self.cursor = cursor
@@ -747,7 +718,6 @@ class TypeWithCursor(AddTextLetterByLetter):
         super().__init__(
             text,
             time_per_char=time_per_char,
-            reverse_rate_function=reverse_rate_function,
             **kwargs,
         )
 
@@ -848,13 +818,14 @@ class UntypeWithCursor(TypeWithCursor):
         text: Text,
         cursor: VMobject | None = None,
         time_per_char: float = 0.1,
-        reverse_rate_function=True,
         **kwargs,
     ) -> None:
         super().__init__(
             text,
             cursor=cursor,
             time_per_char=time_per_char,
-            reverse_rate_function=reverse_rate_function,
             **kwargs,
         )
+
+    def interpolate_mobject(self, alpha: float) -> None:
+        self._show_fraction(1 - self.rate_func(alpha))

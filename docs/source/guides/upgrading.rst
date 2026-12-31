@@ -324,6 +324,25 @@ animations used to update the copies that they work with, so that for example a
        :meth:`.Mobject.resume_updating` after it. For ``suspend_mobject_updating=False``,
        nothing.
 
+Animations have no reverse_rate_function argument
+-------------------------------------------------
+
+The ``reverse_rate_function`` argument and attribute of :class:`.Animation` are removed.
+To play an animation backwards, reverse the rate function yourself:
+
+.. code-block:: python
+
+    # before
+    self.play(FadeIn(square, reverse_rate_function=True))
+
+    # after
+    self.play(FadeIn(square, rate_func=lambda t: smooth(1 - t)))
+
+:class:`.Uncreate`, :class:`.Unwrite`, :class:`.RemoveTextLetterByLetter` and
+:class:`.UntypeWithCursor` always play backwards, with any ``rate_func``. Use
+:class:`.Create`, :class:`.Write`, :class:`.AddTextLetterByLetter` and
+:class:`.TypeWithCursor` for the other direction.
+
 .. _upgrading-opengl-mobjects:
 
 OpenGL-specific mobject classes are removed
