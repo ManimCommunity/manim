@@ -489,8 +489,7 @@ and :class:`.UpdateFromFunc`, used to ignore a ``lag_ratio``. Now they raise a
 ``TypeError`` for it, so leave it out.
 
 If you have an animation of your own that implements ``interpolate_submobject``, extend
-:class:`.LaggedAnimation` to keep the ``lag_ratio``. With :class:`.MobjectAnimation`, it
-animates all submobjects together.
+:class:`.LaggedAnimation`. Other animations no longer call this method.
 
 .. _upgrading-scene-argument:
 
@@ -575,6 +574,19 @@ animations:
         def interpolate_mobject(self, alpha):
             self.mobject.set_value(100 * alpha)
 
+Only a :class:`.LaggedAnimation` has a ``starting_mobject``, a copy of the mobject from the
+beginning of the animation. If your animation needs one, make it yourself:
+
+.. code-block:: python
+
+    class Turn(MobjectAnimation):
+        def begin(self):
+            self.start = self.mobject.copy()
+            super().begin()
+
+        def interpolate_mobject(self, alpha):
+            self.mobject.become(self.start).rotate(alpha * PI)
+
 An animation of several mobjects, or of none, can extend :class:`.Animation` and implement
 :meth:`.Animation.begin`, :meth:`.Animation.interpolate` and :meth:`.Animation.finish` as
 needed:
@@ -602,8 +614,12 @@ the scene when the play starts.
 
    * - Removed
      - Use instead
-   * - ``Animation(mobject)``, to play nothing
+   * - ``Animation(mobject)`` or ``None`` as the mobject, to play nothing
      - :class:`.Wait`
+   * - ``starting_mobject``, ``create_starting_mobject()``, ``get_all_mobjects()``,
+       ``get_all_families_zipped()``, ``interpolate_submobject()`` and ``get_sub_alpha()``
+       of :class:`.Animation`
+     - The same of :class:`.LaggedAnimation`
    * - ``Animation.update_mobjects()``, ``Animation.get_all_mobjects_to_update()``
      - None. Animations do not update their copies of the mobject, see
        :ref:`upgrading-suspend-updating`.

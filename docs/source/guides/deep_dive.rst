@@ -775,13 +775,12 @@ play other animations and have no mobject of their own.
 
 The initialization of animations actually is not very exciting,
 ``Animation.__init__`` merely sets the ``run_time``, and
-``MobjectAnimation.__init__`` additionally ensures that
-the ``starting_mobject`` and ``mobject``
-attributes are populated. Once the animation is played, the
-``starting_mobject`` attribute holds an unmodified copy of the
-mobject the animation is attached to; during the initialization
-it is set to a placeholder mobject. The ``mobject`` attribute
-is set to the mobject the animation is attached to.
+``MobjectAnimation.__init__`` additionally sets the ``mobject``
+attribute to the mobject the animation is attached to.
+Animations that change each part of the mobject, like :class:`.Transform`
+and :class:`.Create`, extend :class:`.LaggedAnimation`. Once such an animation
+is played, its ``starting_mobject`` attribute holds an unmodified copy of the
+mobject.
 
 Animations have a few special methods which are called during the
 render loop:
@@ -811,7 +810,7 @@ which is why it needs the ``scene``.
 :class:`.Transform` then sets attributes that control how the
 points of the starting mobject are deformed into the points of
 the target mobject, and then passes on to the initialization
-methods of :class:`.MobjectAnimation` and :class:`.Animation`. Other basic properties of the
+methods of its base classes. Other basic properties of the
 animation (like its ``run_time``) are
 processed there -- and then the animation object is fully
 initialized and ready to be played.

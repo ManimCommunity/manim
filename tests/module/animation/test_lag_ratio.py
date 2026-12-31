@@ -111,15 +111,10 @@ def test_other_animations_have_none(pair, make):
 
 
 @pytest.mark.parametrize(
-    ("base", "kwargs", "expected"),
-    [
-        (MobjectAnimation, {}, [0.25, 0.25]),
-        (LaggedAnimation, {}, [0.25, 0.25]),
-        (LaggedAnimation, {"lag_ratio": 1}, [0.5, 0]),
-    ],
+    ("kwargs", "expected"), [({}, [0.25, 0.25]), ({"lag_ratio": 1}, [0.5, 0])]
 )
-def test_custom_animations(base, kwargs, expected):
-    class Progress(base):
+def test_custom_animations(kwargs, expected):
+    class Progress(LaggedAnimation):
         def interpolate_submobject(self, submobject, starting_submobject, alpha):
             submobject.progress = alpha
 

@@ -95,8 +95,12 @@ class Rotating(MobjectAnimation):
         self.about_edge = about_edge
         super().__init__(mobject, run_time=run_time, **kwargs)
 
+    def begin(self) -> None:
+        self.start = self.mobject.copy()
+        super().begin()
+
     def interpolate_mobject(self, alpha: float) -> None:
-        self.mobject.become(self.starting_mobject)
+        self.mobject.become(self.start)
         self.mobject.rotate(
             alpha * self.angle,
             axis=self.axis,

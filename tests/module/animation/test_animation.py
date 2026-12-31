@@ -19,12 +19,12 @@ def test_animation_zero_total_run_time():
     with pytest.raises(
         ValueError, match="The total run_time must be a positive number."
     ):
-        test_scene.play(FadeIn(None, run_time=0))
+        test_scene.play(FadeIn(Square(), run_time=0))
 
 
 def test_single_animation_zero_run_time_with_more_animations():
     test_scene = Scene()
-    test_scene.play(FadeIn(None, run_time=0), FadeIn(None, run_time=1))
+    test_scene.play(FadeIn(Square(), run_time=0), FadeIn(Square(), run_time=1))
 
 
 @pytest.mark.parametrize(
@@ -59,7 +59,7 @@ def test_play_rejects_a_negative_run_time():
 
 def test_animation_run_time_shorter_than_frame_rate(manim_caplog, config):
     test_scene = Scene()
-    test_scene.play(FadeIn(None, run_time=1 / (config.frame_rate + 1)))
+    test_scene.play(FadeIn(Square(), run_time=1 / (config.frame_rate + 1)))
     assert "too short for the current frame rate" in manim_caplog.text
 
 

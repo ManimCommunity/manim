@@ -132,11 +132,9 @@ class Animation:
 class MobjectAnimation(Animation):
     """An animation of a mobject.
 
-    To write one of your own, extend this class and implement one of these methods:
-
-    - :meth:`interpolate_mobject` changes the mobject as a whole,
-    - ``interpolate_submobject`` changes each part of it. Extend
-      :class:`LaggedAnimation` to animate the parts one after another.
+    To write one of your own, extend this class and implement :meth:`interpolate_mobject`.
+    To animate each part of the mobject on its own, extend :class:`LaggedAnimation`
+    instead.
 
     Parameters
     ----------
@@ -186,37 +184,11 @@ class MobjectAnimation(Animation):
         return f"{self.__class__.__name__}({str(self.mobject)})"
 
     def begin(self) -> None:
-        self.starting_mobject = self.create_starting_mobject()
         self.interpolate(0)
-
-    def create_starting_mobject(self) -> Mobject:
-        # Keep track of where the mobject starts
-        return self.mobject.copy()
 
     def get_mobjects(self) -> list[Mobject]:
         return [self.mobject]
 
-    def get_all_mobjects(self) -> Sequence[Mobject]:
-        """Get all mobjects involved in the animation, including its internal copies.
-
-        Ordering must match the ordering of arguments to interpolate_submobject
-
-        Returns
-        -------
-        Sequence[Mobject]
-            The sequence of mobjects.
-        """
-        return self.mobject, self.starting_mobject
-
-    def get_all_families_zipped(self) -> Iterable[tuple[Mobject, ...]]:
-        return zip(
-            *(mob.family_members_with_points() for mob in self.get_all_mobjects()),
-            strict=False,
-        )
-
-    # Methods for interpolation, the mean of an Animation
-
-    # TODO: stop using alpha as parameter name in different meanings.
     def interpolate(self, alpha: float) -> None:
         self.interpolate_mobject(alpha)
 
@@ -230,47 +202,14 @@ class MobjectAnimation(Animation):
             is completed. For example, alpha-values of 0, 0.5, and 1 correspond
             to the animation being completed 0%, 50%, and 100%, respectively.
         """
-        families = list(self.get_all_families_zipped())
-        for i, mobs in enumerate(families):
-            sub_alpha = self.get_sub_alpha(alpha, i, len(families))
-            self.interpolate_submobject(*mobs, sub_alpha)  # type: ignore[arg-type, call-arg]
-
-    def interpolate_submobject(  # type: ignore[empty-body]
-        self,
-        submobject: Mobject,
-        starting_submobject: Mobject,
-        # target_copy: Mobject, #Todo: fix - signature of interpolate_submobject differs in Transform().
-        alpha: float,
-    ) -> Animation:
-        # Typically implemented by subclass
-        pass
-
-    def get_sub_alpha(self, alpha: float, index: int, num_submobjects: int) -> float:
-        """Get the animation progress of any submobjects subanimation.
-
-        Parameters
-        ----------
-        alpha
-            The overall animation progress
-        index
-            The index of the subanimation.
-        num_submobjects
-            The total count of subanimations.
-
-        Returns
-        -------
-        float
-            The progress of the subanimation. By default, all submobjects are animated
-            together.
-        """
-        return alpha
 
 
 class LaggedAnimation(MobjectAnimation):
     """An animation that can animate the submobjects of its mobject one after another.
 
-    Extend this class instead of :class:`MobjectAnimation` to give an animation of your
-    own a ``lag_ratio``, and implement ``interpolate_submobject``.
+    To write one of your own, extend this class and implement ``interpolate_submobject``.
+    It is called for each part of the mobject, together with the same part of
+    ``starting_mobject``, a copy of the mobject from the beginning of the animation.
 
     Parameters
     ----------
@@ -312,7 +251,66 @@ class LaggedAnimation(MobjectAnimation):
         self.lag_ratio = lag_ratio
         super().__init__(mobject, **kwargs)
 
+    def begin(self) -> None:
+        self.starting_mobject = self.create_starting_mobject()
+        super().begin()
+
+    def create_starting_mobject(self) -> Mobject:
+        # Keep track of where the mobject starts
+        return self.mobject.copy()
+
+    def get_all_mobjects(self) -> Sequence[Mobject]:
+        """Get all mobjects involved in the animation, including its internal copies.
+
+        Ordering must match the ordering of arguments to interpolate_submobject
+
+        Returns
+        -------
+        Sequence[Mobject]
+            The sequence of mobjects.
+        """
+        return self.mobject, self.starting_mobject
+
+    def get_all_families_zipped(self) -> Iterable[tuple[Mobject, ...]]:
+        return zip(
+            *(mob.family_members_with_points() for mob in self.get_all_mobjects()),
+            strict=False,
+        )
+
+    # TODO: stop using alpha as parameter name in different meanings.
+    def interpolate_mobject(self, alpha: float) -> None:
+        families = list(self.get_all_families_zipped())
+        for i, mobs in enumerate(families):
+            sub_alpha = self.get_sub_alpha(alpha, i, len(families))
+            self.interpolate_submobject(*mobs, sub_alpha)  # type: ignore[arg-type, call-arg]
+
+    def interpolate_submobject(  # type: ignore[empty-body]
+        self,
+        submobject: Mobject,
+        starting_submobject: Mobject,
+        # target_copy: Mobject, #Todo: fix - signature of interpolate_submobject differs in Transform().
+        alpha: float,
+    ) -> Animation:
+        # Typically implemented by subclass
+        pass
+
     def get_sub_alpha(self, alpha: float, index: int, num_submobjects: int) -> float:
+        """Get the animation progress of any submobjects subanimation.
+
+        Parameters
+        ----------
+        alpha
+            The overall animation progress
+        index
+            The index of the subanimation.
+        num_submobjects
+            The total count of subanimations.
+
+        Returns
+        -------
+        float
+            The progress of the subanimation.
+        """
         # TODO, make this more understandable, and/or combine
         # its functionality with AnimationGroup's method
         # build_animations_with_timings

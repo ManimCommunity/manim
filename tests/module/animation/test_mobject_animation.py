@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from manim import (
+    PI,
     RIGHT,
     UP,
     Add,
@@ -19,6 +20,7 @@ from manim import (
     Dot,
     FadeIn,
     Flash,
+    FocusOn,
     Graph,
     LaggedAnimation,
     LaggedStart,
@@ -72,13 +74,26 @@ def test_the_base_class_takes_no_mobject():
         "get_all_families_zipped",
         "get_all_mobjects",
         "get_sub_alpha",
-        "interpolate_mobject",
         "interpolate_submobject",
     ],
 )
-def test_the_mobject_methods_are_in_the_subclass(name):
-    assert hasattr(MobjectAnimation, name)
-    assert not hasattr(Animation, name)
+def test_the_submobject_methods_are_in_the_lagged_animation(name):
+    assert hasattr(LaggedAnimation, name)
+    assert not hasattr(MobjectAnimation, name)
+
+
+def test_only_lagged_animations_have_a_starting_mobject():
+    square = Square()
+    plain, lagged = MobjectAnimation(square), LaggedAnimation(square)
+    plain.begin()
+    lagged.begin()
+    assert vars(plain) == {"mobject": square, "run_time": 1}
+    assert lagged.starting_mobject is not square
+
+
+def test_a_mobject_is_required():
+    with pytest.raises(TypeError, match="only works on Mobjects"):
+        MobjectAnimation(None)
 
 
 @pytest.mark.parametrize(
@@ -137,6 +152,31 @@ def test_an_animation_of_two_mobjects(scene):
     scene.add(left, right)
     scene.play(Swing(left, right))
     assert (left.get_y(), right.get_y()) == (1, -1)
+
+
+def test_an_animation_that_keeps_its_start(scene):
+    class Turn(MobjectAnimation):
+        def begin(self):
+            self.start = self.mobject.copy()
+            super().begin()
+
+        def interpolate_mobject(self, alpha):
+            self.mobject.become(self.start).rotate(alpha * PI / 2)
+
+    square = Square()
+    first = square.get_vertices()[0]
+    scene.add(square)
+    scene.play(Turn(square))
+    x, y, z = first
+    assert square.get_vertices()[0] == pytest.approx([-y, x, z])
+
+
+def test_focus_on_follows_a_moving_mobject(scene):
+    dot = Dot()
+    scene.add(dot)
+    focus = FocusOn(dot, scene=scene)
+    scene.play(focus, dot.animate(run_time=1).shift(3 * RIGHT))
+    assert focus.mobject.get_center() == pytest.approx(3 * RIGHT)
 
 
 def test_the_hooks_are_called_in_order(scene):

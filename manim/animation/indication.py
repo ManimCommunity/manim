@@ -141,8 +141,12 @@ class FocusOn(Transform):
     def create_target(self) -> Dot:
         little_dot = Dot(radius=0)
         little_dot.set_fill(self.color, opacity=self.opacity)
-        little_dot.add_updater(lambda d: d.move_to(self.focus_point))
         return little_dot
+
+    def interpolate(self, alpha: float) -> None:
+        # The focus point can be a mobject that moves.
+        self.target_copy.move_to(self.focus_point)
+        super().interpolate(alpha)
 
 
 class Indicate(Transform):
