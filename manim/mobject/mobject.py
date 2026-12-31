@@ -16,7 +16,7 @@ import types
 import warnings
 from collections.abc import Callable, Iterable, Iterator, MutableSet, Sequence
 from contextlib import suppress
-from functools import partialmethod, reduce
+from functools import reduce
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, cast, overload
 
@@ -50,6 +50,7 @@ from manim.utils.color import (
     color_gradient,
     interpolate_color,
 )
+from manim.utils.defaults import settable_defaults
 from manim.utils.iterables import (
     list_difference_update,
     make_even,
@@ -188,6 +189,7 @@ def _init_owner(cls: type) -> type:
     return next(k for k in cls.__mro__ if "__init__" in vars(k))
 
 
+@settable_defaults
 class Mobject(Generic[M]):
     """Mathematical Object: base class for objects that can be displayed on screen.
 
@@ -238,7 +240,6 @@ class Mobject(Generic[M]):
     _shared_on_copy: ClassVar[frozenset[str]] = frozenset()
 
     original_id: str
-    _original__init__: Callable[..., None]
 
     @classmethod
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -253,7 +254,6 @@ class Mobject(Generic[M]):
         if "__init__" in cls.__dict__:
             # An __init__ that leaves a field unassigned raises when it returns.
             cls.__init__ = _checking_fields(cls, cls.__dict__["__init__"])
-        cls._original__init__ = cls.__init__
 
     def __init__(
         self,
@@ -337,56 +337,10 @@ class Mobject(Generic[M]):
                 )
         return self
 
-    @classmethod
-    def set_default(cls, **kwargs: Any) -> None:
-        """Sets the default values of keyword arguments.
-
-        If this method is called without any additional keyword
-        arguments, the original default values of the initialization
-        method of this class are restored.
-
-        Parameters
-        ----------
-
-        kwargs
-            Passing any keyword argument will update the default
-            values of the keyword arguments of the initialization
-            function of this class.
-
-        Examples
-        --------
-
-        ::
-
-            >>> from manim import Square, GREEN
-            >>> Square.set_default(color=GREEN, fill_opacity=0.25)
-            >>> s = Square(); s.color, s.fill_opacity
-            (ManimColor('#83C167'), 0.25)
-            >>> Square.set_default()
-            >>> s = Square(); s.color, s.fill_opacity
-            (ManimColor('#FFFFFF'), 0.0)
-
-        .. manim:: ChangedDefaultTextcolor
-            :save_last_frame:
-
-            config.background_color = WHITE
-
-            class ChangedDefaultTextcolor(Scene):
-                def construct(self):
-                    Text.set_default(color=BLACK)
-                    self.add(Text("Changing default values is easy!"))
-
-                    # we revert the colour back to the default to prevent a bug in the docs.
-                    Text.set_default(color=WHITE)
-
-        """
-        if kwargs:
-            # Apparently mypy does not correctly understand `partialmethod`:
-            #   see https://github.com/python/mypy/issues/8619
-            cls.__init__ = partialmethod(cls.__init__, **kwargs)  # type: ignore[assignment]
-        else:
-            # error: Cannot assign to a method  [method-assign]
-            cls.__init__ = cls._original__init__
+    if TYPE_CHECKING:
+        # Added by the settable_defaults decorator.
+        @classmethod
+        def set_default(cls, **kwargs: Any) -> None: ...
 
     @property
     def animate(self) -> _AnimationBuilder | Self:

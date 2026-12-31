@@ -17,6 +17,7 @@ Module Index
    constants
    data_structures
    ~utils.debug
+   ~utils.defaults
    ~utils.deprecation
    ~utils.docbuild
    ~utils.hashing

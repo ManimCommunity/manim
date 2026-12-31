@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from manim._config import logger
 from manim.mobject.mobject import Group, Mobject, _AnimationBuilder
+from manim.utils.defaults import settable_defaults
 
 __all__ = ["Animation", "LaggedAnimation", "Wait", "Add", "Remove"]
 
 
 from collections.abc import Callable, Iterable, Sequence
 from copy import deepcopy
-from functools import partialmethod
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -21,6 +21,7 @@ DEFAULT_ANIMATION_RUN_TIME: float = 1.0
 DEFAULT_ANIMATION_LAG_RATIO: float = 0.0
 
 
+@settable_defaults
 class Animation:
     """An animation.
 
@@ -287,53 +288,10 @@ class Animation:
         """
         return self.run_time
 
-    @classmethod
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        super().__init_subclass__(**kwargs)
-
-        cls._original__init__ = cls.__init__
-
-    _original__init__ = __init__  # needed if set_default() is called with no kwargs directly from Animation
-
-    @classmethod
-    def set_default(cls, **kwargs: Any) -> None:
-        """Sets the default values of keyword arguments.
-
-        If this method is called without any additional keyword
-        arguments, the original default values of the initialization
-        method of this class are restored.
-
-        Parameters
-        ----------
-
-        kwargs
-            Passing any keyword argument will update the default
-            values of the keyword arguments of the initialization
-            function of this class.
-
-        Examples
-        --------
-
-        .. manim:: ChangeDefaultAnimation
-
-            class ChangeDefaultAnimation(Scene):
-                def construct(self):
-                    Rotate.set_default(run_time=2)
-                    Indicate.set_default(color=None)
-
-                    S = Square(color=BLUE, fill_color=BLUE, fill_opacity=0.25)
-                    self.add(S)
-                    self.play(Rotate(S, PI))
-                    self.play(Indicate(S))
-
-                    Rotate.set_default()
-                    Indicate.set_default()
-
-        """
-        if kwargs:
-            cls.__init__ = partialmethod(cls.__init__, **kwargs)  # type: ignore[assignment]
-        else:
-            cls.__init__ = cls._original__init__
+    if TYPE_CHECKING:
+        # Added by the settable_defaults decorator.
+        @classmethod
+        def set_default(cls, **kwargs: Any) -> None: ...
 
 
 class LaggedAnimation(Animation):
