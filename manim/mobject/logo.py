@@ -8,10 +8,10 @@ from typing import Self
 
 import svgelements as se
 
-from manim.animation.animation import override_animation
 from manim.animation.composition import AnimationGroup, Succession
 from manim.animation.creation import Create, SpiralIn
 from manim.animation.fading import FadeIn
+from manim.animation.overrides import override_animation
 from manim.animation.updaters.update import UpdateFromAlphaFunc
 from manim.constants import (
     DEFAULT_FONT_SIZE,

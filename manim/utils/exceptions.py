@@ -3,6 +3,7 @@ from __future__ import annotations
 __all__ = [
     "EndSceneEarlyException",
     "RerunSceneException",
+    "MultiAnimateOverrideException",
     "MultiAnimationOverrideException",
 ]
 
@@ -12,6 +13,10 @@ class EndSceneEarlyException(Exception):
 
 
 class RerunSceneException(Exception):
+    pass
+
+
+class MultiAnimateOverrideException(Exception):
     pass
 
 

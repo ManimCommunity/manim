@@ -30,9 +30,10 @@ else:
 
 from manim.animation.composition import AnimationGroup
 from manim.animation.creation import Create, Uncreate
+from manim.animation.overrides import override_animate
 from manim.mobject.geometry.arc import Dot, LabeledDot
 from manim.mobject.geometry.line import Line
-from manim.mobject.mobject import Group, Mobject, override_animate
+from manim.mobject.mobject import Group, Mobject
 from manim.mobject.text.tex_mobject import MathTex
 from manim.mobject.types.vectorized_mobject import VGroup
 from manim.utils.color.manim_colors import BLACK
