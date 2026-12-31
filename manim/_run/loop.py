@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import inspect
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from manim._run.frames import frame_count, playable_run_time
 from manim.animation.animation import Animation, Wait, prepare_animation
@@ -371,12 +371,13 @@ class _RunLoop:
 
 
 def _single_animation(
-    args: tuple[Animation | Mobject | _AnimationBuilder, ...], options: dict[str, Any]
+    args: tuple[Animation | Mobject | _AnimationBuilder, ...],
+    run_time: float | None = None,
 ) -> Animation:
-    """The one animation that ``Scene.play(*args, **options)`` plays.
+    """The one animation that ``Scene.play(*args, run_time=run_time)`` plays.
 
-    The ``options`` are set on each of the animations in ``args``. Several animations
-    are put into an :class:`.AnimationGroup`.
+    The ``run_time`` is set on each of the animations in ``args``, unless it is ``None``.
+    Several animations are put into an :class:`.AnimationGroup`.
     """
     animations = []
     # Allow passing a generator to Scene.play instead of comma separated arguments
@@ -392,9 +393,9 @@ def _single_animation(
     if not animations:
         raise ValueError("Called Scene.play with no animations")
 
-    for animation in animations:
-        for name, value in options.items():
-            setattr(animation, name, value)
+    if run_time is not None:
+        for animation in animations:
+            animation.run_time = run_time
 
     return animations[0] if len(animations) == 1 else AnimationGroup(*animations)
 

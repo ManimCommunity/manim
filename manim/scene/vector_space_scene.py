@@ -1263,6 +1263,7 @@ class LinearTransformationScene(VectorScene):
         self,
         function: MappingFunction,
         added_anims: list[Animation] = [],
+        path_arc: float = 0,
         **kwargs: Any,
     ) -> None:
         """
@@ -1280,25 +1281,28 @@ class LinearTransformationScene(VectorScene):
             Any other animations that need to be played
             simultaneously with this.
 
+        path_arc
+            The angle of the arcs along which the points move. It does not apply to
+            the added animations.
+
         **kwargs
             Any valid keyword argument of a self.play() call.
         """
         if "run_time" not in kwargs:
             kwargs["run_time"] = 3
-        anims = (
-            [
+        anims: list[Transform] = [
+            *(
                 ApplyPointwiseFunction(function, t_mob)  # type: ignore[arg-type]
                 for t_mob in self.transformable_mobjects
-            ]
-            + [
-                self.get_vector_movement(function),
-                self.get_transformable_label_movement(function),
-                self.get_moving_mobject_movement(function),
-            ]
-            + added_anims
-        )
+            ),
+            self.get_vector_movement(function),
+            self.get_transformable_label_movement(function),
+            self.get_moving_mobject_movement(function),
+        ]
+        for anim in anims:
+            anim.path_arc = path_arc
         # Draw what moves above the ghosts that were just added for it.
         self.bring_to_front(
             *self.moving_vectors, *self.transformable_labels, *self.moving_mobjects
         )
-        self.play(*anims, **kwargs)
+        self.play(*anims, *added_anims, **kwargs)

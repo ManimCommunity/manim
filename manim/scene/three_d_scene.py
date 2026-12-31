@@ -5,7 +5,7 @@ from __future__ import annotations
 __all__ = ["ThreeDScene"]
 
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 import numpy as np
@@ -17,6 +17,7 @@ from manim.mobject.light import PointLight
 from manim.mobject.mobject import Mobject
 from manim.mobject.value_tracker import ValueTracker
 from manim.scene.scene import Scene
+from manim.utils.rate_functions import smooth
 
 
 class ThreeDScene(Scene):
@@ -209,7 +210,12 @@ class ThreeDScene(Scene):
         focal_distance: float | None = None,
         frame_center: Mobject | Sequence[float] | None = None,
         added_anims: Iterable[Animation] = [],
-        **kwargs,
+        *,
+        run_time: float | None = None,
+        rate_func: Callable[[float], float] = smooth,
+        subcaption: str | None = None,
+        subcaption_duration: float | None = None,
+        subcaption_offset: float = 0,
     ):
         """
         This method animates the movement of the camera
@@ -238,6 +244,9 @@ class ThreeDScene(Scene):
         added_anims
             Any other animations to be played at the same time.
 
+        run_time, rate_func, subcaption, subcaption_duration, subcaption_offset
+            See :meth:`.Scene.play`.
+
         """
         anims = []
 
@@ -258,7 +267,15 @@ class ThreeDScene(Scene):
         frame_was_shown = (
             isinstance(self.camera, ThreeDCamera) and self.camera.frame in self.mobjects
         )
-        self.play(*anims + added_anims, **kwargs)
+        self.play(
+            *anims,
+            *added_anims,
+            run_time=run_time,
+            rate_func=rate_func,
+            subcaption=subcaption,
+            subcaption_duration=subcaption_duration,
+            subcaption_offset=subcaption_offset,
+        )
 
         # Animating the camera frame adds it to the scene; it is a control, not
         # scene content, unless it was shown before.

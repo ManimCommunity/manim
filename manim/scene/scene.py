@@ -812,11 +812,11 @@ class Scene:
     def play(
         self,
         *args: Animation | Mobject | _AnimationBuilder,
+        run_time: float | None = None,
+        rate_func: Callable[[float], float] = smooth,
         subcaption: str | None = None,
         subcaption_duration: float | None = None,
         subcaption_offset: float = 0,
-        rate_func: Callable[[float], float] = smooth,
-        **kwargs: Any,
     ) -> None:
         r"""Plays one or more animations in this scene.
 
@@ -830,6 +830,17 @@ class Scene:
 
         args
             Animations to be played.
+        run_time
+            The duration of the play in seconds. It is set on each of the animations, so
+            that several animations all take equally long. If ``None`` (the default), they
+            keep their own run times.
+        rate_func
+            The function defining the progress of the play based on its relative run
+            time (see :mod:`~.utils.rate_functions`). For example, ``rate_func(0.5)`` is the
+            proportion of the animation that is done after half of its run time. It
+            applies to several animations, or an :class:`.AnimationGroup`, as a whole. Use
+            :class:`.ApplyRateFunction` to give single animations another rate function;
+            it comes on top of this one.
         subcaption
             The content of the external subcaption that should
             be added during the animation.
@@ -840,15 +851,6 @@ class Scene:
         subcaption_offset
             An offset (in seconds) for the start time of the
             added subcaption.
-        rate_func
-            The function defining the progress of the play based on its relative run
-            time (see :mod:`~.utils.rate_functions`). For example, ``rate_func(0.5)`` is the
-            proportion of the animation that is done after half of its run time. It
-            applies to several animations, or an :class:`.AnimationGroup`, as a whole. Use
-            :class:`.ApplyRateFunction` to give single animations another rate function;
-            it comes on top of this one.
-        kwargs
-            Animation options such as ``run_time``, set on each of the animations.
 
         Raises
         ------
@@ -868,23 +870,24 @@ class Scene:
             and threading.current_thread() is not threading.main_thread()
         ):
             # TODO: are these actually being used?
-            kwargs.update(
-                {
-                    "subcaption": subcaption,
-                    "subcaption_duration": subcaption_duration,
-                    "subcaption_offset": subcaption_offset,
-                    "rate_func": rate_func,
-                }
+            self.queue.put(
+                SceneInteractRerun(
+                    "play",
+                    run_time=run_time,
+                    rate_func=rate_func,
+                    subcaption=subcaption,
+                    subcaption_duration=subcaption_duration,
+                    subcaption_offset=subcaption_offset,
+                )
             )
-            self.queue.put(SceneInteractRerun("play", **kwargs))
             return
 
         self._get_manager().play(
-            _single_animation(args, kwargs),
+            _single_animation(args, run_time),
+            rate_func=rate_func,
             subcaption=subcaption,
             subcaption_duration=subcaption_duration,
             subcaption_offset=subcaption_offset,
-            rate_func=rate_func,
         )
 
     def wait(
