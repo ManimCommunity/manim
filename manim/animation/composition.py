@@ -61,8 +61,7 @@ class AnimationGroup(Animation):
         else:
             self.group = group
         self.lag_ratio = lag_ratio
-        super().__init__(self.group, **kwargs)
-        self.run_time: float = self.init_run_time(run_time)
+        super().__init__(self.group, run_time=self.init_run_time(run_time), **kwargs)
 
     def get_all_mobjects(self) -> Sequence[Mobject]:
         return list(self.group)

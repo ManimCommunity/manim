@@ -56,6 +56,11 @@ class Animation:
         run_time: float = DEFAULT_ANIMATION_RUN_TIME,
     ) -> None:
         self._typecheck_input(mobject)
+        if run_time < 0:
+            raise ValueError(
+                f"The run_time of {self.__class__.__name__} cannot be "
+                f"negative. The given value was {run_time}."
+            )
         self.run_time: float = run_time
         self.starting_mobject = Mobject()
         self.mobject = mobject if mobject is not None else Mobject()
@@ -67,19 +72,6 @@ class Animation:
                     "Please use keyword arguments instead.",
                 ),
             )
-
-    @property
-    def run_time(self) -> float:
-        return self._run_time
-
-    @run_time.setter
-    def run_time(self, value: float) -> None:
-        if value < 0:
-            raise ValueError(
-                f"The run_time of {self.__class__.__name__} cannot be "
-                f"negative. The given value was {value}."
-            )
-        self._run_time = value
 
     def _typecheck_input(self, mobject: Mobject | None) -> None:
         if mobject is None:
@@ -247,39 +239,6 @@ class Animation:
             together.
         """
         return alpha
-
-    # Getters and setters
-    def set_run_time(self, run_time: float) -> Animation:
-        """Set the run time of the animation.
-
-        Parameters
-        ----------
-        run_time
-            The new time the animation should take in seconds.
-
-        .. note::
-
-            The run_time of an animation should not be changed while it is already
-            running.
-
-        Returns
-        -------
-        Animation
-            ``self``
-        """
-        self.run_time = run_time
-        return self
-
-    # TODO: is this getter even necessary?
-    def get_run_time(self) -> float:
-        """Get the run time of the animation.
-
-        Returns
-        -------
-        float
-            The time the animation takes in seconds.
-        """
-        return self.run_time
 
     if TYPE_CHECKING:
         # Added by the settable_defaults decorator.

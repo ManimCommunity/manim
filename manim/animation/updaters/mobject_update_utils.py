@@ -221,7 +221,7 @@ def turn_animation_into_updater(
 
     def update(m: Mobject, dt: float):
         if animation.total_time >= 0:
-            run_time = animation.get_run_time()
+            run_time = animation.run_time
 
             # handle zero/negative runtime safely
             if run_time <= 0:

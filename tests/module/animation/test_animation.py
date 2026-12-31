@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from manim import Animation, FadeIn, Scene, Square
+from manim import Animation, AnimationGroup, FadeIn, Scene, Square, Succession, Wait
 
 
 def test_animation_zero_total_run_time():
@@ -18,9 +18,34 @@ def test_single_animation_zero_run_time_with_more_animations():
     test_scene.play(FadeIn(None, run_time=0), FadeIn(None, run_time=1))
 
 
-def test_animation_negative_run_time():
-    with pytest.raises(ValueError, match="The run_time of FadeIn cannot be negative."):
-        FadeIn(None, run_time=-1)
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda **kwargs: FadeIn(Square(), **kwargs),
+        lambda **kwargs: AnimationGroup(FadeIn(Square()), **kwargs),
+        lambda **kwargs: Succession(FadeIn(Square()), **kwargs),
+        lambda **kwargs: Wait(**kwargs),
+    ],
+)
+def test_animation_negative_run_time(make):
+    name = type(make()).__name__
+    with pytest.raises(
+        ValueError, match=f"The run_time of {name} cannot be negative. .* was -1"
+    ):
+        make(run_time=-1)
+
+
+def test_run_time_is_a_plain_attribute():
+    animation = FadeIn(Square(), run_time=2)
+    assert "run_time" not in vars(Animation)
+    assert vars(animation)["run_time"] == 2
+    animation.run_time = 3
+    assert animation.run_time == 3
+
+
+def test_play_rejects_a_negative_run_time():
+    with pytest.raises(ValueError, match="must be a positive number"):
+        Scene().play(FadeIn(Square()), run_time=-1)
 
 
 def test_animation_run_time_shorter_than_frame_rate(manim_caplog, config):

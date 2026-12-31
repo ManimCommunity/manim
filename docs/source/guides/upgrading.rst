@@ -371,6 +371,24 @@ of the mobject, for example ``Create(Square)``. To show something else, override
 
     self.play(DrawTheSquare(square))
 
+Animations have no getter and setter for the run time
+-----------------------------------------------------
+
+``Animation.get_run_time()`` and ``Animation.set_run_time()`` are removed. Use the
+``run_time`` attribute:
+
+.. code-block:: python
+
+    # before
+    animation.set_run_time(2 * animation.get_run_time())
+
+    # after
+    animation.run_time = 2 * animation.run_time
+
+``set_run_time()`` returned the animation. To set the run time in one expression, pass it
+when you create the animation, as in ``FadeIn(square, run_time=2)``. A negative run time
+is only rejected there, and no longer when you set the attribute.
+
 The rate function belongs to the play
 -------------------------------------
 
