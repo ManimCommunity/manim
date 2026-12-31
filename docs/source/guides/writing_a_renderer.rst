@@ -24,10 +24,11 @@ A :class:`.Renderer` has three members:
 ``close()``
     Releases all resources.
 
-The renderer keeps its state up to date, since only it knows when its resources
-are open or released. The manager reads it: it gives work only to a renderer whose
-state :attr:`~.RendererState.accepts_work`, and a renderer also refuses work in
-other states, as a call can come from elsewhere (:meth:`.Scene.get_image`).
+The renderer keeps its own state up to date, since only it knows when its
+resources are open or released. The manager reads that state and gives work only
+to a renderer whose state :attr:`~.RendererState.accepts_work`. The renderer
+itself must also refuse work in other states, as a call can come from elsewhere
+(:meth:`.Scene.get_image`).
 
 .. code-block:: python
 
@@ -75,33 +76,36 @@ other states, as a call can come from elsewhere (:meth:`.Scene.get_image`).
         def close(self) -> None:
             self._state = RendererState.CLOSED
 
-What a renderer is given
-~~~~~~~~~~~~~~~~~~~~~~~~
+Renderer input
+~~~~~~~~~~~~~~
 
-Each :class:`.RNode` has a ``payload``: a path (:class:`.RPath`), a point cloud
+Each :class:`.RNode` has a ``payload``.
+The built-in payloads consist of a path (:class:`.RPath`), a point cloud
 (:class:`.RPoints`), an image (:class:`.RImage`), a mesh (:class:`.RMesh`) or a
 camera view (:class:`.RCameraView`). Nodes come in **drawing order**:
 
 1. *Scene order*: family order, stably sorted by ``z_index`` (unless the camera's
    ``use_z_index`` is off). Under a flat camera that is the order to paint in.
-2. *Depth*: under a perspective camera (``config.camera.focal_distance`` is not
-   ``None``) a renderer that paints far to near sorts nodes with a
+2. *Depth*: under a perspective camera (i.e., ``config.camera.focal_distance``
+   is not ``None``), a renderer that paints far to near sorts nodes with a
    ``depth_reference`` by it; nodes without one keep their order and come after
    them, as the built-in renderers do. Two intersecting shapes are not resolved;
    one is drawn over the other.
 3. *Depth test*: meshes with ``depth_test`` hide each other per pixel on renderers
    with a depth buffer.
 
-Nodes **fixed in the frame** (``node.is_fixed_in_frame``) come after all others, in
-scene order among themselves, and are never ordered or hidden by the depth of the
-scene. They are drawn as if the camera had its default frame, centered at the
-origin. A fixed mesh hides its own triangles but neither tests against nor
-leaves the depth of anything else.
+Nodes which are **fixed in the frame** (``node.is_fixed_in_frame``) are drawn
+after all others, in scene order among themselves, and are never ordered or
+hidden by the depth of the scene.
+They are drawn as if the camera had its default frame, centered at the origin.
+A mesh that is fixed in the frame will occlude its own geometry, but it will not
+be used in depth tests for other mobjects.
 
-``node.key`` tells whether a node changed: equal keys mean the same drawing from
-the same view, so a renderer can keep what it made for a node (a path, a texture)
-and reuse it while the key stays. A key of ``None`` never equals another; such a
-node is drawn anew every time.
+``node.key`` tells the renderer whether a node has changed since it was last
+drawn: equal keys mean the same drawing from the same view, so a renderer can
+keep what it made for a node (a path, a texture, etc.) and reuse it as long as
+the key is unchanged. A key of ``None`` is never equal to another key; a node
+with such a key is drawn anew every frame.
 
 Colors and light
 ~~~~~~~~~~~~~~~~~
@@ -135,19 +139,21 @@ method that returns the frame as an RGBA array, with row zero at the top.
   :class:`.Frame` class that reads the pixels when ``pixels()`` is first called.
 
 The manager calls ``pixels()`` before it asks for the next frame or closes the
-renderer, so the frame only needs to stay readable until then. The array that
-``pixels()`` returns belongs to the caller: the renderer must not change it
-afterwards.
+renderer, so the frame only needs to stay readable until then.
+The array returned by ``pixels()`` belongs to the caller: the renderer must not
+change it afterwards.
 
 The factory
 -----------
 
-A scene is given a *factory*, not a renderer: a renderer selection with its
-options (the :class:`.RendererFactory` protocol). It is immutable, knows what its
-renderers can do without creating one, and creates one renderer per scene, plus
-one for images apart from the frames of a run (:meth:`.Scene.get_image`,
-evaluation). Outside a render, image renderers are kept by factory, which is
-therefore hashable (frozen dataclasses are); see :func:`.draw_image`.
+A scene is not given a single renderer, but rather a *factory*:
+a renderer selection along with its options (as specified by the
+:class:`.RendererFactory` protocol).
+It is immutable, knows in advance what its renderers can do, and creates one
+renderer per scene, plus one for images apart from the frames of a run
+(:meth:`.Scene.get_image`, evaluation).
+Outside a render, image renderers are kept by factory, which is therefore
+hashable; see :func:`.draw_image`.
 
 .. code-block:: python
 
@@ -203,12 +209,12 @@ Select it in code:
 The preview window
 ------------------
 
-A renderer can show frames in a window while the scene renders (the live
-preview). Its factory says so with ``live_preview`` in its capabilities; a
-renderer that must draw on the main thread (as OpenGL windows must) says so with
-``main_thread``, and interactive scenes then run plays there. When a
-scene renders with a live preview, the factory's ``create`` is given a
-:class:`.PreviewRequest`, which holds what the window needs:
+A renderer can show frames in a window while the scene renders (the live preview).
+A preview-capable renderer must have ``live_preview`` in its capabilities; a
+renderer that must draw on the main thread (as OpenGL windows must) specifies
+this with ``main_thread``, and interactive scenes then run there. When a scene
+renders with a live preview, the factory's ``create`` is given a
+:class:`.PreviewRequest`, which contains the information needed for the window:
 
 - where the window sends keyboard and mouse input (the scene), and
 - a function that returns the current camera state, to turn window positions into
@@ -231,5 +237,4 @@ handle its events (``poll``). Check for it this way:
 
     Manim's tests run a fuller version of this renderer through scenes, the play
     cache, images and evaluation, to check that the interface is enough to write
-    one (``tests/helpers/plain_renderer.py``). It also fills the background with
-    ``config.background_color``.
+    one (``tests/helpers/plain_renderer.py``).
