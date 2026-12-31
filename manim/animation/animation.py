@@ -345,7 +345,7 @@ def prepare_animation(anim: Animation | _AnimationBuilder) -> Animation:
     ::
 
         >>> prepare_animation(s.animate.scale(2).rotate(42))
-        _MethodAnimation(Square)
+        Transform(Square)
 
     ::
 

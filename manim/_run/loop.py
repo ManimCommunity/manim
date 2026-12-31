@@ -7,8 +7,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from manim._run.frames import frame_count, playable_run_time
-from manim.animation.animation import Wait, prepare_animation
+from manim.animation.animation import Animation, Wait, prepare_animation
 from manim.animation.composition import AnimationGroup
+from manim.mobject.mobject import _AnimationBuilder
 from manim.renderer.protocol import PixelFrame
 from manim.scene.audio_mixer import _Sound
 from manim.utils.parameter_parsing import flatten_iterable_parameters
@@ -22,9 +23,8 @@ if TYPE_CHECKING:
     from manim._run.cache import _SegmentCache
     from manim._run.mode import _RunMode
     from manim._run.selection import _OutputSelection
-    from manim.animation.animation import Animation
     from manim.manager import Manager
-    from manim.mobject.mobject import Mobject, _AnimationBuilder
+    from manim.mobject.mobject import Mobject
     from manim.renderer.protocol import Frame
     from manim.scene.scene import Scene
     from manim.typing import RGBAPixelArray
@@ -381,18 +381,14 @@ def _single_animation(
     animations = []
     # Allow passing a generator to Scene.play instead of comma separated arguments
     for arg in flatten_iterable_parameters(args):
-        try:
-            animations.append(prepare_animation(arg))  # type: ignore[arg-type]
-        except TypeError as e:
-            if inspect.ismethod(arg):
-                raise TypeError(
-                    "Passing Mobject methods to Scene.play is no longer"
-                    " supported. Use Mobject.animate instead.",
-                ) from e
-            else:
-                raise TypeError(
-                    f"Unexpected argument {arg} passed to Scene.play().",
-                ) from e
+        if inspect.ismethod(arg):
+            raise TypeError(
+                "Passing Mobject methods to Scene.play is no longer"
+                " supported. Use Mobject.animate instead.",
+            )
+        if not isinstance(arg, (Animation, _AnimationBuilder)):
+            raise TypeError(f"Unexpected argument {arg} passed to Scene.play().")
+        animations.append(prepare_animation(arg))
     if not animations:
         raise ValueError("Called Scene.play with no animations")
 

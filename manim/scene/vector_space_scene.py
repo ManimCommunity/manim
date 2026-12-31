@@ -707,6 +707,7 @@ class LinearTransformationScene(VectorScene):
         self.moving_vectors: list[Mobject] = []
         self.transformable_labels: list[Any] = []
         self.moving_mobjects: list[Mobject] = []
+        self.moving_mobject_targets: dict[Mobject, Mobject] = {}
 
         self.background_plane = NumberPlane(**self.background_plane_kwargs)
 
@@ -793,10 +794,9 @@ class LinearTransformationScene(VectorScene):
     ) -> None:
         """
         Adds the mobject to the special list
-        self.moving_mobject, and adds a property
-        to the mobject called mobject.target, which
-        keeps track of what the mobject will move to
-        or become etc.
+        self.moving_mobjects, and keeps track of what the
+        mobject will move to or become etc. in
+        self.moving_mobject_targets.
 
         Parameters
         ----------
@@ -804,9 +804,10 @@ class LinearTransformationScene(VectorScene):
             The mobjects to add to the list
 
         target_mobject
-            What the moving_mobject goes to, etc.
+            What the moving_mobject goes to, etc. By default, it only moves.
         """
-        mobject.target = target_mobject
+        if target_mobject is not None:
+            self.moving_mobject_targets[mobject] = target_mobject
         self.add_special_mobjects(self.moving_mobjects, mobject)
 
     def get_ghost_vectors(self) -> VGroup[VGroup]:
@@ -1059,10 +1060,12 @@ class LinearTransformationScene(VectorScene):
             raise ValueError("Matrix has bad dimensions")
         return lambda point: np.dot(point, transposed_matrix)
 
-    def get_piece_movement(self, pieces: Iterable[Mobject]) -> Transform:
+    def get_piece_movement(
+        self, pieces: Iterable[Mobject], targets: Iterable[Mobject]
+    ) -> Transform:
         """
         This method returns an animation that moves an arbitrary
-        mobject in "pieces" to its corresponding .target value.
+        mobject in "pieces" to its corresponding mobject in "targets".
         If self.leave_ghost_vectors is True, ghosts of the original
         positions/mobjects are left on screen
 
@@ -1070,15 +1073,19 @@ class LinearTransformationScene(VectorScene):
         ----------
         pieces
             The pieces for which the movement must be shown.
+        targets
+            What each of the pieces turns into.
 
         Returns
         -------
         Animation
             The animation of the movement.
         """
-        v_pieces = [piece for piece in pieces if isinstance(piece, VMobject)]
-        start = VGroup(*v_pieces)
-        target = VGroup(*(mob.target for mob in v_pieces))
+        start, target = VGroup(), VGroup()
+        for piece, piece_target in zip(pieces, targets, strict=True):
+            if isinstance(piece, VMobject):
+                start.add(piece)
+                target.add(cast(VMobject, piece_target))
 
         # don't add empty VGroups
         if self.leave_ghost_vectors and start.submobjects:
@@ -1089,76 +1096,83 @@ class LinearTransformationScene(VectorScene):
 
     def get_moving_mobject_movement(self, func: MappingFunction) -> Transform:
         """
-        This method returns an animation that moves a mobject
-        in "self.moving_mobjects"  to its corresponding .target value.
-        func is a function that determines where the .target goes.
+        This method returns an animation that moves each mobject
+        in "self.moving_mobjects" to where func puts its center, and
+        turns it into its target if :meth:`add_moving_mobject` got one.
 
         Parameters
         ----------
 
         func
-            The function that determines where the .target of
-            the moving mobject goes.
+            The function that determines where the moving mobjects go.
 
         Returns
         -------
         Animation
             The animation of the movement.
         """
-        for m in self.moving_mobjects:
-            if m.target is None:
-                m.target = m.copy()
-            temp: Point3D = m.get_center()
-            target_point = func(temp)
-            m.target.move_to(target_point)
-        return self.get_piece_movement(self.moving_mobjects)
+        targets = [
+            self.moving_mobject_targets.get(mobject, mobject.copy()).move_to(
+                func(mobject.get_center())
+            )
+            for mobject in self.moving_mobjects
+        ]
+        return self.get_piece_movement(self.moving_mobjects, targets)
+
+    @staticmethod
+    def _transformed_vector(vector: Mobject, func: MappingFunction) -> Vector:
+        """The vector from the origin to where ``func`` puts the tip of ``vector``."""
+        transformed = Vector(func(vector.get_end()), color=vector.get_color())
+        norm = float(np.linalg.norm(transformed.get_end()))
+        if norm < 0.1:
+            transformed.get_tip().scale(norm)
+        return transformed
 
     def get_vector_movement(self, func: MappingFunction) -> Transform:
         """
-        This method returns an animation that moves a mobject
-        in "self.moving_vectors"  to its corresponding .target value.
-        func is a function that determines where the .target goes.
+        This method returns an animation that moves each vector
+        in "self.moving_vectors" to where func puts its tip.
 
         Parameters
         ----------
 
         func
-            The function that determines where the .target of
-            the moving mobject goes.
+            The function that determines where the tips of the vectors go.
 
         Returns
         -------
         Animation
             The animation of the movement.
         """
-        for v in self.moving_vectors:
-            v.target = Vector(func(v.get_end()), color=v.get_color())
-            norm = float(np.linalg.norm(v.target.get_end()))
-            if norm < 0.1:
-                v.target.get_tip().scale(norm)
-        return self.get_piece_movement(self.moving_vectors)
+        targets = [self._transformed_vector(v, func) for v in self.moving_vectors]
+        return self.get_piece_movement(self.moving_vectors, targets)
 
-    def get_transformable_label_movement(self) -> Transform:
+    def get_transformable_label_movement(self, func: MappingFunction) -> Transform:
         """
         This method returns an animation that moves all labels
-        in "self.transformable_labels" to its corresponding .target .
+        in "self.transformable_labels" along with their vectors, and
+        changes them to their new text.
+
+        Parameters
+        ----------
+
+        func
+            The function that determines where the tips of the vectors go.
 
         Returns
         -------
         Animation
             The animation of the movement.
         """
-        for label in self.transformable_labels:
-            # TODO: This location and lines 933 and 335 are the only locations in
-            # the code where the target_text property is referenced.
-            label_any = cast(Any, label)
-            target_text: MathTex | str = label_any.target_text
-            label.target = self.get_vector_label(
-                label_any.vector.target,
-                target_text,
-                **label_any.kwargs,
+        targets = [
+            self.get_vector_label(
+                self._transformed_vector(label.vector, func),
+                label.target_text,
+                **label.kwargs,
             )
-        return self.get_piece_movement(self.transformable_labels)
+            for label in self.transformable_labels
+        ]
+        return self.get_piece_movement(self.transformable_labels, targets)
 
     def apply_matrix(self, matrix: np.ndarray | list | tuple, **kwargs: Any) -> None:
         """
@@ -1282,7 +1296,7 @@ class LinearTransformationScene(VectorScene):
             ]
             + [
                 self.get_vector_movement(function),
-                self.get_transformable_label_movement(),
+                self.get_transformable_label_movement(function),
                 self.get_moving_mobject_movement(function),
             ]
             + added_anims

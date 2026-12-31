@@ -295,5 +295,5 @@ def test_rate_func_is_not_an_argument_of_animations(animation):
 
 
 def test_rate_func_is_not_an_argument_of_animate():
-    with pytest.raises(TypeError, match="ApplyRateFunction"):
-        Square().animate(rate_func=linear)
+    with pytest.raises(TypeError, match="rate_func"):
+        Square().animate(rate_func=linear).shift(RIGHT).build()

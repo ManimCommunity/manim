@@ -717,6 +717,60 @@ ran it, are removed:
      - ``Wait.frozen_frame``, the argument as it was passed. It is no longer changed when
        the wait is played, so you can play the same :class:`.Wait` again.
 
+The ``.animate`` syntax
+-----------------------
+
+``mobject.animate`` works as before, with a few differences:
+
+- It is now a plain :class:`.Transform` of the mobject into a changed copy. What cannot be
+  interpolated is no longer set at the end, for example the ``z_index``, the number of a
+  :class:`.DecimalNumber`, updaters and attributes of your own. Set it yourself:
+
+  .. code-block:: python
+
+      # before
+      self.play(number.animate.set_value(5).set_z_index(2))
+
+      # after
+      self.play(number.animate.set_value(5))
+      number.set_value(5).set_z_index(2)
+
+- Options as in ``mobject.animate(run_time=2)`` are passed to :class:`.Transform`, so unknown
+  ones raise a ``TypeError``. They used to be ignored. You can now also pass them after the
+  methods.
+- Methods can be chained if they return the mobject itself or nothing. Others, such as
+  ``mobject.animate.get_center()``, return their result for the target, and so do attributes,
+  such as ``mobject.animate.width``. A method of your own that changes the mobject and returns
+  something else has to return ``self`` instead.
+
+Mobjects have no target
+-----------------------
+
+``MoveToTarget``, ``Mobject.generate_target()`` and the ``target`` argument and attribute of
+:class:`.Mobject` are removed. Keep the target in a variable, or use ``.animate``:
+
+.. code-block:: python
+
+    # before
+    circle.generate_target()
+    circle.target.set_fill(GREEN, 0.5).shift(RIGHT)
+    self.play(MoveToTarget(circle))
+
+    # after
+    target = circle.copy().set_fill(GREEN, 0.5).shift(RIGHT)
+    self.play(Transform(circle, target))
+
+    # or
+    self.play(circle.animate.set_fill(GREEN, 0.5).shift(RIGHT))
+
+The methods of :class:`.LinearTransformationScene` that used the attribute have changed:
+
+- ``get_piece_movement(pieces, targets)`` takes the targets as a second argument.
+- ``get_transformable_label_movement(func)`` takes the function, like
+  ``get_vector_movement(func)``.
+- ``add_moving_mobject(mobject, target_mobject)`` works as before. The target is kept in
+  ``self.moving_mobject_targets``.
+
 .. _upgrading-opengl-mobjects:
 
 OpenGL-specific mobject classes are removed

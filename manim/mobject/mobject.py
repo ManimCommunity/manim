@@ -40,7 +40,6 @@ from manim.constants import (
     UP,
     RendererType,
 )
-from manim.data_structures import MethodWithArgs
 from manim.utils.color import (
     BLACK,
     PURE_YELLOW,
@@ -260,13 +259,11 @@ class Mobject(Generic[M]):
         color: ParsableManimColor | list[ParsableManimColor] = WHITE,
         name: str | None = None,
         dim: int = 3,
-        target: Mobject | None = None,
         z_index: float = 0,
     ):
         self.uid = next(_UIDS)
         self.name = self.__class__.__name__ if name is None else name
         self.dim = dim
-        self.target = target
         self.z_index = z_index
         self.is_fixed_in_frame = False
         self._fixed_orientation = None
@@ -343,7 +340,7 @@ class Mobject(Generic[M]):
         def set_default(cls, **kwargs: Any) -> None: ...
 
     @property
-    def animate(self) -> _AnimationBuilder | Self:
+    def animate(self) -> _AnimationBuilder[Self] | Self:
         """Used to animate the application of any method of :code:`self`.
 
         Any method called on :code:`animate` is converted to an animation of applying
@@ -453,6 +450,13 @@ class Mobject(Generic[M]):
              or rotations (see :meth:`.rotate`).
              If you want animations to consider the points between, consider using
              :class:`~.ValueTracker` with updaters instead (see :meth:`.add_updater`).
+
+        .. warning::
+
+            Only what can be interpolated changes, such as points, colors and stroke
+            widths. Everything else keeps its value, for example the ``z_index``, the
+            number of a :class:`.DecimalNumber`, updaters and attributes of your own. Set
+            it without ``.animate``, before or after the play.
 
         """
         return _AnimationBuilder(self)
@@ -1127,14 +1131,6 @@ class Mobject(Generic[M]):
         The clone is initially not visible in the Scene, even if the original was.
         """
         return copy.deepcopy(self)
-
-    def generate_target(self, use_deepcopy: bool = False) -> Self:
-        self.target = None  # Prevent unbounded linear recursion
-        if use_deepcopy:
-            self.target = copy.deepcopy(self)
-        else:
-            self.target = self.copy()
-        return self.target
 
     # Updating
 
@@ -3974,56 +3970,48 @@ class Group(Mobject[M]):
         return float(self._first_part("get_stroke_opacity").get_stroke_opacity())
 
 
-class _AnimationBuilder:
-    def __init__(self, mobject: Mobject) -> None:
+class _AnimationBuilder(Generic[M]):
+    """Builds the animation of an :attr:`~.Mobject.animate` call.
+
+    Methods are called on a copy of the mobject, the ``target`` of the animation. Those
+    that return the copy, or nothing, can be chained. Other methods and attributes give
+    their value for the copy.
+
+    Parameters
+    ----------
+    mobject
+        The mobject to animate.
+    kwargs
+        Keyword arguments for the :class:`.Transform` into the target. They can also be
+        passed by calling the builder, as in ``mobject.animate(run_time=2)``.
+    """
+
+    def __init__(self, mobject: M, *, kwargs: dict[str, Any] | None = None) -> None:
         self.mobject = mobject
-        self.mobject.generate_target()
-
-        self.methods: list[MethodWithArgs] = []
-
-        # Whether animation args can be passed
-        self.cannot_pass_args = False
-        self.anim_args: dict[str, Any] = {}
+        self.target = mobject.copy()
+        self.kwargs = kwargs or {}
 
     def __call__(self, **kwargs: Any) -> Self:
-        if self.cannot_pass_args:
-            raise ValueError(
-                "Animation arguments must be passed before accessing methods and can only be passed once",
-            )
-
-        if "rate_func" in kwargs:
-            raise TypeError(
-                "The animation has no rate_func. Pass it to Scene.play, or use "
-                "ApplyRateFunction(mobject.animate..., rate_func).",
-            )
-
-        self.anim_args = kwargs
-        self.cannot_pass_args = True
-
+        self.kwargs.update(kwargs)
         return self
 
-    def __getattr__(self, method_name: str) -> Callable[..., _AnimationBuilder]:
-        method = getattr(self.mobject.target, method_name)
+    def __getattr__(self, name: str) -> Any:
+        attr = getattr(self.target, name)
 
-        def update_target(*method_args: Any, **method_kwargs: Any) -> _AnimationBuilder:
-            self.methods.append(MethodWithArgs(method, method_args, method_kwargs))
-            method(*method_args, **method_kwargs)
-            return self
+        if not callable(attr):
+            return attr
 
-        self.cannot_pass_args = True
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            result = attr(*args, **kwargs)
+            return self if result is self.target or result is None else result
 
-        return update_target
+        return wrapper
 
     def build(self) -> Animation:
         # local import to avoid import cycle
-        from manim.animation.transform import _MethodAnimation
+        from manim.animation.transform import Transform
 
-        anim = _MethodAnimation(self.mobject, self.methods)
-
-        for attr, value in self.anim_args.items():
-            setattr(anim, attr, value)
-
-        return anim
+        return Transform(self.mobject, self.target, **self.kwargs)
 
 
 class _UpdaterBuilder:

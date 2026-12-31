@@ -144,7 +144,6 @@ class VMobject(Mobject[VM]):
     #: own points) instead of scene order. Not a depth test.
     sort_by_depth: Field[bool] = Field()
     tolerance_for_point_equality: Field[float] = Field()
-    target: VMobject
 
     def __init__(
         self,

@@ -8,7 +8,6 @@ __all__ = [
     "TransformFromCopy",
     "ClockwiseTransform",
     "CounterclockwiseTransform",
-    "MoveToTarget",
     "ApplyMethod",
     "ApplyPointwiseFunction",
     "ApplyPointwiseFunctionToCenter",
@@ -39,7 +38,6 @@ from manim.constants import (
     ORIGIN,
     OUT,
 )
-from manim.data_structures import MethodWithArgs
 from manim.mobject.mobject import Group, Mobject
 from manim.mobject.types.vectorized_mobject import VGroup
 from manim.utils.paths import path_along_arc, path_along_circles
@@ -455,60 +453,6 @@ class CounterclockwiseTransform(Transform):
         **kwargs,
     ) -> None:
         super().__init__(mobject, target_mobject, path_arc=path_arc, **kwargs)
-
-
-class MoveToTarget(Transform):
-    """Transforms a mobject to the mobject stored in its ``target`` attribute.
-
-    After calling the :meth:`~.Mobject.generate_target` method, the :attr:`target`
-    attribute of the mobject is populated with a copy of it. After modifying the attribute,
-    playing the :class:`.MoveToTarget` animation transforms the original mobject
-    into the modified one stored in the :attr:`target` attribute.
-
-    Examples
-    --------
-
-    .. manim:: MoveToTargetExample
-
-        class MoveToTargetExample(Scene):
-            def construct(self):
-                c = Circle()
-
-                c.generate_target()
-                c.target.set_fill(color=GREEN, opacity=0.5)
-                c.target.shift(2*RIGHT + UP).scale(0.5)
-
-                self.add(c)
-                self.play(MoveToTarget(c))
-
-    """
-
-    def __init__(self, mobject: Mobject, **kwargs) -> None:
-        self.check_validity_of_input(mobject)
-        super().__init__(mobject, mobject.target, **kwargs)
-
-    def check_validity_of_input(self, mobject: Mobject) -> None:
-        if not hasattr(mobject, "target"):
-            raise ValueError(
-                "MoveToTarget called on mobjectwithout attribute 'target'",
-            )
-
-
-class _MethodAnimation(MoveToTarget):
-    def __init__(self, mobject: Mobject, methods: list[MethodWithArgs]) -> None:
-        self.methods = methods
-        super().__init__(mobject)
-
-    def interpolate(self, alpha: float) -> None:
-        self._last_alpha = alpha
-        super().interpolate(alpha)
-
-    def finish(self) -> None:
-        # Set what is not interpolated, and go back to the last interpolated state.
-        for item in self.methods:
-            item.method.__func__(self.mobject, *item.args, **item.kwargs)
-        self.interpolate(self._last_alpha)
-        super().finish()
 
 
 class ApplyMethod(Transform):

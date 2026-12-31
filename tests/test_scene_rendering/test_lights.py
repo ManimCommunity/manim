@@ -55,9 +55,7 @@ def _image(scene):
 
 def test_a_light_moves_and_animates_like_a_mobject() -> None:
     light = PointLight(LEFT)
-    light.generate_target()
-    light.target.move_to(RIGHT).set_intensity(10)
-    animation = Transform(light, light.target)
+    animation = Transform(light, PointLight(RIGHT).set_intensity(10))
     animation.begin()
     animation.interpolate(0.5)
     np.testing.assert_allclose(light.position, [0, 0, 0])

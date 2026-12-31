@@ -9,7 +9,6 @@ from manim import (
     Dot,
     Mobject,
     Scene,
-    ValueTracker,
     Wait,
     np,
 )
@@ -142,19 +141,3 @@ def test_png_sequence_evaluates_every_frame(monkeypatch, config, using_temp_conf
     assert scene._get_manager().file_writer.frame_count == config.frame_rate
     assert scene._get_manager().file_writer.final_file_path.is_dir()
     assert (scene._get_manager().file_writer.final_file_path / "0000.png").is_file()
-
-
-def test_animate_with_changed_custom_attribute(using_temp_config):
-    """Test that animating the change of a custom attribute
-    using the animate syntax works correctly.
-    """
-
-    class CustomAnimateScene(Scene):
-        def construct(self):
-            vt = ValueTracker(0)
-            vt.custom_attribute = "hello"
-            self.play(vt.animate.set_value(42).set(custom_attribute="world"))
-            assert vt.get_value() == 42
-            assert vt.custom_attribute == "world"
-
-    CustomAnimateScene().render()

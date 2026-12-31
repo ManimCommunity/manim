@@ -51,15 +51,6 @@ def test_CounterclockwiseTransform(scene):
 
 
 @frames_comparison(last_frame=False)
-def test_MoveToTarget(scene):
-    square = Square()
-    square.generate_target()
-    square.target.shift(3 * UP)
-    scene.add(square)
-    scene.play(MoveToTarget(square))
-
-
-@frames_comparison(last_frame=False)
 def test_ApplyPointwiseFunction(scene):
     square = Square()
 

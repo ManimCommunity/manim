@@ -1,4 +1,16 @@
-from manim import RIGHT, UP, Dot, LinearTransformationScene, Vector, VGroup
+import numpy as np
+import pytest
+
+from manim import (
+    RIGHT,
+    UP,
+    Circle,
+    Dot,
+    LinearTransformationScene,
+    Square,
+    Vector,
+    VGroup,
+)
 
 __module_test__ = "vector_space_scene"
 
@@ -7,12 +19,8 @@ def test_ghost_vectors_len_and_types():
     scene = LinearTransformationScene()
     scene.leave_ghost_vectors = True
 
-    # prepare vectors (they require a vmobject as their target)
-    v1, v2 = Vector(RIGHT), Vector(RIGHT)
-    v1.target, v2.target = Vector(UP), Vector(UP)
-
     # ghost_vector addition is in this method
-    scene.get_piece_movement((v1, v2))
+    scene.get_piece_movement((Vector(RIGHT), Vector(RIGHT)), (Vector(UP), Vector(UP)))
 
     ghosts = scene.get_ghost_vectors()
     assert len(ghosts) == 1
@@ -37,6 +45,30 @@ def test_moving_mobjects_survive_plays(dry_run: None) -> None:
     scene = Moving()
     scene.render()
     assert [type(mobject) for mobject in scene.moving] == [Vector]
+
+
+def test_everything_moves_with_the_transformation(dry_run: None) -> None:
+    class Moves(LinearTransformationScene):
+        def construct(self):
+            self.vector = self.add_vector([1, 2], animate=False)
+            self.label = self.add_transformable_label(self.vector, "v", new_label="w")
+            self.dot, self.square = Dot([1, 0, 0]), Square(1).shift(UP)
+            self.add(self.dot, self.square)
+            self.add_moving_mobject(self.dot)
+            self.add_moving_mobject(self.square, target_mobject=Circle(2))
+            for _ in range(2):
+                self.apply_matrix([[2, 0], [0, 1]], run_time=0.2)
+                self.apply_matrix([[1, 0], [0, 2]], run_time=0.2)
+
+    scene = Moves()
+    scene.render()
+    np.testing.assert_allclose(scene.vector.get_end(), [4, 8, 0], atol=1e-6)
+    np.testing.assert_allclose(scene.dot.get_center(), [4, 0, 0], atol=1e-6)
+    np.testing.assert_allclose(scene.square.get_center(), [0, 4, 0], atol=1e-6)
+    # The square became a circle.
+    assert scene.square.width == pytest.approx(4)
+    # The label stays next to the middle of its vector.
+    assert np.linalg.norm(scene.label.get_center() - scene.vector.get_center()) < 1
 
 
 def test_ghosts_are_drawn_below_everything_that_moves(dry_run: None) -> None:
