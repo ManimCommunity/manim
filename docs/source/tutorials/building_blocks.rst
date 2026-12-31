@@ -222,7 +222,8 @@ Animations
 
 At the heart of manim is animation.  Generally, you can add an animation to
 your scene by calling the :meth:`~.Scene.play` method.  Playing an animation does
-not add its mobject to the scene, so call :meth:`~.Scene.add` first.
+not add its mobject to the scene, so call :meth:`~.Scene.add` first.  It does not
+remove the mobject either: call :meth:`~.Scene.remove` after an animation that hides it.
 
 .. manim:: SomeAnimations
 
@@ -239,8 +240,9 @@ not add its mobject to the scene, so call :meth:`~.Scene.add` first.
             # ... some move or rotate mobjects around...
             self.play(Rotate(square, PI/4))
 
-            # some animations remove mobjects from the screen
+            # ... and some hide mobjects, which can then be removed
             self.play(FadeOut(square))
+            self.remove(square)
 
             self.wait(1)
 

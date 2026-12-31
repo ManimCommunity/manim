@@ -50,6 +50,7 @@ r"""Animate the display or removal of a mobject from a scene.
                 ShowSubmobjectsOneByOne(objs[4]),
                 run_time=3,
             )
+            self.remove(objs[1])
 
             self.wait()
 
@@ -184,6 +185,8 @@ class Create(ShowPartial):
 class Uncreate(Create):
     """Like :class:`Create` but in reverse.
 
+    Remove the mobject from the scene after the play.
+
     Examples
     --------
     .. manim:: ShowUncreate
@@ -193,6 +196,7 @@ class Uncreate(Create):
                 square = Square()
                 self.add(square)
                 self.play(Uncreate(square))
+                self.remove(square)
 
     See Also
     --------
@@ -204,13 +208,11 @@ class Uncreate(Create):
         self,
         mobject: VMobject,
         reverse_rate_function: bool = True,
-        remover: bool = True,
         **kwargs,
     ) -> None:
         super().__init__(
             mobject,
             reverse_rate_function=reverse_rate_function,
-            remover=remover,
             **kwargs,
         )
 
@@ -319,7 +321,7 @@ class Write(DrawBorderThenFill):
             def construct(self):
                 text = Text("Hello", font_size=144)
                 self.add(text)
-                self.play(Write(text, reverse=True, remover=False))
+                self.play(Write(text, reverse=True))
 
     Tests
     -----
@@ -346,8 +348,6 @@ class Write(DrawBorderThenFill):
             lag_ratio,
         )
         self.reverse = reverse
-        if "remover" not in kwargs:
-            kwargs["remover"] = reverse
         super().__init__(
             vmobject,
             rate_func=rate_func,
@@ -386,6 +386,8 @@ class Write(DrawBorderThenFill):
 class Unwrite(Write):
     """Simulate erasing by hand a :class:`~.Text` or a :class:`~.VMobject`.
 
+    Remove the mobject from the scene after the play.
+
     Parameters
     ----------
     reverse
@@ -401,6 +403,7 @@ class Unwrite(Write):
                 text = Tex("Alice and Bob").scale(3)
                 self.add(text)
                 self.play(Unwrite(text))
+                self.remove(text)
 
     .. manim:: UnwriteReverseFalse
 
@@ -409,6 +412,7 @@ class Unwrite(Write):
                 text = Tex("Alice and Bob").scale(3)
                 self.add(text)
                 self.play(Unwrite(text, reverse=False))
+                self.remove(text)
     """
 
     def __init__(
@@ -604,7 +608,9 @@ class AddTextLetterByLetter(ShowIncreasingSubsets):
 
 
 class RemoveTextLetterByLetter(AddTextLetterByLetter):
-    """Remove a :class:`~.Text` letter by letter from the scene.
+    """Hide a :class:`~.Text` letter by letter.
+
+    Remove the text from the scene after the play.
 
     Parameters
     ----------
@@ -626,7 +632,6 @@ class RemoveTextLetterByLetter(AddTextLetterByLetter):
         time_per_char: float = 0.1,
         run_time: float | None = None,
         reverse_rate_function=True,
-        remover=True,
         **kwargs,
     ) -> None:
         super().__init__(
@@ -637,7 +642,6 @@ class RemoveTextLetterByLetter(AddTextLetterByLetter):
             time_per_char=time_per_char,
             run_time=run_time,
             reverse_rate_function=reverse_rate_function,
-            remover=remover,
             **kwargs,
         )
 
@@ -799,6 +803,9 @@ class TypeWithCursor(AddTextLetterByLetter):
 class UntypeWithCursor(TypeWithCursor):
     """Similar to :class:`~.RemoveTextLetterByLetter` , but with an additional cursor mobject at the end.
 
+    Remove the text from the scene after the play. This also removes the cursor, which is
+    a submobject of the text by then; add it again to keep showing it.
+
     Parameters
     ----------
     time_per_char
@@ -835,6 +842,7 @@ class UntypeWithCursor(TypeWithCursor):
 
                 self.add(text)
                 self.play(UntypeWithCursor(text, cursor))
+                self.remove(text)
                 self.add(cursor)
                 self.play(Blink(cursor, blinks=2))
 
@@ -846,7 +854,6 @@ class UntypeWithCursor(TypeWithCursor):
         cursor: VMobject | None = None,
         time_per_char: float = 0.1,
         reverse_rate_function=True,
-        remover=True,
         **kwargs,
     ) -> None:
         super().__init__(
@@ -854,6 +861,5 @@ class UntypeWithCursor(TypeWithCursor):
             cursor=cursor,
             time_per_char=time_per_char,
             reverse_rate_function=reverse_rate_function,
-            remover=remover,
             **kwargs,
         )

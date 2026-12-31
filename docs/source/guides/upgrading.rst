@@ -159,6 +159,13 @@ class:
             super().__init__(mobject.content, **kwargs)
             mobject.clear_content()
 
+        # The content is not part of the mobject anymore, so show it only for this play.
+        def _setup_scene(self, scene):
+            scene.add(self.mobject)
+
+        def clean_up_from_scene(self, scene):
+            scene.remove(self.mobject)
+
     self.play(ClearContent(my_mobject))
 
 Animations do not add mobjects to the scene
@@ -226,6 +233,54 @@ pass ``suspend_mobject_updating=False`` to the group as well.
 Updaters only run for mobjects in the scene. This also applies to the frame of a
 :class:`.MovingCameraScene`, which used to be added by animating it: if the frame has an
 updater, call ``self.add(self.camera.frame)``.
+
+Animations do not remove mobjects from the scene
+------------------------------------------------
+
+Animations like :class:`.FadeOut`, :class:`.Uncreate`, :class:`.Unwrite`,
+:class:`.ShowPassingFlash`, :class:`.RemoveTextLetterByLetter` and
+:class:`.UntypeWithCursor` used to remove their mobject from the scene at the end. Now
+you remove it yourself with :meth:`.Scene.remove`:
+
+.. code-block:: python
+
+    # before
+    self.play(FadeOut(circle))
+
+    # after
+    self.play(FadeOut(circle))
+    self.remove(circle)
+
+To remove a mobject in the middle of a :class:`.Succession`, use the new :class:`.Remove`
+animation:
+
+.. code-block:: python
+
+    self.play(Succession(FadeOut(circle), Remove(circle), square.animate.shift(RIGHT)))
+
+After the play, a mobject that was animated with :class:`.FadeOut` or
+:class:`.ShowPassingFlash` has its original look again, as before. If you do not remove
+it, it is visible again in the next frame.
+
+Animations still remove the mobjects that they add themselves, such as the lines of
+:class:`.Flash`, the frame of :class:`.Circumscribe` or the vertices and edges of
+:class:`.RemoveVertices` and :class:`.RemoveEdges`. Animations that replace a mobject by
+another one, such as :class:`.ReplacementTransform`, still take the first one out of the
+scene.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - The ``remover`` argument and attribute of :class:`.Animation`,
+       ``Animation.is_remover()``
+     - :meth:`.Scene.remove` after the play, or the :class:`.Remove` animation. An
+       animation class that adds mobjects in ``_setup_scene`` can remove them in
+       ``clean_up_from_scene``.
+   * - The ``remover`` argument of :class:`.Broadcast` and
+       ``ShowPassingFlashWithThinningStrokeWidth``
+     - None. They always remove the copies that they show.
 
 .. _upgrading-opengl-mobjects:
 

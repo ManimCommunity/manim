@@ -172,6 +172,7 @@ With our circle animation complete, let's move on to something a little more com
            self.play(Create(square))  # animate the creation of the square
            self.play(Transform(square, circle))  # interpolate the square into the circle
            self.play(FadeOut(square))  # fade out animation
+           self.remove(square)  # remove the square from the scene
 
 2. Render ``SquareToCircle`` by running the following command in the command line:
 
@@ -196,6 +197,7 @@ The following animation will render:
            self.play(Create(square))  # animate the creation of the square
            self.play(Transform(square, circle))  # interpolate the square into the circle
            self.play(FadeOut(square))  # fade out animation
+           self.remove(square)  # remove the square from the scene
 
 This example shows one of the primary features of Manim: the ability to
 implement complicated and mathematically intensive animations (such as cleanly
@@ -387,6 +389,7 @@ The use of ``ReplacementTransform`` or ``Transform`` is mostly up to personal pr
             self.play(Transform(a, b))
             self.play(Transform(a, c))
             self.play(FadeOut(a))
+            self.remove(a)
 
         def replacement_transform(self):
             a = Circle()
@@ -396,6 +399,7 @@ The use of ``ReplacementTransform`` or ``Transform`` is mostly up to personal pr
             self.play(ReplacementTransform(a, b))
             self.play(ReplacementTransform(b, c))
             self.play(FadeOut(c))
+            self.remove(c)
 
         def construct(self):
             self.transform()

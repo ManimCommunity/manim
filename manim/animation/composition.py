@@ -103,8 +103,6 @@ class AnimationGroup(Animation):
 
     def clean_up_from_scene(self, scene: Scene) -> None:
         for anim in self.animations:
-            if self.remover:
-                anim.remover = self.remover
             anim.clean_up_from_scene(scene)
 
     def update_mobjects(self, dt: float) -> None:
@@ -193,7 +191,8 @@ class Succession(AnimationGroup):
 
     Every animation starts when its turn comes, so a mobject that is already in the
     scene is visible until then. Use :class:`~.Add` to add it in time, for example
-    ``Succession(Create(circle), Add(square), Create(square))``.
+    ``Succession(Create(circle), Add(square), Create(square))``, and :class:`~.Remove` to
+    remove a mobject before the next animation starts.
 
     Parameters
     ----------

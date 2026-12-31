@@ -1,4 +1,4 @@
-"""Animations only add the mobjects that they create themselves to the scene."""
+"""Animations only add and remove the mobjects that they create themselves."""
 
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ from manim import (
     FocusOn,
     GrowFromCenter,
     LaggedStart,
+    Remove,
+    RemoveTextLetterByLetter,
     ReplacementTransform,
     Rotate,
     Scene,
@@ -30,8 +32,12 @@ from manim import (
     Square,
     StreamLines,
     Succession,
+    Text,
     Transform,
     TransformMatchingShapes,
+    Uncreate,
+    UntypeWithCursor,
+    Unwrite,
     VGroup,
     Wait,
     Write,
@@ -140,13 +146,79 @@ def test_replacement_transform_needs_its_mobject_in_the_scene(scene):
         scene.play(ReplacementTransform(Square(), Circle()))
 
 
-def test_fade_out_of_several_mobjects_removes_them(scene):
-    first, second, kept = Square(), VGroup(Square(), Circle()), Circle()
-    group = VGroup(second, kept)
-    scene.add(first, group)
-    scene.play(FadeOut(first, second))
+@pytest.mark.parametrize(
+    "animation",
+    [
+        FadeOut,
+        Uncreate,
+        Unwrite,
+        ShowPassingFlash,
+        lambda mobject: Write(mobject, reverse=True),
+        lambda mobject: FadeOut(*mobject),
+        lambda mobject: AnimationGroup(FadeOut(mobject), Wait()),
+        lambda mobject: Succession(Wait(), Uncreate(mobject)),
+        lambda mobject: LaggedStart(*(FadeOut(part) for part in mobject)),
+    ],
+)
+def test_playing_does_not_remove_the_mobject(scene, animation):
+    square, group = Square(), VGroup(Circle(), Circle())
+    scene.add(group, square)
+    scene.play(animation(group))
+    assert scene.mobjects == [group, square]
+
+
+def test_remove_takes_effect_when_its_turn_comes(scene):
+    first, second, kept = Square(), Circle(), Circle()
+    seen = []
+
+    def look(dt):
+        shown = scene.get_mobject_family_members()
+        seen.append((first in shown, second in shown))
+
+    scene.add_updater(look)
+    scene.add(first, VGroup(second, kept))
+    scene.play(Succession(FadeOut(first), Remove(first, second), Rotate(kept)))
+    assert seen[0] == (True, True)
+    assert seen[-1] == (False, False)
+    assert seen == sorted(seen, reverse=True)
+    assert seen.count((True, True)) == pytest.approx(len(seen) / 2, abs=2)
     assert scene.mobjects == [kept]
-    assert scene.get_mobject_family_members() == [kept]
+
+
+def test_remove_can_wait_after_removing(scene):
+    first, second = Square(), Circle()
+    scene.add(first, second)
+    scene.play(Remove(first, run_time=0.5))
+    assert scene.mobjects == [second]
+    assert scene.time == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("animation", [RemoveTextLetterByLetter, UntypeWithCursor])
+def test_removing_letters_does_not_remove_the_text(scene, animation):
+    text = Text("ab")
+    scene.add(text)
+    args = [Square()] if animation is UntypeWithCursor else []
+    scene.play(animation(text, *args))
+    assert scene.mobjects == [text]
+    assert not any(letter.get_fill_opacity() for letter in text[:2])
+
+
+@pytest.mark.parametrize("animation", [FadeOut, ShowPassingFlash])
+def test_hidden_mobjects_can_be_shown_again(scene, animation):
+    square = Square(fill_opacity=0.5)
+    points = square.points.copy()
+    scene.add(square)
+    scene.play(animation(square))
+    scene.remove(square)
+    assert scene.mobjects == []
+    np.testing.assert_allclose(square.points, points)
+    assert square.get_fill_opacity() == 0.5
+    assert square.get_stroke_opacity() == 1
+
+
+def test_remover_is_not_an_argument():
+    with pytest.raises(TypeError, match="remover"):
+        Create(Square(), remover=True)
 
 
 @pytest.mark.parametrize("suspend", [False, True])

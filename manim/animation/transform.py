@@ -864,6 +864,7 @@ class FadeTransform(Transform):
                 )
 
                 self.play(*[FadeOut(mobj) for mobj in self.mobjects])
+                self.clear()
 
     """
 
@@ -925,7 +926,6 @@ class FadeTransform(Transform):
         scene.add(self.mobject[1])
 
     def clean_up_from_scene(self, scene):
-        Animation.clean_up_from_scene(self, scene)
         scene.remove(*self.mobject.get_family())
         self.mobject[0].restore()
         scene.add(self.to_add_on_completion)
@@ -959,6 +959,7 @@ class FadeTransformPieces(FadeTransform):
                     FadeTransformPieces(src_copy, target_copy)
                 )
                 self.play(*[FadeOut(mobj) for mobj in self.mobjects])
+                self.clear()
 
     """
 

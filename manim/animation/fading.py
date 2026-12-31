@@ -10,6 +10,7 @@
             self.play(FadeIn(tex_in, shift=DOWN, scale=0.66))
             self.play(ReplacementTransform(tex_in, tex_out))
             self.play(FadeOut(tex_out, shift=DOWN * 2, scale=1.5))
+            self.remove(tex_out)
 
 """
 
@@ -148,6 +149,9 @@ class FadeIn(_Fade):
 class FadeOut(_Fade):
     r"""Fade out :class:`~.Mobject` s.
 
+    Remove the mobjects from the scene after the play. They get their original look back
+    when the animation is over, so that they can be shown again later.
+
     Parameters
     ----------
     mobjects
@@ -180,12 +184,13 @@ class FadeOut(_Fade):
                 ]
                 self.add(tex)
                 self.play(AnimationGroup(*animations, lag_ratio=0.5))
+                self.remove(tex)
 
 
     """
 
     def __init__(self, *mobjects: Mobject, **kwargs: Any) -> None:
-        super().__init__(*mobjects, remover=True, **kwargs)
+        super().__init__(*mobjects, **kwargs)
 
     def create_target(self) -> Mobject:
         return self._create_faded_mobject(fadeIn=False)

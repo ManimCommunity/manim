@@ -467,6 +467,7 @@ class VectorScene(Scene):
             FadeOut(array.get_brackets()),
         ]
         self.play(*animations)
+        self.remove(*array.get_brackets())
         # TODO: Can we delete the line below? I don't think it have any purpose.
         # y_coord, _ = (anim.mobject for anim in animations)
         self.add(y_line)

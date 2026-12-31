@@ -2341,12 +2341,15 @@ class VDict(VMobject):
                 self.wait()
 
                 self.play(Uncreate(my_dict["s"]))
+                self.remove(my_dict["s"])
                 self.wait()
 
                 self.play(FadeOut(my_dict["c"]))
+                self.remove(my_dict["c"])
                 self.wait()
 
                 self.play(FadeOut(my_dict["r"], shift=DOWN))
+                self.remove(my_dict["r"])
                 self.wait()
 
                 # you can also make a VDict from an existing dict of mobjects

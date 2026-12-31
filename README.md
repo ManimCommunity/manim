@@ -64,6 +64,7 @@ class SquareToCircle(Scene):
         self.play(Create(square))
         self.play(Transform(square, circle))
         self.play(FadeOut(square))
+        self.remove(square)
 ```
 
 In order to view the output of this scene, save the code in a file called `example.py`. Then, run the following in a terminal window:

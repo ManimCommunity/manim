@@ -602,6 +602,7 @@ Special Camera Settings
                 FadeOut(zoomed_camera_text),
                 FadeOut(frame_text)
             )
+            self.remove(zoomed_camera_text, frame_text)
             self.wait()
             self.play(ScaleInPlace(zoomed_display, 2))
             self.wait()
@@ -609,6 +610,7 @@ Special Camera Settings
             self.wait()
             self.play(self.get_zoomed_display_pop_out_animation(), unfold_camera, rate_func=lambda t: smooth(1 - t))
             self.play(Uncreate(zoomed_display_frame), FadeOut(frame))
+            self.remove(zoomed_display_frame, frame)
             self.wait()
 
 .. manim:: FixedInFrameMObjectTest
@@ -736,6 +738,7 @@ Advanced Projects
                 Transform(title, transform_title),
                 LaggedStart(*[FadeOut(obj, shift=DOWN) for obj in basel]),
             )
+            self.remove(basel)
             self.wait()
 
             grid = NumberPlane()
@@ -748,6 +751,7 @@ Advanced Projects
                 FadeIn(grid_title, shift=UP),
                 Create(grid, run_time=3, lag_ratio=0.1),
             )
+            self.remove(title)
             self.wait()
 
             grid_transform_title = Tex(

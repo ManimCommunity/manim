@@ -132,6 +132,7 @@ class ManimBanner(VGroup):
                 self.play(banner.expand())
                 self.wait()
                 self.play(Unwrite(banner))
+                self.remove(banner)
 
     .. manim:: LightThemeBanner
 
@@ -144,6 +145,7 @@ class ManimBanner(VGroup):
                 self.play(banner.expand())
                 self.wait()
                 self.play(Unwrite(banner))
+                self.remove(banner)
 
     """
 

@@ -33,6 +33,7 @@ class OpeningManim(Scene):
             Transform(title, transform_title),
             LaggedStart(*(FadeOut(obj, shift=DOWN) for obj in basel)),
         )
+        self.remove(basel)
         self.wait()
 
         grid = NumberPlane()
@@ -45,6 +46,7 @@ class OpeningManim(Scene):
             FadeIn(grid_title, shift=UP),
             Create(grid, run_time=3, lag_ratio=0.1),
         )
+        self.remove(title)
         self.wait()
 
         grid_transform_title = Tex(
@@ -84,6 +86,7 @@ class SquareToCircle(Scene):
         self.play(Create(square))
         self.play(Transform(square, circle))
         self.play(FadeOut(square))
+        self.remove(square)
 
 
 class WarpSquare(Scene):
@@ -167,6 +170,7 @@ class SpiralInExample(Scene):
         self.play(SpiralIn(shapes, fade_in_fraction=0.9))
         self.wait()
         self.play(FadeOut(shapes))
+        self.remove(shapes)
 
 
 Triangle.set_default(stroke_width=20)

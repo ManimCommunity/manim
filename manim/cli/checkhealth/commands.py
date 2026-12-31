@@ -90,6 +90,7 @@ def checkhealth() -> None:
                         FadeOut(banner, shift=UP),
                         FadeOut(text_tex_group, shift=DOWN),
                     )
+                    self.remove(banner, text_tex_group)
 
                 def construct(self) -> None:
                     self.execution_time = timeit.timeit(self._inner_construct, number=1)

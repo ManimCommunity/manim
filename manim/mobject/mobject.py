@@ -459,6 +459,7 @@ class Mobject(Generic[M]):
                     self.play(s.animate.scale(2))
                     self.play(s.animate.rotate(PI / 2))
                     self.play(Uncreate(s))
+                    self.remove(s)
 
 
         .. manim:: AnimateChainExample
@@ -470,6 +471,7 @@ class Mobject(Generic[M]):
                     self.play(Create(s))
                     self.play(s.animate.shift(RIGHT).scale(2).rotate(PI / 2))
                     self.play(Uncreate(s))
+                    self.remove(s)
 
         .. manim:: AnimateWithArgsExample
 

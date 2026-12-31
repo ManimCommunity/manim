@@ -165,6 +165,7 @@ class ElaborateSceneWithSections(Scene):
 
         self.next_section("fade out")
         self.play(FadeOut(square))
+        self.remove(square)
         self.wait()
 
 

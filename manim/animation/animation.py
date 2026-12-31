@@ -6,7 +6,7 @@ from manim._config import logger
 from manim.mobject.mobject import Group, Mobject, _AnimationBuilder
 from manim.utils.rate_functions import linear, smooth
 
-__all__ = ["Animation", "Wait", "Add"]
+__all__ = ["Animation", "Wait", "Add", "Remove"]
 
 
 from collections.abc import Callable, Iterable, Sequence
@@ -48,13 +48,10 @@ class Animation:
         after half of the animations run time.
 
     reverse_rate_function
-        Reverses the rate function of the animation. Setting ``reverse_rate_function``
-        does not have any effect on ``remover``, which needs to be set explicitly.
+        Reverses the rate function of the animation.
     name
         The name of the animation. This gets displayed while rendering the animation.
         Defaults to <class-name>(<Mobject-name>).
-    remover
-        Whether the given mobject should be removed from the scene after this animation.
     suspend_mobject_updating
         Whether updaters of the mobject should be suspended during the animation.
 
@@ -63,6 +60,9 @@ class Animation:
 
         Playing an animation does not add its mobject to the scene. Add the mobject
         with :meth:`.Scene.add` before the animation is played, or it will not be shown.
+        It is not removed either: after animations like :class:`.FadeOut` and
+        :class:`.Uncreate`, remove the mobject with :meth:`.Scene.remove`. In the middle
+        of a :class:`.Succession`, use :class:`.Add` and :class:`.Remove`.
 
     .. NOTE::
 
@@ -113,7 +113,6 @@ class Animation:
         rate_func: Callable[[float], float] = smooth,
         reverse_rate_function: bool = False,
         name: str | None = None,
-        remover: bool = False,  # remove a mobject from the screen?
         suspend_mobject_updating: bool = True,
     ) -> None:
         self._typecheck_input(mobject)
@@ -121,7 +120,6 @@ class Animation:
         self.rate_func: Callable[[float], float] = rate_func
         self.reverse_rate_function: bool = reverse_rate_function
         self.name: str | None = name
-        self.remover: bool = remover
         self.suspend_mobject_updating: bool = suspend_mobject_updating
         self.lag_ratio: float = lag_ratio
         self.starting_mobject = Mobject()
@@ -196,18 +194,15 @@ class Animation:
     def clean_up_from_scene(self, scene: Scene) -> None:
         """Clean up the :class:`~.Scene` after finishing the animation.
 
-        This includes to :meth:`~.Scene.remove` the Animation's
-        :class:`~.Mobject` if the animation is a remover.
+        This does nothing by default. Animations that add mobjects in
+        :meth:`_setup_scene` remove them here. The mobjects that an animation is given
+        are not removed.
 
         Parameters
         ----------
         scene
             The scene the animation should be cleaned up from.
         """
-        if self.is_remover():
-            # The scene may contain the submobjects without the mobject itself, for
-            # example those of a group that was only made for this animation.
-            scene.remove(*self.mobject.get_family())
 
     def _setup_scene(self, scene: Scene) -> None:
         """Set up the :class:`~.Scene` before starting the animation.
@@ -429,16 +424,6 @@ class Animation:
         self.name = name
         return self
 
-    def is_remover(self) -> bool:
-        """Test if the animation is a remover.
-
-        Returns
-        -------
-        bool
-            ``True`` if the animation is a remover, ``False`` otherwise.
-        """
-        return self.remover
-
     @classmethod
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -640,6 +625,10 @@ class Add(Animation):
                     )
                 )
                 self.wait()
+
+    See Also
+    --------
+    :class:`Remove`
     """
 
     def __init__(
@@ -659,6 +648,83 @@ class Add(Animation):
         pass
 
     def clean_up_from_scene(self, scene: Scene) -> None:
+        pass
+
+    def update_mobjects(self, dt: float) -> None:
+        pass
+
+    def interpolate(self, alpha: float) -> None:
+        pass
+
+
+class Remove(Animation):
+    """Remove Mobjects from a scene, without animating them in any other way. This
+    is similar to the :meth:`.Scene.remove` method, but :class:`Remove` is an
+    animation which can be grouped into other animations.
+
+    The mobjects are removed as soon as the animation starts. In a :class:`.Succession`,
+    this is when its turn comes. An :class:`.AnimationGroup` starts all of its animations
+    at once. Animations like :class:`.ReplacementTransform` add their target when the whole
+    play ends, so remove such a target with :meth:`.Scene.remove` after the play.
+
+    Parameters
+    ----------
+    mobjects
+        One :class:`~.Mobject` or more to remove from a scene.
+    run_time
+        The duration of the animation after removing the ``mobjects``. Defaults
+        to 0, which means this is an instant animation without extra wait time
+        after removing them.
+    **kwargs
+        Additional arguments to pass to the parent :class:`Animation` class.
+
+    Examples
+    --------
+
+    .. manim:: DefaultRemoveScene
+
+        class DefaultRemoveScene(Scene):
+            def construct(self):
+                text_1 = Text("I will be removed with Remove!")
+                text_2 = Text("Me too!")
+                text_3 = Text("And me!")
+                texts = VGroup(text_1, text_2, text_3).arrange(DOWN)
+                rect = SurroundingRectangle(texts, buff=0.5)
+
+                self.add(rect, text_1, text_2, text_3)
+                self.play(
+                    Uncreate(rect, run_time=3.0),
+                    Succession(
+                        Wait(1.0),
+                        # You can Remove a Mobject in the middle of an animation...
+                        Remove(text_1),
+                        Wait(1.0),
+                        # ...or multiple Mobjects at once!
+                        Remove(text_2, text_3),
+                    ),
+                )
+                self.remove(rect)
+                self.wait()
+
+    See Also
+    --------
+    :class:`Add`
+    """
+
+    def __init__(
+        self, *mobjects: Mobject, run_time: float = 0.0, **kwargs: Any
+    ) -> None:
+        mobject = mobjects[0] if len(mobjects) == 1 else Group(*mobjects)
+        super().__init__(mobject, run_time=run_time, **kwargs)
+
+    def _setup_scene(self, scene: Scene) -> None:
+        # Several mobjects are in a new group, which is not in the scene itself.
+        scene.remove(self.mobject, *self.mobject.submobjects)
+
+    def begin(self) -> None:
+        pass
+
+    def finish(self) -> None:
         pass
 
     def update_mobjects(self, dt: float) -> None:

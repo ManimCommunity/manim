@@ -31,8 +31,6 @@ class Broadcast(LaggedStart):
         The final stroke opacity of the mobjects emitted from the broadcast, by default 0.
     initial_width
         The initial width of the mobjects, by default 0.0.
-    remover
-        Whether the mobjects should be removed from the scene after the animation, by default True.
     lag_ratio
         The time between each iteration of the mobject, by default 0.2.
     run_time
@@ -59,7 +57,6 @@ class Broadcast(LaggedStart):
         initial_opacity: float = 1,
         final_opacity: float = 0,
         initial_width: float = 0.0,
-        remover: bool = True,
         lag_ratio: float = 0.2,
         run_time: float = 3,
         **kwargs: Any,
@@ -92,10 +89,14 @@ class Broadcast(LaggedStart):
             else:
                 mob.set_stroke(opacity=self.initial_opacity)
 
-            anims.append(Restore(mob, remover=remover))
+            anims.append(Restore(mob))
 
         super().__init__(*anims, run_time=run_time, lag_ratio=lag_ratio, **kwargs)
 
     def _setup_scene(self, scene: Scene) -> None:
         super()._setup_scene(scene)
         scene.add(self.group)
+
+    def clean_up_from_scene(self, scene: Scene) -> None:
+        super().clean_up_from_scene(scene)
+        scene.remove(self.group)

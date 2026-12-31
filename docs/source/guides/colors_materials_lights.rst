@@ -196,6 +196,7 @@ plain :class:`.Scene` has no light.
             self.add(warm)
             self.play(warm.animate.move_to(4 * DOWN + 2 * OUT))
             self.play(FadeOut(warm))
+            self.remove(warm)
 
 What the renderers approximate
 ------------------------------

@@ -135,8 +135,7 @@ class RemoveVertices(AnimationGroup):
     vertices
         Identifiers of the vertices to remove.
     animation
-        The animation played for each removed vertex and edge. It should remove
-        its mobject from the scene.
+        The animation played for each removed vertex and edge.
     kwargs
         Additional arguments to be passed to the ``animation`` of each vertex and edge.
 
@@ -175,6 +174,10 @@ class RemoveVertices(AnimationGroup):
         super()._setup_scene(scene)
         # They are not part of the graph anymore.
         scene.add(*self.group)
+
+    def clean_up_from_scene(self, scene: Scene) -> None:
+        super().clean_up_from_scene(scene)
+        scene.remove(*self.group)
 
 
 class AddEdges(AnimationGroup):
@@ -260,8 +263,7 @@ class RemoveEdges(AnimationGroup):
     edges
         The edges to remove, as tuples of vertex identifiers.
     animation
-        The animation played for each removed edge. It should remove its mobject from
-        the scene.
+        The animation played for each removed edge.
     kwargs
         Additional arguments to be passed to the ``animation`` of each edge.
 
@@ -297,3 +299,7 @@ class RemoveEdges(AnimationGroup):
         super()._setup_scene(scene)
         # They are not part of the graph anymore.
         scene.add(*self.group)
+
+    def clean_up_from_scene(self, scene: Scene) -> None:
+        super().clean_up_from_scene(scene)
+        scene.remove(*self.group)

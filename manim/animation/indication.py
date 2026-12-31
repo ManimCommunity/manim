@@ -18,6 +18,7 @@ Examples
                     underline = Underline(names[i])
                     self.add(underline)
                     self.play(ShowPassingFlash(underline))
+                    self.remove(underline)
                 else:
                     self.play(indications[i](names[i]))
                 next_name = names[(i+1)%len(names)]
@@ -26,6 +27,7 @@ Examples
                     FadeOut(names[i], shift=UP*1.5),
                     FadeIn(next_name, shift=UP*1.5),
                 ))
+                self.remove(names[i])
 
 """
 
@@ -111,17 +113,20 @@ class FocusOn(Transform):
         self.focus_point = focus_point
         self.color = color
         self.opacity = opacity
-        remover = True
         starting_dot = Dot(
             radius=config.frame_x_radius + config.frame_y_radius,
             stroke_width=0,
             fill_color=self.color,
             fill_opacity=0,
         )
-        super().__init__(starting_dot, run_time=run_time, remover=remover, **kwargs)
+        super().__init__(starting_dot, run_time=run_time, **kwargs)
 
     def _setup_scene(self, scene: Scene) -> None:
         scene.add(self.mobject)
+
+    def clean_up_from_scene(self, scene: Scene) -> None:
+        super().clean_up_from_scene(scene)
+        scene.remove(self.mobject)
 
     def create_target(self) -> Dot:
         little_dot = Dot(radius=0)
@@ -261,6 +266,10 @@ class Flash(AnimationGroup):
         super()._setup_scene(scene)
         scene.add(self.lines)
 
+    def clean_up_from_scene(self, scene: Scene) -> None:
+        super().clean_up_from_scene(scene)
+        scene.remove(self.lines)
+
     def create_lines(self) -> VGroup[Line]:
         lines: VGroup[Line] = VGroup()
         for angle in np.arange(0, TAU, TAU / self.num_lines):
@@ -286,6 +295,9 @@ class Flash(AnimationGroup):
 
 class ShowPassingFlash(ShowPartial):
     r"""Show only a sliver of the VMobject each frame.
+
+    Remove the mobject from the scene after the play. It is whole again when the animation
+    is over.
 
     Parameters
     ----------
@@ -313,6 +325,7 @@ class ShowPassingFlash(ShowPartial):
                         run_time=2,
                         time_width=time_width
                     ))
+                    self.remove(flash)
 
     See Also
     --------
@@ -324,7 +337,7 @@ class ShowPassingFlash(ShowPartial):
         self, mobject: VMobject, time_width: float = 0.1, **kwargs: Any
     ) -> None:
         self.time_width = time_width
-        super().__init__(mobject, remover=True, **kwargs)
+        super().__init__(mobject, **kwargs)
 
     def _get_bounds(self, alpha: float) -> tuple[float, float]:
         tw = self.time_width
@@ -346,12 +359,10 @@ class ShowPassingFlashWithThinningStrokeWidth(AnimationGroup):
         vmobject: VMobject,
         n_segments: int = 10,
         time_width: float = 0.1,
-        remover: bool = True,
         **kwargs: Any,
     ):
         self.n_segments = n_segments
         self.time_width = time_width
-        self.remover = remover
         max_stroke_width = vmobject.get_stroke_width()
         max_time_width = kwargs.pop("time_width", self.time_width)
         super().__init__(
@@ -372,6 +383,10 @@ class ShowPassingFlashWithThinningStrokeWidth(AnimationGroup):
     def _setup_scene(self, scene: Scene) -> None:
         super()._setup_scene(scene)
         scene.add(*self.group)
+
+    def clean_up_from_scene(self, scene: Scene) -> None:
+        super().clean_up_from_scene(scene)
+        scene.remove(*self.group)
 
 
 class ApplyWave(Homotopy):
@@ -689,6 +704,10 @@ class Circumscribe(Succession):
     def _setup_scene(self, scene: Scene) -> None:
         super()._setup_scene(scene)
         scene.add(self.frame)
+
+    def clean_up_from_scene(self, scene: Scene) -> None:
+        super().clean_up_from_scene(scene)
+        scene.remove(self.frame)
 
 
 class Blink(Succession):

@@ -69,6 +69,7 @@ class TexFontTemplateLibrary(Scene):
             self.play(Create(x))
             self.wait(1)
             self.play(FadeOut(x))
+            self.remove(x)
 
         examples = [
             TexFontTemplates.american_typewriter,  # "American Typewriter"

@@ -131,6 +131,7 @@ class SurfaceExample(ThreeDScene):
             Create(wireframe, lag_ratio=0.01, run_time=3),
         )
         self.play(FadeOut(wireframe))
+        self.remove(wireframe)
         self.play(Rotate(surface, PI / 2), run_time=2)
         for mob in surfaces[1:]:
             mob.rotate(PI / 2)

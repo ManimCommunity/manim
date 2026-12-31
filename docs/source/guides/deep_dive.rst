@@ -40,6 +40,7 @@ this article, we will focus on the following toy example::
             self.play(blue_circle.animate.shift(RIGHT))
             self.wait()
             self.play(FadeOut(blue_circle, small_dot))
+            self.remove(blue_circle, small_dot)
 
 Before we go into details or even look at the rendered output of this scene,
 let us first describe verbally what happens in this *manimation*. In the first
@@ -52,7 +53,7 @@ then a :class:`.Dot` is created (Where do you guess the dot is located when
 it is first added to the scene? Answering this already requires detailed
 knowledge about the render process.). The dot has an updater attached to it, and
 as the circle moves right, the dot moves with it. In the end, all mobjects are
-faded out.
+faded out and removed from the scene.
 
 Actually rendering the code yields the following video:
 
@@ -72,6 +73,7 @@ Actually rendering the code yields the following video:
             self.play(blue_circle.animate.shift(RIGHT))
             self.wait()
             self.play(FadeOut(blue_circle, small_dot))
+            self.remove(blue_circle, small_dot)
 
 
 For this example, the output (fortunately) coincides with our expectations.
@@ -218,6 +220,7 @@ have created a file ``toy_example.py`` which looks like this::
             self.play(blue_circle.animate.shift(RIGHT))
             self.wait()
             self.play(FadeOut(blue_circle, small_dot))
+            self.remove(blue_circle, small_dot)
 
     with tempconfig({"quality": "medium_quality", "preview": True}):
         scene = ToyExample()
@@ -1069,7 +1072,10 @@ Completing the render loop
 
 The last few steps of the run loop are not too exciting: for every animation,
 the corresponding :meth:`.Animation.finish` and
-:meth:`.Animation.clean_up_from_scene` methods are called.
+:meth:`.Animation.clean_up_from_scene` methods are called. In the latter, animations
+like :class:`.Flash` remove the mobjects that they added themselves. The mobjects passed
+to an animation stay in the scene, which is why our toy example removes ``blue_circle``
+and ``small_dot`` after it plays :class:`.FadeOut`.
 
 .. NOTE::
 

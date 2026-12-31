@@ -509,6 +509,7 @@ class Star(Polygon):
                 self.add(pentagram, star)
                 self.play(Create(star), run_time=3)
                 self.play(FadeOut(star), run_time=2)
+                self.remove(star)
 
     .. manim:: DifferentDensitiesExample
         :save_last_frame:

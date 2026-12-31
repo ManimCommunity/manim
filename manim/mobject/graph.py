@@ -1185,6 +1185,7 @@ class GenericGraph(Group):
                                                      3*UP*np.sin(ind/7 * PI))
                                 for ind, v in enumerate(G.vertices)])
                     self.play(Uncreate(G))
+                    self.remove(G)
 
         """
         return cls(list(nxgraph.nodes), list(nxgraph.edges), **kwargs)

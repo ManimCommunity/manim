@@ -1146,6 +1146,7 @@ class MarkupText(SVGMobject):
                     FadeOut(njust_title),
                     FadeIn(just_title),
                 )
+                self.remove(not_justified_text, njust_title)
                 self.wait(1)
 
     Tests

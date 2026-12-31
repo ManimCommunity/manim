@@ -6,12 +6,11 @@ import pytest
 
 from manim.animation.animation import Animation, Wait
 from manim.animation.composition import AnimationGroup, LaggedStartMap, Succession
-from manim.animation.creation import Create, Write
 from manim.animation.fading import FadeIn, FadeOut
 from manim.constants import DOWN, UP
 from manim.mobject.geometry.arc import Circle
 from manim.mobject.geometry.line import Line
-from manim.mobject.geometry.polygram import RegularPolygon, Square
+from manim.mobject.geometry.polygram import Square
 from manim.mobject.types.vectorized_mobject import VGroup
 from manim.scene.scene import Scene
 from manim.utils.rate_functions import linear, there_and_back
@@ -131,46 +130,6 @@ def test_animationgroup_with_wait():
     timings = animation_group.anims_with_timings
 
     assert timings.tolist() == [(wait, 0.0, 1.0), (sqr_anim, 1.0, 2.0)]
-
-
-@pytest.mark.parametrize(
-    ("animation_remover", "animation_group_remover"),
-    [(False, True), (True, False)],
-)
-def test_animationgroup_is_passing_remover_to_animations(
-    animation_remover, animation_group_remover
-):
-    scene = Scene()
-    sqr_animation = Create(Square(), remover=animation_remover)
-    circ_animation = Write(Circle(), remover=animation_remover)
-    animation_group = AnimationGroup(
-        sqr_animation, circ_animation, remover=animation_group_remover
-    )
-
-    scene.play(animation_group)
-    scene.wait(0.1)
-
-    assert sqr_animation.remover
-    assert circ_animation.remover
-
-
-def test_animationgroup_is_passing_remover_to_nested_animationgroups():
-    scene = Scene()
-    sqr_animation = Create(Square())
-    circ_animation = Write(Circle(), remover=True)
-    polygon_animation = Create(RegularPolygon(5))
-    animation_group = AnimationGroup(
-        AnimationGroup(sqr_animation, polygon_animation),
-        circ_animation,
-        remover=True,
-    )
-
-    scene.play(animation_group)
-    scene.wait(0.1)
-
-    assert sqr_animation.remover
-    assert circ_animation.remover
-    assert polygon_animation.remover
 
 
 def test_animationgroup_calls_finish():
