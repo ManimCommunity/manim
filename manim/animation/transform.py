@@ -23,7 +23,6 @@ __all__ = [
     "ApplyComplexFunction",
     "CyclicReplace",
     "Swap",
-    "TransformAnimations",
 ]
 
 import inspect
@@ -44,7 +43,6 @@ from manim.data_structures import MethodWithArgs
 from manim.mobject.mobject import Group, Mobject
 from manim.mobject.types.vectorized_mobject import VGroup
 from manim.utils.paths import path_along_arc, path_along_circles
-from manim.utils.rate_functions import smooth, squish_rate_func
 
 if TYPE_CHECKING:
     from manim.scene.scene import Scene
@@ -840,44 +838,6 @@ class Swap(CyclicReplace):
                 self.play(Swap(text_group))
                 self.wait()
     """
-
-
-# TODO, this may be deprecated...worth reimplementing?
-class TransformAnimations(Transform):
-    def __init__(
-        self,
-        start_anim: LaggedAnimation,
-        end_anim: LaggedAnimation,
-        **kwargs,
-    ) -> None:
-        self.start_anim = start_anim
-        self.end_anim = end_anim
-        if "run_time" in kwargs:
-            self.run_time = kwargs.pop("run_time")
-        else:
-            self.run_time = max(start_anim.run_time, end_anim.run_time)
-        for anim in start_anim, end_anim:
-            anim.run_time = self.run_time
-        if (
-            start_anim.starting_mobject is not None
-            and end_anim.starting_mobject is not None
-            and start_anim.starting_mobject.get_num_points()
-            != end_anim.starting_mobject.get_num_points()
-        ):
-            start_anim.starting_mobject.align_data(end_anim.starting_mobject)
-            for anim in start_anim, end_anim:
-                if isinstance(anim, Transform) and anim.starting_mobject is not None:
-                    anim.starting_mobject.align_data(anim.target_mobject)
-
-        super().__init__(start_anim.mobject, end_anim.mobject, **kwargs)
-        # Rewire starting and ending mobjects
-        start_anim.mobject = self.starting_mobject
-        end_anim.mobject = self.target_mobject
-
-    def interpolate(self, alpha: float) -> None:
-        self.start_anim.interpolate(alpha)
-        self.end_anim.interpolate(alpha)
-        super().interpolate(squish_rate_func(smooth)(alpha))
 
 
 class FadeTransform(Transform):

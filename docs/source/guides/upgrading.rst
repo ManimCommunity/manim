@@ -620,6 +620,8 @@ the scene when the play starts.
        ``get_all_families_zipped()``, ``interpolate_submobject()`` and ``get_sub_alpha()``
        of :class:`.Animation`
      - The same of :class:`.LaggedAnimation`
+   * - ``TransformAnimations``
+     - None. It did not work.
    * - ``Animation.update_mobjects()``, ``Animation.get_all_mobjects_to_update()``
      - None. Animations do not update their copies of the mobject, see
        :ref:`upgrading-suspend-updating`.
