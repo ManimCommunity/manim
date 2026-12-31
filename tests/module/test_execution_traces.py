@@ -2,7 +2,7 @@
 
 import pytest
 
-from manim import Animation, Scene, Square, tempconfig
+from manim import MobjectAnimation, Scene, Square, tempconfig
 
 
 @pytest.mark.parametrize("backend", ["cairo", "opengl"])
@@ -27,7 +27,7 @@ def test_animation_clock_trace(backend, duration, skip):
         scene.skip_animations = skip
         scene.add(Square())
 
-        class Probe(Animation):
+        class Probe(MobjectAnimation):
             def begin(self):
                 trace.append(("begin", scene.time))
                 super().begin()

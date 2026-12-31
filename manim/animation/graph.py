@@ -114,8 +114,7 @@ class AddVertices(AnimationGroup):
             vertex_mobjects=vertex_mobjects,
         )
         super().__init__(
-            *(animation(vertex[-1], **kwargs) for vertex in self.created_vertices),
-            group=graph,
+            *(animation(vertex[-1], **kwargs) for vertex in self.created_vertices)
         )
 
     def begin(self) -> None:
@@ -174,21 +173,19 @@ class RemoveVertices(AnimationGroup):
     ) -> None:
         self.scene = scene
         self.graph = graph
+        self.removed_mobjects = graph.remove_vertices(*vertices)
         super().__init__(
-            *(
-                animation(mobject, **kwargs)
-                for mobject in graph.remove_vertices(*vertices)
-            )
+            *(animation(mobject, **kwargs) for mobject in self.removed_mobjects)
         )
 
     def begin(self) -> None:
         super().begin()
         # They are not part of the graph anymore.
-        self.scene.add(*self.group)
+        self.scene.add(*self.removed_mobjects)
 
     def finish(self) -> None:
         super().finish()
-        self.scene.remove(*self.group)
+        self.scene.remove(*self.removed_mobjects)
 
 
 class AddEdges(AnimationGroup):
@@ -256,10 +253,7 @@ class AddEdges(AnimationGroup):
             edge_config=edge_config,
             **(vertex_options or {}),
         )
-        super().__init__(
-            *(animation(mobject, **kwargs) for mobject in added_mobjects),
-            group=graph,
-        )
+        super().__init__(*(animation(mobject, **kwargs) for mobject in added_mobjects))
 
     def begin(self) -> None:
         # The updater of the graph would show the new edges in full.
@@ -318,15 +312,16 @@ class RemoveEdges(AnimationGroup):
     ) -> None:
         self.scene = scene
         self.graph = graph
+        self.removed_mobjects = graph.remove_edges(*edges)
         super().__init__(
-            *(animation(mobject, **kwargs) for mobject in graph.remove_edges(*edges))
+            *(animation(mobject, **kwargs) for mobject in self.removed_mobjects)
         )
 
     def begin(self) -> None:
         super().begin()
         # They are not part of the graph anymore.
-        self.scene.add(*self.group)
+        self.scene.add(*self.removed_mobjects)
 
     def finish(self) -> None:
         super().finish()
-        self.scene.remove(*self.group)
+        self.scene.remove(*self.removed_mobjects)

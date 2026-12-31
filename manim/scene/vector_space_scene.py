@@ -1285,7 +1285,6 @@ class LinearTransformationScene(VectorScene):
                 self.get_transformable_label_movement(),
                 self.get_moving_mobject_movement(function),
             ]
-            + [Animation(f_mob) for f_mob in self.foreground_mobjects]
             + added_anims
         )
         # Draw what moves above the ghosts that were just added for it.

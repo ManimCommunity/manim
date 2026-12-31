@@ -124,9 +124,9 @@ def test_frames_are_not_drawn_when_nothing_takes_them(tmp_path: Path) -> None:
 
 
 def test_a_failed_play_closes_its_progress_bar(tmp_path):
-    from manim import Animation
+    from manim import MobjectAnimation
 
-    class FailsHalfway(Animation):
+    class FailsHalfway(MobjectAnimation):
         def interpolate_mobject(self, alpha):
             if alpha > 0.5:
                 raise RuntimeError("failed halfway")

@@ -87,7 +87,7 @@ if TYPE_CHECKING:
     from manim.mobject.three_d.mesh import MeshMobject
 
 from manim._config import config
-from manim.animation.animation import Animation, LaggedAnimation
+from manim.animation.animation import LaggedAnimation, MobjectAnimation, Wait
 from manim.animation.composition import Succession
 from manim.constants import RIGHT, TAU
 from manim.mobject.mobject import Group, Mobject, _supports
@@ -435,7 +435,7 @@ class Unwrite(Write):
         )
 
 
-class SpiralIn(Animation):
+class SpiralIn(MobjectAnimation):
     r"""Create the Mobject with sub-Mobjects flying in on spiral trajectories.
 
     Parameters
@@ -504,7 +504,7 @@ class SpiralIn(Animation):
             shape.set_stroke(opacity=new_stroke_opacity)
 
 
-class ShowIncreasingSubsets(Animation):
+class ShowIncreasingSubsets(MobjectAnimation):
     """Show one submobject at a time, leaving all previous ones displayed on screen.
 
     Examples
@@ -643,7 +643,7 @@ class AddTextWordByWord(Succession):
             *(
                 [
                     ShowIncreasingSubsets(word, run_time=tpc * len(word)),
-                    Animation(word, run_time=0.005 * len(word) ** 1.5),
+                    Wait(0.005 * len(word) ** 1.5),
                 ]
                 for word in text_mobject
             )

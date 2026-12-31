@@ -6,7 +6,7 @@ __all__ = ["Rotating", "Rotate"]
 
 from typing import TYPE_CHECKING, Any
 
-from manim.animation.animation import Animation
+from manim.animation.animation import MobjectAnimation
 from manim.animation.transform import Transform
 from manim.constants import OUT, PI, TAU
 
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from manim.typing import Point3DLike, Vector3DLike
 
 
-class Rotating(Animation):
+class Rotating(MobjectAnimation):
     """Animation that rotates a Mobject.
 
     Parameters
@@ -36,7 +36,7 @@ class Rotating(Animation):
     run_time
         The duration of the animation in seconds.
     **kwargs
-        Additional keyword arguments passed to :class:`~.Animation`.
+        Additional keyword arguments passed to :class:`~.MobjectAnimation`.
 
     Examples
     --------

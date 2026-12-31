@@ -35,7 +35,7 @@ class SceneWithMultipleCalls(Scene):
         for _i in range(10):
             square = Square()
             self.add(square)
-            self.play(Animation(square))
+            self.play(MobjectAnimation(square))
 
 
 class SceneWithMultipleWaitCalls(Scene):

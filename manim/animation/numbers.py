@@ -8,12 +8,12 @@ __all__ = ["ChangingDecimal", "ChangeDecimalToValue"]
 from collections.abc import Callable
 from typing import Any
 
-from manim.animation.animation import Animation
+from manim.animation.animation import MobjectAnimation
 from manim.mobject.text.numbers import DecimalNumber
 from manim.utils.bezier import interpolate
 
 
-class ChangingDecimal(Animation):
+class ChangingDecimal(MobjectAnimation):
     """Animate a :class:`~.DecimalNumber` to values specified by a user-supplied function.
 
     Parameters

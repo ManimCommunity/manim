@@ -9,13 +9,13 @@ import operator as op
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from manim.animation.animation import Animation
+from manim.animation.animation import MobjectAnimation
 
 if TYPE_CHECKING:
     from manim.mobject.mobject import Mobject
 
 
-class UpdateFromFunc(Animation):
+class UpdateFromFunc(MobjectAnimation):
     """
     update_function of the form func(mobject), presumably
     to be used when the state of one mobject is dependent
@@ -54,7 +54,7 @@ class UpdateFromAlphaFunc(UpdateFromFunc):
         self.update_function(self.mobject, alpha)
 
 
-class MaintainPositionRelativeTo(Animation):
+class MaintainPositionRelativeTo(MobjectAnimation):
     def __init__(
         self, mobject: Mobject, tracked_mobject: Mobject, **kwargs: Any
     ) -> None:

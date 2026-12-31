@@ -7,7 +7,6 @@ import pytest
 from manim import (
     RIGHT,
     Add,
-    Animation,
     AnimationGroup,
     ApplyWave,
     ChangeDecimalToValue,
@@ -23,6 +22,7 @@ from manim import (
     LaggedAnimation,
     LaggedStart,
     Line,
+    MobjectAnimation,
     MoveAlongPath,
     PhaseFlow,
     Remove,
@@ -89,7 +89,7 @@ def test_groups_have_a_lag_ratio(group):
 @pytest.mark.parametrize(
     "make",
     [
-        Animation,
+        MobjectAnimation,
         Rotating,
         ShowIncreasingSubsets,
         SpiralIn,
@@ -113,7 +113,7 @@ def test_other_animations_have_none(pair, make):
 @pytest.mark.parametrize(
     ("base", "kwargs", "expected"),
     [
-        (Animation, {}, [0.25, 0.25]),
+        (MobjectAnimation, {}, [0.25, 0.25]),
         (LaggedAnimation, {}, [0.25, 0.25]),
         (LaggedAnimation, {"lag_ratio": 1}, [0.5, 0]),
     ],

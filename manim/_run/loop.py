@@ -324,7 +324,8 @@ class _RunLoop:
             return False
         assert scene.animations is not None
         roots: list[Mobject] = [*scene.mobjects]
-        roots += [a.mobject for a in scene.animations if a.mobject is not None]
+        for animation in scene.animations:
+            roots += animation.get_mobjects()
         return not any(
             mobject.get_updaters() for root in roots for mobject in root.get_family()
         )

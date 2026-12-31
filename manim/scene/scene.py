@@ -1489,7 +1489,7 @@ class Scene:
         # last: this step was just applied to the mobjects, and the next interpolation
         # starts from the copies.
         for animation in self.animations:
-            animation.update_mobjects(dt)
+            animation.update(dt)
         self.update_self(dt)
 
     def add_subcaption(

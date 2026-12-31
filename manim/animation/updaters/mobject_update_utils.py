@@ -186,6 +186,7 @@ def turn_animation_into_updater(
     cycle: bool = False,
     delay: float = 0,
     rate_func: Callable[[float], float] = smooth,
+    mobject: Mobject | None = None,
     **kwargs,
 ) -> Mobject:
     """
@@ -197,6 +198,10 @@ def turn_animation_into_updater(
 
     The ``delay`` parameter is the delay (in seconds) before the animation starts. The
     ``rate_func`` is applied to the progress of the animation, as in :meth:`.Scene.play`.
+
+    The updater is added to ``mobject``, by default the mobject of a
+    :class:`.MobjectAnimation`. Other animations, such as an :class:`.AnimationGroup`,
+    have none, so pass a mobject that is in the scene.
 
     Examples
     --------
@@ -215,7 +220,13 @@ def turn_animation_into_updater(
                 self.add(banner)
                 self.play(banner.expand(), run_time=0.5)
     """
-    mobject = animation.mobject
+    # Local import to avoid an import cycle.
+    from manim.animation.animation import MobjectAnimation
+
+    if mobject is None:
+        if not isinstance(animation, MobjectAnimation):
+            raise TypeError(f"{animation} has no mobject. Pass one as mobject=...")
+        mobject = animation.mobject
     animation.begin()
     animation.total_time = -delay
 
@@ -227,7 +238,7 @@ def turn_animation_into_updater(
             if run_time <= 0:
                 # instantly snap to final state once, then remove updater
                 animation.interpolate(rate_func(1))
-                animation.update_mobjects(dt)
+                animation.update(dt)
                 animation.finish()
                 m.remove_updater(update)
                 return
@@ -243,7 +254,7 @@ def turn_animation_into_updater(
                     m.remove_updater(update)
                     return
             animation.interpolate(rate_func(alpha))
-            animation.update_mobjects(dt)
+            animation.update(dt)
         animation.total_time += dt
 
     mobject.add_updater(update)

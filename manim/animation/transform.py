@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from manim.animation.animation import Animation, LaggedAnimation
+from manim.animation.animation import LaggedAnimation, MobjectAnimation
 from manim.constants import (
     DEFAULT_POINTWISE_FUNCTION_RUN_TIME,
     DEGREES,
@@ -264,6 +264,9 @@ class Transform(LaggedAnimation):
                 # those of a group that was only made for this animation.
                 scene.add(self.mobject)
             scene.replace(self.mobject, self.target_mobject)
+
+    def get_mobjects(self) -> list[Mobject]:
+        return [self.mobject, self.target_mobject]
 
     def get_all_mobjects(self) -> Sequence[Mobject]:
         return [
@@ -843,8 +846,8 @@ class Swap(CyclicReplace):
 class TransformAnimations(Transform):
     def __init__(
         self,
-        start_anim: Animation,
-        end_anim: Animation,
+        start_anim: MobjectAnimation,
+        end_anim: MobjectAnimation,
         **kwargs,
     ) -> None:
         self.start_anim = start_anim
@@ -954,7 +957,7 @@ class FadeTransform(Transform):
         end, it is set to be the other way around.
         """
         self.ending_mobject = self.mobject.copy()
-        Animation.begin(self)
+        MobjectAnimation.begin(self)
         # Both 'start' and 'end' consists of the source and target mobjects.
         # At the start, the target should be faded replacing the source,
         # and at the end it should be the other way around.
@@ -983,7 +986,7 @@ class FadeTransform(Transform):
         ]
 
     def get_all_families_zipped(self):
-        return Animation.get_all_families_zipped(self)
+        return MobjectAnimation.get_all_families_zipped(self)
 
     def finish(self) -> None:
         self.scene.remove(*self.mobject.get_family())

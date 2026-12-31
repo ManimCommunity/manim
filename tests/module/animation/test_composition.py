@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from manim.animation.animation import Animation, Wait
+from manim.animation.animation import Animation, MobjectAnimation, Wait
 from manim.animation.composition import AnimationGroup, LaggedStartMap, Succession
 from manim.animation.fading import FadeIn, FadeOut
 from manim.constants import DOWN, UP
@@ -127,7 +127,7 @@ def test_animationgroup_with_wait():
 
 
 def test_animationgroup_calls_finish():
-    class MyAnimation(Animation):
+    class MyAnimation(MobjectAnimation):
         def __init__(self, mobject):
             super().__init__(mobject)
             self.finished = False
@@ -166,7 +166,7 @@ def test_laggedstartmap_default_arg_creator_keeps_submobject_whole():
 
     received_args = []
 
-    class RecordingAnimation(Animation):
+    class RecordingAnimation(MobjectAnimation):
         def __init__(self, *args, **kwargs):
             received_args.append(args)
             super().__init__(args[0], **kwargs)

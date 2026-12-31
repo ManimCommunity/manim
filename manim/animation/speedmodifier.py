@@ -177,10 +177,12 @@ class ChangeSpeed(Animation):
             init_speed = final_speed
 
         super().__init__(
-            self.anim.mobject,
             run_time=scaled_total_time * self.anim.run_time,
             **kwargs,
         )
+
+    def __str__(self) -> str:
+        return f"{self.__class__.__name__}({self.anim})"
 
     def get_scaled_total_time(self) -> float:
         """The time taken by the animation under the assumption that the ``run_time`` is 1."""
@@ -254,8 +256,8 @@ class ChangeSpeed(Animation):
             self.t = new_t
         self.anim.interpolate(new_t)
 
-    def update_mobjects(self, dt: float) -> None:
-        self.anim.update_mobjects(dt)
+    def update(self, dt: float) -> None:
+        self.anim.update(dt)
 
     def finish(self) -> None:
         ChangeSpeed.is_changing_dt = self._changes_dt = False
@@ -263,3 +265,6 @@ class ChangeSpeed(Animation):
 
     def begin(self) -> None:
         self.anim.begin()
+
+    def get_mobjects(self) -> list[Mobject]:
+        return self.anim.get_mobjects()

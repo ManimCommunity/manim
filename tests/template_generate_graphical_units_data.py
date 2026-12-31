@@ -13,7 +13,7 @@ class YourClassTest(Scene):  # e.g. RoundedRectangleTest
     def construct(self):
         circle = Circle()
         self.add(circle)
-        self.play(Animation(circle))
+        self.play(Create(circle))
 
 
 set_test_scene(

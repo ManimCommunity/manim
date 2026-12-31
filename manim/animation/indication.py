@@ -276,7 +276,7 @@ class Flash(AnimationGroup):
 
         self.lines = self.create_lines()
         animations = self.create_line_anims()
-        super().__init__(*animations, group=self.lines)
+        super().__init__(*animations)
 
     def begin(self) -> None:
         super().begin()
@@ -384,15 +384,15 @@ class ShowPassingFlashWithThinningStrokeWidth(AnimationGroup):
         self.time_width = time_width
         max_stroke_width = vmobject.get_stroke_width()
         max_time_width = kwargs.pop("time_width", self.time_width)
+        self.copies = [
+            vmobject.copy().set_stroke(width=stroke_width)
+            for stroke_width in np.linspace(0, max_stroke_width, self.n_segments)
+        ]
         super().__init__(
             *(
-                ShowPassingFlash(
-                    vmobject.copy().set_stroke(width=stroke_width),
-                    time_width=time_width,
-                    **kwargs,
-                )
-                for stroke_width, time_width in zip(
-                    np.linspace(0, max_stroke_width, self.n_segments),
+                ShowPassingFlash(copy, time_width=time_width, **kwargs)
+                for copy, time_width in zip(
+                    self.copies,
                     np.linspace(max_time_width, 0, self.n_segments),
                     strict=True,
                 )
@@ -401,11 +401,11 @@ class ShowPassingFlashWithThinningStrokeWidth(AnimationGroup):
 
     def begin(self) -> None:
         super().begin()
-        self.scene.add(*self.group)
+        self.scene.add(*self.copies)
 
     def finish(self) -> None:
         super().finish()
-        self.scene.remove(*self.group)
+        self.scene.remove(*self.copies)
 
 
 class ApplyWave(Homotopy):

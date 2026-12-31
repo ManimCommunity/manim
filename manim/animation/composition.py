@@ -2,18 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from manim.animation.animation import Animation, prepare_animation
-from manim.mobject.mobject import Group, Mobject
-from manim.utils.iterables import remove_list_redundancies
 from manim.utils.parameter_parsing import flatten_iterable_parameters
 
 if TYPE_CHECKING:
-    from manim.mobject.types.vectorized_mobject import VGroup
+    from manim.mobject.mobject import Mobject
 
 __all__ = ["AnimationGroup", "Succession", "LaggedStart", "LaggedStartMap"]
 
@@ -28,9 +26,6 @@ class AnimationGroup(Animation):
     ----------
     animations
         Sequence of :class:`~.Animation` objects to be played.
-    group
-        The mobject of this animation. By default, a group of the mobjects of all
-        ``animations``.
     run_time
         The duration of the animation in seconds.
     lag_ratio
@@ -46,25 +41,14 @@ class AnimationGroup(Animation):
     def __init__(
         self,
         *animations: Animation | Iterable[Animation],
-        group: Group | VGroup | None = None,
         run_time: float | None = None,
         lag_ratio: float = 0,
         **kwargs: Any,
     ):
         arg_anim = flatten_iterable_parameters(animations)
         self.animations = [prepare_animation(anim) for anim in arg_anim]
-        if group is None:
-            mobjects = remove_list_redundancies(
-                [anim.mobject for anim in self.animations],
-            )
-            self.group: Group | VGroup = Group(*mobjects)
-        else:
-            self.group = group
         self.lag_ratio = lag_ratio
-        super().__init__(self.group, run_time=self.init_run_time(run_time), **kwargs)
-
-    def get_all_mobjects(self) -> Sequence[Mobject]:
-        return list(self.group)
+        super().__init__(run_time=self.init_run_time(run_time), **kwargs)
 
     def begin(self) -> None:
         if not self.animations:
@@ -82,11 +66,14 @@ class AnimationGroup(Animation):
         self.anims_begun[:] = True
         self.anims_finished[:] = True
 
-    def update_mobjects(self, dt: float) -> None:
+    def update(self, dt: float) -> None:
         # Also update animations that wait for their start or are over, because the
         # updaters of their mobjects keep running.
         for anim in self.animations:
-            anim.update_mobjects(dt)
+            anim.update(dt)
+
+    def get_mobjects(self) -> list[Mobject]:
+        return [mobject for anim in self.animations for mobject in anim.get_mobjects()]
 
     def init_run_time(self, run_time: float | None) -> float:
         """Calculates the run time of the animation, if different from ``run_time``.
@@ -228,9 +215,9 @@ class Succession(AnimationGroup):
         while self.active_animation is not None:
             self.next_animation()
 
-    def update_mobjects(self, dt: float) -> None:
+    def update(self, dt: float) -> None:
         if self.active_animation:
-            self.active_animation.update_mobjects(dt)
+            self.active_animation.update(dt)
 
     def update_active_animation(self, index: int) -> None:
         self.active_index = index

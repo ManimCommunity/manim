@@ -59,7 +59,7 @@ def test_skipping_status_with_from_to_and_up_to(using_temp_config, disabling_cac
             for i in range(10):
                 square = Square()
                 self.add(square)
-                self.play(Animation(square))
+                self.play(MobjectAnimation(square))
 
                 assert ((i >= 2) and (i <= 6)) or self._get_manager().skip_animations
 
@@ -116,7 +116,7 @@ def test_hash_logic_is_called_when_caching_is_enabled(using_temp_config):
         assert mocked.call_args.kwargs["encoder_fingerprint"] != "none"
 
 
-class _FailHalfway(Animation):
+class _FailHalfway(MobjectAnimation):
     def interpolate_mobject(self, alpha):
         if alpha > 0.5:
             raise RuntimeError("failed halfway")

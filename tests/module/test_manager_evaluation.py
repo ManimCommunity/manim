@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 from manim import (
-    Animation,
     Manager,
+    MobjectAnimation,
     Scene,
     Square,
     ThreeDScene,
@@ -24,7 +24,7 @@ class TraceScene(Scene):
     def construct(self):
         scene = self
 
-        class Probe(Animation):
+        class Probe(MobjectAnimation):
             def begin(self):
                 scene.trace.append(("begin", scene.time))
                 super().begin()

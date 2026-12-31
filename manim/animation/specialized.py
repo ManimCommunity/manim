@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from manim.animation.composition import LaggedStart
 from manim.animation.transform import Restore
 from manim.constants import ORIGIN
-from manim.mobject.mobject import Mobject
+from manim.mobject.mobject import Group, Mobject
 
 if TYPE_CHECKING:
     from manim.scene.scene import Scene
@@ -97,12 +97,13 @@ class Broadcast(LaggedStart):
 
             anims.append(Restore(mob))
 
+        self.copies = Group(*(anim.mobject for anim in anims))
         super().__init__(*anims, run_time=run_time, lag_ratio=lag_ratio, **kwargs)
 
     def begin(self) -> None:
         super().begin()
-        self.scene.add(self.group)
+        self.scene.add(self.copies)
 
     def finish(self) -> None:
         super().finish()
-        self.scene.remove(self.group)
+        self.scene.remove(self.copies)

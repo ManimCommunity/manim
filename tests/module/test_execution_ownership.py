@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from manim import Animation, Scene, Square, Wait, linear, tempconfig
+from manim import MobjectAnimation, Scene, Square, Wait, linear, tempconfig
 
 
 @pytest.fixture
@@ -73,7 +73,7 @@ def test_cached_play_goes_to_its_last_frame(scene, monkeypatch):
     manager.time = 2
     observed = []
 
-    class Probe(Animation):
+    class Probe(MobjectAnimation):
         def begin(self):
             observed.append(("begin", scene.time))
             super().begin()

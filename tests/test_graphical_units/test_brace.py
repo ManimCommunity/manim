@@ -32,4 +32,4 @@ def test_braceTip(scene):
 def test_arcBrace(scene):
     brace = ArcBrace()
     scene.add(brace)
-    scene.play(Animation(brace))
+    scene.play(MobjectAnimation(brace))

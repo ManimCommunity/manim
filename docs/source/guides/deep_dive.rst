@@ -767,17 +767,16 @@ Initializing animations
 Before we follow the trace of the debugger, let us briefly discuss
 the general structure of the (abstract) base class :class:`.Animation`.
 An animation object holds all the information necessary for the renderer
-to generate the corresponding frames. Animations (in the sense of
-animation objects) in Manim are *always* tied to a specific mobject;
-even in the case of :class:`.AnimationGroup` (which you should actually
-think of as an animation on a group of mobjects rather than a group
-of animations). Moreover, except for in a particular special case,
-the run time of animations is also fixed and known beforehand.
+to generate the corresponding frames. The base class itself only knows
+its run time, which is fixed and known beforehand, and does nothing.
+Most animations extend its subclass :class:`.MobjectAnimation`, which is
+tied to a specific mobject. Others, like :class:`.AnimationGroup`,
+play other animations and have no mobject of their own.
 
 The initialization of animations actually is not very exciting,
-``Animation.__init__`` merely sets some attributes derived
-from the passed keyword arguments and additionally ensures that
-the ``Animation.starting_mobject`` and ``Animation.mobject``
+``Animation.__init__`` merely sets the ``run_time``, and
+``MobjectAnimation.__init__`` additionally ensures that
+the ``starting_mobject`` and ``mobject``
 attributes are populated. Once the animation is played, the
 ``starting_mobject`` attribute holds an unmodified copy of the
 mobject the animation is attached to; during the initialization
@@ -793,11 +792,13 @@ render loop:
 - :meth:`.Animation.finish` is the counterpart to the ``begin`` method
   which is called at the end of the life cycle of the animation (after
   the last frame has been rendered).
-- :meth:`.Animation.interpolate` is the method that updates the mobject
-  attached to the animation to the corresponding animation completion
-  percentage. For example, if in the render loop,
-  ``some_animation.interpolate(0.5)`` is called, the attached mobject
-  will be updated to the state where 50% of the animation are completed.
+- :meth:`.Animation.interpolate` is the method that sets the animation to
+  the corresponding completion percentage. For example, if in the render loop,
+  ``some_animation.interpolate(0.5)`` is called on a :class:`.MobjectAnimation`,
+  the attached mobject will be updated to the state where 50% of the animation
+  are completed.
+- :meth:`.Animation.update` is called after ``interpolate`` in every frame, with the
+  time that has passed since the last one.
 
 We will discuss details about these and some further animation methods
 once we walk through the actual render loop. For now, we continue with
@@ -812,7 +813,7 @@ which is why it needs the ``scene``.
 :class:`.Transform` then sets attributes that control how the
 points of the starting mobject are deformed into the points of
 the target mobject, and then passes on to the initialization
-method of :class:`.Animation`. Other basic properties of the
+methods of :class:`.MobjectAnimation` and :class:`.Animation`. Other basic properties of the
 animation (like its ``run_time``) are
 processed there -- and then the animation object is fully
 initialized and ready to be played.
@@ -1001,11 +1002,11 @@ the animation and requests a frame at each time stamp. Here is how it does that:
     updates the state of the animation with a call to :meth:`.Animation.interpolate`.
   - After all of the passed animations have been processed, the updater functions
     of all mobjects in the scene are run.
-  - Next, :meth:`.Animation.update_mobjects` is called for each animation to trigger
-    the updater functions of the mobjects that belong to the animation except for its
-    "main mobject" (that is, for example, for :class:`.Transform` the unmodified
-    copies of start and target mobject -- see :meth:`.Animation.get_all_mobjects_to_update`
-    for more details).
+  - Next, :meth:`.Animation.update` is called for each animation. A
+    :class:`.MobjectAnimation` triggers the updater functions of the mobjects that belong
+    to it except for its "main mobject" (that is, for example, for :class:`.Transform` the
+    unmodified copies of start and target mobject -- see
+    :meth:`.MobjectAnimation.get_all_mobjects_to_update` for more details).
   - Finally, the updater functions attached to the scene itself are run.
 
 At this point, the internal (Python) state of all mobjects has been updated

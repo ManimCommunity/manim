@@ -447,7 +447,7 @@ by default. This changes how some animations look:
      - ``ApplyRateFunction(mobject.animate..., ...)``. The old way raises an error.
 
 In your own animations, the ``alpha`` of :meth:`.Animation.interpolate` and
-:meth:`.Animation.interpolate_mobject` already includes the rate function, so do not apply
+:meth:`.MobjectAnimation.interpolate_mobject` already includes the rate function, so do not apply
 one again. :meth:`.Animation.finish` no longer calls ``interpolate(1)``. If you run an
 animation without a scene, set its last state before you finish it:
 
@@ -475,9 +475,9 @@ The others, for example :class:`.Rotating`, :class:`.MoveAlongPath`, :class:`.Sp
 and :class:`.UpdateFromFunc`, used to ignore a ``lag_ratio``. Now they raise a
 ``TypeError`` for it, so leave it out.
 
-If you have an animation of your own that extends :class:`.Animation` and implements
-``interpolate_submobject``, it now animates all submobjects together. Extend
-:class:`.LaggedAnimation` instead to keep the ``lag_ratio``.
+If you have an animation of your own that implements ``interpolate_submobject``, extend
+:class:`.LaggedAnimation` to keep the ``lag_ratio``. With :class:`.MobjectAnimation`, it
+animates all submobjects together.
 
 .. _upgrading-scene-argument:
 
@@ -542,6 +542,79 @@ its :class:`.FadeOut` or :class:`.ShowPassingFlash`. Remove it before the next a
 
     # after
     self.play(Succession(FadeOut(circle), Remove(circle, scene=self), Create(square)))
+
+Animations are not tied to a mobject
+------------------------------------
+
+:class:`.Animation` only has a ``run_time`` and does nothing by itself. Everything about
+the mobject is now in its subclass :class:`.MobjectAnimation`. Extend that one in your own
+animations:
+
+.. code-block:: python
+
+    # before
+    class Count(Animation):
+        def interpolate_mobject(self, alpha):
+            self.mobject.set_value(100 * alpha)
+
+    # after
+    class Count(MobjectAnimation):
+        def interpolate_mobject(self, alpha):
+            self.mobject.set_value(100 * alpha)
+
+An animation of several mobjects, or of none, can extend :class:`.Animation` and implement
+:meth:`.Animation.begin`, :meth:`.Animation.interpolate`, :meth:`.Animation.update` and
+:meth:`.Animation.finish` as needed:
+
+.. code-block:: python
+
+    class Swing(Animation):
+        def __init__(self, left, right, **kwargs):
+            super().__init__(**kwargs)
+            self.left = left
+            self.right = right
+
+        def interpolate(self, alpha):
+            self.left.set_y(alpha)
+            self.right.set_y(-alpha)
+
+        def get_mobjects(self):
+            return [self.left, self.right]
+
+With :meth:`.Animation.get_mobjects`, Manim finds the updaters of mobjects that are not in
+the scene when the play starts.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - ``Animation(mobject)``, to play nothing
+     - :class:`.Wait`
+   * - ``Animation.update_mobjects()``
+     - :meth:`.Animation.update`
+   * - The ``mobject`` attribute of :class:`.AnimationGroup`, :class:`.ApplyRateFunction`
+       and :class:`.ChangeSpeed`
+     - The ``mobject`` of the animations in them
+   * - The ``mobject`` attribute of :class:`.Add` and :class:`.Remove`
+     - ``mobjects``, a tuple
+   * - The ``group`` argument and attribute of :class:`.AnimationGroup`
+     - None.
+
+:func:`.turn_animation_into_updater` and :func:`.cycle_animation` add the updater to the
+mobject of a :class:`.MobjectAnimation`. For other animations, pass a mobject that is in the
+scene:
+
+.. code-block:: python
+
+    group = VGroup(square, circle)
+    self.add(group)
+    turn_animation_into_updater(
+        AnimationGroup(FadeIn(square), FadeIn(circle)), mobject=group
+    )
+
+:class:`.Add` with several mobjects now adds them to the scene one by one, and no longer in
+a group.
 
 .. _upgrading-opengl-mobjects:
 

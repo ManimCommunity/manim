@@ -140,7 +140,7 @@ from manim.utils.rate_functions import (
 )
 
 if TYPE_CHECKING:
-    from manim.mobject.mobject import _AnimationBuilder
+    from manim.mobject.mobject import Mobject, _AnimationBuilder
 
 
 class ApplyRateFunction(Animation):
@@ -181,7 +181,7 @@ class ApplyRateFunction(Animation):
     ) -> None:
         self.animation = prepare_animation(animation)
         self.rate_function = rate_function
-        super().__init__(self.animation.mobject, run_time=self.animation.run_time)
+        super().__init__(run_time=self.animation.run_time)
 
     def __str__(self) -> str:
         return f"{self.__class__.__name__}({self.animation})"
@@ -193,11 +193,14 @@ class ApplyRateFunction(Animation):
     def interpolate(self, alpha: float) -> None:
         self.animation.interpolate(self.rate_function(alpha))
 
-    def update_mobjects(self, dt: float) -> None:
-        self.animation.update_mobjects(dt)
+    def update(self, dt: float) -> None:
+        self.animation.update(dt)
 
     def finish(self) -> None:
         self.animation.finish()
+
+    def get_mobjects(self) -> list[Mobject]:
+        return self.animation.get_mobjects()
 
 
 class Linear(ApplyRateFunction):

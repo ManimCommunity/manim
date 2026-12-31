@@ -135,6 +135,8 @@ class TransformMatchingAbstractBase(AnimationGroup):
 
         super().__init__(*anims)
 
+        # The groups that the parts were sorted into.
+        self.parts = Group(*(anim.mobject for anim in anims))
         self.to_remove = [mobject, fade_target_copy]
         self.to_add = target_mobject
 
@@ -149,15 +151,14 @@ class TransformMatchingAbstractBase(AnimationGroup):
 
     def begin(self) -> None:
         super().begin()
-        # The groups that the parts were sorted into.
-        self.scene.add(self.mobject)
+        self.scene.add(self.parts)
 
     def finish(self) -> None:
         # The animations are not finished: they would add their own targets to the scene.
         # Interpolate them back to 0 to ensure source mobjects remain unchanged.
         for anim in self.animations:
             anim.interpolate(0)
-        self.scene.remove(self.mobject)
+        self.scene.remove(self.parts)
         self.scene.remove(*self.to_remove)
         self.scene.add(self.to_add)
 

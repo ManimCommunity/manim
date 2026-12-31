@@ -2,7 +2,16 @@ from __future__ import annotations
 
 import pytest
 
-from manim import Animation, AnimationGroup, FadeIn, Scene, Square, Succession, Wait
+from manim import (
+    Animation,
+    AnimationGroup,
+    FadeIn,
+    MobjectAnimation,
+    Scene,
+    Square,
+    Succession,
+    Wait,
+)
 
 
 def test_animation_zero_total_run_time():
@@ -85,7 +94,7 @@ def test_wait_until_invalid_max_time(max_time):
 def test_an_animation_without_run_time_is_complete_during_the_play():
     alphas = []
 
-    class Records(Animation):
+    class Records(MobjectAnimation):
         def interpolate(self, alpha):
             alphas.append(alpha)
 

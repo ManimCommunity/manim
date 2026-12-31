@@ -10,7 +10,6 @@ import pytest
 import manim
 from manim import (
     RIGHT,
-    Animation,
     AnimationGroup,
     ApplyRateFunction,
     Circle,
@@ -23,6 +22,7 @@ from manim import (
     Indicate,
     LaggedStart,
     Linear,
+    MobjectAnimation,
     NotQuiteThere,
     RunningStart,
     Scene,
@@ -59,7 +59,7 @@ def scene(dry_run):
     return Scene()
 
 
-class Recording(Animation):
+class Recording(MobjectAnimation):
     """Remembers its progress."""
 
     def __init__(self, mobject=None, **kwargs):
@@ -169,7 +169,6 @@ def test_apply_rate_function_plays_the_whole_animation(scene):
 
     animation = Linear(square.animate(run_time=3).shift(RIGHT))
     assert animation.run_time == 3
-    assert animation.mobject is square
     scene.add(square)
     scene.play(animation)
     np.testing.assert_allclose(square.get_center(), RIGHT, atol=1e-9)

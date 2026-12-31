@@ -3,10 +3,17 @@
 from __future__ import annotations
 
 from manim._config import logger
-from manim.mobject.mobject import Group, Mobject, _AnimationBuilder
+from manim.mobject.mobject import Mobject, _AnimationBuilder
 from manim.utils.defaults import settable_defaults
 
-__all__ = ["Animation", "LaggedAnimation", "Wait", "Add", "Remove"]
+__all__ = [
+    "Animation",
+    "MobjectAnimation",
+    "LaggedAnimation",
+    "Wait",
+    "Add",
+    "Remove",
+]
 
 
 from collections.abc import Callable, Iterable, Sequence
@@ -23,64 +30,28 @@ DEFAULT_ANIMATION_LAG_RATIO: float = 0.0
 
 @settable_defaults
 class Animation:
-    """An animation.
+    """The base class of all animations.
 
-    Animations have a fixed time span.
+    An animation has a fixed time span, and does nothing in it by itself. Subclasses
+    implement :meth:`begin`, :meth:`interpolate`, :meth:`update` and :meth:`finish` as
+    needed. To animate a mobject, extend :class:`MobjectAnimation` instead.
 
     Parameters
     ----------
-    mobject
-        The mobject to be animated. This is not required for all types of animations.
     run_time
         The duration of the animation in seconds.
-
-    .. NOTE::
-
-        Playing an animation does not add its mobject to the scene. Add the mobject
-        with :meth:`.Scene.add` before the animation is played, or it will not be shown.
-        It is not removed either: after animations like :class:`.FadeOut` and
-        :class:`.Uncreate`, remove the mobject with :meth:`.Scene.remove`. In the middle
-        of a :class:`.Succession`, use :class:`.Add` and :class:`.Remove`.
-
-    .. NOTE::
-
-        The updaters of the mobject keep running during the animation, after each of its
-        steps, so they can undo what the animation does. Call
-        :meth:`.Mobject.suspend_updating` before the play and
-        :meth:`.Mobject.resume_updating` after it to prevent this.
     """
 
-    def __init__(
-        self,
-        mobject: Mobject | None,
-        run_time: float = DEFAULT_ANIMATION_RUN_TIME,
-    ) -> None:
-        self._typecheck_input(mobject)
+    def __init__(self, *, run_time: float = DEFAULT_ANIMATION_RUN_TIME) -> None:
         if run_time < 0:
             raise ValueError(
                 f"The run_time of {self.__class__.__name__} cannot be "
                 f"negative. The given value was {run_time}."
             )
         self.run_time: float = run_time
-        self.starting_mobject = Mobject()
-        self.mobject = mobject if mobject is not None else Mobject()
-
-        if hasattr(self, "CONFIG"):
-            logger.error(
-                (
-                    "CONFIG has been removed from ManimCommunity.",
-                    "Please use keyword arguments instead.",
-                ),
-            )
-
-    def _typecheck_input(self, mobject: Mobject | None) -> None:
-        if mobject is None:
-            logger.debug("Animation with empty mobject")
-        elif not isinstance(mobject, Mobject):
-            raise TypeError("Animation only works on Mobjects")
 
     def __str__(self) -> str:
-        return f"{self.__class__.__name__}({str(self.mobject)})"
+        return self.__class__.__name__
 
     def __repr__(self) -> str:
         return str(self)
@@ -89,68 +60,54 @@ class Animation:
         """Begin the animation.
 
         This method is called right as an animation is being played. As much
-        initialization as possible, especially any mobject copying, should live in this
-        method.
+        initialization as possible should live in this method.
 
         The mobjects that an animation is given are not added to the scene; it has to
         contain them already. Animations that show mobjects which they create themselves
         have a ``scene`` argument, and add them to it here.
-
         """
-        self.starting_mobject = self.create_starting_mobject()
-        self.interpolate(0)
+
+    def interpolate(self, alpha: float) -> None:
+        """Set the animation progress.
+
+        This method gets called for every frame during an animation.
+
+        Parameters
+        ----------
+        alpha
+            The progress to set the animation to, 0 meaning the start, 1 meaning the
+            end. The rate function has already been applied to it, so it can go back, and
+            some rate functions exceed 0 and 1.
+        """
+
+    def update(self, dt: float) -> None:
+        """Update what the animation itself keeps up to date.
+
+        This method gets called for every frame, after :meth:`interpolate` and after the
+        scene has updated its mobjects.
+
+        Parameters
+        ----------
+        dt
+            The time in seconds since the last call.
+        """
 
     def finish(self) -> None:
         """Finish the animation.
 
         This method gets called when the animation is over, after :meth:`interpolate` has
         set the final state. That is not always ``interpolate(1)``: it depends on the rate
-        function. This does nothing by default. Animations that have added mobjects to
-        the scene in :meth:`begin` remove them here.
-
+        function. Animations that have added mobjects to the scene in :meth:`begin` remove
+        them here.
         """
 
-    def create_starting_mobject(self) -> Mobject:
-        # Keep track of where the mobject starts
-        return self.mobject.copy()
+    def get_mobjects(self) -> list[Mobject]:
+        """The mobjects that take part in the animation, none by default.
 
-    def get_all_mobjects(self) -> Sequence[Mobject]:
-        """Get all mobjects involved in the animation.
-
-        Ordering must match the ordering of arguments to interpolate_submobject
-
-        Returns
-        -------
-        Sequence[Mobject]
-            The sequence of mobjects.
+        They do not have to be in the scene. A play that is left out of the output jumps
+        to its end, unless one of them or of the mobjects in the scene has updaters.
         """
-        return self.mobject, self.starting_mobject
-
-    def get_all_families_zipped(self) -> Iterable[tuple]:
-        return zip(
-            *(mob.family_members_with_points() for mob in self.get_all_mobjects()),
-            strict=False,
-        )
-
-    def update_mobjects(self, dt: float) -> None:
-        """
-        Updates things like starting_mobject, and (for
-        Transforms) target_mobject. The surrounding scene
-        updates self.mobject.
-        """
-        for mob in self.get_all_mobjects_to_update():
-            mob.update(dt)
-
-    def get_all_mobjects_to_update(self) -> list[Mobject]:
-        """Get all mobjects to be updated during the animation.
-
-        Returns
-        -------
-        List[Mobject]
-            The list of mobjects to be updated during the animation.
-        """
-        # The surrounding scene handles updating of self.mobject.
-        return list(filter(lambda m: m is not self.mobject, self.get_all_mobjects()))
+        return []
 
     def copy(self) -> Animation:
         """Create a copy of the animation.
@@ -178,25 +135,121 @@ class Animation:
             result.__dict__[name] = copied
         return result
 
+    if TYPE_CHECKING:
+        # Added by the settable_defaults decorator.
+        @classmethod
+        def set_default(cls, **kwargs: Any) -> None: ...
+
+
+class MobjectAnimation(Animation):
+    """An animation of a mobject.
+
+    To write one of your own, extend this class and implement one of these methods:
+
+    - :meth:`interpolate_mobject` changes the mobject as a whole,
+    - ``interpolate_submobject`` changes each part of it. Extend
+      :class:`LaggedAnimation` to animate the parts one after another.
+
+    Parameters
+    ----------
+    mobject
+        The mobject to be animated.
+    kwargs
+        Further keyword arguments passed to :class:`Animation`, such as ``run_time``.
+
+    .. NOTE::
+
+        Playing an animation does not add its mobject to the scene. Add the mobject
+        with :meth:`.Scene.add` before the animation is played, or it will not be shown.
+        It is not removed either: after animations like :class:`.FadeOut` and
+        :class:`.Uncreate`, remove the mobject with :meth:`.Scene.remove`. In the middle
+        of a :class:`.Succession`, use :class:`.Add` and :class:`.Remove`.
+
+    .. NOTE::
+
+        The updaters of the mobject keep running during the animation, after each of its
+        steps, so they can undo what the animation does. Call
+        :meth:`.Mobject.suspend_updating` before the play and
+        :meth:`.Mobject.resume_updating` after it to prevent this.
+    """
+
+    def __init__(self, mobject: Mobject, **kwargs: Any) -> None:
+        self._typecheck_input(mobject)
+        self.mobject = mobject
+        super().__init__(**kwargs)
+
+        if hasattr(self, "CONFIG"):
+            logger.error(
+                (
+                    "CONFIG has been removed from ManimCommunity.",
+                    "Please use keyword arguments instead.",
+                ),
+            )
+
+    def _typecheck_input(self, mobject: Mobject | None) -> None:
+        if not isinstance(mobject, Mobject):
+            raise TypeError("Animation only works on Mobjects")
+
+    def __str__(self) -> str:
+        return f"{self.__class__.__name__}({str(self.mobject)})"
+
+    def begin(self) -> None:
+        self.starting_mobject = self.create_starting_mobject()
+        self.interpolate(0)
+
+    def create_starting_mobject(self) -> Mobject:
+        # Keep track of where the mobject starts
+        return self.mobject.copy()
+
+    def get_mobjects(self) -> list[Mobject]:
+        return [self.mobject]
+
+    def get_all_mobjects(self) -> Sequence[Mobject]:
+        """Get all mobjects involved in the animation, including its internal copies.
+
+        Ordering must match the ordering of arguments to interpolate_submobject
+
+        Returns
+        -------
+        Sequence[Mobject]
+            The sequence of mobjects.
+        """
+        return self.mobject, self.starting_mobject
+
+    def get_all_families_zipped(self) -> Iterable[tuple[Mobject, ...]]:
+        return zip(
+            *(mob.family_members_with_points() for mob in self.get_all_mobjects()),
+            strict=False,
+        )
+
+    def update(self, dt: float) -> None:
+        """
+        Updates things like starting_mobject, and (for
+        Transforms) target_mobject. The surrounding scene
+        updates self.mobject.
+        """
+        for mob in self.get_all_mobjects_to_update():
+            mob.update(dt)
+
+    def get_all_mobjects_to_update(self) -> list[Mobject]:
+        """Get all mobjects to be updated during the animation.
+
+        Returns
+        -------
+        List[Mobject]
+            The list of mobjects to be updated during the animation.
+        """
+        # The surrounding scene handles updating of self.mobject.
+        return list(filter(lambda m: m is not self.mobject, self.get_all_mobjects()))
+
     # Methods for interpolation, the mean of an Animation
 
     # TODO: stop using alpha as parameter name in different meanings.
     def interpolate(self, alpha: float) -> None:
-        """Set the animation progress.
-
-        This method gets called for every frame during an animation.
-
-        Parameters
-        ----------
-        alpha
-            The progress to set the animation to, 0 meaning the start, 1 meaning the
-            end. The rate function has already been applied to it, so it can go back, and
-            some rate functions exceed 0 and 1.
-        """
         self.interpolate_mobject(alpha)
 
     def interpolate_mobject(self, alpha: float) -> None:
-        """Interpolates the mobject of the :class:`Animation` based on alpha value.
+        """Interpolates the mobject of the :class:`MobjectAnimation` based on alpha value.
 
         Parameters
         ----------
@@ -208,7 +261,7 @@ class Animation:
         families = list(self.get_all_families_zipped())
         for i, mobs in enumerate(families):
             sub_alpha = self.get_sub_alpha(alpha, i, len(families))
-            self.interpolate_submobject(*mobs, sub_alpha)  # type: ignore[call-arg]
+            self.interpolate_submobject(*mobs, sub_alpha)  # type: ignore[arg-type, call-arg]
 
     def interpolate_submobject(  # type: ignore[empty-body]
         self,
@@ -240,17 +293,12 @@ class Animation:
         """
         return alpha
 
-    if TYPE_CHECKING:
-        # Added by the settable_defaults decorator.
-        @classmethod
-        def set_default(cls, **kwargs: Any) -> None: ...
 
-
-class LaggedAnimation(Animation):
+class LaggedAnimation(MobjectAnimation):
     """An animation that can animate the submobjects of its mobject one after another.
 
-    Extend this class instead of :class:`Animation` to give an animation of your own a
-    ``lag_ratio``, and implement ``interpolate_submobject``.
+    Extend this class instead of :class:`MobjectAnimation` to give an animation of your
+    own a ``lag_ratio``, and implement ``interpolate_submobject``.
 
     Parameters
     ----------
@@ -260,7 +308,7 @@ class LaggedAnimation(Animation):
         When the animation of the next submobject starts, relative to the duration of the
         current one. This does not change the run time of the whole animation.
     kwargs
-        Further keyword arguments passed to :class:`Animation`.
+        Further keyword arguments passed to :class:`MobjectAnimation`.
 
     Examples
     --------
@@ -285,7 +333,7 @@ class LaggedAnimation(Animation):
 
     def __init__(
         self,
-        mobject: Mobject | None,
+        mobject: Mobject,
         lag_ratio: float = DEFAULT_ANIMATION_LAG_RATIO,
         **kwargs: Any,
     ) -> None:
@@ -380,19 +428,7 @@ class Wait(Animation):
         self.duration: float = run_time
         self.stop_condition = stop_condition
         self.is_static_wait: bool | None = frozen_frame
-        super().__init__(None, run_time=run_time, **kwargs)
-
-    def begin(self) -> None:
-        pass
-
-    def finish(self) -> None:
-        pass
-
-    def update_mobjects(self, dt: float) -> None:
-        pass
-
-    def interpolate(self, alpha: float) -> None:
-        pass
+        super().__init__(run_time=run_time, **kwargs)
 
 
 class Add(Animation):
@@ -467,21 +503,15 @@ class Add(Animation):
         self, *mobjects: Mobject, scene: Scene, run_time: float = 0.0, **kwargs: Any
     ) -> None:
         self.scene = scene
-        mobject = mobjects[0] if len(mobjects) == 1 else Group(*mobjects)
-        super().__init__(mobject, run_time=run_time, **kwargs)
+        self.mobjects = mobjects
+        super().__init__(run_time=run_time, **kwargs)
 
     def begin(self) -> None:
-        if self.mobject not in self.scene.get_mobject_family_members():
-            self.scene.add(self.mobject)
+        shown = self.scene.get_mobject_family_members()
+        self.scene.add(*(mobject for mobject in self.mobjects if mobject not in shown))
 
-    def finish(self) -> None:
-        pass
-
-    def update_mobjects(self, dt: float) -> None:
-        pass
-
-    def interpolate(self, alpha: float) -> None:
-        pass
+    def get_mobjects(self) -> list[Mobject]:
+        return list(self.mobjects)
 
 
 class Remove(Animation):
@@ -543,18 +573,11 @@ class Remove(Animation):
         self, *mobjects: Mobject, scene: Scene, run_time: float = 0.0, **kwargs: Any
     ) -> None:
         self.scene = scene
-        mobject = mobjects[0] if len(mobjects) == 1 else Group(*mobjects)
-        super().__init__(mobject, run_time=run_time, **kwargs)
+        self.mobjects = mobjects
+        super().__init__(run_time=run_time, **kwargs)
 
     def begin(self) -> None:
-        # Several mobjects are in a new group, which is not in the scene itself.
-        self.scene.remove(self.mobject, *self.mobject.submobjects)
+        self.scene.remove(*self.mobjects)
 
-    def finish(self) -> None:
-        pass
-
-    def update_mobjects(self, dt: float) -> None:
-        pass
-
-    def interpolate(self, alpha: float) -> None:
-        pass
+    def get_mobjects(self) -> list[Mobject]:
+        return list(self.mobjects)

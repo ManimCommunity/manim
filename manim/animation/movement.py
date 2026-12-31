@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from manim.animation.animation import Animation, LaggedAnimation
+from manim.animation.animation import LaggedAnimation, MobjectAnimation
 
 if TYPE_CHECKING:
     from typing import Self
@@ -140,7 +140,7 @@ class ComplexHomotopy(Homotopy):
         super().__init__(homotopy, mobject, **kwargs)
 
 
-class PhaseFlow(Animation):
+class PhaseFlow(MobjectAnimation):
     def __init__(
         self,
         function: Callable[[np.ndarray], np.ndarray],
@@ -162,7 +162,7 @@ class PhaseFlow(Animation):
         self.last_alpha: float = alpha
 
 
-class MoveAlongPath(Animation):
+class MoveAlongPath(MobjectAnimation):
     """Make one mobject move along the path of another mobject.
 
     .. manim:: MoveAlongPathExample

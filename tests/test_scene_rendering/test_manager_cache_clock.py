@@ -7,10 +7,10 @@ import av
 import numpy as np
 import pytest
 
-from manim import RIGHT, UP, Animation, Scene, Square, tempconfig
+from manim import RIGHT, UP, MobjectAnimation, Scene, Square, tempconfig
 
 
-class TimeDriven(Animation):
+class TimeDriven(MobjectAnimation):
     def __init__(self, mobject, scene):
         self.scene = scene
         super().__init__(mobject, run_time=0.3)
