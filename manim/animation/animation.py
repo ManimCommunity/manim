@@ -379,8 +379,8 @@ class Wait(Animation):
         to a frozen frame. If ``False`` is passed, the render loop still
         progresses through the animation as usual and (among other things)
         continues to call updater functions. If ``None`` (the default value),
-        the :meth:`.Scene.play` call tries to determine whether the Wait call
-        can be static or not itself via :meth:`.Scene.should_mobjects_update`.
+        the wait is static if it has no ``stop_condition`` and nothing in the scene
+        depends on time, see :meth:`.Scene.has_time_based_updaters`.
     kwargs
         Keyword arguments to be passed to the parent class, :class:`.Animation`.
     """
@@ -397,7 +397,7 @@ class Wait(Animation):
 
         self.duration: float = run_time
         self.stop_condition = stop_condition
-        self.is_static_wait: bool | None = frozen_frame
+        self.frozen_frame = frozen_frame
         super().__init__(run_time=run_time, **kwargs)
 
 

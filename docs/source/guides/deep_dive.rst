@@ -867,19 +867,18 @@ of the track that the movie shows are kept. A play left out of the output
 therefore cuts sound like it cuts the video, and reusing a cached segment does
 not change the audio. Subcaptions and section videos are placed the same way.
 
-Next, the run loop calls :meth:`.Scene.compile_animation_data` to prepare the
-play. This happens once per play call and includes the following steps:
+Next, the run loop prepares the play. This happens once per play call and includes the
+following steps:
 
-- The method stores the animation in the ``animation`` attribute of the scene, and also
-  the ``rate_func`` of the play.
+- It determines the run time of the play, which is the one of the animation, but at least
+  one frame. For an :class:`.AnimationGroup`, this is by default the time at which the last
+  of its animations ends.
 - In case the played animation is a :class:`.Wait` animation (this is the
-  case in a :meth:`.Scene.wait` call), the method checks whether a static
+  case in a :meth:`.Scene.wait` call), it checks whether a static
   image should be rendered, or whether the render loop should be processed
-  as usual (see :meth:`.Scene.should_update_mobjects` for the exact conditions,
-  basically it checks whether there are any time-dependent updater functions
-  and so on).
-- Finally, the method determines the run time of the play call, which is the one
-  of the animation. This is stored in the ``duration`` attribute of the scene.
+  as usual: that is the case if the wait has a stop condition, or if there are any
+  time-dependent updater functions (see :meth:`.Scene.has_time_based_updaters` for the
+  exact conditions).
 
 
 **Caching.** If caching is enabled, the encoder computes a key with
@@ -966,29 +965,22 @@ also holds the frame in its preview window for the requested wait duration.
 .. NOTE::
 
   An animation is considered a "frozen frame" animation if only a
-  static :class:`.Wait` animation is played. See the description
-  of :meth:`.Scene.compile_animation_data` above, or the
-  implementation of :meth:`.Scene.should_update_mobjects` for
-  more details.
+  static :class:`.Wait` animation is played, as described above.
 
 For a non-frozen animation, such as our transformation, the manager steps through
 the animation and requests a frame at each time stamp. Here is how it does that:
 
-- The run loop determines the run time of the animation by calling
-  :meth:`.Scene.get_run_time`. For an :class:`.AnimationGroup`, this is by default the
-  time at which the last of its animations ends.
 - The time stamps of the frames are ``i / frame_rate`` for ``i = 0, 1, ...``,
-  relative to the start of the play, for every frame that starts before the total
+  relative to the start of the play, for every frame that starts before the
   run time (see ``manim._run.frames.frame_count``, which allows for rounding, so
   that 0.28 seconds at 25 fps are exactly 7 frames). The progress bar listener
-  shows a ``tqdm`` `progress bar <https://tqdm.github.io>`__ that counts them,
-  stored in ``scene.time_progression``.
+  shows a ``tqdm`` `progress bar <https://tqdm.github.io>`__ that counts them.
 - Then the run loop goes through these time stamps: for each time stamp ``t``,
-  ``Scene.update_to_time`` is called, which ...
+  it ...
 
   - ... first computes the time passed since the last update (which might be 0,
     especially for the initial call) and references it as ``dt``,
-  - then computes the relative time progression (``t / animation.run_time``), applies
+  - then computes the relative time progression (``t / run_time``), applies
     the ``rate_func`` of the play to it, and updates the state of the animation with a
     call to :meth:`.Animation.interpolate`. An :class:`.AnimationGroup` calls this
     method of its animations in turn.

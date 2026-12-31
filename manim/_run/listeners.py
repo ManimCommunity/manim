@@ -189,10 +189,9 @@ class _Progress(_RunListener):
         if play.frozen:
             # A frozen wait has a single frame; a bar would stop at 1/N.
             return
-        stop_condition = _stop_condition(play)
-        if stop_condition is not None:
+        if play.stop_condition is not None:
             # Ends when the condition holds: show the frames without a total.
-            description = f"Waiting for {stop_condition.__name__}"
+            description = f"Waiting for {play.stop_condition.__name__}"
             total = None
         else:
             if isinstance(play.animation, Wait):
@@ -207,7 +206,6 @@ class _Progress(_RunListener):
             ascii=True if platform.system() == "Windows" else None,
             disable=config["progress_bar"] == "none",
         )
-        self._manager.scene.time_progression = self._bar
 
     def frame(self, frame: _Frame) -> None:
         if self._bar is not None:
@@ -223,10 +221,3 @@ class _Progress(_RunListener):
 
     def play_failed(self, play: _Play) -> None:
         self.play_finished(play)
-
-
-def _stop_condition(play: _Play) -> Callable[[], bool] | None:
-    """The stop condition of a play that is a wait with one, else None."""
-    if isinstance(play.animation, Wait):
-        return play.animation.stop_condition
-    return None

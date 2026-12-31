@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import inspect
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from manim._run.frames import frame_count
+from manim._run.frames import frame_count, playable_run_time
+from manim.animation.animation import Wait, prepare_animation
+from manim.animation.composition import AnimationGroup
 from manim.renderer.protocol import PixelFrame
 from manim.scene.audio_mixer import _Sound
+from manim.utils.parameter_parsing import flatten_iterable_parameters
 from manim.utils.rate_functions import smooth
 
 if TYPE_CHECKING:
@@ -20,6 +24,7 @@ if TYPE_CHECKING:
     from manim._run.selection import _OutputSelection
     from manim.animation.animation import Animation
     from manim.manager import Manager
+    from manim.mobject.mobject import Mobject, _AnimationBuilder
     from manim.renderer.protocol import Frame
     from manim.scene.scene import Scene
     from manim.typing import RGBAPixelArray
@@ -39,6 +44,7 @@ class _Play:
     """The requested run time in seconds."""
     animation: Animation
     rate_func: Callable[[float], float]
+    """Turns the relative time of the play into the progress of the animation."""
     frozen: bool
     """Whether the play is a frozen wait: one frame shown for its whole duration."""
     in_output: bool
@@ -54,6 +60,13 @@ class _Play:
         cached. Decided before the listeners hear of the play.
         """
         return self.in_output and not self.cached
+
+    @property
+    def stop_condition(self) -> Callable[[], bool] | None:
+        """If the play is a wait with a stop condition: the condition that ends it."""
+        if isinstance(self.animation, Wait):
+            return self.animation.stop_condition
+        return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -223,28 +236,38 @@ class _RunLoop:
             )
         self._playing = True
         try:
-            self._play(animation, rate_func)
+            self._run(self._prepare(animation, rate_func))
         finally:
             self._playing = False
 
-    def _play(self, animation: Animation, rate_func: Callable[[float], float]) -> None:
+    def _prepare(
+        self, animation: Animation, rate_func: Callable[[float], float]
+    ) -> _Play:
+        """Decide everything about a play before it starts."""
         manager = self.manager
         scene = manager.scene
-        state = manager._execution
         index = manager.num_plays
         in_output = self.selection.start_play(index)
-        scene.compile_animation_data(animation, rate_func=rate_func)
+        run_time = playable_run_time(
+            animation.run_time, scene, "play", "total run_time"
+        )
+        frozen = _is_frozen(animation, scene)
+        if isinstance(animation, Wait) and not frozen:
+            scene.update_mobjects(dt=0)  # Any problems with this?
         play = _Play(
             index=index,
-            first_frame=state.frame,
-            run_time=scene.duration,
+            first_frame=manager._execution.frame,
+            run_time=run_time,
             animation=animation,
             rate_func=rate_func,
-            frozen=scene.is_current_animation_frozen_frame(),
+            frozen=frozen,
             in_output=in_output,
         )
-        if self.cache is not None:
-            play = self.cache.look_up(play)
+        return play if self.cache is None else self.cache.look_up(play)
+
+    def _run(self, play: _Play) -> None:
+        """Run a play and report it to the listeners."""
+        manager = self.manager
         # For code outside the loop that asks whether the current play draws;
         # listeners read play.drawn.
         manager.skip_animations = not play.drawn
@@ -253,16 +276,9 @@ class _RunLoop:
             for listener in self.listeners:
                 started.append(listener)
                 listener.play_started(play)
-            animation.begin()
+            play.animation.begin()
             try:
-                if play.frozen:
-                    repeat = frame_count(
-                        scene.duration, manager.session_spec.frame_rate
-                    )
-                    self._frame(play, state.frame, repeat, 0.0)
-                    state.frame += repeat
-                else:
-                    self._step(play)
+                self._step(play)
             finally:
                 self.drawer.end_play(play)
         except BaseException:
@@ -276,31 +292,41 @@ class _RunLoop:
         manager.num_plays += 1
 
     def _step(self, play: _Play) -> None:
+        """Show the frames of a play, and finish its animation."""
         scene = self.manager.scene
         state = self.manager._execution
-        scene.duration = scene.get_run_time(play.animation)
         rate = self.manager.session_spec.frame_rate
-        count = frame_count(scene.duration, rate)
-        if count and self._unobserved(play, scene):
-            # Only the end state matters: go to the last frame in one step, at
-            # the same scene time as when stepping through every frame.
-            state.frame += count - 1
-            offset = (count - 1) / rate
-            scene.update_to_time(offset)
-            self._frame(play, state.frame, 1, offset)
-            state.frame += 1
-            count = 0
-        for index in range(count):
+        count = frame_count(play.run_time, rate)
+        if play.frozen:
+            self._frame(play, state.frame, count, 0.0)
+            state.frame += count
+            return
+        # If only the end state matters, go to the last frame in one step, at the
+        # same scene time as when stepping through every frame.
+        first = count - 1 if self._unobserved(play, scene) else 0
+        state.frame += first
+        last_offset = 0.0
+        for index in range(first, count):
             offset = index / rate
-            scene.update_to_time(offset)
+            self._update(play, offset, offset - last_offset)
+            last_offset = offset
             self._frame(play, state.frame, 1, offset)
             # Stop conditions, finish() and cleanup see the end of the frame.
             state.frame += 1
-            if scene.stop_condition is not None and scene.stop_condition():
+            if play.stop_condition is not None and play.stop_condition():
                 break
         play.animation.interpolate(play.rate_func(1.0))
         play.animation.finish()
         scene.update_mobjects(0)
+
+    def _update(self, play: _Play, offset: float, dt: float) -> None:
+        """Bring the scene to the time ``offset`` of a play, ``dt`` seconds after the
+        last update.
+        """
+        scene = self.manager.scene
+        play.animation.interpolate(play.rate_func(offset / play.run_time))
+        scene.update_mobjects(dt)
+        scene.update_self(dt)
 
     def _unobserved(self, play: _Play, scene: Scene) -> bool:
         """Whether nothing can see the frames between a play's start and end.
@@ -309,7 +335,7 @@ class _RunLoop:
         or reused from the cache) and no code runs per frame: no updaters, no
         stop condition. The play then only needs its last frame.
         """
-        if play.drawn or scene.stop_condition is not None:
+        if play.drawn or play.stop_condition is not None:
             return False
         if scene.updaters or scene.always_update_mobjects:
             return False
@@ -333,3 +359,45 @@ class _RunLoop:
             self.selection.start_section(marker.skip_animations)
         for listener in self.listeners:
             listener.marker(marker)
+
+
+def _single_animation(
+    args: tuple[Animation | Mobject | _AnimationBuilder, ...], options: dict[str, Any]
+) -> Animation:
+    """The one animation that ``Scene.play(*args, **options)`` plays.
+
+    The ``options`` are set on each of the animations in ``args``. Several animations
+    are put into an :class:`.AnimationGroup`.
+    """
+    animations = []
+    # Allow passing a generator to Scene.play instead of comma separated arguments
+    for arg in flatten_iterable_parameters(args):
+        try:
+            animations.append(prepare_animation(arg))  # type: ignore[arg-type]
+        except TypeError as e:
+            if inspect.ismethod(arg):
+                raise TypeError(
+                    "Passing Mobject methods to Scene.play is no longer"
+                    " supported. Use Mobject.animate instead.",
+                ) from e
+            else:
+                raise TypeError(
+                    f"Unexpected argument {arg} passed to Scene.play().",
+                ) from e
+    if not animations:
+        raise ValueError("Called Scene.play with no animations")
+
+    for animation in animations:
+        for name, value in options.items():
+            setattr(animation, name, value)
+
+    return animations[0] if len(animations) == 1 else AnimationGroup(*animations)
+
+
+def _is_frozen(animation: Animation, scene: Scene) -> bool:
+    """Whether a play of ``animation`` is a wait that shows a single frame."""
+    if not isinstance(animation, Wait):
+        return False
+    if animation.frozen_frame is not None:
+        return animation.frozen_frame
+    return animation.stop_condition is None and not scene.has_time_based_updaters()

@@ -294,10 +294,7 @@ def test_skipped_plays_run_the_updaters_of_mobjects_in_animations(dry_run, make)
         scene = Scene(skip_animations=skip)
         square = Square().add_updater(lambda mobject, dt: None)
         count = []
-        update = scene.update_to_time
-        scene.update_to_time = lambda t, update=update, count=count: (
-            count.append(t) or update(t)
-        )
+        scene.update_self = count.append
         scene.play(make(square, scene))
         steps.append(len(count))
     assert steps[0] == steps[1] > 1

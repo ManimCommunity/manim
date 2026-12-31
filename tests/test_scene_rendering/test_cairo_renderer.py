@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 import pytest
 
 from manim import *
+from manim._run.loop import _RunLoop
 from manim.renderer.backends import Cairo
 from manim.renderer.protocol import CapabilityError
 
@@ -66,8 +67,7 @@ def test_skipping_status_with_from_to_and_up_to(using_temp_config, disabling_cac
     SceneWithMultipleCalls().render()
 
 
-@pytest.mark.xfail(reason="caching issue")
-def test_when_animation_is_cached(using_temp_config):
+def test_when_animation_is_cached(monkeypatch, using_temp_config):
     partial_movie_files = []
     for _ in range(2):
         # Render several times to generate a cache.
@@ -77,7 +77,8 @@ def test_when_animation_is_cached(using_temp_config):
         scene.render()
         partial_movie_files.append(scene._get_manager().file_writer.partial_movie_files)
     scene = SquareToCircle()
-    scene.update_to_time = Mock()
+    update = Mock()
+    monkeypatch.setattr(_RunLoop, "_update", update)
     scene.render()
     assert scene._get_manager().file_writer.is_already_cached(
         scene._get_manager().animations_hashes[0],
@@ -86,7 +87,7 @@ def test_when_animation_is_cached(using_temp_config):
     # As there might have been several hashes, a list is used.
     assert scene._get_manager().file_writer.partial_movie_files in partial_movie_files
     # Check that manim correctly skipped the animation.
-    scene.update_to_time.assert_called_once_with(1)
+    update.assert_called_once()
     # Check that the output video has been generated.
     assert_file_exists(scene._get_manager().file_writer.final_file_path)
 

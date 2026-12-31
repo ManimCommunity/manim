@@ -139,14 +139,12 @@ def test_opengl_cache_inputs_and_per_play_policy(
             self.session_spec = Mock(
                 video_encoder=encoder, output=Mock(is_still=False), frame_rate=60.0
             )
-            self.stop_condition = None
             self.updaters = []
             self.manager = None
             # Scene.__init__ sets it; the Manager takes it over.
             self._log_buffer = None
-            self.duration = 1
-            self.compile_animation_data = Mock()
-            self.is_current_animation_frozen_frame = Mock(return_value=False)
+            self.has_time_based_updaters = Mock(return_value=True)
+            self.update_mobjects = Mock()
 
     class FakeRenderer:
         anti_alias_width = 1.5
@@ -183,6 +181,7 @@ def test_opengl_cache_inputs_and_per_play_policy(
             "scene": {"ambient_light": 0.25},
             "execution": {
                 "rate_func": smooth,
+                "frozen": False,
                 "clock": "sample-v3",
                 "drawing": cache_module._DRAWING_VERSION,
                 "time": 0,

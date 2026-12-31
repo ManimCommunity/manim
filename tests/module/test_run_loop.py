@@ -183,10 +183,7 @@ def test_skipped_plays_step_only_when_something_runs_per_frame(
             self.square = square
 
     steps = []
-    update = Scene.update_to_time
-    monkeypatch.setattr(
-        Scene, "update_to_time", lambda scene, t: steps.append(t) or update(scene, t)
-    )
+    monkeypatch.setattr(Scene, "update_self", lambda scene, dt: steps.append(dt))
     with tempconfig({**SETTINGS, "media_dir": str(tmp_path)}):
         full = Moves()
         Manager(full).render()
@@ -255,13 +252,6 @@ def test_a_cached_play_is_known_as_not_drawn_before_any_listener(tmp_path):
         loop.listeners = (First(manager), *loop.listeners)
         manager.render()
     assert seen == [True]
-
-
-def test_get_time_progression_is_deprecated(manim_caplog):
-    with tempconfig(SETTINGS):
-        bar = Scene().get_time_progression(1, "x")
-    assert "get_time_progression has been deprecated" in manim_caplog.text
-    assert bar.total == 4  # 1 s at 4 fps, as before
 
 
 def test_a_play_during_another_play_is_rejected(tmp_path):

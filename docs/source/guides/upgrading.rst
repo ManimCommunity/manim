@@ -684,15 +684,38 @@ The progress bar and the :doc:`timeline <timeline>` show such a play as an
 
    * - Removed
      - Use instead
-   * - ``Scene.animations``, a list
-     - ``Scene.animation``
    * - ``Scene.compile_animations()``
      - None. :meth:`.Scene.play` does this.
-   * - ``Scene.begin_animations()``
-     - ``scene.animation.begin()``
-   * - Several animations as arguments of :meth:`.Manager.play` and
-       :meth:`.Scene.compile_animation_data`, or a list for :meth:`.Scene.get_run_time`
+   * - Several animations as arguments of :meth:`.Manager.play`
      - A single animation
+
+The scene does not handle plays
+-------------------------------
+
+:meth:`.Scene.play` and :meth:`.Scene.wait` only pass the call on to the scene's
+:class:`.Manager`. What the scene used to know about the current play, and the methods that
+ran it, are removed:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - ``Scene.animations``, ``Scene.duration``, ``Scene.last_t``, ``Scene.stop_condition``
+     - None. Keep the animation in a variable of your own if you need it.
+   * - ``Scene.compile_animation_data()``, ``Scene.begin_animations()``,
+       ``Scene.update_to_time()``, ``Scene.is_current_animation_frozen_frame()``
+     - None. To run an animation without a scene, call its :meth:`~.Animation.begin`,
+       :meth:`~.Animation.interpolate` and :meth:`~.Animation.finish`.
+   * - ``Scene.get_run_time()``, ``Scene.validate_run_time()``
+     - The ``run_time`` of the animation
+   * - ``Scene.should_update_mobjects()``
+     - :meth:`.Scene.has_time_based_updaters`, which does not need a play
+   * - ``Scene.time_progression``, ``Scene.get_time_progression()``
+     - None. The progress bars are not accessible.
+   * - ``Wait.is_static_wait``
+     - ``Wait.frozen_frame``, the argument as it was passed. It is no longer changed when
+       the wait is played, so you can play the same :class:`.Wait` again.
 
 .. _upgrading-opengl-mobjects:
 

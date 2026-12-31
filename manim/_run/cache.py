@@ -47,7 +47,7 @@ class _SegmentCache(Generic[_SceneT]):
         # Both stop conditions and scene updaters can read arbitrary state
         # on the scene itself, deliberately excluded from the play key.
         scene = manager.scene
-        if config.disable_caching or scene.updaters or scene.stop_condition is not None:
+        if config.disable_caching or scene.updaters or play.stop_condition is not None:
             logger.debug(f"Not caching animation {play.index}")
             return replace(play, cache_key=f"uncached_{play.index:05}")
 
@@ -80,6 +80,7 @@ class _SegmentCache(Generic[_SceneT]):
                 "scene": _scene_drawing_state(scene),
                 "execution": {
                     "rate_func": play.rate_func,
+                    "frozen": play.frozen,
                     "clock": _CLOCK_VERSION,
                     "drawing": _DRAWING_VERSION,
                     # Plays can read the scene time, so the same inputs at another

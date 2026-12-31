@@ -45,13 +45,6 @@ def test_scenes_created_with_skip_animations_leave_plays_out(tmp_path: Path) -> 
         assert scene._get_manager().animations_hashes == [None]
 
 
-def test_shared_play_compiles_once(scene, monkeypatch):
-    compile_data = Mock(wraps=scene.compile_animation_data)
-    monkeypatch.setattr(scene, "compile_animation_data", compile_data)
-    scene.play(Wait(1, frozen_frame=False))
-    compile_data.assert_called_once()
-
-
 def test_raw_backend_drawing_does_not_advance_clock_or_write(scene, monkeypatch):
     scene.add(Square())
     manager = scene._get_manager()
