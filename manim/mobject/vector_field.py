@@ -18,12 +18,13 @@ from typing import TYPE_CHECKING, Any, Self, cast
 import numpy as np
 
 from manim._config import config
+from manim.animation.animation import Animation, MobjectAnimation
 from manim.animation.composition import AnimationGroup, Succession
 from manim.animation.creation import Create
 from manim.animation.indication import ShowPassingFlash
 from manim.animation.rate_functions import EaseOutSine
 from manim.animation.updaters.update import UpdateFromAlphaFunc
-from manim.appearance.paint import ColorField
+from manim.appearance.paint import ColorField, Paint
 from manim.constants import OUT, RIGHT, UP
 from manim.mobject.geometry.line import Vector
 from manim.mobject.graphing.coordinate_systems import CoordinateSystem
@@ -649,7 +650,9 @@ class StreamLine(VMobject):
         #: The current virtual time position of the flowing animation.
         self.time: float = 0
         #: The animation currently flashing this line, if any.
-        self.anim: ShowPassingFlash | None = None
+        self.anim: Animation | None = None
+        #: The stroke of the line while it is hidden, because copies of it are flashing.
+        self.hidden_stroke: Paint | None = None
 
 
 class StreamLines(VectorField):
@@ -956,7 +959,7 @@ class StreamLines(VectorField):
         flow_speed: float = 1,
         time_width: float = 0.3,
         rate_func: RateFunction = linear,
-        line_animation_class: type[ShowPassingFlash] = ShowPassingFlash,
+        line_animation_class: Callable[..., Animation] = ShowPassingFlash,
         **kwargs: Any,
     ) -> Self:
         """Animates the stream lines using an updater.
@@ -974,7 +977,11 @@ class StreamLines(VectorField):
         rate_func
             The rate function of each stream line flashing
         line_animation_class
-            The animation class being used
+            The animation class being used. If it animates copies of the lines, the lines
+            themselves are hidden.
+        kwargs
+            Further arguments passed to the animation class, for example ``scene=self`` for
+            ``ShowPassingFlashWithThinningStrokeWidth``.
 
         Examples
         --------
@@ -1003,7 +1010,12 @@ class StreamLines(VectorField):
             line.time = random.random() * self.virtual_time
             if warm_up:
                 line.time *= -1
-            self.add(cast("VMobject", anim.mobject))
+            if isinstance(anim, MobjectAnimation):
+                self.add(cast("VMobject", anim.mobject))
+            # Other animations add the mobjects that they show to the scene themselves.
+            if line not in anim.get_mobjects():
+                line.hidden_stroke = line.stroke
+                line.set_stroke(opacity=0)
 
         def updater(mob: Mobject, dt: float) -> object:
             assert isinstance(mob, StreamLines)
@@ -1062,10 +1074,16 @@ class StreamLines(VectorField):
         def finish_flow(line: StreamLine) -> None:
             assert line.anim is not None
             # Depending on the animation class, it animates the line itself or copies.
-            if line.anim.mobject is not line:
+            if (
+                isinstance(line.anim, MobjectAnimation)
+                and line.anim.mobject is not line
+            ):
                 self.remove(line.anim.mobject)
             line.anim.interpolate(self.flow_rate_func(1))
             line.anim.finish()
+            if line.hidden_stroke is not None:
+                line.stroke = line.hidden_stroke
+                line.hidden_stroke = None
 
         def hide_and_wait(mob: Mobject, alpha: float) -> None:
             if alpha == 0:

@@ -153,6 +153,5 @@ class SurfaceExample(ThreeDScene):
         # Fixed in the frame, but not added: FadeTransform fades it in.
         light_text.fix_in_frame()
         self.play(FadeTransform(surface_text, light_text, scene=self))
-        light = self.camera.light_source
-        self.play(light.animate.move_to(3 * IN), run_time=5)
-        self.play(light.animate.shift(10 * OUT), run_time=5)
+        self.play(self.light.animate.move_to(3 * IN), run_time=5)
+        self.play(self.light.animate.shift(10 * OUT), run_time=5)

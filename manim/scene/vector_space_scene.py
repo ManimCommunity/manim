@@ -437,7 +437,7 @@ class VectorScene(Scene):
 
         """
         starting_mobjects = list(self.mobjects)
-        array = Matrix(vector)
+        array = Matrix([[coordinate] for coordinate in vector])
         array.shift(coords_start)
         arrow = Vector(vector)
         x_line = Line(ORIGIN, vector[0] * RIGHT)
@@ -468,8 +468,6 @@ class VectorScene(Scene):
         ]
         self.play(*animations)
         self.remove(*array.get_brackets())
-        # TODO: Can we delete the line below? I don't think it have any purpose.
-        # y_coord, _ = (anim.mobject for anim in animations)
         self.add(y_line)
         self.play(Create(y_line))
         self.add(arrow)
@@ -570,10 +568,8 @@ class VectorScene(Scene):
 
         x_max = int(config.frame_x_radius + abs(vector_cleaned[0]))
         y_max = int(config.frame_y_radius + abs(vector_cleaned[1]))
-        # TODO:
-        # I think that this should be a VGroup instead of a VMobject.
-        dots = VMobject(
-            *(  # type: ignore[arg-type]
+        dots = VGroup(
+            *(
                 Dot(x * RIGHT + y * UP)
                 for x in range(-x_max, x_max)
                 for y in range(-y_max, y_max)

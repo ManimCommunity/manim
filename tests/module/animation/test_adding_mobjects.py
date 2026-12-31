@@ -241,8 +241,15 @@ class FlashOfACopy(ShowPassingFlash):
         super().__init__(mobject.copy(), **kwargs)
 
 
-@pytest.mark.parametrize("flash", [ShowPassingFlash, FlashOfACopy])
-def test_stream_lines_end_with_the_whole_lines(scene, flash):
+@pytest.mark.parametrize(
+    ("flash", "flashes_copies"),
+    [
+        (ShowPassingFlash, False),
+        (FlashOfACopy, True),
+        (ShowPassingFlashWithThinningStrokeWidth, True),
+    ],
+)
+def test_stream_lines_end_with_the_whole_lines(scene, flash, flashes_copies):
     lines = StreamLines(
         lambda pos: np.array([1.0, 0.0, 0.0]),
         x_range=[-1, 1, 1],
@@ -251,8 +258,14 @@ def test_stream_lines_end_with_the_whole_lines(scene, flash):
     )
     scene.add(lines)
     points = [line.points.copy() for line in lines.stream_lines]
-    lines.start_animation(warm_up=False, line_animation_class=flash)
+    options = (
+        {"scene": scene} if flash is ShowPassingFlashWithThinningStrokeWidth else {}
+    )
+    lines.start_animation(warm_up=False, line_animation_class=flash, **options)
     scene.wait(0.2)
+    # Whole lines would cover the flashes of their copies.
+    opacity = 0 if flashes_copies else 1
+    assert {line.get_stroke_opacity() for line in lines.stream_lines} == {opacity}
     scene.play(lines.end_animation())
     assert scene.mobjects == [lines]
     assert set(lines.submobjects) == set(lines.stream_lines)
