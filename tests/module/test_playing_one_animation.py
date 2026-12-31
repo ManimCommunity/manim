@@ -5,6 +5,7 @@ import pytest
 from manim import (
     RIGHT,
     UP,
+    Animation,
     AnimationGroup,
     Create,
     FadeIn,
@@ -126,3 +127,44 @@ def test_has_time_based_updaters(scene):
     scene.add_updater(lambda dt: None)
     assert scene.has_time_based_updaters()
     assert Scene(always_update_mobjects=True).has_time_based_updaters()
+
+
+@pytest.mark.parametrize("base", [Animation, Wait])
+@pytest.mark.parametrize("run_time", [1, 0.001])
+@pytest.mark.parametrize("skip", [False, True])
+@pytest.mark.parametrize(
+    "rate_func", [lambda t: 0.2 + 0.5 * t, lambda t: 1 - t, lambda t: 0.5]
+)
+def test_a_play_starts_and_ends_with_the_rate_function(
+    dry_run, base, run_time, skip, rate_func
+):
+    calls = []
+
+    class Records(base):
+        def begin(self):
+            calls.append("begin")
+
+        def interpolate(self, alpha):
+            calls.append(alpha)
+
+        def finish(self):
+            calls.append("finish")
+
+    scene = Scene(skip_animations=skip)
+    scene.play(Records(run_time=run_time), rate_func=rate_func)
+    assert calls[:2] == ["begin", rate_func(0)]
+    assert calls[-2:] == [rate_func(1), "finish"]
+    # At least two calls, also if the rate function is constant.
+    assert len(calls) >= 4
+
+
+def test_a_stopped_wait_ends_with_the_rate_function(scene):
+    alphas = []
+
+    class Records(Wait):
+        def interpolate(self, alpha):
+            alphas.append(alpha)
+
+    scene.play(Records(5, stop_condition=lambda: scene.time >= 0.5))
+    assert (alphas[0], alphas[-1]) == (0, 1)
+    assert scene.time < 1

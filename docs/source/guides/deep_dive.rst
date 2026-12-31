@@ -987,6 +987,13 @@ the animation and requests a frame at each time stamp. Here is how it does that:
   - After that, the updater functions of all mobjects in the scene are run.
   - Finally, the updater functions attached to the scene itself are run.
 
+- After the last frame, the animation is set to its final state with
+  ``interpolate(rate_func(1))``, which no frame of the play has shown yet, and
+  :meth:`.Animation.finish` is called.
+
+Whichever frames are left out, every animation is set at least to ``rate_func(0)`` at the
+start and to ``rate_func(1)`` at the end.
+
 At this point, the internal (Python) state of all mobjects has been updated
 to match the currently processed timestamp. If the play is part of the output,
 it is now time to *take a picture*!

@@ -70,7 +70,9 @@ class Animation:
     def interpolate(self, alpha: float) -> None:
         """Set the animation progress.
 
-        This method gets called for every frame during an animation.
+        This method gets called for every frame during an animation. A play that is left
+        out of the output can skip frames, but :meth:`.Scene.play` always calls it at least
+        with ``rate_func(0)`` at the start and with ``rate_func(1)`` at the end.
 
         Parameters
         ----------

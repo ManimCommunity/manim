@@ -292,18 +292,27 @@ class _RunLoop:
         manager.num_plays += 1
 
     def _step(self, play: _Play) -> None:
-        """Show the frames of a play, and finish its animation."""
+        """Show the frames of a play, and finish its animation.
+
+        Every animation is interpolated to ``rate_func(0)`` first and to ``rate_func(1)``
+        last, whichever of the frames in between are left out.
+        """
         scene = self.manager.scene
         state = self.manager._execution
         rate = self.manager.session_spec.frame_rate
         count = frame_count(play.run_time, rate)
         if play.frozen:
+            play.animation.interpolate(play.rate_func(0.0))
             self._frame(play, state.frame, count, 0.0)
             state.frame += count
+            play.animation.interpolate(play.rate_func(1.0))
+            play.animation.finish()
             return
         # If only the end state matters, go to the last frame in one step, at the
         # same scene time as when stepping through every frame.
         first = count - 1 if self._unobserved(play, scene) else 0
+        if first > 0:
+            play.animation.interpolate(play.rate_func(0.0))
         state.frame += first
         last_offset = 0.0
         for index in range(first, count):
