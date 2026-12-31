@@ -11,11 +11,11 @@ from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
 from PIL import Image as PILImage
 
-from ._config import config, logger
-from ._config.logger_utils import set_file_logger
-from ._run.cache import _SegmentCache
-from ._run.listeners import _Encoder, _FrameRequests, _Preview, _Progress
-from ._run.loop import (
+from manim._config import config, logger
+from manim._config.logger_utils import set_file_logger
+from manim._run.cache import _SegmentCache
+from manim._run.listeners import _Encoder, _FrameRequests, _Preview, _Progress
+from manim._run.loop import (
     _Caption,
     _RunListener,
     _RunLoop,
@@ -24,16 +24,16 @@ from ._run.loop import (
     _Sound,
     _TargetDrawer,
 )
-from ._run.mode import _EvaluationRun, _RunMode
-from ._run.selection import _OutputSelection
-from ._run.state import _ExecutionState
-from .renderer.backends import draw_image
-from .renderer.frame import FrameBuilder
-from .renderer.protocol import Preview, PreviewRenderer
-from .scene.scene_file_writer import SceneFileWriter
-from .scene.section import DefaultSectionType
-from .utils.exceptions import EndSceneEarlyException, RerunSceneException
-from .utils.file_ops import open_media_file
+from manim._run.mode import _EvaluationRun, _RunMode
+from manim._run.selection import _OutputSelection
+from manim._run.state import _ExecutionState
+from manim.renderer.backends import draw_image
+from manim.renderer.frame import FrameBuilder
+from manim.renderer.protocol import Preview, PreviewRenderer
+from manim.scene.scene_file_writer import SceneFileWriter
+from manim.scene.section import DefaultSectionType
+from manim.utils.exceptions import EndSceneEarlyException, RerunSceneException
+from manim.utils.file_ops import open_media_file
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -43,16 +43,16 @@ if TYPE_CHECKING:
 
     from PIL.Image import Image
 
-    from ._config.output import OutputSpec
-    from ._config.render_session import RenderSessionSpec
-    from .animation.animation import Animation
-    from .camera import Camera
-    from .mobject.mobject import Mobject, _AnimationBuilder
-    from .renderer.protocol import RenderConfig, Renderer
-    from .renderer.snapshot import RNode
-    from .scene.scene import Scene
-    from .timeline import Timeline
-    from .typing import RGBAPixelArray
+    from manim._config.output import OutputSpec
+    from manim._config.render_session import RenderSessionSpec
+    from manim.animation.animation import Animation
+    from manim.camera import Camera
+    from manim.mobject.mobject import Mobject, _AnimationBuilder
+    from manim.renderer.protocol import RenderConfig, Renderer
+    from manim.renderer.snapshot import RNode
+    from manim.scene.scene import Scene
+    from manim.timeline import Timeline
+    from manim.typing import RGBAPixelArray
 
 __all__ = ["Manager", "RenderedFrame"]
 

@@ -24,7 +24,8 @@ from manim.constants import (
 )
 from manim.mobject.mobject import Mobject
 from manim.utils.bezier import interpolate
-from manim.utils.color import WHITE, ManimColor, ParsableManimColor
+from manim.utils.color.core import ManimColor, ParsableManimColor
+from manim.utils.color.manim_colors import WHITE
 from manim.utils.versioned_fields import CoercedField, Field, _non_negative_float
 
 if TYPE_CHECKING:

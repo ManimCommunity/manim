@@ -11,22 +11,21 @@ from typing import Any, Self, cast
 import numpy as np
 
 from manim._config import config, logger
-from manim.constants import *
+from manim.constants import DOWN, LEFT, MED_SMALL_BUFF, RIGHT, SMALL_BUFF, UP
 from manim.mobject.geometry.polygram import Rectangle
 from manim.mobject.graphing.coordinate_systems import Axes
 from manim.mobject.svg.brace import Brace
 from manim.mobject.text.tex_mobject import MathTex, Tex
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.typing import Vector3D
-from manim.utils.color import (
+from manim.utils.color.core import ParsableManimColor, color_gradient
+from manim.utils.color.manim_colors import (
     BLUE_E,
     DARK_GREY,
     GREEN_E,
     LIGHT_GREY,
     MAROON_B,
     YELLOW,
-    ParsableManimColor,
-    color_gradient,
 )
 from manim.utils.iterables import tuplify
 

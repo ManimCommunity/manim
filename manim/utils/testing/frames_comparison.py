@@ -15,9 +15,8 @@ from manim._config import tempconfig
 from manim._config.utils import ManimConfig
 from manim.scene.scene import Scene
 from manim.typing import StrPath
-
-from ._frames_testers import _ControlDataWriter, _FramesTester
-from ._test_class_makers import _make_test_scene_class
+from manim.utils.testing._frames_testers import _ControlDataWriter, _FramesTester
+from manim.utils.testing._test_class_makers import _make_test_scene_class
 
 SCENE_PARAMETER_NAME = "scene"
 _tests_root_dir_path = Path(__file__).absolute().parents[2]

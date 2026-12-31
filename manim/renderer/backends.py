@@ -71,7 +71,7 @@ class Cairo:
     def create(self, preview: PreviewRequest | None = None) -> Renderer:
         if preview is not None:
             raise ValueError("The Cairo renderer has no preview window.")
-        from manim.renderer.cairo import CairoRenderer
+        from manim.renderer.cairo.renderer import CairoRenderer
 
         return CairoRenderer()
 

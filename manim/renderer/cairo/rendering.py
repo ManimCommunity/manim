@@ -19,6 +19,7 @@ from manim.renderer._view import (
     is_3d,
     view_transform_center,
 )
+from manim.renderer.cairo.target import _CairoRenderTarget, _PathCache
 from manim.renderer.protocol import CapabilityError
 from manim.renderer.snapshot import (
     STROKE_WIDTH_UNIT,
@@ -38,8 +39,6 @@ from manim.utils._path_points import (
     subpath_split_indices,
 )
 from manim.utils.space_ops import cross2d
-
-from .target import _CairoRenderTarget, _PathCache
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

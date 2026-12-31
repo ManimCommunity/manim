@@ -94,7 +94,7 @@ from sphinx.util.osutil import relative_uri
 from sphinx.util.typing import ExtensionMetadata
 
 from manim._config import tempconfig
-from manim._version import __version__ as manim_version
+from manim._version import __version__
 from manim.constants import QUALITIES, RendererType
 from manim.scene.scene import Scene
 
@@ -214,7 +214,7 @@ class ManimDirective(SphinxDirective):
     ) -> Path:
         """Return the path of the example's output, named after what it shows."""
         key = json.dumps(
-            [manim_version, clsname, code, example_config], sort_keys=True, default=str
+            [__version__, clsname, code, example_config], sort_keys=True, default=str
         )
         digest = hashlib.sha256(key.encode()).hexdigest()[:16]
         suffix = _SUFFIXES[example_config["format"]]
@@ -320,7 +320,7 @@ def _add_binder_scripts(app: Sphinx, config: Config) -> None:
         app.add_js_file("manim-binder.min.js")
         app.add_js_file(
             None,
-            body=f'window.initManimBinder({{branch: "v{manim_version}"}})',
+            body=f'window.initManimBinder({{branch: "v{__version__}"}})',
         )
 
 

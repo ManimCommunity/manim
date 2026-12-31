@@ -12,8 +12,7 @@ if TYPE_CHECKING:
     from manim._run.loop import _Frame
     from manim.manager import Manager
     from manim.typing import RGBAPixelArray
-
-    from ._frames_testers import _FramesTester
+    from manim.utils.testing._frames_testers import _FramesTester
 
 
 class _FrameChecker(_RunListener):
