@@ -99,7 +99,6 @@ class AnimationGroup(Animation):
             self.group.resume_updating()
 
     def clean_up_from_scene(self, scene: Scene) -> None:
-        self._on_finish(scene)
         for anim in self.animations:
             if self.remover:
                 anim.remover = self.remover

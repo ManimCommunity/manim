@@ -112,8 +112,6 @@ class Animation:
         remover: bool = False,  # remove a mobject from the screen?
         suspend_mobject_updating: bool = True,
         introducer: bool = False,
-        *,
-        _on_finish: Callable[[Scene], None] = lambda _: None,
     ) -> None:
         self._typecheck_input(mobject)
         self.run_time: float = run_time
@@ -124,7 +122,6 @@ class Animation:
         self.introducer: bool = introducer
         self.suspend_mobject_updating: bool = suspend_mobject_updating
         self.lag_ratio: float = lag_ratio
-        self._on_finish: Callable[[Scene], None] = _on_finish
         self.starting_mobject = Mobject()
         self.mobject = mobject if mobject is not None else Mobject()
 
@@ -206,7 +203,6 @@ class Animation:
         scene
             The scene the animation should be cleaned up from.
         """
-        self._on_finish(scene)
         if self.is_remover():
             scene.remove(self.mobject)
 
