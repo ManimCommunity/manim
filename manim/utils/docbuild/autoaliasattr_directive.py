@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from docutils import nodes
@@ -138,6 +139,8 @@ class AliasAttrDocumenter(Directive):
                     # Replace all occurrences of type aliases in the
                     # definition for automatic cross-referencing!
                     alias_def = alias_info["definition"]
+                    # In reST, the end of np.bool_ would be a link to np.bool.
+                    alias_def = re.sub(r"_(?!\w)", r"\_", alias_def)
                     for A in ALIAS_LIST:
                         alias_def = smart_replace(alias_def, A, f":class:`~.{A}`")
 
