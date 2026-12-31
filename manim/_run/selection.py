@@ -9,6 +9,7 @@ from manim.utils.exceptions import EndSceneEarlyException
 
 if TYPE_CHECKING:
     from manim.manager import Manager
+    from manim.scene.scene import Scene
 
 __all__: list[str] = []
 
@@ -23,13 +24,13 @@ class _OutputSelection:
     ``config.upto_animation_number`` ends the scene.
     """
 
-    def __init__(self, manager: Manager, *, everything: bool = False) -> None:
+    def __init__(self, manager: Manager[Scene], *, everything: bool = False) -> None:
         self._manager = manager
         self._everything = everything
         self._section_skipped = False
 
     @classmethod
-    def everything(cls, manager: Manager) -> _OutputSelection:
+    def everything(cls, manager: Manager[Scene]) -> _OutputSelection:
         """A selection that includes every play and never ends the scene early."""
         return cls(manager, everything=True)
 

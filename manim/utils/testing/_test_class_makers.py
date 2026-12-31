@@ -21,7 +21,7 @@ class _FrameChecker(_RunListener):
     Without a tester, it only keeps track of the last play.
     """
 
-    def __init__(self, manager: Manager, tester: _FramesTester | None) -> None:
+    def __init__(self, manager: Manager[Scene], tester: _FramesTester | None) -> None:
         self._manager = manager
         self._tester = tester
         self._count = 0

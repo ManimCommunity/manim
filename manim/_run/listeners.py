@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
     from manim._run.loop import _Frame, _Play
     from manim.manager import Manager, RenderedFrame
+    from manim.scene.scene import Scene
 
 __all__: list[str] = []
 
@@ -35,7 +36,7 @@ class _Encoder(_RunListener):
     is not drawn or encoded again; its cached file is used instead.
     """
 
-    def __init__(self, manager: Manager) -> None:
+    def __init__(self, manager: Manager[Scene]) -> None:
         self._manager = manager
         self._writing = False
         self._start = 0.0
@@ -100,7 +101,7 @@ class _Preview(_RunListener):
     Only scenes rendered with a live preview show frames.
     """
 
-    def __init__(self, manager: Manager) -> None:
+    def __init__(self, manager: Manager[Scene]) -> None:
         self._manager = manager
         self._start = 0.0
 
@@ -135,7 +136,7 @@ class _FrameRequests(_RunListener):
 
     def __init__(
         self,
-        manager: Manager,
+        manager: Manager[Scene],
         times: Iterable[float],
         on_frame: Callable[[RenderedFrame], object],
     ) -> None:
@@ -181,7 +182,7 @@ class _Progress(_RunListener):
     whose frames are not observed jumps to its last frame in one step.
     """
 
-    def __init__(self, manager: Manager) -> None:
+    def __init__(self, manager: Manager[Scene]) -> None:
         self._manager = manager
         self._bar: tqdm[float] | None = None
 

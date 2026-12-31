@@ -170,7 +170,7 @@ class _Drawer:
 class _TargetDrawer(_Drawer):
     """Draw frames with the scene's renderer, as a render does."""
 
-    def __init__(self, manager: Manager) -> None:
+    def __init__(self, manager: Manager[Scene]) -> None:
         self._manager = manager
 
     def draw(self, frame: _Frame) -> Frame:
@@ -184,7 +184,7 @@ class _SceneImageDrawer(_Drawer):
     renderer: only the pixels of requested frames are drawn.
     """
 
-    def __init__(self, manager: Manager) -> None:
+    def __init__(self, manager: Manager[Scene]) -> None:
         self._manager = manager
 
     def draw(self, frame: _Frame) -> Frame:
@@ -202,7 +202,7 @@ class _RunLoop:
 
     def __init__(
         self,
-        manager: Manager,
+        manager: Manager[Scene],
         *,
         listeners: Sequence[_RunListener],
         selection: _OutputSelection,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any
 
 from manim._config import config, logger
 from manim._config.video_encoder import video_encoder_fingerprint
@@ -25,17 +25,14 @@ _DRAWING_VERSION = 3
 so that the cache from before does not get reused."""
 
 
-_SceneT = TypeVar("_SceneT", bound="Scene")
-
-
-class _SegmentCache(Generic[_SceneT]):
+class _SegmentCache:
     """The partial movie files of a render, keyed by what each play shows.
 
     The run loop asks it about each play before the listeners hear of the play,
     so whether a play is drawn is decided once (:attr:`._Play.drawn`).
     """
 
-    def __init__(self, manager: Manager[_SceneT]) -> None:
+    def __init__(self, manager: Manager[Scene]) -> None:
         self._manager = manager
 
     def look_up(self, play: _Play) -> _Play:

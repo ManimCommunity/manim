@@ -59,7 +59,8 @@ __all__ = ["Manager", "RenderedFrame"]
 #: The mode of renders; it keeps no state, so all runs share it.
 _RENDER = _RunMode()
 
-SceneT = TypeVar("SceneT", bound="Scene")
+# Covariant: a manager of a certain scene class is also a ``Manager[Scene]``.
+SceneT_co = TypeVar("SceneT_co", bound="Scene", covariant=True)
 
 
 class _State(enum.Enum):
@@ -112,7 +113,7 @@ class RenderedFrame:
     frame_index: int
 
 
-class Manager(Generic[SceneT]):
+class Manager(Generic[SceneT_co]):
     """Run a scene's rendering steps and clean up its resources.
 
     Each manager works with one :class:`~manim.scene.scene.Scene`. It calls the
@@ -158,7 +159,7 @@ class Manager(Generic[SceneT]):
         manager.render()
     """
 
-    def __init__(self, scene: SceneT) -> None:
+    def __init__(self, scene: SceneT_co) -> None:
         if scene.manager is not None:
             raise ValueError("A manager is already attached to this scene.")
         self.scene = scene
@@ -202,7 +203,7 @@ class Manager(Generic[SceneT]):
                 f"The Manager cannot be used: it is {self._state.value}."
             )
 
-    def __enter__(self) -> Manager[SceneT]:
+    def __enter__(self) -> Manager[SceneT_co]:
         self._ensure_usable()
         self._scope_depth += 1
         return self

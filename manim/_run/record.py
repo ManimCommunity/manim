@@ -18,6 +18,7 @@ from manim.timeline import Timeline
 if TYPE_CHECKING:
     from manim._run.loop import _Play, _Sound
     from manim.manager import Manager
+    from manim.scene.scene import Scene
 
 __all__: list[str] = []
 
@@ -66,7 +67,9 @@ class _RunRecord(_RunListener):
     checks that its values can be exported and :meth:`timeline` exports it.
     """
 
-    def __init__(self, manager: Manager, mode: Literal["evaluate", "render"]) -> None:
+    def __init__(
+        self, manager: Manager[Scene], mode: Literal["evaluate", "render"]
+    ) -> None:
         self._manager = manager
         self.mode = mode
         self.capture = False
