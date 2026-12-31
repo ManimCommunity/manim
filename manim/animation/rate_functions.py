@@ -193,9 +193,6 @@ class ApplyRateFunction(Animation):
     def interpolate(self, alpha: float) -> None:
         self.animation.interpolate(self.rate_function(alpha))
 
-    def update(self, dt: float) -> None:
-        self.animation.update(dt)
-
     def finish(self) -> None:
         self.animation.finish()
 

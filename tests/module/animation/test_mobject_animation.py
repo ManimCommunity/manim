@@ -71,7 +71,6 @@ def test_the_base_class_takes_no_mobject():
         "create_starting_mobject",
         "get_all_families_zipped",
         "get_all_mobjects",
-        "get_all_mobjects_to_update",
         "get_sub_alpha",
         "interpolate_mobject",
         "interpolate_submobject",
@@ -150,9 +149,6 @@ def test_the_hooks_are_called_in_order(scene):
         def interpolate(self, alpha):
             calls.append("interpolate")
 
-        def update(self, dt):
-            calls.append("update")
-
         def finish(self):
             calls.append("finish")
 
@@ -161,8 +157,7 @@ def test_the_hooks_are_called_in_order(scene):
     )
     assert calls[0] == "begin"
     assert calls[-1] == "finish"
-    assert calls.count("begin") == calls.count("finish") == 1
-    assert calls.index("interpolate") < calls.index("update")
+    assert set(calls[1:-1]) == {"interpolate"}
 
 
 # Animations that used to rely on the mobject of a group

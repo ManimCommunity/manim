@@ -6,10 +6,14 @@ import numpy as np
 import pytest
 
 from manim import (
+    PI,
+    RIGHT,
+    UP,
     AddEdges,
     AnimationGroup,
     ApplyMethod,
     Create,
+    Dot,
     FadeIn,
     Graph,
     LaggedStart,
@@ -19,7 +23,6 @@ from manim import (
     Square,
     Succession,
     ValueTracker,
-    Wait,
     always_redraw,
     always_rotate,
     config,
@@ -49,9 +52,7 @@ def square(scene):
     square.updated = 0.0
 
     def count(mobject, dt):
-        # The animations also update their copies of the square.
-        if mobject is square:
-            square.updated += dt
+        square.updated += dt
 
     square.add_updater(count)
     scene.add(square)
@@ -97,27 +98,35 @@ def test_updaters_can_undo_an_animation(scene, suspend):
     [
         lambda square: square.animate.shift([1, 0, 0]),
         FadeIn,
-        lambda square: AnimationGroup(square.animate.shift([1, 0, 0]), Wait(2)),
-        lambda square: LaggedStart(Wait(), FadeIn(square), lag_ratio=1),
-        lambda square: Succession(Wait(), FadeIn(square), Wait()),
+        lambda square: AnimationGroup(FadeIn(square)),
     ],
 )
-def test_time_based_updaters_run_evenly(scene, animation):
+def test_small_changes_of_updaters_do_not_add_up_during_an_animation(scene, animation):
     square = always_rotate(Square(), rate=0.5)
+    scene.add(square)
     angles = []
 
     def look(dt):
         x, y, _ = square.get_vertices()[0] - square.get_center()
-        angles.append(np.arctan2(y, x))
+        angles.append(np.arctan2(y, x) - PI / 4)
 
     scene.add_updater(look)
-    scene.add(square)
     scene.play(animation(square))
+    step = 0.5 / config.frame_rate
+    # Each step of the animation starts from the state at the beginning.
+    np.testing.assert_allclose(angles[1:], step)
+
+    angles.clear()
     scene.wait(0.5)
-    steps = np.diff(np.unwrap(angles))
-    # The first frame of a play has the state at the end of the one before.
-    steps = steps[~np.isclose(steps, 0)]
-    np.testing.assert_allclose(steps, 0.5 / config.frame_rate)
+    np.testing.assert_allclose(np.diff(angles), step)
+
+
+def test_updaters_that_set_a_state_work_during_an_animation(scene):
+    dot, square = Dot(), Square()
+    square.add_updater(lambda mobject: mobject.next_to(dot, RIGHT))
+    scene.add(dot, square)
+    scene.play(FadeIn(square), dot.animate.shift(UP))
+    assert square.get_y() == pytest.approx(1)
 
 
 @pytest.mark.parametrize("suspended", [False, True])

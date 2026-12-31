@@ -256,9 +256,6 @@ class ChangeSpeed(Animation):
             self.t = new_t
         self.anim.interpolate(new_t)
 
-    def update(self, dt: float) -> None:
-        self.anim.update(dt)
-
     def finish(self) -> None:
         ChangeSpeed.is_changing_dt = self._changes_dt = False
         self.anim.finish()

@@ -66,12 +66,6 @@ class AnimationGroup(Animation):
         self.anims_begun[:] = True
         self.anims_finished[:] = True
 
-    def update(self, dt: float) -> None:
-        # Also update animations that wait for their start or are over, because the
-        # updaters of their mobjects keep running.
-        for anim in self.animations:
-            anim.update(dt)
-
     def get_mobjects(self) -> list[Mobject]:
         return [mobject for anim in self.animations for mobject in anim.get_mobjects()]
 
@@ -214,10 +208,6 @@ class Succession(AnimationGroup):
     def finish(self) -> None:
         while self.active_animation is not None:
             self.next_animation()
-
-    def update(self, dt: float) -> None:
-        if self.active_animation:
-            self.active_animation.update(dt)
 
     def update_active_animation(self, index: int) -> None:
         self.active_index = index

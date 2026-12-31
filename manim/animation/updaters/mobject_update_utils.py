@@ -190,8 +190,7 @@ def turn_animation_into_updater(
     **kwargs,
 ) -> Mobject:
     """
-    Add an updater to the animation's mobject which applies
-    the interpolation and update functions of the animation
+    Add an updater to the animation's mobject which plays the animation
 
     If cycle is True, this repeats over and over.  Otherwise,
     the updater will be popped upon completion
@@ -238,7 +237,6 @@ def turn_animation_into_updater(
             if run_time <= 0:
                 # instantly snap to final state once, then remove updater
                 animation.interpolate(rate_func(1))
-                animation.update(dt)
                 animation.finish()
                 m.remove_updater(update)
                 return
@@ -254,7 +252,6 @@ def turn_animation_into_updater(
                     m.remove_updater(update)
                     return
             animation.interpolate(rate_func(alpha))
-            animation.update(dt)
         animation.total_time += dt
 
     mobject.add_updater(update)

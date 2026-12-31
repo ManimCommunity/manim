@@ -1485,11 +1485,6 @@ class Scene:
             alpha = t / animation.run_time if animation.run_time > 0 else 1.0
             animation.interpolate(self._rate_func(min(alpha, 1.0)))
         self.update_mobjects(dt)
-        # The animations have copies of their mobjects with the same updaters. Update them
-        # last: this step was just applied to the mobjects, and the next interpolation
-        # starts from the copies.
-        for animation in self.animations:
-            animation.update(dt)
         self.update_self(dt)
 
     def add_subcaption(

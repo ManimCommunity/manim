@@ -33,8 +33,8 @@ class Animation:
     """The base class of all animations.
 
     An animation has a fixed time span, and does nothing in it by itself. Subclasses
-    implement :meth:`begin`, :meth:`interpolate`, :meth:`update` and :meth:`finish` as
-    needed. To animate a mobject, extend :class:`MobjectAnimation` instead.
+    implement :meth:`begin`, :meth:`interpolate` and :meth:`finish` as needed. To animate
+    a mobject, extend :class:`MobjectAnimation` instead.
 
     Parameters
     ----------
@@ -78,18 +78,6 @@ class Animation:
             The progress to set the animation to, 0 meaning the start, 1 meaning the
             end. The rate function has already been applied to it, so it can go back, and
             some rate functions exceed 0 and 1.
-        """
-
-    def update(self, dt: float) -> None:
-        """Update what the animation itself keeps up to date.
-
-        This method gets called for every frame, after :meth:`interpolate` and after the
-        scene has updated its mobjects.
-
-        Parameters
-        ----------
-        dt
-            The time in seconds since the last call.
         """
 
     def finish(self) -> None:
@@ -171,6 +159,10 @@ class MobjectAnimation(Animation):
         steps, so they can undo what the animation does. Call
         :meth:`.Mobject.suspend_updating` before the play and
         :meth:`.Mobject.resume_updating` after it to prevent this.
+
+        Most animations compute each step from the state in which the mobject was at the
+        start. Small changes that an updater makes in every frame, as with
+        :func:`.always_rotate`, then do not add up until the animation is over.
     """
 
     def __init__(self, mobject: Mobject, **kwargs: Any) -> None:
@@ -221,26 +213,6 @@ class MobjectAnimation(Animation):
             *(mob.family_members_with_points() for mob in self.get_all_mobjects()),
             strict=False,
         )
-
-    def update(self, dt: float) -> None:
-        """
-        Updates things like starting_mobject, and (for
-        Transforms) target_mobject. The surrounding scene
-        updates self.mobject.
-        """
-        for mob in self.get_all_mobjects_to_update():
-            mob.update(dt)
-
-    def get_all_mobjects_to_update(self) -> list[Mobject]:
-        """Get all mobjects to be updated during the animation.
-
-        Returns
-        -------
-        List[Mobject]
-            The list of mobjects to be updated during the animation.
-        """
-        # The surrounding scene handles updating of self.mobject.
-        return list(filter(lambda m: m is not self.mobject, self.get_all_mobjects()))
 
     # Methods for interpolation, the mean of an Animation
 

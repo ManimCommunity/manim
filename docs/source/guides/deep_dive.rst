@@ -797,8 +797,6 @@ render loop:
   ``some_animation.interpolate(0.5)`` is called on a :class:`.MobjectAnimation`,
   the attached mobject will be updated to the state where 50% of the animation
   are completed.
-- :meth:`.Animation.update` is called after ``interpolate`` in every frame, with the
-  time that has passed since the last one.
 
 We will discuss details about these and some further animation methods
 once we walk through the actual render loop. For now, we continue with
@@ -1002,11 +1000,6 @@ the animation and requests a frame at each time stamp. Here is how it does that:
     updates the state of the animation with a call to :meth:`.Animation.interpolate`.
   - After all of the passed animations have been processed, the updater functions
     of all mobjects in the scene are run.
-  - Next, :meth:`.Animation.update` is called for each animation. A
-    :class:`.MobjectAnimation` triggers the updater functions of the mobjects that belong
-    to it except for its "main mobject" (that is, for example, for :class:`.Transform` the
-    unmodified copies of start and target mobject -- see
-    :meth:`.MobjectAnimation.get_all_mobjects_to_update` for more details).
   - Finally, the updater functions attached to the scene itself are run.
 
 At this point, the internal (Python) state of all mobjects has been updated

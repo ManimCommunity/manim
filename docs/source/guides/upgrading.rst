@@ -320,7 +320,20 @@ You need this for example when you
 
 While its updating is suspended, a mobject does not react to other mobjects at all. The
 animations used to update the copies that they work with, so that for example a
-:class:`.FadeIn` followed the changes of an :func:`.always_redraw` mobject.
+:class:`.FadeIn` followed the changes of an :func:`.always_redraw` mobject. They no longer
+do. Most animations compute each step from the state in which the mobject was at the
+start, so small changes that an updater makes in every frame do not add up during the
+animation:
+
+.. code-block:: python
+
+    square = always_rotate(Square())
+    self.add(square)
+    self.play(FadeIn(square))  # The square does not turn yet.
+    self.wait()  # Now it does.
+
+An updater that sets a state, for example with :meth:`.Mobject.move_to` or
+:meth:`.Mobject.next_to`, works as before.
 
 .. list-table::
    :header-rows: 1
@@ -563,8 +576,8 @@ animations:
             self.mobject.set_value(100 * alpha)
 
 An animation of several mobjects, or of none, can extend :class:`.Animation` and implement
-:meth:`.Animation.begin`, :meth:`.Animation.interpolate`, :meth:`.Animation.update` and
-:meth:`.Animation.finish` as needed:
+:meth:`.Animation.begin`, :meth:`.Animation.interpolate` and :meth:`.Animation.finish` as
+needed:
 
 .. code-block:: python
 
@@ -591,8 +604,9 @@ the scene when the play starts.
      - Use instead
    * - ``Animation(mobject)``, to play nothing
      - :class:`.Wait`
-   * - ``Animation.update_mobjects()``
-     - :meth:`.Animation.update`
+   * - ``Animation.update_mobjects()``, ``Animation.get_all_mobjects_to_update()``
+     - None. Animations do not update their copies of the mobject, see
+       :ref:`upgrading-suspend-updating`.
    * - The ``mobject`` attribute of :class:`.AnimationGroup`, :class:`.ApplyRateFunction`
        and :class:`.ChangeSpeed`
      - The ``mobject`` of the animations in them
