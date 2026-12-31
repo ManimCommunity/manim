@@ -81,15 +81,12 @@ def test_move_camera_interpolates_and_keeps_omitted_settings(
 ) -> None:
     from unittest.mock import Mock
 
-    from manim import AnimationGroup, linear
+    from manim import AnimationGroup
     from manim.animation.animation import prepare_animation
 
     def played():
         (*animations,), _ = play.call_args
-        prepared = [prepare_animation(a) for a in animations]
-        for animation in prepared:
-            animation.rate_func = linear
-        return AnimationGroup(*prepared, rate_func=linear)
+        return AnimationGroup(*[prepare_animation(a) for a in animations])
 
     scene = ThreeDScene()
     start = {"phi": 40 * DEGREES, "theta": 20 * DEGREES, "gamma": -10 * DEGREES}

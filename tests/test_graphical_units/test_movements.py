@@ -27,7 +27,7 @@ def test_PhaseFlow(scene):
         return t * 0.5 * UP
 
     scene.add(square)
-    scene.play(PhaseFlow(func, square))
+    scene.play(PhaseFlow(func, square), rate_func=linear)
 
 
 @frames_comparison(last_frame=False)

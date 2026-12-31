@@ -95,7 +95,6 @@ from manim.mobject.mobject import Group, Mobject, _supports
 from manim.mobject.types.vectorized_mobject import VMobject
 from manim.utils.bezier import integer_interpolate
 from manim.utils.color.core import ManimColor
-from manim.utils.rate_functions import double_smooth, linear
 
 
 class ShowPartial(Animation):
@@ -229,7 +228,6 @@ class DrawBorderThenFill(Animation):
         self,
         vmobject: VMobject,
         run_time: float = 2,
-        rate_func: Callable[[float], float] = double_smooth,
         stroke_width: float = 2,
         stroke_color: str = None,
         **kwargs,
@@ -237,7 +235,6 @@ class DrawBorderThenFill(Animation):
         super().__init__(
             vmobject,
             run_time=run_time,
-            rate_func=rate_func,
             **kwargs,
         )
         self.stroke_width = stroke_width
@@ -330,7 +327,6 @@ class Write(DrawBorderThenFill):
     def __init__(
         self,
         vmobject: VMobject,
-        rate_func: Callable[[float], float] = linear,
         reverse: bool = False,
         **kwargs,
     ) -> None:
@@ -344,7 +340,6 @@ class Write(DrawBorderThenFill):
         self.reverse = reverse
         super().__init__(
             vmobject,
-            rate_func=rate_func,
             run_time=run_time,
             lag_ratio=lag_ratio,
             **kwargs,
@@ -412,7 +407,6 @@ class Unwrite(Write):
     def __init__(
         self,
         vmobject: VMobject,
-        rate_func: Callable[[float], float] = linear,
         reverse: bool = True,
         **kwargs,
     ) -> None:
@@ -425,7 +419,6 @@ class Unwrite(Write):
         )
         super().__init__(
             vmobject,
-            rate_func=rate_func,
             run_time=run_time,
             lag_ratio=lag_ratio,
             reverse=reverse,
@@ -491,7 +484,6 @@ class SpiralIn(Animation):
         super().__init__(shapes, **kwargs)
 
     def interpolate_mobject(self, alpha: float) -> None:
-        alpha = self.rate_func(alpha)
         for original_shape, shape in zip(self.shapes, self.mobject, strict=True):
             shape.restore()
             fill_opacity = original_shape.get_fill_opacity()
@@ -538,7 +530,7 @@ class ShowIncreasingSubsets(Animation):
         super().__init__(group, **kwargs)
 
     def interpolate_mobject(self, alpha: float) -> None:
-        self._show_fraction(self.rate_func(alpha))
+        self._show_fraction(alpha)
 
     def _show_fraction(self, fraction: float) -> None:
         index = int(self.int_func(fraction * len(self.all_submobs)))
@@ -569,7 +561,6 @@ class AddTextLetterByLetter(ShowIncreasingSubsets):
         self,
         text: Text,
         int_func: Callable[[np.ndarray], np.ndarray] = np.ceil,
-        rate_func: Callable[[float], float] = linear,
         time_per_char: float = 0.1,
         run_time: float | None = None,
         **kwargs,
@@ -587,7 +578,6 @@ class AddTextLetterByLetter(ShowIncreasingSubsets):
         super().__init__(
             text,
             int_func=int_func,
-            rate_func=rate_func,
             run_time=run_time,
             **kwargs,
         )
@@ -610,7 +600,7 @@ class RemoveTextLetterByLetter(AddTextLetterByLetter):
     """
 
     def interpolate_mobject(self, alpha: float) -> None:
-        self._show_fraction(1 - self.rate_func(alpha))
+        self._show_fraction(1 - alpha)
 
 
 class ShowSubmobjectsOneByOne(ShowIncreasingSubsets):
@@ -696,8 +686,8 @@ class TypeWithCursor(AddTextLetterByLetter):
                 ).move_to(text[0]) # Position the cursor
 
                 self.add(text)
-                self.play(TypeWithCursor(text, cursor))
-                self.play(Blink(cursor, blinks=2))
+                self.play(TypeWithCursor(text, cursor), rate_func=linear)
+                self.play(Blink(cursor, blinks=2), rate_func=linear)
 
     """
 
@@ -806,10 +796,10 @@ class UntypeWithCursor(TypeWithCursor):
                 ).move_to(text[0]) # Position the cursor
 
                 self.add(text)
-                self.play(UntypeWithCursor(text, cursor))
+                self.play(UntypeWithCursor(text, cursor), rate_func=linear)
                 self.remove(text)
                 self.add(cursor)
-                self.play(Blink(cursor, blinks=2))
+                self.play(Blink(cursor, blinks=2), rate_func=linear)
 
     """
 
@@ -828,4 +818,4 @@ class UntypeWithCursor(TypeWithCursor):
         )
 
     def interpolate_mobject(self, alpha: float) -> None:
-        self._show_fraction(1 - self.rate_func(alpha))
+        self._show_fraction(1 - alpha)

@@ -332,10 +332,10 @@ def test_lit_and_unlit_switch_when_the_progress_reaches_one(
 
 
 def test_there_and_back_ends_on_the_start_material() -> None:
-    from manim import Transform, there_and_back
+    from manim import ThereAndBack, Transform
 
     start, end, _ = _saddles(UnlitMaterial(), PbrMaterial())
-    animation = Transform(start, end, rate_func=there_and_back)
+    animation = ThereAndBack(Transform(start, end))
     animation.begin()
     for alpha in (0.25, 0.5, 0.75, 1):
         animation.interpolate(alpha)

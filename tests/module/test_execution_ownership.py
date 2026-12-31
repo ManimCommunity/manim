@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from manim import Animation, Scene, Square, Wait, tempconfig
+from manim import Animation, Scene, Square, Wait, linear, tempconfig
 
 
 @pytest.fixture
@@ -90,14 +90,14 @@ def test_cached_play_goes_to_its_last_frame(scene, monkeypatch):
     )
     monkeypatch.setattr(manager.file_writer, "is_already_cached", lambda _: True)
     with tempconfig({"disable_caching": False}):
-        scene.play(Probe(Square(), run_time=0.3))
+        scene.play(Probe(Square(), run_time=0.3), rate_func=linear)
     # 0.3 s at 4 fps is two frames, so the play takes 0.5 s, as a render would.
     assert observed == [
         ("begin", 2),
         ("interpolate", 2, 0.0),
         ("interpolate", 2.25, pytest.approx(0.25 / 0.3)),
-        ("finish", 2.5),
         ("interpolate", 2.5, 1.0),
+        ("finish", 2.5),
     ]
     assert manager.time == 2.5
 

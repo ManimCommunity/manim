@@ -7,7 +7,7 @@ from unittest.mock import Mock, call
 import pytest
 
 import manim._run.cache as cache_module
-from manim import Manager, tempconfig
+from manim import Manager, smooth, tempconfig
 from manim._run.loop import _RunLoop
 from manim.renderer.backends import OpenGL
 from manim.utils import caching
@@ -187,6 +187,7 @@ def test_opengl_cache_inputs_and_per_play_policy(
             },
             "scene": {"ambient_light": 0.25},
             "execution": {
+                "rate_func": smooth,
                 "clock": "sample-v3",
                 "drawing": cache_module._DRAWING_VERSION,
                 "time": 0,

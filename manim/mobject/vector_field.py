@@ -21,6 +21,7 @@ from manim._config import config
 from manim.animation.composition import AnimationGroup, Succession
 from manim.animation.creation import Create
 from manim.animation.indication import ShowPassingFlash
+from manim.animation.rate_functions import EaseOutSine
 from manim.animation.updaters.update import UpdateFromAlphaFunc
 from manim.appearance.paint import ColorField
 from manim.constants import OUT, RIGHT, UP
@@ -36,7 +37,7 @@ from manim.utils.color.core import (
     rgb_to_color,
 )
 from manim.utils.color.manim_colors import BLUE_E, GREEN, RED, YELLOW
-from manim.utils.rate_functions import ease_out_sine, linear
+from manim.utils.rate_functions import RateFunction, ease_out_sine, linear
 from manim.utils.simple_functions import sigmoid
 
 if TYPE_CHECKING:
@@ -954,7 +955,7 @@ class StreamLines(VectorField):
         warm_up: bool = True,
         flow_speed: float = 1,
         time_width: float = 0.3,
-        rate_func: Callable[[float], float] = linear,
+        rate_func: RateFunction = linear,
         line_animation_class: type[ShowPassingFlash] = ShowPassingFlash,
         **kwargs: Any,
     ) -> Self:
@@ -994,7 +995,6 @@ class StreamLines(VectorField):
             anim = line_animation_class(
                 line,
                 run_time=run_time,
-                rate_func=rate_func,
                 time_width=time_width,
                 **kwargs,
             )
@@ -1012,19 +1012,22 @@ class StreamLines(VectorField):
                 line.time += dt * flow_speed
                 if line.time >= self.virtual_time:
                     line.time -= self.virtual_time
-                line.anim.interpolate(np.clip(line.time / line.anim.run_time, 0, 1))
+                alpha = np.clip(line.time / line.anim.run_time, 0, 1)
+                line.anim.interpolate(rate_func(alpha))
             return mob
 
         self.add_updater(updater)
         self.flow_animation: Callable[[Mobject, float], object] | None = updater
         self.flow_speed = flow_speed
+        self.flow_rate_func = rate_func
         self.time_width = time_width
         return self
 
     def end_animation(self) -> AnimationGroup:
         """End the stream line animation smoothly.
 
-        Returns an animation resulting in fully displayed stream lines without a noticeable cut.
+        Returns an animation resulting in fully displayed stream lines without a noticeable
+        cut. Play it with ``rate_func=linear`` to keep the speed of the flow.
 
         Returns
         -------
@@ -1050,7 +1053,7 @@ class StreamLines(VectorField):
                     self.add(stream_lines)
                     stream_lines.start_animation(warm_up=False, flow_speed=1.5, time_width=0.5)
                     self.wait(1)
-                    self.play(stream_lines.end_animation())
+                    self.play(stream_lines.end_animation(), rate_func=linear)
 
         """
         if self.flow_animation is None:
@@ -1061,6 +1064,7 @@ class StreamLines(VectorField):
             # Depending on the animation class, it animates the line itself or copies.
             if line.anim.mobject is not line:
                 self.remove(line.anim.mobject)
+            line.anim.interpolate(self.flow_rate_func(1))
             line.anim.finish()
 
         def hide_and_wait(mob: Mobject, alpha: float) -> None:
@@ -1073,13 +1077,13 @@ class StreamLines(VectorField):
             assert isinstance(line, StreamLine)
             assert line.anim is not None
             line.time += dt * self.flow_speed
-            line.anim.interpolate(min(line.time / line.anim.run_time, 1))
+            flow_alpha = min(line.time / line.anim.run_time, 1)
+            line.anim.interpolate(self.flow_rate_func(flow_alpha))
             if alpha == 1:
                 finish_flow(line)
 
         max_run_time = self.virtual_time / self.flow_speed
-        creation_rate_func = ease_out_sine
-        creation_staring_speed = creation_rate_func(0.001) * 1000
+        creation_staring_speed = ease_out_sine(0.001) * 1000
         creation_run_time = (
             max_run_time / (1 + self.time_width) * creation_staring_speed
         )
@@ -1093,11 +1097,7 @@ class StreamLines(VectorField):
 
         for line in self.stream_lines:
             assert line.anim is not None
-            create = Create(
-                line,
-                run_time=creation_run_time,
-                rate_func=creation_rate_func,
-            )
+            create = EaseOutSine(Create(line, run_time=creation_run_time))
             if line.time <= 0:
                 animations.append(
                     Succession(

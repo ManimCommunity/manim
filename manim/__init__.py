@@ -28,6 +28,7 @@ from manim.animation.indication import *
 from manim.animation.logo import *
 from manim.animation.movement import *
 from manim.animation.numbers import *
+from manim.animation.rate_functions import *
 from manim.animation.rotation import *
 from manim.animation.specialized import *
 from manim.animation.speedmodifier import *

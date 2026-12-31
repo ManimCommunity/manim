@@ -31,7 +31,7 @@ def test_uncreate_rate_func(scene):
 def test_DrawBorderThenFill(scene):
     square = Square(fill_opacity=1)
     scene.add(square)
-    scene.play(DrawBorderThenFill(square))
+    scene.play(DrawBorderThenFill(square), rate_func=double_smooth)
 
 
 # NOTE : Here should be the Write Test. But for some reasons it appears that this function is untestable (see issue #157)

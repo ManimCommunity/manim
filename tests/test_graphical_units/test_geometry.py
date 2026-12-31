@@ -190,7 +190,10 @@ def test_negative_z_index_LaggedStart(scene):
     line_1 = Line(LEFT, RIGHT, color=BLUE)
     line_2 = Line(UP + LEFT, UP + RIGHT, color=RED).set_z_index(-1)
     scene.add(line_1, line_2)
-    scene.play(LaggedStart(FadeIn(line_1), FadeIn(line_2), lag_ratio=0.5))
+    scene.play(
+        LaggedStart(Smooth(FadeIn(line_1)), Smooth(FadeIn(line_2)), lag_ratio=0.5),
+        rate_func=linear,
+    )
 
 
 @frames_comparison(last_frame=False)

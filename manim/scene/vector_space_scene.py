@@ -584,8 +584,8 @@ class VectorScene(Scene):
         dots_end = dots.copy().shift(vector_cleaned)
 
         self.add(dots)
-        self.play(Transform(dots, dots_halfway, rate_func=rush_into))
-        self.play(Transform(dots, dots_end, rate_func=rush_from))
+        self.play(Transform(dots, dots_halfway), rate_func=rush_into)
+        self.play(Transform(dots, dots_end), rate_func=rush_from)
         self.remove(dots)
 
 

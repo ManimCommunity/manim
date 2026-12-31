@@ -9,6 +9,7 @@ from typing import Self
 import svgelements as se
 
 from manim.animation.composition import Succession
+from manim.animation.rate_functions import EaseInOutCubic, Smooth
 from manim.animation.updaters.update import UpdateFromAlphaFunc
 from manim.constants import (
     DEFAULT_FONT_SIZE,
@@ -25,7 +26,6 @@ from manim.mobject.mobject import Mobject
 from manim.mobject.svg.svg_mobject import VMobjectFromSVGPath
 from manim.mobject.types.vectorized_mobject import VGroup
 from manim.typing import Vector3D
-from manim.utils.rate_functions import ease_in_out_cubic, smooth
 
 MANIM_SVG_PATHS: list[se.Path] = [
     se.Path(  # double stroke letter M
@@ -325,16 +325,8 @@ class ManimBanner(VGroup):
                 mob.add_to_back(mob.shapes)
 
         return Succession(
-            UpdateFromAlphaFunc(
-                self,
-                slide_and_uncover,
-                run_time=run_time * 2 / 3,
-                rate_func=ease_in_out_cubic,
+            EaseInOutCubic(
+                UpdateFromAlphaFunc(self, slide_and_uncover, run_time=run_time * 2 / 3)
             ),
-            UpdateFromAlphaFunc(
-                self,
-                slide_back,
-                run_time=run_time * 1 / 3,
-                rate_func=smooth,
-            ),
+            Smooth(UpdateFromAlphaFunc(self, slide_back, run_time=run_time * 1 / 3)),
         )

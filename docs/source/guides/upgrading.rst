@@ -336,7 +336,7 @@ To play an animation backwards, reverse the rate function yourself:
     self.play(FadeIn(square, reverse_rate_function=True))
 
     # after
-    self.play(FadeIn(square, rate_func=lambda t: smooth(1 - t)))
+    self.play(FadeIn(square), rate_func=lambda t: smooth(1 - t))
 
 :class:`.Uncreate`, :class:`.Unwrite`, :class:`.RemoveTextLetterByLetter` and
 :class:`.UntypeWithCursor` always play backwards, with any ``rate_func``. Use
@@ -362,6 +362,78 @@ of the mobject, for example ``Create(Square)``. To show something else, override
             return "Drawing the square"
 
     self.play(DrawTheSquare(square))
+
+The rate function belongs to the play
+-------------------------------------
+
+Animations have no ``rate_func`` any more. Pass it to :meth:`.Scene.play`, or give single
+animations a rate function of their own with :class:`.ApplyRateFunction`. There is a
+shorthand for each of the :mod:`~.utils.rate_functions`, such as :class:`.Linear`,
+:class:`.ThereAndBack` and :class:`.EaseOutBounce`:
+
+.. code-block:: python
+
+    # before
+    self.play(Create(square, rate_func=linear))
+    self.play(
+        first.animate(rate_func=linear).shift(RIGHT),
+        second.animate(rate_func=there_and_back).shift(RIGHT),
+    )
+
+    # after
+    self.play(Create(square), rate_func=linear)
+    self.play(
+        first.animate.shift(RIGHT),
+        ThereAndBack(second.animate.shift(RIGHT)),
+        rate_func=linear,
+    )
+
+The rate function of the play is always applied first, and it is :func:`~.rate_functions.smooth`
+by default. This changes how some animations look:
+
+- Animations that used another rate function by default are now played with ``smooth``.
+  To play them as before, pass
+
+  - ``rate_func=linear`` for :class:`.Write`, :class:`.Unwrite`, :class:`.Rotating`,
+    :class:`.PhaseFlow`, :class:`.Blink`, :class:`.AddTextLetterByLetter` and similar,
+    :meth:`.ManimBanner.expand`, and for :class:`.ChangeSpeed` with a :class:`.Wait` or
+    an :class:`.AnimationGroup`,
+  - ``rate_func=double_smooth`` for :class:`.DrawBorderThenFill`,
+  - ``rate_func=linear`` for :class:`.Indicate`, which always goes there and back.
+
+- An :class:`.AnimationGroup`, :class:`.LaggedStart` or :class:`.Succession` is smoothed as
+  a whole, and its animations progress evenly within it. They used to be smoothed one by
+  one. For this, write
+  ``self.play(LaggedStart(Smooth(a), Smooth(b)), rate_func=linear)``.
+- In the same way, the submobjects of an animation with a ``lag_ratio``, for example
+  :class:`.Create` with a group, are no longer smoothed one by one.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - The ``rate_func`` argument and attribute of animations, ``Animation.set_rate_func()``
+     - The ``rate_func`` argument of :meth:`.Scene.play`, or :class:`.ApplyRateFunction`
+   * - ``Animation.get_rate_func()``
+     - None.
+   * - ``mobject.animate(rate_func=...)``
+     - ``ApplyRateFunction(mobject.animate..., ...)``. The old way raises an error.
+
+In your own animations, the ``alpha`` of :meth:`.Animation.interpolate` and
+:meth:`.Animation.interpolate_mobject` already includes the rate function, so do not apply
+one again. :meth:`.Animation.finish` no longer calls ``interpolate(1)``. If you run an
+animation without a scene, set its last state before you finish it:
+
+.. code-block:: python
+
+    animation.begin()
+    animation.interpolate(0.5)
+    animation.interpolate(1)
+    animation.finish()
+
+:func:`.turn_animation_into_updater` has a new ``rate_func`` argument, which is
+:func:`~.rate_functions.smooth` by default.
 
 .. _upgrading-opengl-mobjects:
 

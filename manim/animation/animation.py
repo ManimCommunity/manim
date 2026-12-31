@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from manim._config import logger
 from manim.mobject.mobject import Group, Mobject, _AnimationBuilder
-from manim.utils.rate_functions import linear, smooth
 
 __all__ = ["Animation", "Wait", "Add", "Remove"]
 
@@ -41,11 +40,6 @@ class Animation:
 
     run_time
         The duration of the animation in seconds.
-    rate_func
-        The function defining the animation progress based on the relative runtime (see  :mod:`~.rate_functions`) .
-
-        For example ``rate_func(0.5)`` is the proportion of the animation that is done
-        after half of the animations run time.
 
     .. NOTE::
 
@@ -61,16 +55,6 @@ class Animation:
         steps, so they can undo what the animation does. Call
         :meth:`.Mobject.suspend_updating` before the play and
         :meth:`.Mobject.resume_updating` after it to prevent this.
-
-    .. NOTE::
-
-        In the current implementation of this class, the specified rate function is applied
-        within :meth:`.Animation.interpolate_mobject` call as part of the call to
-        :meth:`.Animation.interpolate_submobject`. For subclasses of :class:`.Animation`
-        that are implemented by overriding :meth:`interpolate_mobject`, the rate function
-        has to be applied manually (e.g., by passing ``self.rate_func(alpha)`` instead
-        of just ``alpha``).
-
 
     Examples
     --------
@@ -108,11 +92,9 @@ class Animation:
         mobject: Mobject | None,
         lag_ratio: float = DEFAULT_ANIMATION_LAG_RATIO,
         run_time: float = DEFAULT_ANIMATION_RUN_TIME,
-        rate_func: Callable[[float], float] = smooth,
     ) -> None:
         self._typecheck_input(mobject)
         self.run_time: float = run_time
-        self.rate_func: Callable[[float], float] = rate_func
         self.lag_ratio: float = lag_ratio
         self.starting_mobject = Mobject()
         self.mobject = mobject if mobject is not None else Mobject()
@@ -166,10 +148,11 @@ class Animation:
         # Animation.clean_up_from_scene could be removed.
         """Finish the animation.
 
-        This method gets called when the animation is over.
+        This method gets called when the animation is over, after :meth:`interpolate` has
+        set the final state. That is not always ``interpolate(1)``: it depends on the rate
+        function. This does nothing by default.
 
         """
-        self.interpolate(1)
 
     def clean_up_from_scene(self, scene: Scene) -> None:
         """Clean up the :class:`~.Scene` after finishing the animation.
@@ -260,8 +243,9 @@ class Animation:
         Parameters
         ----------
         alpha
-            The relative time to set the animation to, 0 meaning the start, 1 meaning
-            the end.
+            The progress to set the animation to, 0 meaning the start, 1 meaning the
+            end. The rate function has already been applied to it, so it can go back, and
+            some rate functions exceed 0 and 1.
         """
         self.interpolate_mobject(alpha)
 
@@ -314,7 +298,13 @@ class Animation:
         full_length = (num_submobjects - 1) * lag_ratio + 1
         value = alpha * full_length
         lower = index * lag_ratio
-        return self.rate_func(value - lower)
+        # Some rate functions exceed 0 and 1. Only the submobjects that start or end
+        # together with the animation follow them.
+        if alpha < 0 and lower == 0:
+            return alpha
+        if alpha > 1 and (lag_ratio == 0 or index == num_submobjects - 1):
+            return alpha
+        return min(max(value - lower, 0), 1)
 
     # Getters and setters
     def set_run_time(self, run_time: float) -> Animation:
@@ -349,38 +339,6 @@ class Animation:
         """
         return self.run_time
 
-    def set_rate_func(
-        self,
-        rate_func: Callable[[float], float],
-    ) -> Animation:
-        """Set the rate function of the animation.
-
-        Parameters
-        ----------
-        rate_func
-            The new function defining the animation progress based on the
-            relative runtime (see :mod:`~.rate_functions`).
-
-        Returns
-        -------
-        Animation
-            ``self``
-        """
-        self.rate_func = rate_func
-        return self
-
-    def get_rate_func(
-        self,
-    ) -> Callable[[float], float]:
-        """Get the rate function of the animation.
-
-        Returns
-        -------
-        Callable[[float], float]
-            The rate function of the animation.
-        """
-        return self.rate_func
-
     @classmethod
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -412,7 +370,7 @@ class Animation:
 
             class ChangeDefaultAnimation(Scene):
                 def construct(self):
-                    Rotate.set_default(run_time=2, rate_func=rate_functions.linear)
+                    Rotate.set_default(run_time=2)
                     Indicate.set_default(color=None)
 
                     S = Square(color=BLUE, fill_color=BLUE, fill_opacity=0.25)
@@ -494,7 +452,6 @@ class Wait(Animation):
         run_time: float = 1,
         stop_condition: Callable[[], bool] | None = None,
         frozen_frame: bool | None = None,
-        rate_func: Callable[[float], float] = linear,
         **kwargs: Any,
     ) -> None:
         if stop_condition and frozen_frame:
@@ -503,7 +460,7 @@ class Wait(Animation):
         self.duration: float = run_time
         self.stop_condition = stop_condition
         self.is_static_wait: bool | None = frozen_frame
-        super().__init__(None, run_time=run_time, rate_func=rate_func, **kwargs)
+        super().__init__(None, run_time=run_time, **kwargs)
 
     def begin(self) -> None:
         pass
@@ -578,7 +535,6 @@ class Add(Animation):
                         # Add a run_time of 0.2 to wait for 0.2 seconds after
                         # adding the circle, instead of using Wait(0.2) after Add!
                         *[Add(circle, run_time=0.2) for circle in circles],
-                        rate_func=smooth,
                     )
                 )
                 self.wait()

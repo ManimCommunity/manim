@@ -146,8 +146,6 @@ class Indicate(Transform):
         The factor by which the mobject will be temporally scaled
     color
         The color the mobject temporally takes.
-    rate_func
-        The function defining the animation progress at every point in time.
     kwargs
         Additional arguments to be passed to the :class:`~.Succession` constructor
 
@@ -168,18 +166,20 @@ class Indicate(Transform):
         mobject: Mobject,
         scale_factor: float = 1.2,
         color: ParsableManimColor = PURE_YELLOW,
-        rate_func: RateFunction = there_and_back,
         **kwargs: Any,
     ):
         self.color = color
         self.scale_factor = scale_factor
-        super().__init__(mobject, rate_func=rate_func, **kwargs)
+        super().__init__(mobject, **kwargs)
 
     def create_target(self) -> Mobject:
         target = self.mobject.copy()
         target.scale(self.scale_factor)
         target.set_color(self.color)
         return target
+
+    def get_sub_alpha(self, alpha: float, index: int, num_submobjects: int) -> float:
+        return there_and_back(super().get_sub_alpha(alpha, index, num_submobjects))
 
 
 class Flash(AnimationGroup):
@@ -229,8 +229,7 @@ class Flash(AnimationGroup):
                     num_lines=30, color=RED,
                     flash_radius=radius+SMALL_BUFF,
                     time_width=0.3, run_time=2,
-                    rate_func = rush_from
-                ))
+                ), rate_func=rush_from)
     """
 
     def __init__(
@@ -427,9 +426,8 @@ class ApplyWave(Homotopy):
                 ))
                 self.play(ApplyWave(
                     tex,
-                    rate_func=linear,
                     ripples=4
-                ))
+                ), rate_func=linear)
 
     """
 
@@ -737,7 +735,7 @@ class Blink(Succession):
             def construct(self):
                 text = Text("Blinking").scale(1.5)
                 self.add(text)
-                self.play(Blink(text, blinks=3))
+                self.play(Blink(text, blinks=3), rate_func=linear)
 
     """
 

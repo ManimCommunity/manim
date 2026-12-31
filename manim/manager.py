@@ -34,6 +34,7 @@ from manim.scene.scene_file_writer import SceneFileWriter
 from manim.scene.section import DefaultSectionType
 from manim.utils.exceptions import EndSceneEarlyException, RerunSceneException
 from manim.utils.file_ops import open_media_file
+from manim.utils.rate_functions import smooth
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -811,6 +812,7 @@ class Manager(Generic[SceneT]):
         subcaption: str | None = None,
         subcaption_duration: float | None = None,
         subcaption_offset: float = 0,
+        rate_func: Callable[[float], float] = smooth,
         **kwargs: Any,
     ) -> None:
         """Play animations and add an optional subcaption.
@@ -830,9 +832,11 @@ class Manager(Generic[SceneT]):
             is used.
         subcaption_offset
             Offset in seconds from the beginning of the play call.
+        rate_func
+            The rate function of the play, see :meth:`.Scene.play`.
         kwargs
-            Animation options such as ``run_time`` and ``rate_func``, applied
-            by :meth:`.Scene.compile_animations`.
+            Animation options such as ``run_time``, applied by
+            :meth:`.Scene.compile_animations`.
         """
         self._validate_execution()
         # Outside render() and ``with manager:`` blocks, which close the log
@@ -841,7 +845,11 @@ class Manager(Generic[SceneT]):
         self._open_log_handler()
         try:
             self._captioned_play(
-                subcaption, subcaption_duration, subcaption_offset, args, kwargs
+                subcaption,
+                subcaption_duration,
+                subcaption_offset,
+                args,
+                {**kwargs, "rate_func": rate_func},
             )
         finally:
             if closes_log:

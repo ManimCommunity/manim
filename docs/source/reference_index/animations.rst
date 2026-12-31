@@ -17,6 +17,7 @@ Animations
    ~animation.logo
    ~animation.movement
    ~animation.numbers
+   ~animation.rate_functions
    ~animation.rotation
    ~animation.specialized
    ~animation.speedmodifier

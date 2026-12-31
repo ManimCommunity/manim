@@ -17,7 +17,7 @@ def test_FocusOn(scene):
 def test_Indicate(scene):
     square = Square()
     scene.add(square)
-    scene.play(Indicate(square))
+    scene.play(Indicate(square), rate_func=linear)
 
 
 @frames_comparison(last_frame=False)

@@ -159,7 +159,7 @@ Animations
             self.play(GrowFromCenter(circle))
             self.play(Transform(dot, dot2))
             self.play(MoveAlongPath(dot, circle), run_time=2, rate_func=linear)
-            self.play(Rotating(dot, about_point=[2, 0, 0]), run_time=1.5)
+            self.play(Rotating(dot, about_point=[2, 0, 0]), run_time=1.5, rate_func=linear)
             self.wait()
 
 .. manim:: MovingAround
@@ -312,7 +312,7 @@ Animations
                 path.become(previous_path)
             path.add_updater(update_path)
             self.add(path, dot)
-            self.play(Rotating(dot, angle=PI, about_point=RIGHT, run_time=2))
+            self.play(Rotating(dot, angle=PI, about_point=RIGHT), run_time=2, rate_func=linear)
             self.wait()
             self.play(dot.animate.shift(UP))
             self.play(dot.animate.shift(LEFT))
@@ -537,7 +537,7 @@ Special Camera Settings
                 mob.move_to(moving_dot.get_center())
 
             self.camera.frame.add_updater(update_curve)
-            self.play(MoveAlongPath(moving_dot, graph, rate_func=linear))
+            self.play(MoveAlongPath(moving_dot, graph), rate_func=linear)
             self.camera.frame.remove_updater(update_curve)
 
             self.play(Restore(self.camera.frame))

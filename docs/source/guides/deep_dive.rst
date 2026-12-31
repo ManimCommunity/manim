@@ -812,7 +812,7 @@ consists of a call to the constructor of its parent class,
 points of the starting mobject are deformed into the points of
 the target mobject, and then passes on to the initialization
 method of :class:`.Animation`. Other basic properties of the
-animation (like its ``run_time``, the ``rate_func``, etc.) are
+animation (like its ``run_time``, the ``lag_ratio``, etc.) are
 processed there -- and then the animation object is fully
 initialized and ready to be played.
 
@@ -872,9 +872,9 @@ animations. This happens once per play call and includes the following steps:
   that it makes sure all arguments passed to the play call are actually
   animations (or ``.animate`` syntax calls, which are also assembled to
   be actual :class:`.Animation`-objects at that point). It also propagates
-  any animation-related keyword arguments (like ``run_time``,
-  or ``rate_func``) passed to :meth:`.Scene.play` to each individual
-  animation. The processed animations are then stored in the ``animations``
+  any animation-related keyword arguments (like ``run_time``)
+  passed to :meth:`.Scene.play` to each individual
+  animation, and stores the ``rate_func`` of the play. The processed animations are then stored in the ``animations``
   attribute of the scene for the manager to use during playback.
 - In case the played animation is a :class:`.Wait` animation (this is the
   case in a :meth:`.Scene.wait` call), the method checks whether a static
@@ -995,8 +995,8 @@ the animation and requests a frame at each time stamp. Here is how it does that:
     especially for the initial call) and references it as ``dt``,
   - then, for each animation (in the order in which they are passed to
     :meth:`.Scene.play`), computes the relative time progression
-    (``alpha = t / animation.run_time``) and uses it to update the state of the
-    animation with a call to :meth:`.Animation.interpolate`.
+    (``t / animation.run_time``), applies the ``rate_func`` of the play to it, and
+    updates the state of the animation with a call to :meth:`.Animation.interpolate`.
   - After all of the passed animations have been processed, the updater functions
     of all mobjects in the scene are run.
   - Next, :meth:`.Animation.update_mobjects` is called for each animation to trigger
@@ -1059,8 +1059,8 @@ A TL;DR for the render loop, in the context of our toy example, reads as follows
 - In the internal render loop, each of these time stamps is processed:
   there are no updater functions, so effectively the scene updates the
   state of the transformation animation to the desired time stamp (for example,
-  at time stamp ``t = 45/30``, the animation is completed to a rate of
-  ``alpha = 0.5``).
+  at time stamp ``t = 45/30``, half of the run time is over, and the rate function
+  ``smooth`` turns this into ``alpha = 0.5``).
 - Then the encoder asks for the frame: the frame builder makes the snapshot of the
   only mobject in the scene, the main mobject attached to the transformation, and
   the renderer draws it. The encoder passes the frame's RGBA pixels to the file
@@ -1079,8 +1079,8 @@ and ``small_dot`` after it plays :class:`.FadeOut`.
 
 .. NOTE::
 
-  Note that as part of :meth:`.Animation.finish`, the :meth:`.Animation.interpolate`
-  method is called with an argument of 1.0 -- you might have noticed already that
+  Note that before :meth:`.Animation.finish`, the :meth:`.Animation.interpolate`
+  method is called once more, for the end of the run time -- you might have noticed already that
   the last frame of an animation can sometimes be a bit off or incomplete.
   The render loop samples times strictly before the requested run time. When that
   run time is a whole number of frame intervals, the last image shows the animation

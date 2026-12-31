@@ -71,6 +71,7 @@ from manim.utils.deprecation import deprecated
 from manim.utils.exceptions import RerunSceneException
 from manim.utils.family import extract_mobject_family_members
 from manim.utils.module_ops import scene_classes_from_file
+from manim.utils.rate_functions import smooth
 
 if TYPE_CHECKING:
     from typing import Self, TypeAlias
@@ -208,6 +209,7 @@ class Scene:
         self.time_progression: tqdm[float] | None = None
         self.duration: float = 0.0
         self.last_t = 0.0
+        self._rate_func: Callable[[float], float] = smooth
         self.queue: Queue[SceneInteractAction] = Queue()
         self.skip_animation_preview = False
         self.widgets: list[dict[str, Any]] = []
@@ -975,6 +977,7 @@ class Scene:
         subcaption: str | None = None,
         subcaption_duration: float | None = None,
         subcaption_offset: float = 0,
+        rate_func: Callable[[float], float] = smooth,
         **kwargs: Any,
     ) -> None:
         r"""Plays an animation in this scene.
@@ -997,8 +1000,15 @@ class Scene:
         subcaption_offset
             An offset (in seconds) for the start time of the
             added subcaption.
+        rate_func
+            The function defining the progress of each animation based on its relative run
+            time (see :mod:`~.utils.rate_functions`). For example, ``rate_func(0.5)`` is the
+            proportion of the animation that is done after half of its run time. It
+            applies to an :class:`.AnimationGroup` as a whole. Use
+            :class:`.ApplyRateFunction` to give single animations another rate function;
+            it comes on top of this one.
         kwargs
-            All other keywords are passed to the renderer.
+            Animation options such as ``run_time``, set on each of the animations.
 
         Raises
         ------
@@ -1021,6 +1031,7 @@ class Scene:
                     "subcaption": subcaption,
                     "subcaption_duration": subcaption_duration,
                     "subcaption_offset": subcaption_offset,
+                    "rate_func": rate_func,
                 }
             )
             self.queue.put(SceneInteractRerun("play", **kwargs))
@@ -1031,6 +1042,7 @@ class Scene:
             subcaption=subcaption,
             subcaption_duration=subcaption_duration,
             subcaption_offset=subcaption_offset,
+            rate_func=rate_func,
             **kwargs,
         )
 
@@ -1108,6 +1120,7 @@ class Scene:
     def compile_animation_data(
         self,
         *animations: Animation | Mobject | _AnimationBuilder,
+        rate_func: Callable[[float], float] = smooth,
         **play_kwargs: Any,
     ) -> Self | None:
         """Prepare animations, their run time, and frozen-wait status for a play call.
@@ -1119,6 +1132,8 @@ class Scene:
         ----------
         animations
             Animation or mobject with mobject method and params
+        rate_func
+            The rate function of the play.
         play_kwargs
             Named parameters affecting what was passed in ``animations``,
             e.g. ``run_time``, ``lag_ratio`` and so on.
@@ -1133,6 +1148,7 @@ class Scene:
 
         self.animations = self.compile_animations(*animations, **play_kwargs)
 
+        self._rate_func = rate_func
         self.last_t = 0
         self.stop_condition = None
 
@@ -1468,7 +1484,7 @@ class Scene:
         for animation in self.animations:
             # An animation that takes no time is complete from the start.
             alpha = t / animation.run_time if animation.run_time > 0 else 1.0
-            animation.interpolate(alpha)
+            animation.interpolate(self._rate_func(min(alpha, 1.0)))
         self.update_mobjects(dt)
         # The animations have copies of their mobjects with the same updaters. Update them
         # last: this step was just applied to the mobjects, and the next interpolation

@@ -8,9 +8,10 @@ from typing import TYPE_CHECKING, Any
 from manim._run.frames import frame_count
 from manim.renderer.protocol import PixelFrame
 from manim.scene.audio_mixer import _Sound
+from manim.utils.rate_functions import smooth
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from PIL.Image import Image
 
@@ -38,6 +39,7 @@ class _Play:
     run_time: float
     """The requested run time in seconds."""
     animations: tuple[Animation, ...]
+    rate_func: Callable[[float], float]
     frozen: bool
     """Whether the play is a frozen wait: one frame shown for its whole duration."""
     in_output: bool
@@ -227,20 +229,24 @@ class _RunLoop:
             self._playing = False
 
     def _play(
-        self, *args: Animation | Mobject | _AnimationBuilder, **kwargs: Any
+        self,
+        *args: Animation | Mobject | _AnimationBuilder,
+        rate_func: Callable[[float], float] = smooth,
+        **kwargs: Any,
     ) -> None:
         manager = self.manager
         scene = manager.scene
         state = manager._execution
         index = manager.num_plays
         in_output = self.selection.start_play(index)
-        scene.compile_animation_data(*args, **kwargs)
+        scene.compile_animation_data(*args, rate_func=rate_func, **kwargs)
         assert scene.animations is not None
         play = _Play(
             index=index,
             first_frame=state.frame,
             run_time=scene.duration,
             animations=tuple(scene.animations),
+            rate_func=rate_func,
             frozen=scene.is_current_animation_frozen_frame(),
             in_output=in_output,
         )
@@ -301,6 +307,7 @@ class _RunLoop:
             if scene.stop_condition is not None and scene.stop_condition():
                 break
         for animation in scene.animations:
+            animation.interpolate(play.rate_func(1.0))
             animation.finish()
             animation.clean_up_from_scene(scene)
         scene.update_mobjects(0)

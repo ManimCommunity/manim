@@ -4,13 +4,11 @@ from __future__ import annotations
 
 __all__ = ["Rotating", "Rotate"]
 
-from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from manim.animation.animation import Animation
 from manim.animation.transform import Transform
 from manim.constants import OUT, PI, TAU
-from manim.utils.rate_functions import linear
 
 if TYPE_CHECKING:
     from manim.mobject.mobject import Mobject
@@ -37,9 +35,6 @@ class Rotating(Animation):
         the rotation center.
     run_time
         The duration of the animation in seconds.
-    rate_func
-        The function defining the animation progress based on the relative
-        runtime (see :mod:`~.rate_functions`) .
     **kwargs
         Additional keyword arguments passed to :class:`~.Animation`.
 
@@ -55,11 +50,11 @@ class Rotating(Animation):
                 vg = VGroup(circle,line,arrow)
                 self.add(vg)
                 anim_kw = {"about_point": arrow.get_start(), "run_time": 1}
-                self.play(Rotating(arrow, 180*DEGREES, **anim_kw))
-                self.play(Rotating(arrow, PI, **anim_kw))
-                self.play(Rotating(vg, PI, about_point=RIGHT))
-                self.play(Rotating(vg, PI, axis=UP, about_point=ORIGIN))
-                self.play(Rotating(vg, PI, axis=RIGHT, about_edge=UP))
+                self.play(Rotating(arrow, 180*DEGREES, **anim_kw), rate_func=linear)
+                self.play(Rotating(arrow, PI, **anim_kw), rate_func=linear)
+                self.play(Rotating(vg, PI, about_point=RIGHT), rate_func=linear)
+                self.play(Rotating(vg, PI, axis=UP, about_point=ORIGIN), rate_func=linear)
+                self.play(Rotating(vg, PI, axis=RIGHT, about_edge=UP), rate_func=linear)
                 self.play(vg.animate.move_to(ORIGIN))
 
     .. manim:: RotatingDifferentAxis
@@ -72,7 +67,7 @@ class Rotating(Animation):
                 cube_group = VGroup(cube,arrow2d)
                 self.set_camera_orientation(gamma=0, phi=40*DEGREES, theta=40*DEGREES)
                 self.add(axes, cube_group)
-                play_kw = {"run_time": 1.5}
+                play_kw = {"run_time": 1.5, "rate_func": linear}
                 self.play(Rotating(cube_group, PI), **play_kw)
                 self.play(Rotating(cube_group, PI, axis=UP), **play_kw)
                 self.play(Rotating(cube_group, 180*DEGREES, axis=RIGHT), **play_kw)
@@ -92,19 +87,18 @@ class Rotating(Animation):
         about_point: Point3DLike | None = None,
         about_edge: Vector3DLike | None = None,
         run_time: float = 5,
-        rate_func: Callable[[float], float] = linear,
         **kwargs: Any,
     ) -> None:
         self.angle = angle
         self.axis = axis
         self.about_point = about_point
         self.about_edge = about_edge
-        super().__init__(mobject, run_time=run_time, rate_func=rate_func, **kwargs)
+        super().__init__(mobject, run_time=run_time, **kwargs)
 
     def interpolate_mobject(self, alpha: float) -> None:
         self.mobject.become(self.starting_mobject)
         self.mobject.rotate(
-            self.rate_func(alpha) * self.angle,
+            alpha * self.angle,
             axis=self.axis,
             about_point=self.about_point,
             about_edge=self.about_edge,
@@ -143,9 +137,9 @@ class Rotate(Transform):
                         square_1,
                         angle=2*PI,
                         about_point=ORIGIN,
-                        rate_func=linear,
                     ),
-                    Rotate(square_2, angle=2*PI, rate_func=linear),
+                    Rotate(square_2, angle=2*PI),
+                    rate_func=linear,
                 )
 
     See also

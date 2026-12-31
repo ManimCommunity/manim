@@ -20,8 +20,6 @@ from manim import (
     VGroup,
     Write,
     linear,
-    rush_into,
-    smooth,
 )
 
 
@@ -38,12 +36,11 @@ def assert_same_look(first, second):
         assert a.get_stroke_opacity() == pytest.approx(b.get_stroke_opacity())
 
 
-@pytest.mark.parametrize("rate_func", [linear, smooth, rush_into])
 @pytest.mark.parametrize("alpha", [0, 0.15, 0.4, 0.8, 1])
 @pytest.mark.parametrize(("show", "hide"), [(Create, Uncreate), (Write, Unwrite)])
-def test_hiding_is_showing_backwards(show, hide, alpha, rate_func):
-    shown = look(show(Square(), rate_func=rate_func), 1 - alpha)
-    hidden = look(hide(Square(), rate_func=rate_func), alpha)
+def test_hiding_is_showing_backwards(show, hide, alpha):
+    shown = look(show(Square()), 1 - alpha)
+    hidden = look(hide(Square()), alpha)
     assert_same_look(shown, hidden)
 
 

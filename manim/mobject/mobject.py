@@ -432,18 +432,20 @@ class Mobject(Generic[M]):
 
             is also discouraged.
 
-        Keyword arguments that can be passed to :meth:`.Scene.play` can be passed
-        directly after accessing ``.animate``, like so::
+        Animation options like ``run_time`` can be passed directly after accessing
+        ``.animate``, like so::
 
-            self.play(my_mobject.animate(rate_func=linear).shift(RIGHT))
+            self.play(my_mobject.animate(run_time=2).shift(RIGHT))
 
         This is especially useful when animating simultaneous ``.animate`` calls that
         you want to behave differently::
 
             self.play(
                 mobject1.animate(run_time=2).rotate(PI),
-                mobject2.animate(rate_func=there_and_back).shift(RIGHT),
+                mobject2.animate(path_arc=PI).shift(RIGHT),
             )
+
+        For different rate functions, see :class:`.ApplyRateFunction`.
 
         Examples
         --------
@@ -485,7 +487,7 @@ class Mobject(Generic[M]):
 
                     self.play(
                         s.animate(run_time=2).rotate(PI / 2),
-                        c.animate(rate_func=there_and_back).shift(RIGHT),
+                        ThereAndBack(c.animate.shift(RIGHT)),
                     )
 
         .. warning::
@@ -1327,7 +1329,7 @@ class Mobject(Generic[M]):
                     label.add_updater(update_label)
                     self.add(dot, label)
 
-                    self.play(Rotating(dot, angle=TAU, about_point=ORIGIN, run_time=TAU, rate_func=linear))
+                    self.play(Rotating(dot, angle=TAU, about_point=ORIGIN), run_time=TAU, rate_func=linear)
 
         .. manim:: DtUpdater
 
@@ -4033,6 +4035,12 @@ class _AnimationBuilder:
         if self.cannot_pass_args:
             raise ValueError(
                 "Animation arguments must be passed before accessing methods and can only be passed once",
+            )
+
+        if "rate_func" in kwargs:
+            raise TypeError(
+                "The animation has no rate_func. Pass it to Scene.play, or use "
+                "ApplyRateFunction(mobject.animate..., rate_func).",
             )
 
         self.anim_args = kwargs

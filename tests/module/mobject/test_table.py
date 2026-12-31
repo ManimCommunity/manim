@@ -118,5 +118,6 @@ def test_create_animates_the_whole_table():
     animation = table.create()
     animation.begin()
     assert not pixels().any()
+    animation.interpolate(1)
     animation.finish()
     np.testing.assert_array_equal(pixels(), whole_table)

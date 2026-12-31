@@ -11,7 +11,7 @@ import pytest
 import srt
 from PIL import Image
 
-from manim import RIGHT, Manager, Scene, Square, tempconfig
+from manim import RIGHT, Manager, Scene, Square, smooth, tempconfig
 from manim._config.output import OutputFormat
 from manim.animation.animation import Wait
 from manim.renderer.protocol import RendererState
@@ -361,6 +361,7 @@ def test_scene_play_queues_interactive_calls_without_attaching_manager(
         "subcaption": "Hello",
         "subcaption_duration": 1.25,
         "subcaption_offset": 0.5,
+        "rate_func": smooth,
     }
 
 

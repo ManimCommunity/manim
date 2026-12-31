@@ -446,9 +446,15 @@ class _MethodAnimation(MoveToTarget):
         self.methods = methods
         super().__init__(mobject)
 
+    def interpolate(self, alpha: float) -> None:
+        self._last_alpha = alpha
+        super().interpolate(alpha)
+
     def finish(self) -> None:
+        # Set what is not interpolated, and go back to the last interpolated state.
         for item in self.methods:
             item.method.__func__(self.mobject, *item.args, **item.kwargs)
+        self.interpolate(self._last_alpha)
         super().finish()
 
 
@@ -787,7 +793,6 @@ class TransformAnimations(Transform):
         self,
         start_anim: Animation,
         end_anim: Animation,
-        rate_func: Callable = squish_rate_func(smooth),
         **kwargs,
     ) -> None:
         self.start_anim = start_anim
@@ -809,9 +814,7 @@ class TransformAnimations(Transform):
                 if isinstance(anim, Transform) and anim.starting_mobject is not None:
                     anim.starting_mobject.align_data(anim.target_mobject)
 
-        super().__init__(
-            start_anim.mobject, end_anim.mobject, rate_func=rate_func, **kwargs
-        )
+        super().__init__(start_anim.mobject, end_anim.mobject, **kwargs)
         # Rewire starting and ending mobjects
         start_anim.mobject = self.starting_mobject
         end_anim.mobject = self.target_mobject
@@ -819,7 +822,7 @@ class TransformAnimations(Transform):
     def interpolate(self, alpha: float) -> None:
         self.start_anim.interpolate(alpha)
         self.end_anim.interpolate(alpha)
-        super().interpolate(alpha)
+        super().interpolate(squish_rate_func(smooth)(alpha))
 
 
 class FadeTransform(Transform):

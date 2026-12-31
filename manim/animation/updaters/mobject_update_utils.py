@@ -22,6 +22,7 @@ import numpy as np
 
 from manim.constants import DEGREES, RIGHT
 from manim.mobject.mobject import Mobject
+from manim.utils.rate_functions import smooth
 from manim.utils.space_ops import normalize
 
 if TYPE_CHECKING:
@@ -181,7 +182,11 @@ def always_rotate(mobject: M, rate: float = 20 * DEGREES, **kwargs) -> M:
 
 
 def turn_animation_into_updater(
-    animation: Animation, cycle: bool = False, delay: float = 0, **kwargs
+    animation: Animation,
+    cycle: bool = False,
+    delay: float = 0,
+    rate_func: Callable[[float], float] = smooth,
+    **kwargs,
 ) -> Mobject:
     """
     Add an updater to the animation's mobject which applies
@@ -190,7 +195,8 @@ def turn_animation_into_updater(
     If cycle is True, this repeats over and over.  Otherwise,
     the updater will be popped upon completion
 
-    The ``delay`` parameter is the delay (in seconds) before the animation starts..
+    The ``delay`` parameter is the delay (in seconds) before the animation starts. The
+    ``rate_func`` is applied to the progress of the animation, as in :meth:`.Scene.play`.
 
     Examples
     --------
@@ -203,7 +209,7 @@ def turn_animation_into_updater(
                 banner = ManimBanner().scale(0.5)
                 VGroup(words, banner).arrange(DOWN)
 
-                turn_animation_into_updater(Write(words, run_time=0.9))
+                turn_animation_into_updater(Write(words, run_time=0.9), rate_func=linear)
                 self.add(words)
                 self.wait(0.5)
                 self.add(banner)
@@ -220,7 +226,7 @@ def turn_animation_into_updater(
             # handle zero/negative runtime safely
             if run_time <= 0:
                 # instantly snap to final state once, then remove updater
-                animation.interpolate(1)
+                animation.interpolate(rate_func(1))
                 animation.update_mobjects(dt)
                 animation.finish()
                 m.remove_updater(update)
@@ -232,10 +238,11 @@ def turn_animation_into_updater(
             else:
                 alpha = np.clip(time_ratio, 0, 1)
                 if alpha >= 1:
+                    animation.interpolate(rate_func(1))
                     animation.finish()
                     m.remove_updater(update)
                     return
-            animation.interpolate(alpha)
+            animation.interpolate(rate_func(alpha))
             animation.update_mobjects(dt)
         animation.total_time += dt
 

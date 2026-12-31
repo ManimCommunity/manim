@@ -11,7 +11,6 @@ from manim.animation.animation import Animation, prepare_animation
 from manim.mobject.mobject import Group, Mobject
 from manim.utils.iterables import remove_list_redundancies
 from manim.utils.parameter_parsing import flatten_iterable_parameters
-from manim.utils.rate_functions import linear
 
 if TYPE_CHECKING:
     from manim.mobject.types.vectorized_mobject import VGroup
@@ -35,9 +34,6 @@ class AnimationGroup(Animation):
         ``animations``.
     run_time
         The duration of the animation in seconds.
-    rate_func
-        The function defining the animation progress based on the relative
-        runtime (see :mod:`~.rate_functions`) .
     lag_ratio
         Defines the delay after which the animation is applied to submobjects. A lag_ratio of
         ``n.nn`` means the next animation will play when ``nnn%`` of the current animation has played.
@@ -53,13 +49,11 @@ class AnimationGroup(Animation):
         *animations: Animation | Iterable[Animation],
         group: Group | VGroup | None = None,
         run_time: float | None = None,
-        rate_func: Callable[[float], float] = linear,
         lag_ratio: float = 0,
         **kwargs: Any,
     ):
         arg_anim = flatten_iterable_parameters(animations)
         self.animations = [prepare_animation(anim) for anim in arg_anim]
-        self.rate_func = rate_func
         if group is None:
             mobjects = remove_list_redundancies(
                 [anim.mobject for anim in self.animations],
@@ -67,9 +61,7 @@ class AnimationGroup(Animation):
             self.group: Group | VGroup = Group(*mobjects)
         else:
             self.group = group
-        super().__init__(
-            self.group, rate_func=self.rate_func, lag_ratio=lag_ratio, **kwargs
-        )
+        super().__init__(self.group, lag_ratio=lag_ratio, **kwargs)
         self.run_time: float = self.init_run_time(run_time)
 
     def get_all_mobjects(self) -> Sequence[Mobject]:
@@ -150,7 +142,7 @@ class AnimationGroup(Animation):
         # times might not correspond to actual times,
         # e.g. of the surrounding scene.  Instead they'd
         # be a rescaled version.  But that's okay!
-        anim_group_time = self.rate_func(alpha) * self.max_end_time
+        anim_group_time = min(max(alpha, 0), 1) * self.max_end_time
         time_goes_back = anim_group_time < self.anim_group_time
 
         # Only update ongoing animations
@@ -165,10 +157,14 @@ class AnimationGroup(Animation):
         with_zero_run_time = run_times == 0
         run_times[with_zero_run_time] = 1
         sub_alphas = (anim_group_time - to_update["start"]) / run_times
-        if time_goes_back:
-            sub_alphas[(sub_alphas < 0) | with_zero_run_time] = 0
-        else:
-            sub_alphas[(sub_alphas > 1) | with_zero_run_time] = 1
+        sub_alphas = np.clip(sub_alphas, 0, 1)
+        sub_alphas[with_zero_run_time] = 0 if time_goes_back else 1
+        # Some rate functions exceed 0 and 1. Only the animations that start or end
+        # together with the group follow them.
+        if alpha < 0:
+            sub_alphas[to_update["start"] == 0] = alpha
+        elif alpha > 1:
+            sub_alphas[to_update["end"] == self.max_end_time] = alpha
 
         for anim_to_update, sub_alpha in zip(
             to_update["anim"], sub_alphas, strict=True
@@ -264,17 +260,22 @@ class Succession(AnimationGroup):
         This method is called right when the active animation finishes.
         """
         if self.active_animation is not None:
+            self.active_animation.interpolate(1)
             self.active_animation.finish()
         self.update_active_animation(self.active_index + 1)
 
     def interpolate(self, alpha: float) -> None:
-        current_time = self.rate_func(alpha) * self.max_end_time
+        current_time = alpha * self.max_end_time
         while self.active_end_time is not None and current_time >= self.active_end_time:
             self.next_animation()
         if self.active_animation is not None and self.active_start_time is not None:
             elapsed = current_time - self.active_start_time
             active_run_time = self.active_animation.run_time
             subalpha = elapsed / active_run_time if active_run_time != 0.0 else 1.0
+            # Only the first animation follows rate functions that go below 0.
+            subalpha = (
+                alpha if self.active_index == 0 and alpha < 0 else max(subalpha, 0)
+            )
             self.active_animation.interpolate(subalpha)
 
 
@@ -338,7 +339,7 @@ class LaggedStartMap(LaggedStart):
     Parameters
     ----------
     animation_class
-        :class:`~.Animation` to apply to mobject.
+        :class:`~.Animation` to apply to mobject, or a function that returns one.
     mobject
         :class:`~.Mobject` whose submobjects the animation, and optionally the function,
         are to be applied.
@@ -373,12 +374,11 @@ class LaggedStartMap(LaggedStart):
                 # Animate yellow ripple effect
                 for mob in dots, title:
                     self.play(LaggedStartMap(
-                        ApplyMethod, mob,
+                        lambda *args: ThereAndBack(ApplyMethod(*args)), mob,
                         lambda m : (m.set_color, YELLOW),
                         lag_ratio = 0.1,
-                        rate_func = there_and_back,
                         run_time = 2
-                    ))
+                    ), rate_func=linear)
     """
 
     def __init__(

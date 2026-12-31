@@ -79,6 +79,7 @@ class _SegmentCache(Generic[_SceneT]):
                 # scene object itself out.
                 "scene": _scene_drawing_state(scene),
                 "execution": {
+                    "rate_func": play.rate_func,
                     "clock": _CLOCK_VERSION,
                     "drawing": _DRAWING_VERSION,
                     # Plays can read the scene time, so the same inputs at another
