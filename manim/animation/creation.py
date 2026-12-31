@@ -431,6 +431,7 @@ class Unwrite(Write):
         )
         super().__init__(
             vmobject,
+            rate_func=rate_func,
             run_time=run_time,
             lag_ratio=lag_ratio,
             reverse_rate_function=True,
