@@ -343,6 +343,26 @@ To play an animation backwards, reverse the rate function yourself:
 :class:`.Create`, :class:`.Write`, :class:`.AddTextLetterByLetter` and
 :class:`.TypeWithCursor` for the other direction.
 
+Animations have no name
+-----------------------
+
+The ``name`` argument and attribute of :class:`.Animation` and ``Animation.set_name()``
+are removed. The progress bar shows ``str(animation)``, which is the name of the class and
+of the mobject, for example ``Create(Square)``. To show something else, override
+``__str__`` in your animation class:
+
+.. code-block:: python
+
+    # before
+    self.play(Create(square, name="Drawing the square"))
+
+    # after
+    class DrawTheSquare(Create):
+        def __str__(self):
+            return "Drawing the square"
+
+    self.play(DrawTheSquare(square))
+
 .. _upgrading-opengl-mobjects:
 
 OpenGL-specific mobject classes are removed

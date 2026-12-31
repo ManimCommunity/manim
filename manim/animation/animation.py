@@ -47,11 +47,6 @@ class Animation:
         For example ``rate_func(0.5)`` is the proportion of the animation that is done
         after half of the animations run time.
 
-    name
-        The name of the animation. This gets displayed while rendering the animation.
-        Defaults to <class-name>(<Mobject-name>).
-
-
     .. NOTE::
 
         Playing an animation does not add its mobject to the scene. Add the mobject
@@ -114,12 +109,10 @@ class Animation:
         lag_ratio: float = DEFAULT_ANIMATION_LAG_RATIO,
         run_time: float = DEFAULT_ANIMATION_RUN_TIME,
         rate_func: Callable[[float], float] = smooth,
-        name: str | None = None,
     ) -> None:
         self._typecheck_input(mobject)
         self.run_time: float = run_time
         self.rate_func: Callable[[float], float] = rate_func
-        self.name: str | None = name
         self.lag_ratio: float = lag_ratio
         self.starting_mobject = Mobject()
         self.mobject = mobject if mobject is not None else Mobject()
@@ -152,8 +145,6 @@ class Animation:
             raise TypeError("Animation only works on Mobjects")
 
     def __str__(self) -> str:
-        if self.name:
-            return self.name
         return f"{self.__class__.__name__}({str(self.mobject)})"
 
     def __repr__(self) -> str:
@@ -389,22 +380,6 @@ class Animation:
             The rate function of the animation.
         """
         return self.rate_func
-
-    def set_name(self, name: str) -> Animation:
-        """Set the name of the animation.
-
-        Parameters
-        ----------
-        name
-            The new name of the animation.
-
-        Returns
-        -------
-        Animation
-            ``self``
-        """
-        self.name = name
-        return self
 
     @classmethod
     def __init_subclass__(cls, **kwargs: Any) -> None:

@@ -68,3 +68,17 @@ def test_an_animation_without_run_time_is_complete_during_the_play():
     # After begin() sets the start state, every frame shows the end state.
     assert alphas[0] == 0
     assert alphas[1:] == [1] * (len(alphas) - 1)
+
+
+def test_animation_is_shown_with_its_class_and_mobject():
+    class DrawTheSquare(FadeIn):
+        def __str__(self):
+            return "Drawing the square"
+
+    assert str(FadeIn(Square())) == repr(FadeIn(Square())) == "FadeIn(Square)"
+    assert repr(DrawTheSquare(Square())) == "Drawing the square"
+
+
+def test_name_is_not_an_argument():
+    with pytest.raises(TypeError, match="name"):
+        FadeIn(Square(), name="Showing the square")
