@@ -5,7 +5,7 @@ from __future__ import annotations
 from manim._config import logger
 from manim.mobject.mobject import Group, Mobject, _AnimationBuilder
 
-__all__ = ["Animation", "Wait", "Add", "Remove"]
+__all__ = ["Animation", "LaggedAnimation", "Wait", "Add", "Remove"]
 
 
 from collections.abc import Callable, Iterable, Sequence
@@ -30,14 +30,6 @@ class Animation:
     ----------
     mobject
         The mobject to be animated. This is not required for all types of animations.
-    lag_ratio
-        Defines the delay after which the animation is applied to submobjects. This lag
-        is relative to the duration of the animation.
-
-        This does not influence the total
-        runtime of the animation. Instead the runtime of individual animations is
-        adjusted so that the complete animation has the defined run time.
-
     run_time
         The duration of the animation in seconds.
 
@@ -55,47 +47,15 @@ class Animation:
         steps, so they can undo what the animation does. Call
         :meth:`.Mobject.suspend_updating` before the play and
         :meth:`.Mobject.resume_updating` after it to prevent this.
-
-    Examples
-    --------
-
-    .. manim:: LagRatios
-
-        class LagRatios(Scene):
-            def construct(self):
-                ratios = [0, 0.1, 0.5, 1, 2]  # demonstrated lag_ratios
-
-                # Create dot groups
-                group = VGroup(*[Dot() for _ in range(4)]).arrange_submobjects()
-                groups = VGroup(*[group.copy() for _ in ratios]).arrange_submobjects(buff=1)
-                self.add(groups)
-
-                # Label groups
-                self.add(Text("lag_ratio = ", font_size=36).next_to(groups, UP, buff=1.5))
-                for group, ratio in zip(groups, ratios):
-                    self.add(Text(str(ratio), font_size=36).next_to(group, UP))
-
-                #Animate groups with different lag_ratios
-                self.play(AnimationGroup(*[
-                    group.animate(lag_ratio=ratio, run_time=1.5).shift(DOWN * 2)
-                    for group, ratio in zip(groups, ratios)
-                ]))
-
-                # lag_ratio also works recursively on nested submobjects:
-                self.add(groups)
-                self.play(groups.animate(run_time=1, lag_ratio=0.1).shift(UP * 2))
-
     """
 
     def __init__(
         self,
         mobject: Mobject | None,
-        lag_ratio: float = DEFAULT_ANIMATION_LAG_RATIO,
         run_time: float = DEFAULT_ANIMATION_RUN_TIME,
     ) -> None:
         self._typecheck_input(mobject)
         self.run_time: float = run_time
-        self.lag_ratio: float = lag_ratio
         self.starting_mobject = Mobject()
         self.mobject = mobject if mobject is not None else Mobject()
 
@@ -289,22 +249,10 @@ class Animation:
         Returns
         -------
         float
-            The progress of the subanimation.
+            The progress of the subanimation. By default, all submobjects are animated
+            together.
         """
-        # TODO, make this more understandable, and/or combine
-        # its functionality with AnimationGroup's method
-        # build_animations_with_timings
-        lag_ratio = self.lag_ratio
-        full_length = (num_submobjects - 1) * lag_ratio + 1
-        value = alpha * full_length
-        lower = index * lag_ratio
-        # Some rate functions exceed 0 and 1. Only the submobjects that start or end
-        # together with the animation follow them.
-        if alpha < 0 and lower == 0:
-            return alpha
-        if alpha > 1 and (lag_ratio == 0 or index == num_submobjects - 1):
-            return alpha
-        return min(max(value - lower, 0), 1)
+        return alpha
 
     # Getters and setters
     def set_run_time(self, run_time: float) -> Animation:
@@ -386,6 +334,68 @@ class Animation:
             cls.__init__ = partialmethod(cls.__init__, **kwargs)  # type: ignore[assignment]
         else:
             cls.__init__ = cls._original__init__
+
+
+class LaggedAnimation(Animation):
+    """An animation that can animate the submobjects of its mobject one after another.
+
+    Extend this class instead of :class:`Animation` to give an animation of your own a
+    ``lag_ratio``, and implement ``interpolate_submobject``.
+
+    Parameters
+    ----------
+    mobject
+        The mobject to be animated.
+    lag_ratio
+        When the animation of the next submobject starts, relative to the duration of the
+        current one. This does not change the run time of the whole animation.
+    kwargs
+        Further keyword arguments passed to :class:`Animation`.
+
+    Examples
+    --------
+    .. manim:: LaggedAnimationExample
+
+        class Drop(LaggedAnimation):
+            def interpolate_submobject(self, submobject, starting_submobject, alpha):
+                submobject.points = starting_submobject.points
+                submobject.shift(3 * alpha * DOWN)
+
+        class LaggedAnimationExample(Scene):
+            def construct(self):
+                squares = VGroup(*[Square(0.5) for _ in range(5)]).arrange(RIGHT)
+                squares.to_edge(UP)
+                self.add(squares)
+                self.play(Drop(squares, lag_ratio=0.5, run_time=2))
+
+    See Also
+    --------
+    :class:`~.LaggedStart`
+    """
+
+    def __init__(
+        self,
+        mobject: Mobject | None,
+        lag_ratio: float = DEFAULT_ANIMATION_LAG_RATIO,
+        **kwargs: Any,
+    ) -> None:
+        self.lag_ratio = lag_ratio
+        super().__init__(mobject, **kwargs)
+
+    def get_sub_alpha(self, alpha: float, index: int, num_submobjects: int) -> float:
+        # TODO, make this more understandable, and/or combine
+        # its functionality with AnimationGroup's method
+        # build_animations_with_timings
+        full_length = (num_submobjects - 1) * self.lag_ratio + 1
+        value = alpha * full_length
+        lower = index * self.lag_ratio
+        # Some rate functions exceed 0 and 1. Only the submobjects that start or end
+        # together with the animation follow them.
+        if alpha < 0 and lower == 0:
+            return alpha
+        if alpha > 1 and (self.lag_ratio == 0 or index == num_submobjects - 1):
+            return alpha
+        return min(max(value - lower, 0), 1)
 
 
 def prepare_animation(anim: Animation | _AnimationBuilder) -> Animation:

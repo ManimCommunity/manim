@@ -51,7 +51,7 @@ from typing import TYPE_CHECKING, Any, Self
 import numpy as np
 
 from manim._config import config
-from manim.animation.animation import Animation
+from manim.animation.animation import LaggedAnimation
 from manim.animation.composition import AnimationGroup, Succession
 from manim.animation.creation import Create, ShowPartial, Uncreate
 from manim.animation.fading import FadeIn, FadeOut
@@ -518,7 +518,7 @@ class ApplyWave(Homotopy):
         super().__init__(homotopy, mobject, run_time=run_time, **kwargs)
 
 
-class Wiggle(Animation):
+class Wiggle(LaggedAnimation):
     """Wiggle a Mobject.
 
     Parameters

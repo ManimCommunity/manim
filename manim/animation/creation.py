@@ -88,7 +88,7 @@ if TYPE_CHECKING:
     from manim.scene.scene import Scene
 
 from manim._config import config
-from manim.animation.animation import Animation
+from manim.animation.animation import Animation, LaggedAnimation
 from manim.animation.composition import Succession
 from manim.constants import RIGHT, TAU
 from manim.mobject.mobject import Group, Mobject, _supports
@@ -97,7 +97,7 @@ from manim.utils.bezier import integer_interpolate
 from manim.utils.color.core import ManimColor
 
 
-class ShowPartial(Animation):
+class ShowPartial(LaggedAnimation):
     """Abstract class for Animations that show the VMobject partially.
 
     Raises
@@ -147,6 +147,10 @@ class Create(ShowPartial):
     ----------
     mobject
         The VMobject to animate.
+    lag_ratio
+        When the animation of the next submobject starts, relative to the duration of the
+        current one. By default, they are drawn one after another.
+        This does not change the run time of the whole animation.
 
     Raises
     ------
@@ -210,7 +214,7 @@ class Uncreate(Create):
         )
 
 
-class DrawBorderThenFill(Animation):
+class DrawBorderThenFill(LaggedAnimation):
     """Draw the border first and then show the fill.
 
     Examples

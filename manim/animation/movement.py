@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from manim.animation.animation import Animation
+from manim.animation.animation import Animation, LaggedAnimation
 
 if TYPE_CHECKING:
     from typing import Self
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from manim.typing import MappingFunction, Point3D
 
 
-class Homotopy(Animation):
+class Homotopy(LaggedAnimation):
     """A Homotopy.
 
     This is an animation transforming the points of a mobject according
@@ -47,7 +47,7 @@ class Homotopy(Animation):
     apply_function_kwargs
         Keyword arguments propagated to :meth:`.Mobject.apply_function`.
     kwargs
-        Further keyword arguments passed to the parent class.
+        Further keyword arguments passed to the parent class, such as ``lag_ratio``.
 
     Examples
     --------

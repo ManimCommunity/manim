@@ -435,6 +435,24 @@ animation without a scene, set its last state before you finish it:
 :func:`.turn_animation_into_updater` has a new ``rate_func`` argument, which is
 :func:`~.rate_functions.smooth` by default.
 
+Only some animations have a lag_ratio
+-------------------------------------
+
+The ``lag_ratio`` argument and attribute of :class:`.Animation` are removed. The
+animations that make use of it keep it: :class:`.Transform`, :class:`.Create`,
+:class:`.ShowPassingFlash`, :class:`.DrawBorderThenFill`, :class:`.Homotopy`,
+:class:`.Wiggle` and their subclasses, such as :class:`.FadeIn` and :class:`.Write`, as
+well as :class:`.AnimationGroup` and its subclasses. ``mobject.animate(lag_ratio=...)``
+works as before, too.
+
+The others, for example :class:`.Rotating`, :class:`.MoveAlongPath`, :class:`.SpiralIn`
+and :class:`.UpdateFromFunc`, used to ignore a ``lag_ratio``. Now they raise a
+``TypeError`` for it, so leave it out.
+
+If you have an animation of your own that extends :class:`.Animation` and implements
+``interpolate_submobject``, it now animates all submobjects together. Extend
+:class:`.LaggedAnimation` instead to keep the ``lag_ratio``.
+
 .. _upgrading-opengl-mobjects:
 
 OpenGL-specific mobject classes are removed

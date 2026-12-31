@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from manim.animation.animation import Animation
+from manim.animation.animation import Animation, LaggedAnimation
 from manim.constants import (
     DEFAULT_POINTWISE_FUNCTION_RUN_TIME,
     DEGREES,
@@ -51,7 +51,7 @@ if TYPE_CHECKING:
     from manim.typing import Point3DLike, Point3DLike_Array
 
 
-class Transform(Animation):
+class Transform(LaggedAnimation):
     """A Transform transforms a Mobject into a target Mobject.
 
     Parameters
@@ -81,6 +81,12 @@ class Transform(Animation):
 
         If set to True, ``mobject`` will be removed from the scene and ``target_mobject`` will
         replace it. Otherwise, ``target_mobject`` is never added and ``mobject`` just takes its shape.
+    lag_ratio
+        When the transformation of the next submobject starts, relative to the duration of
+        the current one. By default, all are transformed together. This does not change
+        the run time of the whole animation.
+    kwargs
+        Further keyword arguments passed to :class:`.Animation`.
 
     Examples
     --------
@@ -122,6 +128,32 @@ class Transform(Animation):
 
                 self.play(*anims, run_time=2)
                 self.wait()
+
+    .. manim:: LagRatios
+
+        class LagRatios(Scene):
+            def construct(self):
+                ratios = [0, 0.1, 0.5, 1, 2]  # demonstrated lag_ratios
+
+                # Create dot groups
+                group = VGroup(*[Dot() for _ in range(4)]).arrange_submobjects()
+                groups = VGroup(*[group.copy() for _ in ratios]).arrange_submobjects(buff=1)
+                self.add(groups)
+
+                # Label groups
+                self.add(Text("lag_ratio = ", font_size=36).next_to(groups, UP, buff=1.5))
+                for group, ratio in zip(groups, ratios):
+                    self.add(Text(str(ratio), font_size=36).next_to(group, UP))
+
+                #Animate groups with different lag_ratios
+                self.play(AnimationGroup(*[
+                    group.animate(lag_ratio=ratio, run_time=1.5).shift(DOWN * 2)
+                    for group, ratio in zip(groups, ratios)
+                ]))
+
+                # lag_ratio also works recursively on nested submobjects:
+                self.add(groups)
+                self.play(groups.animate(run_time=1, lag_ratio=0.1).shift(UP * 2))
 
     See also
     --------

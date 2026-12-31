@@ -812,7 +812,7 @@ consists of a call to the constructor of its parent class,
 points of the starting mobject are deformed into the points of
 the target mobject, and then passes on to the initialization
 method of :class:`.Animation`. Other basic properties of the
-animation (like its ``run_time``, the ``lag_ratio``, etc.) are
+animation (like its ``run_time``) are
 processed there -- and then the animation object is fully
 initialized and ready to be played.
 
