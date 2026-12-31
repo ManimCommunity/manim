@@ -69,7 +69,7 @@ class Rotating(Animation):
                 axes = ThreeDAxes()
                 cube = Cube()
                 arrow2d = Arrow(start=[0, -1.2, 1], end=[0, 1.2, 1], color=YELLOW_E)
-                cube_group = VGroup(cube,arrow2d)
+                cube_group = Group(cube, arrow2d)
                 self.set_camera_orientation(gamma=0, phi=40*DEGREES, theta=40*DEGREES)
                 self.add(axes, cube_group)
                 play_kw = {"run_time": 1.5}

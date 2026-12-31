@@ -149,12 +149,12 @@ class VMobject(Mobject[VM]):
     def __init__(
         self,
         fill_color: ParsableManimColor | None = None,
-        fill_opacity: float | None = None,
+        fill_opacity: float | Sequence[float] | None = None,
         stroke_color: ParsableManimColor | None = None,
-        stroke_opacity: float | None = None,
+        stroke_opacity: float | Sequence[float] | None = None,
         stroke_width: float = DEFAULT_STROKE_WIDTH,
         background_stroke_color: ParsableManimColor | None = BLACK,
-        background_stroke_opacity: float | None = None,
+        background_stroke_opacity: float | Sequence[float] | None = None,
         background_stroke_width: float = 0,
         joint_type: LineJointType | None = None,
         close_new_points: bool = False,
@@ -181,14 +181,13 @@ class VMobject(Mobject[VM]):
             kwargs["color"] = solid.color
             if has_alpha:
                 alpha = solid.opacity
-        self.fill = SolidColor(
-            BLACK, (alpha or 0.0) if fill_opacity is None else fill_opacity
-        )
-        self.stroke = SolidColor(
-            BLACK, alpha if stroke_opacity is None else stroke_opacity
-        )
-        self.background_stroke = SolidColor(
-            BLACK if background_stroke_color is None else background_stroke_color,
+        self.fill = painted(SolidColor(BLACK, alpha or 0.0), None, fill_opacity)
+        self.stroke = painted(SolidColor(BLACK, alpha), None, stroke_opacity)
+        self.background_stroke = painted(
+            SolidColor(
+                BLACK if background_stroke_color is None else background_stroke_color
+            ),
+            None,
             background_stroke_opacity,
         )
         self.stroke_width = stroke_width
