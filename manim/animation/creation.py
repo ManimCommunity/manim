@@ -529,7 +529,6 @@ class ShowIncreasingSubsets(Animation):
     def __init__(
         self,
         group: Mobject,
-        suspend_mobject_updating: bool = False,
         int_func: Callable[[np.ndarray], np.ndarray] = np.floor,
         reverse_rate_function=False,
         **kwargs,
@@ -540,7 +539,6 @@ class ShowIncreasingSubsets(Animation):
             mobj.set_opacity(0)
         super().__init__(
             group,
-            suspend_mobject_updating=suspend_mobject_updating,
             reverse_rate_function=reverse_rate_function,
             **kwargs,
         )
@@ -579,7 +577,6 @@ class AddTextLetterByLetter(ShowIncreasingSubsets):
     def __init__(
         self,
         text: Text,
-        suspend_mobject_updating: bool = False,
         int_func: Callable[[np.ndarray], np.ndarray] = np.ceil,
         rate_func: Callable[[float], float] = linear,
         time_per_char: float = 0.1,
@@ -599,7 +596,6 @@ class AddTextLetterByLetter(ShowIncreasingSubsets):
             run_time = np.max((1 / config.frame_rate, self.time_per_char)) * len(text)
         super().__init__(
             text,
-            suspend_mobject_updating=suspend_mobject_updating,
             int_func=int_func,
             rate_func=rate_func,
             run_time=run_time,
@@ -627,7 +623,6 @@ class RemoveTextLetterByLetter(AddTextLetterByLetter):
     def __init__(
         self,
         text: Text,
-        suspend_mobject_updating: bool = False,
         int_func: Callable[[np.ndarray], np.ndarray] = np.ceil,
         rate_func: Callable[[float], float] = linear,
         time_per_char: float = 0.1,
@@ -637,7 +632,6 @@ class RemoveTextLetterByLetter(AddTextLetterByLetter):
     ) -> None:
         super().__init__(
             text,
-            suspend_mobject_updating=suspend_mobject_updating,
             int_func=int_func,
             rate_func=rate_func,
             time_per_char=time_per_char,

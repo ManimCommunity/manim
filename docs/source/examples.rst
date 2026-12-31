@@ -472,7 +472,9 @@ Plotting with Manim
             dot.set_z_index(10)
 
             self.add(ax, graph, dot, polygon)
+            polygon.suspend_updating()
             self.play(Create(polygon))
+            polygon.resume_updating()
             self.play(t.animate.set_value(10))
             self.play(t.animate.set_value(k / 10))
             self.play(t.animate.set_value(5))

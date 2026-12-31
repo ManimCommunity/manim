@@ -250,6 +250,17 @@ class AddEdges(AnimationGroup):
             group=graph,
         )
 
+    def begin(self) -> None:
+        # The updater of the graph would show the new edges in full.
+        self._graph_was_suspended = self.graph.updating_suspended
+        self.graph.suspend_updating(recursive=False)
+        super().begin()
+
+    def finish(self) -> None:
+        super().finish()
+        if not self._graph_was_suspended:
+            self.graph.resume_updating(recursive=False)
+
 
 class RemoveEdges(AnimationGroup):
     """Remove edges from a graph and animate their removal.

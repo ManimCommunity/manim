@@ -929,10 +929,10 @@ setup methods (:meth:`.Animation._setup_scene`, :meth:`.Animation.begin`).
 The mobjects passed to an animation are not added to the scene here, which is
 why our toy example adds ``small_dot`` before it plays :class:`.Create`. Only
 animations that show mobjects which they create themselves, like the lines of
-:class:`.Flash`, add these to the scene. Furthermore, the animation suspends
-updater functions being called on its mobject, and it sets its mobject to the
-state that corresponds to the first frame of the animation. This is also why the
-dot is not visible in full before it is drawn.
+:class:`.Flash`, add these to the scene. Furthermore, the animation sets its
+mobject to the state that corresponds to the first frame of the animation. This is
+also why the dot is not visible in full before it is drawn. The updater of the dot
+keeps running while the animation is played.
 
 Up to this very point, we did not actually render any (partial)
 image or movie files from the scene yet. This is, however, about to change.
@@ -993,18 +993,18 @@ the animation and requests a frame at each time stamp. Here is how it does that:
 
   - ... first computes the time passed since the last update (which might be 0,
     especially for the initial call) and references it as ``dt``,
-  - then (in the order in which the animations are passed to :meth:`.Scene.play`)
-    calls :meth:`.Animation.update_mobjects` to trigger all updater functions that
-    are attached to the respective animation except for the "main mobject" of
-    the animation (that is, for example, for :class:`.Transform` the unmodified
-    copies of start and target mobject -- see :meth:`.Animation.get_all_mobjects_to_update`
-    for more details),
-  - then the relative time progression with respect to the current animation
-    is computed (``alpha = t / animation.run_time``), which is then used to
-    update the state of the animation with a call to :meth:`.Animation.interpolate`.
+  - then, for each animation (in the order in which they are passed to
+    :meth:`.Scene.play`), computes the relative time progression
+    (``alpha = t / animation.run_time``) and uses it to update the state of the
+    animation with a call to :meth:`.Animation.interpolate`.
   - After all of the passed animations have been processed, the updater functions
-    of all mobjects in the scene, and finally those attached to
-    the scene itself are run.
+    of all mobjects in the scene are run.
+  - Next, :meth:`.Animation.update_mobjects` is called for each animation to trigger
+    the updater functions of the mobjects that belong to the animation except for its
+    "main mobject" (that is, for example, for :class:`.Transform` the unmodified
+    copies of start and target mobject -- see :meth:`.Animation.get_all_mobjects_to_update`
+    for more details).
+  - Finally, the updater functions attached to the scene itself are run.
 
 At this point, the internal (Python) state of all mobjects has been updated
 to match the currently processed timestamp. If the play is part of the output,

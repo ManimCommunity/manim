@@ -210,7 +210,6 @@ def turn_animation_into_updater(
                 self.play(banner.expand(), run_time=0.5)
     """
     mobject = animation.mobject
-    animation.suspend_mobject_updating = False
     animation.begin()
     animation.total_time = -delay
 

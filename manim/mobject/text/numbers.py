@@ -390,7 +390,9 @@ class Variable(VMobject):
                 on_screen_var.value.set_color(GREEN)
 
                 self.add(on_screen_var)
+                on_screen_var.suspend_updating()
                 self.play(Write(on_screen_var))
+                on_screen_var.resume_updating()
                 # The above line will just display the variable with
                 # its initial value on the screen. If you also wish to
                 # update it, you can do so by accessing the `tracker` attribute
@@ -408,7 +410,9 @@ class Variable(VMobject):
                 on_screen_int_var.value.set_color(GREEN)
 
                 self.add(on_screen_int_var)
+                on_screen_int_var.suspend_updating()
                 self.play(Write(on_screen_int_var))
+                on_screen_int_var.resume_updating()
                 self.wait()
                 var_tracker = on_screen_int_var.tracker
                 var = 10.5
@@ -423,7 +427,9 @@ class Variable(VMobject):
                     on_screen_int_var, DOWN
                 )
                 self.add(on_screen_subscript_var)
+                on_screen_subscript_var.suspend_updating()
                 self.play(Write(on_screen_subscript_var))
+                on_screen_subscript_var.resume_updating()
                 self.wait()
 
     .. manim:: VariableExample

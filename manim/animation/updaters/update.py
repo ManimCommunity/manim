@@ -28,13 +28,10 @@ class UpdateFromFunc(Animation):
         self,
         mobject: Mobject,
         update_function: Callable[[Mobject], Any],
-        suspend_mobject_updating: bool = False,
         **kwargs: Any,
     ) -> None:
         self.update_function = update_function
-        super().__init__(
-            mobject, suspend_mobject_updating=suspend_mobject_updating, **kwargs
-        )
+        super().__init__(mobject, **kwargs)
 
     def interpolate_mobject(self, alpha: float) -> None:
         self.update_function(self.mobject)
@@ -45,13 +42,11 @@ class UpdateFromAlphaFunc(UpdateFromFunc):
         self,
         mobject: Mobject,
         update_function: Callable[[Mobject, float], Any],
-        suspend_mobject_updating: bool = False,
         **kwargs: Any,
     ) -> None:
         super().__init__(
             mobject,
             update_function,  # type: ignore[arg-type]
-            suspend_mobject_updating=suspend_mobject_updating,
             **kwargs,
         )
 

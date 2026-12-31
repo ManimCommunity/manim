@@ -185,6 +185,15 @@ def test_remove_takes_effect_when_its_turn_comes(scene):
     assert scene.mobjects == [kept]
 
 
+def test_remove_ignores_mobjects_that_are_not_in_the_scene(scene):
+    group, kept, missing = VGroup(Square(), Circle()), Circle(), Square()
+    scene.add(group, kept)
+    scene.play(Remove(missing, run_time=0.1))
+    assert scene.mobjects == [group, kept]
+    scene.play(Remove(group, missing, run_time=0.1))
+    assert scene.mobjects == [kept]
+
+
 def test_remove_can_wait_after_removing(scene):
     first, second = Square(), Circle()
     scene.add(first, second)
@@ -219,46 +228,6 @@ def test_hidden_mobjects_can_be_shown_again(scene, animation):
 def test_remover_is_not_an_argument():
     with pytest.raises(TypeError, match="remover"):
         Create(Square(), remover=True)
-
-
-@pytest.mark.parametrize("suspend", [False, True])
-@pytest.mark.parametrize("grouped", [False, True])
-def test_animations_in_a_group_decide_whether_updaters_are_suspended(
-    scene, grouped, suspend
-):
-    calls = []
-    square = Square()
-    scene.add(square)
-    # The animation also updates its copies of the square.
-    square.add_updater(lambda mobject, dt: mobject is square and calls.append(dt))
-    animation = Rotate(square, suspend_mobject_updating=suspend)
-    if grouped:
-        animation = AnimationGroup(animation, suspend_mobject_updating=False)
-    scene.play(animation)
-    # The updaters are resumed for the last step.
-    assert (sum(calls) > 0.5) != suspend
-
-
-def test_groups_suspend_updaters_by_default(scene):
-    calls = []
-    square = Square()
-    scene.add(square)
-    square.add_updater(lambda mobject, dt: mobject is square and calls.append(dt))
-    scene.play(AnimationGroup(Rotate(square, suspend_mobject_updating=False)))
-    assert sum(calls) < 0.5
-
-
-def test_group_argument_suspends_the_updaters_of_the_group(scene):
-    square = Square()
-    group = VGroup(square).add_updater(lambda mobject: square.move_to([0, 0, 0]))
-    scene.add(group)
-    scene.play(AnimationGroup(square.animate.shift([1, 0, 0])))
-    assert square.get_x() == pytest.approx(0)
-
-    xs = []
-    scene.add_updater(lambda dt: xs.append(square.get_x()))
-    scene.play(AnimationGroup(square.animate.shift([1, 0, 0]), group=group))
-    assert max(xs) > 0.5
 
 
 class FlashOfACopy(ShowPassingFlash):

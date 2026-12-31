@@ -22,8 +22,6 @@ class ChangingDecimal(Animation):
         The :class:`~.DecimalNumber` instance to animate.
     number_update_func
         A function that returns the number to display at each point in the animation.
-    suspend_mobject_updating
-        If ``True``, the mobject is not updated outside this animation.
 
     Raises
     ------
@@ -53,14 +51,11 @@ class ChangingDecimal(Animation):
         self,
         decimal_mob: DecimalNumber,
         number_update_func: Callable[[float], float],
-        suspend_mobject_updating: bool = False,
         **kwargs: Any,
     ) -> None:
         self.check_validity_of_input(decimal_mob)
         self.number_update_func = number_update_func
-        super().__init__(
-            decimal_mob, suspend_mobject_updating=suspend_mobject_updating, **kwargs
-        )
+        super().__init__(decimal_mob, **kwargs)
 
     def check_validity_of_input(self, decimal_mob: DecimalNumber) -> None:
         if not isinstance(decimal_mob, DecimalNumber):

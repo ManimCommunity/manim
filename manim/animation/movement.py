@@ -148,7 +148,6 @@ class PhaseFlow(Animation):
         function: Callable[[np.ndarray], np.ndarray],
         mobject: Mobject,
         virtual_time: float = 1,
-        suspend_mobject_updating: bool = False,
         rate_func: RateFunction = linear,
         **kwargs: Any,
     ):
@@ -156,7 +155,6 @@ class PhaseFlow(Animation):
         self.function = function
         super().__init__(
             mobject,
-            suspend_mobject_updating=suspend_mobject_updating,
             rate_func=rate_func,
             **kwargs,
         )
@@ -189,13 +187,10 @@ class MoveAlongPath(Animation):
         self,
         mobject: Mobject,
         path: VMobject,
-        suspend_mobject_updating: bool = False,
         **kwargs: Any,
     ):
         self.path = path
-        super().__init__(
-            mobject, suspend_mobject_updating=suspend_mobject_updating, **kwargs
-        )
+        super().__init__(mobject, **kwargs)
 
     def interpolate_mobject(self, alpha: float) -> None:
         point = self.path.point_from_proportion(self.rate_func(alpha))

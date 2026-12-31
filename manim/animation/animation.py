@@ -52,8 +52,6 @@ class Animation:
     name
         The name of the animation. This gets displayed while rendering the animation.
         Defaults to <class-name>(<Mobject-name>).
-    suspend_mobject_updating
-        Whether updaters of the mobject should be suspended during the animation.
 
 
     .. NOTE::
@@ -63,6 +61,13 @@ class Animation:
         It is not removed either: after animations like :class:`.FadeOut` and
         :class:`.Uncreate`, remove the mobject with :meth:`.Scene.remove`. In the middle
         of a :class:`.Succession`, use :class:`.Add` and :class:`.Remove`.
+
+    .. NOTE::
+
+        The updaters of the mobject keep running during the animation, after each of its
+        steps, so they can undo what the animation does. Call
+        :meth:`.Mobject.suspend_updating` before the play and
+        :meth:`.Mobject.resume_updating` after it to prevent this.
 
     .. NOTE::
 
@@ -113,14 +118,12 @@ class Animation:
         rate_func: Callable[[float], float] = smooth,
         reverse_rate_function: bool = False,
         name: str | None = None,
-        suspend_mobject_updating: bool = True,
     ) -> None:
         self._typecheck_input(mobject)
         self.run_time: float = run_time
         self.rate_func: Callable[[float], float] = rate_func
         self.reverse_rate_function: bool = reverse_rate_function
         self.name: str | None = name
-        self.suspend_mobject_updating: bool = suspend_mobject_updating
         self.lag_ratio: float = lag_ratio
         self.starting_mobject = Mobject()
         self.mobject = mobject if mobject is not None else Mobject()
@@ -169,14 +172,6 @@ class Animation:
 
         """
         self.starting_mobject = self.create_starting_mobject()
-        if self.suspend_mobject_updating:
-            # All calls to self.mobject's internal updaters
-            # during the animation, either from this Animation
-            # or from the surrounding scene, should do nothing.
-            # It is, however, okay and desirable to call
-            # the internal updaters of self.starting_mobject,
-            # or any others among self.get_all_mobjects()
-            self.mobject.suspend_updating()
         self.interpolate(0)
 
     def finish(self) -> None:
@@ -188,8 +183,6 @@ class Animation:
 
         """
         self.interpolate(1)
-        if self.suspend_mobject_updating and self.mobject is not None:
-            self.mobject.resume_updating()
 
     def clean_up_from_scene(self, scene: Scene) -> None:
         """Clean up the :class:`~.Scene` after finishing the animation.
@@ -242,10 +235,8 @@ class Animation:
     def update_mobjects(self, dt: float) -> None:
         """
         Updates things like starting_mobject, and (for
-        Transforms) target_mobject.  Note, since typically
-        (always?) self.mobject will have its updating
-        suspended during the animation, this will do
-        nothing to self.mobject.
+        Transforms) target_mobject. The surrounding scene
+        updates self.mobject.
         """
         for mob in self.get_all_mobjects_to_update():
             mob.update(dt)
@@ -258,9 +249,7 @@ class Animation:
         List[Mobject]
             The list of mobjects to be updated during the animation.
         """
-        # The surrounding scene typically handles
-        # updating of self.mobject.  Besides, in
-        # most cases its updating is suspended anyway
+        # The surrounding scene handles updating of self.mobject.
         return list(filter(lambda m: m is not self.mobject, self.get_all_mobjects()))
 
     def copy(self) -> Animation:

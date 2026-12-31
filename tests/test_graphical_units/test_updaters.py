@@ -28,7 +28,9 @@ def test_ValueTracker(scene):
 @frames_comparison(last_frame=False)
 def test_UpdateSceneDuringAnimation(scene):
     def f(mob):
-        scene.add(Square())
+        # The animation also updates its copy of the circle.
+        if mob is s:
+            scene.add(Square())
 
     s = Circle().add_updater(f)
     scene.add(s)

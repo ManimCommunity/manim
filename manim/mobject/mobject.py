@@ -1446,8 +1446,10 @@ class Mobject(Generic[M]):
         return self
 
     def suspend_updating(self, recursive: bool = True) -> Self:
-        """Disable updating from updaters and animations.
+        """Disable updating from updaters.
 
+        Do this before animating a mobject if its updaters would undo the animation, and
+        call :meth:`resume_updating` after the play.
 
         Parameters
         ----------
@@ -1472,7 +1474,7 @@ class Mobject(Generic[M]):
         return self
 
     def resume_updating(self, recursive: bool = True) -> Self:
-        """Enable updating from updaters and animations.
+        """Enable updating from updaters, and update the mobject once.
 
         Parameters
         ----------
@@ -1821,10 +1823,13 @@ class Mobject(Generic[M]):
                     circ.add_updater(
                         lambda x: x.become(circ_ref.copy().apply_complex_function(
                             lambda x: np.exp(x+t.get_value()*1j)
-                        )).set_color(BLUE)
+                        )).set_color(BLUE),
+                        call_updater=True
                     )
                     self.add(circ_ref, circ)
+                    circ.suspend_updating()
                     self.play(TransformFromCopy(circ_ref, circ))
+                    circ.resume_updating()
                     self.play(t.animate.set_value(TAU), run_time=3)
         """
 

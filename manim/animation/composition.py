@@ -31,10 +31,8 @@ class AnimationGroup(Animation):
     animations
         Sequence of :class:`~.Animation` objects to be played.
     group
-        The mobject of this animation, whose updating is suspended while it is played.
-        By default, a group of the mobjects of all ``animations``. With
-        ``suspend_mobject_updating=False``, each animation decides on its own whether the
-        updating of its mobject is suspended.
+        The mobject of this animation. By default, a group of the mobjects of all
+        ``animations``.
     run_time
         The duration of the animation in seconds.
     rate_func
@@ -84,8 +82,6 @@ class AnimationGroup(Animation):
                 "Please add at least one subanimation."
             )
         self.anim_group_time = 0.0
-        if self.suspend_mobject_updating:
-            self.group.suspend_updating()
         for anim in self.animations:
             anim.begin()
 
@@ -98,17 +94,15 @@ class AnimationGroup(Animation):
             anim.finish()
         self.anims_begun[:] = True
         self.anims_finished[:] = True
-        if self.suspend_mobject_updating:
-            self.group.resume_updating()
 
     def clean_up_from_scene(self, scene: Scene) -> None:
         for anim in self.animations:
             anim.clean_up_from_scene(scene)
 
     def update_mobjects(self, dt: float) -> None:
-        for anim in self.anims_with_timings["anim"][
-            self.anims_begun & ~self.anims_finished
-        ]:
+        # Also update animations that wait for their start or are over, because the
+        # updaters of their mobjects keep running.
+        for anim in self.animations:
             anim.update_mobjects(dt)
 
     def init_run_time(self, run_time: float | None) -> float:

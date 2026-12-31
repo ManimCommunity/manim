@@ -1180,10 +1180,13 @@ class GenericGraph(Group):
                 def construct(self):
                     G = Graph.from_networkx(nxgraph, layout="spring", layout_scale=3.5)
                     self.add(G)
+                    G.suspend_updating()
                     self.play(Create(G))
+                    G.resume_updating()
                     self.play(*[G[v].animate.move_to(5*RIGHT*np.cos(ind/7 * PI) +
                                                      3*UP*np.sin(ind/7 * PI))
                                 for ind, v in enumerate(G.vertices)])
+                    G.suspend_updating()
                     self.play(Uncreate(G))
                     self.remove(G)
 
@@ -1215,7 +1218,9 @@ class GenericGraph(Group):
                                       4: [1, 0, 0], 5: [2, 0, 0]}
                               )
                     self.add(G)
+                    G.suspend_updating()
                     self.play(Create(G))
+                    G.resume_updating()
                     self.play(G.animate.change_layout("circular"))
                     self.wait()
         """
@@ -1325,20 +1330,23 @@ class Graph(GenericGraph):
                 edges = [(1, 2), (2, 3), (3, 4), (1, 3), (1, 4)]
                 g = Graph(vertices, edges)
                 self.add(g)
+                # The graph has an updater that keeps the edges between their vertices.
+                # Without suspending it, the edges would be shown in full from the start.
+                g.suspend_updating()
                 self.play(Create(g))
+                g.resume_updating()
                 self.wait()
                 self.play(g[1].animate.move_to([1, 1, 0]),
                           g[2].animate.move_to([-1, 1, 0]),
                           g[3].animate.move_to([1, -1, 0]),
                           g[4].animate.move_to([-1, -1, 0]))
-                # The graph has an updater that keeps the edges between their vertices.
-                # With group=g it is suspended, so that the edges can wiggle.
+                g.suspend_updating()  # so that the edges can wiggle
                 self.play(LaggedStart(Wiggle(g[(1, 2)]),
                                       Wiggle(g[(2, 3)]),
                                       Wiggle(g[(3, 4)]),
                                       Wiggle(g[(1, 3)]),
-                                      Wiggle(g[(1, 4)]),
-                                      group=g))
+                                      Wiggle(g[(1, 4)])))
+                g.resume_updating()
                 self.wait()
 
     There are several automatic positioning algorithms to choose from:
@@ -1421,7 +1429,9 @@ class Graph(GenericGraph):
                 G.add_edges_from([(0, 2), (0,3), (1, 2)])
                 graph = Graph(list(G.nodes), list(G.edges), layout="partite", partitions=[[0, 1]])
                 self.add(graph)
+                graph.suspend_updating()
                 self.play(Create(graph))
+                graph.resume_updating()
 
     The representation of a linear artificial neural network is facilitated
     by the use of the partite layout and defining partitions for each layer.
@@ -1482,7 +1492,9 @@ class Graph(GenericGraph):
 
                 graph = Graph(list(G.nodes), list(G.edges), layout="tree", root_vertex="ROOT")
                 self.add(graph)
+                graph.suspend_updating()
                 self.play(Create(graph))
+                graph.resume_updating()
 
     The following code sample illustrates the use of the ``vertex_spacing``
     layout parameter specific to the ``"tree"`` layout. As mentioned
@@ -1695,7 +1707,9 @@ class DiGraph(GenericGraph):
                 ).scale(1.4)
 
                 self.add(g)
+                g.suspend_updating()
                 self.play(Create(g))
+                g.resume_updating()
                 self.wait()
 
     Since this implementation respects the labels boundary you can also use
@@ -1728,7 +1742,9 @@ class DiGraph(GenericGraph):
                 ).scale(1.4)
 
                 self.add(g)
+                g.suspend_updating()
                 self.play(Create(g))
+                g.resume_updating()
                 self.wait()
 
                 self.play(

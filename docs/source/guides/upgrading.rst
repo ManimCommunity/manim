@@ -224,11 +224,7 @@ Two side effects of the automatic adding are gone as well:
   use :meth:`.Scene.bring_to_front`.
 - It also no longer takes them out of a group which is in the scene. If that group has an
   updater that moves its submobjects, such as a :class:`.Graph`, the updater now keeps
-  running and can undo the animation. Pass the group as ``group=...`` to suspend it.
-
-An :class:`.AnimationGroup` now suspends the updaters of all its mobjects, also those of
-animations like :class:`.Create`, which used to be left out. To let each animation decide,
-pass ``suspend_mobject_updating=False`` to the group as well.
+  running and can undo the animation, see :ref:`upgrading-suspend-updating`.
 
 Updaters only run for mobjects in the scene. This also applies to the frame of a
 :class:`.MovingCameraScene`, which used to be added by animating it: if the frame has an
@@ -281,6 +277,52 @@ scene.
    * - The ``remover`` argument of :class:`.Broadcast` and
        ``ShowPassingFlashWithThinningStrokeWidth``
      - None. They always remove the copies that they show.
+
+.. _upgrading-suspend-updating:
+
+Animations do not suspend updaters
+----------------------------------
+
+Most animations used to suspend the updaters of their mobject during the play. Now the
+updaters keep running, after each step of the animation. An updater that only moves a
+label, for example, works together with a :class:`.FadeIn` of that label. But an updater
+that changes the same properties as the animation undoes it. Suspend such updaters
+yourself with :meth:`.Mobject.suspend_updating` and :meth:`.Mobject.resume_updating`:
+
+.. code-block:: python
+
+    square = always_redraw(lambda: Square(side_length=tracker.get_value()))
+    self.add(square)
+
+    # before
+    self.play(Create(square))
+
+    # after
+    square.suspend_updating()
+    self.play(Create(square))
+    square.resume_updating()
+
+You need this for example when you
+
+- animate the look of a mobject that was made with :func:`.always_redraw`, also with
+  :class:`.FadeOut`,
+- play :class:`.Create` with a :class:`.Graph`, or animate its edges. :class:`.AddEdges`
+  does it for you.
+- play :class:`.Write` with a :class:`.Variable`. Without it, an error is raised.
+
+While its updating is suspended, a mobject does not react to other mobjects at all. The
+animations used to update the copies that they work with, so that for example a
+:class:`.FadeIn` followed the changes of an :func:`.always_redraw` mobject.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - The ``suspend_mobject_updating`` argument and attribute of :class:`.Animation`
+     - :meth:`.Mobject.suspend_updating` before the play and
+       :meth:`.Mobject.resume_updating` after it. For ``suspend_mobject_updating=False``,
+       nothing.
 
 .. _upgrading-opengl-mobjects:
 
