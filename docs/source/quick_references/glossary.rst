@@ -181,7 +181,10 @@ An overview of important topics, concepts and terms.
 
     interpolation
 
-        Determining intermediate values between a start and an end value.
+        The process of calculating intermediate values between two or more values.
+
+        An interpolation function takes a progress value, typically between 0 and 1, and
+        uses it to determine a value between the specified endpoints.
 
     mathematical object (Mobject)
 
@@ -271,7 +274,12 @@ An overview of important topics, concepts and terms.
 
     rate function
 
-        A function to interpolate between 0 and 1.
+        A function that transforms a progress value, typically between 0 and 1, into
+        another progress value.
+
+        For example, rate functions may be used to control how an interpolation
+        progresses between its starting and ending values. Also known as easing
+        functions, timing functions, or tweens.
 
         .. note::
             See :mod:`.rate_functions` for common rate functions.
@@ -280,7 +288,7 @@ An overview of important topics, concepts and terms.
 
         A mobject contained in another mobject.
 
-    transform
+    transformation
 
         An animation that transitions from one mobject to another.
 
