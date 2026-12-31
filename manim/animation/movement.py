@@ -155,11 +155,14 @@ class PhaseFlow(MobjectAnimation):
             **kwargs,
         )
 
+    def begin(self) -> None:
+        self.last_alpha = 0.0
+        super().begin()
+
     def interpolate_mobject(self, alpha: float) -> None:
-        if hasattr(self, "last_alpha"):
-            dt = self.virtual_time * (alpha - self.last_alpha)
-            self.mobject.apply_function(lambda p: p + dt * self.function(p))
-        self.last_alpha: float = alpha
+        dt = self.virtual_time * (alpha - self.last_alpha)
+        self.mobject.apply_function(lambda p: p + dt * self.function(p))
+        self.last_alpha = alpha
 
 
 class MoveAlongPath(MobjectAnimation):

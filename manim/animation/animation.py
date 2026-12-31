@@ -36,6 +36,15 @@ class Animation:
     implement :meth:`begin`, :meth:`interpolate` and :meth:`finish` as needed. To animate
     a mobject, extend :class:`MobjectAnimation` instead.
 
+    Each method has its own task:
+
+    - ``__init__`` stores the arguments. It does not change the mobjects or the scene, as
+      the animation may be played later, or not at all.
+    - :meth:`begin` prepares the animation: it reads the state from which the animation
+      starts, for example by copying a mobject, but does not show the first step.
+    - :meth:`interpolate` shows the state for a given progress.
+    - :meth:`finish` cleans up. It does not set the final state.
+
     Parameters
     ----------
     run_time
@@ -57,10 +66,15 @@ class Animation:
         return str(self)
 
     def begin(self) -> None:
-        """Begin the animation.
+        """Prepare the animation.
 
-        This method is called right as an animation is being played. As much
-        initialization as possible should live in this method.
+        This method is called right before the animation starts. In a
+        :class:`.Succession`, this is when its turn comes. Everything that depends on the
+        current state of a mobject should be read here and not in ``__init__``.
+
+        This method does not have to show the start of the animation: ``interpolate(0)`` is
+        called next, or ``interpolate(rate_func(0))`` for the animation of a
+        :meth:`.Scene.play` call.
 
         The mobjects that an animation is given are not added to the scene; it has to
         contain them already. Animations that show mobjects which they create themselves
@@ -72,7 +86,9 @@ class Animation:
 
         This method gets called for every frame during an animation. A play that is left
         out of the output can skip frames, but :meth:`.Scene.play` always calls it at least
-        with ``rate_func(0)`` at the start and with ``rate_func(1)`` at the end.
+        with ``rate_func(0)`` at the start and with ``rate_func(1)`` at the end. In the
+        same way, an :class:`.AnimationGroup` calls it at least with 0 and then with the
+        progress that the animation has in the end.
 
         Parameters
         ----------
@@ -87,8 +103,8 @@ class Animation:
 
         This method gets called when the animation is over, after :meth:`interpolate` has
         set the final state. That is not always ``interpolate(1)``: it depends on the rate
-        function. Animations that have added mobjects to the scene in :meth:`begin` remove
-        them here.
+        function, so do not set it here. Animations that have added mobjects to the scene in
+        :meth:`begin` remove them here.
         """
 
     def get_mobjects(self) -> list[Mobject]:
@@ -184,9 +200,6 @@ class MobjectAnimation(Animation):
 
     def __str__(self) -> str:
         return f"{self.__class__.__name__}({str(self.mobject)})"
-
-    def begin(self) -> None:
-        self.interpolate(0)
 
     def get_mobjects(self) -> list[Mobject]:
         return [self.mobject]

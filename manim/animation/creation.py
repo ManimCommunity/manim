@@ -242,7 +242,6 @@ class DrawBorderThenFill(LaggedAnimation):
         )
         self.stroke_width = stroke_width
         self.stroke_color = stroke_color
-        self.outline = self.get_outline()
 
     def _typecheck_input(self, mobject: Mobject | None) -> None:
         # The outline is drawn in part and styled: each part with points must have
@@ -471,24 +470,19 @@ class SpiralIn(MobjectAnimation):
         fade_in_fraction=0.3,
         **kwargs,
     ) -> None:
-        self.shapes = shapes.copy()
         self.scale_factor = scale_factor
-        self.shape_center = shapes.get_center()
         self.fade_in_fraction = fade_in_fraction
-        for shape in shapes:
-            shape.final_position = shape.get_center()
-            shape.initial_position = (
-                shape.final_position
-                + (shape.final_position - self.shape_center) * self.scale_factor
-            )
-            shape.move_to(shape.initial_position)
-            shape.save_state()
-
         super().__init__(shapes, **kwargs)
+
+    def begin(self) -> None:
+        self.shapes = self.mobject.copy()
+        self.shape_center = self.mobject.get_center()
+        super().begin()
 
     def interpolate_mobject(self, alpha: float) -> None:
         for original_shape, shape in zip(self.shapes, self.mobject, strict=True):
-            shape.restore()
+            shape.become(original_shape)
+            distance = (shape.get_center() - self.shape_center) * self.scale_factor
             fill_opacity = original_shape.get_fill_opacity()
             stroke_opacity = original_shape.get_stroke_opacity()
             new_fill_opacity = min(
@@ -497,7 +491,7 @@ class SpiralIn(MobjectAnimation):
             new_stroke_opacity = min(
                 stroke_opacity, alpha * stroke_opacity / self.fade_in_fraction
             )
-            shape.shift((shape.final_position - shape.initial_position) * alpha)
+            shape.shift(distance * (1 - alpha))
             shape.rotate(TAU * alpha, about_point=self.shape_center)
             shape.rotate(-TAU * alpha, about_point=shape.get_center_of_mass())
             shape.set_fill(opacity=new_fill_opacity)
@@ -526,11 +520,12 @@ class ShowIncreasingSubsets(MobjectAnimation):
         int_func: Callable[[np.ndarray], np.ndarray] = np.floor,
         **kwargs,
     ) -> None:
-        self.all_submobs = list(group.submobjects)
         self.int_func = int_func
-        for mobj in self.all_submobs:
-            mobj.set_opacity(0)
         super().__init__(group, **kwargs)
+
+    def begin(self) -> None:
+        self.all_submobs = list(self.mobject.submobjects)
+        super().begin()
 
     def interpolate_mobject(self, alpha: float) -> None:
         self._show_fraction(alpha)
@@ -619,11 +614,8 @@ class ShowSubmobjectsOneByOne(ShowIncreasingSubsets):
         super().__init__(new_group, int_func=int_func, **kwargs)
 
     def update_submobject_list(self, index: int) -> None:
-        current_submobjects = self.all_submobs[:index]
-        for mobj in current_submobjects[:-1]:
-            mobj.set_opacity(0)
-        if len(current_submobjects) > 0:
-            current_submobjects[-1].set_opacity(1)
+        for i, mobj in enumerate(self.all_submobs, start=1):
+            mobj.set_opacity(1 if i == index else 0)
 
 
 # TODO, this is broken...
@@ -648,7 +640,14 @@ class AddTextWordByWord(Succession):
                 for word in text_mobject
             )
         )
+        self.words = list(text_mobject)
         super().__init__(*anims, **kwargs)
+
+    def interpolate(self, alpha: float) -> None:
+        super().interpolate(alpha)
+        # Each word has two animations. The next words are hidden until their turn comes.
+        for word in self.words[self.active_index // 2 + 1 :]:
+            word.set_opacity(0)
 
 
 class TypeWithCursor(AddTextLetterByLetter):
@@ -720,9 +719,10 @@ class TypeWithCursor(AddTextLetterByLetter):
         if self.keep_cursor_y:
             self.cursor.set_y(self.y_cursor)
 
+        super().begin()
+        # Not one of the submobjects that are shown one after another.
         self.cursor.set_opacity(0)
         self.mobject.add(self.cursor)
-        super().begin()
 
     def finish(self) -> None:
         if self.leave_cursor_on:

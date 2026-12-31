@@ -91,7 +91,13 @@ class ChangeDecimalToValue(ChangingDecimal):
     def __init__(
         self, decimal_mob: DecimalNumber, target_number: int, **kwargs: Any
     ) -> None:
-        start_number = decimal_mob.number
-        super().__init__(
-            decimal_mob, lambda a: interpolate(start_number, target_number, a), **kwargs
-        )
+        self.target_number = target_number
+        super().__init__(decimal_mob, self._get_number, **kwargs)
+
+    def begin(self) -> None:
+        self.start_number = self.mobject.number
+        super().begin()
+
+    def _get_number(self, alpha: float) -> float:
+        number: float = interpolate(self.start_number, self.target_number, alpha)
+        return number

@@ -848,7 +848,6 @@ class FadeTransform(Transform):
         self.to_add_on_completion = target_mobject
         self.stretch = stretch
         self.dim_to_match = dim_to_match
-        mobject.save_state()
         group = Group(mobject, target_mobject.copy())
         super().__init__(group, scene=scene, **kwargs)
 
@@ -860,6 +859,9 @@ class FadeTransform(Transform):
         mobject replaces the starting mobject (and is completely faded). In the
         end, it is set to be the other way around.
         """
+        self.source_copy = self.mobject[0].copy()
+        self.mobject[1].become(self.to_add_on_completion)
+        self.align_parts()
         self.ending_mobject = self.mobject.copy()
         LaggedAnimation.begin(self)
         # Both 'start' and 'end' consists of the source and target mobjects.
@@ -870,6 +872,9 @@ class FadeTransform(Transform):
             self.ghost_to(m0, m1)
         # The copy of the target; the scene has to contain the source already.
         self.scene.add(self.mobject[1])
+
+    def align_parts(self) -> None:
+        """Give the source and the copy of the target the same structure, if needed."""
 
     def ghost_to(self, source, target):
         """Replaces the source by the target and sets the opacity to 0.
@@ -894,7 +899,7 @@ class FadeTransform(Transform):
 
     def finish(self) -> None:
         self.scene.remove(*self.mobject.get_family())
-        self.mobject[0].restore()
+        self.mobject[0].become(self.source_copy)
         self.scene.add(self.to_add_on_completion)
 
 
@@ -930,9 +935,8 @@ class FadeTransformPieces(FadeTransform):
 
     """
 
-    def begin(self):
+    def align_parts(self) -> None:
         self.mobject[0].align_submobjects(self.mobject[1])
-        super().begin()
 
     def ghost_to(self, source, target):
         """Replaces the source submobjects by the target submobjects and sets

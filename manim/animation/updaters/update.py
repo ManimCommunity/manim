@@ -59,11 +59,14 @@ class MaintainPositionRelativeTo(MobjectAnimation):
         self, mobject: Mobject, tracked_mobject: Mobject, **kwargs: Any
     ) -> None:
         self.tracked_mobject = tracked_mobject
-        self.diff = op.sub(
-            mobject.get_center(),
-            tracked_mobject.get_center(),
-        )
         super().__init__(mobject, **kwargs)
+
+    def begin(self) -> None:
+        self.diff = op.sub(
+            self.mobject.get_center(),
+            self.tracked_mobject.get_center(),
+        )
+        super().begin()
 
     def interpolate_mobject(self, alpha: float) -> None:
         target = self.tracked_mobject.get_center()

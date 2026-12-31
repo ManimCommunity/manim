@@ -99,14 +99,8 @@ class ChangeSpeed(Animation):
     ) -> None:
         self.anim = prepare_animation(anim)
 
-        if affects_speed_updaters:
-            assert ChangeSpeed.is_changing_dt is False, (
-                "Only one animation at a time can play that changes speed (dt) for ChangeSpeed updaters"
-            )
-            ChangeSpeed.is_changing_dt = True
-            self.t = 0
         self.affects_speed_updaters = affects_speed_updaters
-        self._changes_dt = affects_speed_updaters
+        self._changes_dt = False
 
         # A function where, f(0) = 0, f'(0) = initial speed, f'( f-1(1) ) = final speed
         # Following function obtained when conditions applied to vertical parabola
@@ -119,6 +113,7 @@ class ChangeSpeed(Animation):
 
         # if speed factors for the starting node (0) and the final node (1) are
         # not set, set them to 1 and the penultimate factor, respectively
+        speedinfo = dict(speedinfo)
         if 0 not in speedinfo:
             speedinfo[0] = 1
         if 1 not in speedinfo:
@@ -257,10 +252,17 @@ class ChangeSpeed(Animation):
         self.anim.interpolate(new_t)
 
     def finish(self) -> None:
-        ChangeSpeed.is_changing_dt = self._changes_dt = False
+        if self._changes_dt:
+            ChangeSpeed.is_changing_dt = self._changes_dt = False
         self.anim.finish()
 
     def begin(self) -> None:
+        if self.affects_speed_updaters:
+            assert ChangeSpeed.is_changing_dt is False, (
+                "Only one animation at a time can play that changes speed (dt) for ChangeSpeed updaters"
+            )
+            ChangeSpeed.is_changing_dt = self._changes_dt = True
+            self.t = 0
         self.anim.begin()
 
     def get_mobjects(self) -> list[Mobject]:

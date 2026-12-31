@@ -1007,6 +1007,7 @@ class StreamLines(VectorField):
             )
             line.anim = anim
             anim.begin()
+            anim.interpolate(rate_func(0))
             line.time = random.random() * self.virtual_time
             if warm_up:
                 line.time *= -1

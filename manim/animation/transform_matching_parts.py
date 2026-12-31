@@ -225,13 +225,11 @@ class TransformMatchingShapes(TransformMatchingAbstractBase):
 
     @staticmethod
     def get_mobject_key(mobject: Mobject) -> int:
-        mobject.save_state()
+        mobject = mobject.copy()
         mobject.center()
         mobject.set(height=1)
         rounded_points = np.round(mobject.points, 3) + 0.0
-        result = hash(rounded_points.tobytes())
-        mobject.restore()
-        return result
+        return hash(rounded_points.tobytes())
 
 
 class TransformMatchingTex(TransformMatchingAbstractBase):

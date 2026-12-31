@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from manim.animation.animation import MobjectAnimation
 from manim.animation.transform import Transform
 from manim.constants import OUT, PI, TAU
+from manim.utils.paths import path_along_circles
 
 if TYPE_CHECKING:
     from manim.mobject.mobject import Mobject
@@ -169,16 +170,25 @@ class Rotate(Transform):
         self.axis = axis
         self.about_edge = about_edge
         self.about_point = about_point
-        if self.about_point is None:
-            self.about_point = mobject.get_center()
-        super().__init__(mobject, path_arc_centers=self.about_point, **kwargs)
+        self._has_own_path = kwargs.get("path_func") is not None
+        super().__init__(mobject, path_arc_centers=about_point, **kwargs)
+
+    def begin(self) -> None:
+        self._center: Point3DLike = (
+            self.mobject.get_center() if self.about_point is None else self.about_point
+        )
+        if not self._has_own_path:
+            self.path_func = path_along_circles(
+                self.path_arc, self._center, self.path_arc_axis
+            )
+        super().begin()
 
     def create_target(self) -> Mobject:
         target = self.mobject.copy()
         target.rotate(
             self.angle,
             axis=self.axis,
-            about_point=self.about_point,
+            about_point=self._center,
             about_edge=self.about_edge,
         )
         return target

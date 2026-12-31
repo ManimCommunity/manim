@@ -99,7 +99,7 @@ def test_an_animation_without_run_time_is_complete_during_the_play():
             alphas.append(alpha)
 
     Scene().play(Records(Square(), run_time=0), FadeIn(Square(), run_time=1))
-    # After begin() sets the start state, every frame shows the end state.
+    # It starts like every other animation, but every frame shows the end state.
     assert alphas[0] == 0
     assert alphas[1:] == [1] * (len(alphas) - 1)
 

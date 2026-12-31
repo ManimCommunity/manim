@@ -73,13 +73,21 @@ class Broadcast(LaggedStart):
         self.final_opacity = final_opacity
         self.initial_width = initial_width
 
-        anims = []
+        self.source = mobject
+        self.copies = Group(*(mobject.copy() for _ in range(self.n_mobs)))
+        super().__init__(
+            *(Restore(mob) for mob in self.copies),
+            run_time=run_time,
+            lag_ratio=lag_ratio,
+            **kwargs,
+        )
 
-        # Works by saving the mob that is passed into the animation, scaling it to 0 (or the initial_width) and then restoring the original mob.
-        fill_o = bool(mobject.fill_opacity)
+    def begin(self) -> None:
+        # Works by saving each copy in its final state, scaling it to 0 (or the initial_width) and then restoring it.
+        fill_o = bool(self.source.fill_opacity)
 
-        for _ in range(self.n_mobs):
-            mob = mobject.copy()
+        for mob in self.copies:
+            mob.become(self.source)
 
             if fill_o:
                 mob.set_opacity(self.final_opacity)
@@ -95,12 +103,6 @@ class Broadcast(LaggedStart):
             else:
                 mob.set_stroke(opacity=self.initial_opacity)
 
-            anims.append(Restore(mob))
-
-        self.copies = Group(*(anim.mobject for anim in anims))
-        super().__init__(*anims, run_time=run_time, lag_ratio=lag_ratio, **kwargs)
-
-    def begin(self) -> None:
         super().begin()
         self.scene.add(self.copies)
 

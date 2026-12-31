@@ -57,6 +57,9 @@ class AnimationGroup(Animation):
                 "Please add at least one subanimation."
             )
         self.anim_group_time = 0.0
+        self.start_is_shown = False
+        self.anims_begun[:] = False
+        self.anims_finished[:] = False
         for anim in self.animations:
             anim.begin()
 
@@ -109,6 +112,12 @@ class AnimationGroup(Animation):
         self.anims_with_timings["end"] = self.anims_with_timings["start"] + run_times
 
     def interpolate(self, alpha: float) -> None:
+        if not self.start_is_shown:
+            # Also the animations that start later show their start from now on.
+            for anim in self.animations:
+                anim.interpolate(0)
+            self.start_is_shown = True
+
         # Note, if the run_time of AnimationGroup has been
         # set to something other than its default, these
         # times might not correspond to actual times,
@@ -218,6 +227,7 @@ class Succession(AnimationGroup):
         else:
             self.active_animation = self.animations[index]
             self.active_animation.begin()
+            self.start_is_shown = False
             self.active_start_time = self.anims_with_timings[index]["start"]
             self.active_end_time = self.anims_with_timings[index]["end"]
 
@@ -227,9 +237,18 @@ class Succession(AnimationGroup):
         This method is called right when the active animation finishes.
         """
         if self.active_animation is not None:
-            self.active_animation.interpolate(1)
+            self.interpolate_active_animation(1)
             self.active_animation.finish()
         self.update_active_animation(self.active_index + 1)
+
+    def interpolate_active_animation(self, alpha: float) -> None:
+        """Set the progress of the active animation, which always starts with 0."""
+        if self.active_animation is None:
+            return
+        if not self.start_is_shown:
+            self.active_animation.interpolate(0)
+            self.start_is_shown = True
+        self.active_animation.interpolate(alpha)
 
     def interpolate(self, alpha: float) -> None:
         current_time = alpha * self.max_end_time
@@ -243,7 +262,7 @@ class Succession(AnimationGroup):
             subalpha = (
                 alpha if self.active_index == 0 and alpha < 0 else max(subalpha, 0)
             )
-            self.active_animation.interpolate(subalpha)
+            self.interpolate_active_animation(subalpha)
 
 
 class LaggedStart(AnimationGroup):

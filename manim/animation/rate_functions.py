@@ -188,7 +188,6 @@ class ApplyRateFunction(Animation):
 
     def begin(self) -> None:
         self.animation.begin()
-        self.interpolate(0)
 
     def interpolate(self, alpha: float) -> None:
         self.animation.interpolate(self.rate_function(alpha))

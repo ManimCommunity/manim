@@ -63,18 +63,19 @@ class _Fade(Transform):
             raise ValueError("At least one mobject must be passed.")
         mobject = mobjects[0] if len(mobjects) == 1 else Group(*mobjects)
 
-        self.point_target = False
-        if shift is None:
-            if target_position is not None:
-                if isinstance(target_position, Mobject):
-                    target_position = target_position.get_center()
-                shift = target_position - mobject.get_center()
-                self.point_target = True
-            else:
-                shift = ORIGIN
-        self.shift_vector = shift
+        self.target_position = target_position
+        self.point_target = shift is None and target_position is not None
+        self.shift_vector = ORIGIN if shift is None else shift
         self.scale_factor = scale
         super().__init__(mobject, **kwargs)
+
+    def begin(self) -> None:
+        if self.point_target:
+            target = self.target_position
+            if isinstance(target, Mobject):
+                target = target.get_center()
+            self.shift_vector = target - self.mobject.get_center()
+        super().begin()
 
     def _create_faded_mobject(self, fadeIn: bool) -> Mobject:
         """Create a faded, shifted and scaled copy of the mobject.

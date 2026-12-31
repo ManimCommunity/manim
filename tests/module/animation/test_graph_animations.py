@@ -113,7 +113,7 @@ def test_arguments_are_passed_to_the_animation_of_each_mobject(scene, graph):
 def test_default_animations(scene, graph):
     assert type(AddVertices(graph, 4, scene=scene).animations[0]) is Create
     assert type(AddEdges(graph, (1, 3)).animations[0]) is Create
-    assert type(RemoveEdges(graph, (1, 3), scene=scene).animations[0]) is Uncreate
+    assert type(RemoveEdges(graph, (1, 2), scene=scene).animations[0]) is Uncreate
     assert type(RemoveVertices(graph, 1, scene=scene).animations[0]) is Uncreate
 
 

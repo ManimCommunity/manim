@@ -131,7 +131,7 @@ class AddVertices(AnimationGroup):
 class RemoveVertices(AnimationGroup):
     """Remove vertices and their incident edges from a graph and animate their removal.
 
-    The vertices stop being part of the graph as soon as this animation is constructed.
+    The vertices stop being part of the graph as soon as this animation starts.
 
     Parameters
     ----------
@@ -173,12 +173,21 @@ class RemoveVertices(AnimationGroup):
     ) -> None:
         self.scene = scene
         self.graph = graph
-        self.removed_mobjects = graph.remove_vertices(*vertices)
+        self.removed_vertices = vertices
+        removed_mobjects = []
+        for vertex in vertices:
+            for edge in map(graph._get_edge, graph._incident_edges(vertex)):
+                # An edge between two of the vertices is removed only once.
+                if edge not in removed_mobjects:
+                    removed_mobjects.append(edge)
+            removed_mobjects.append(graph.vertices[vertex])
+        self.removed_mobjects = graph.get_group_class()(*removed_mobjects)
         super().__init__(
             *(animation(mobject, **kwargs) for mobject in self.removed_mobjects)
         )
 
     def begin(self) -> None:
+        self.graph.remove_vertices(*self.removed_vertices)
         super().begin()
         # They are not part of the graph anymore.
         self.scene.add(*self.removed_mobjects)
@@ -191,7 +200,7 @@ class RemoveVertices(AnimationGroup):
 class AddEdges(AnimationGroup):
     """Add edges to a graph and animate their creation.
 
-    The edges become part of the graph as soon as this animation is constructed.
+    The edges become part of the graph as soon as this animation starts.
 
     Parameters
     ----------
@@ -247,18 +256,27 @@ class AddEdges(AnimationGroup):
         **kwargs: Any,
     ) -> None:
         self.graph = graph
-        added_mobjects = graph.add_edges(
+        self.created_vertices, self.created_edges = graph._create_edges(
             *edges,
             edge_type=edge_type,
             edge_config=edge_config,
             **(vertex_options or {}),
         )
-        super().__init__(*(animation(mobject, **kwargs) for mobject in added_mobjects))
+        super().__init__(
+            *(
+                animation(created[-1], **kwargs)
+                for created in (*self.created_vertices, *self.created_edges)
+            )
+        )
 
     def begin(self) -> None:
         # The updater of the graph would show the new edges in full.
         self._graph_was_suspended = self.graph.updating_suspended
         self.graph.suspend_updating(recursive=False)
+        for vertex in self.created_vertices:
+            self.graph._add_created_vertex(*vertex)
+        for edge in self.created_edges:
+            self.graph._add_created_edge(*edge)
         super().begin()
 
     def finish(self) -> None:
@@ -270,7 +288,7 @@ class AddEdges(AnimationGroup):
 class RemoveEdges(AnimationGroup):
     """Remove edges from a graph and animate their removal.
 
-    The edges stop being part of the graph as soon as this animation is constructed.
+    The edges stop being part of the graph as soon as this animation starts.
 
     Parameters
     ----------
@@ -312,12 +330,16 @@ class RemoveEdges(AnimationGroup):
     ) -> None:
         self.scene = scene
         self.graph = graph
-        self.removed_mobjects = graph.remove_edges(*edges)
+        self.removed_edges = edges
+        self.removed_mobjects = graph.get_group_class()(
+            *(graph._get_edge(edge) for edge in edges)
+        )
         super().__init__(
             *(animation(mobject, **kwargs) for mobject in self.removed_mobjects)
         )
 
     def begin(self) -> None:
+        self.graph.remove_edges(*self.removed_edges)
         super().begin()
         # They are not part of the graph anymore.
         self.scene.add(*self.removed_mobjects)

@@ -117,6 +117,7 @@ def test_create_animates_the_whole_table():
     whole_table = pixels()
     animation = table.create()
     animation.begin()
+    animation.interpolate(0)
     assert not pixels().any()
     animation.interpolate(1)
     animation.finish()

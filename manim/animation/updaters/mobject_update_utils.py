@@ -227,6 +227,7 @@ def turn_animation_into_updater(
             raise TypeError(f"{animation} has no mobject. Pass one as mobject=...")
         mobject = animation.mobject
     animation.begin()
+    animation.interpolate(rate_func(0))
     animation.total_time = -delay
 
     def update(m: Mobject, dt: float):

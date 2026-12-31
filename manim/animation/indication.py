@@ -265,10 +265,8 @@ class Flash(AnimationGroup):
         **kwargs: Any,
     ):
         self.scene = scene
-        if isinstance(point, Mobject):
-            self.point: Point3D = point.get_center()
-        else:
-            self.point = np.asarray(point)
+        self.source = point
+        self.point = self._get_point()
         self.color = color
         self.line_length = line_length
         self.num_lines = num_lines
@@ -282,7 +280,16 @@ class Flash(AnimationGroup):
         animations = self.create_line_anims()
         super().__init__(*animations)
 
+    def _get_point(self) -> Point3D:
+        if isinstance(self.source, Mobject):
+            return self.source.get_center()
+        return np.asarray(self.source)
+
     def begin(self) -> None:
+        # A mobject can have moved since the animation was created.
+        point = self._get_point()
+        self.lines.shift(point - self.point)
+        self.point = point
         super().begin()
         self.scene.add(self.lines)
 
@@ -386,12 +393,9 @@ class ShowPassingFlashWithThinningStrokeWidth(AnimationGroup):
         self.scene = scene
         self.n_segments = n_segments
         self.time_width = time_width
-        max_stroke_width = vmobject.get_stroke_width()
+        self.source = vmobject
         max_time_width = kwargs.pop("time_width", self.time_width)
-        self.copies = [
-            vmobject.copy().set_stroke(width=stroke_width)
-            for stroke_width in np.linspace(0, max_stroke_width, self.n_segments)
-        ]
+        self.copies = [vmobject.copy() for _ in range(self.n_segments)]
         super().__init__(
             *(
                 ShowPassingFlash(copy, time_width=time_width, **kwargs)
@@ -404,6 +408,9 @@ class ShowPassingFlashWithThinningStrokeWidth(AnimationGroup):
         )
 
     def begin(self) -> None:
+        stroke_widths = np.linspace(0, self.source.get_stroke_width(), self.n_segments)
+        for copy, stroke_width in zip(self.copies, stroke_widths, strict=True):
+            copy.become(self.source).set_stroke(width=stroke_width)
         super().begin()
         self.scene.add(*self.copies)
 
@@ -466,80 +473,86 @@ class ApplyWave(Homotopy):
         run_time: float = 2,
         **kwargs: Any,
     ):
-        x_min = mobject.get_left()[0]
-        x_max = mobject.get_right()[0]
-        vect = amplitude * normalize(direction)
+        self.vect = amplitude * normalize(direction)
+        self.wave_func = wave_func
+        self.time_width = time_width
+        self.ripples = ripples
+        super().__init__(self._nudge, mobject, run_time=run_time, **kwargs)
 
-        def wave(t: float) -> float:
-            # Creates a wave with n ripples from a simple rate_func
-            # This wave is build up as follows:
-            # The time is split into 2*ripples phases. In every phase the amplitude
-            # either rises to one or goes down to zero. Consecutive ripples will have
-            # their amplitudes in opposing directions (first ripple from 0 to 1 to 0,
-            # second from 0 to -1 to 0 and so on). This is how two ripples would be
-            # divided into phases:
+    def begin(self) -> None:
+        self.x_min = self.mobject.get_left()[0]
+        self.x_max = self.mobject.get_right()[0]
+        super().begin()
 
-            #         ####|####        |            |
-            #       ##    |    ##      |            |
-            #     ##      |      ##    |            |
-            # ####        |        ####|####        |        ####
-            #             |            |    ##      |      ##
-            #             |            |      ##    |    ##
-            #             |            |        ####|####
+    def _wave(self, t: float) -> float:
+        # Creates a wave with n ripples from a simple rate_func
+        # This wave is build up as follows:
+        # The time is split into 2*ripples phases. In every phase the amplitude
+        # either rises to one or goes down to zero. Consecutive ripples will have
+        # their amplitudes in opposing directions (first ripple from 0 to 1 to 0,
+        # second from 0 to -1 to 0 and so on). This is how two ripples would be
+        # divided into phases:
 
-            # However, this looks weird in the middle between two ripples. Therefore the
-            # middle phases do actually use only one appropriately scaled version of the
-            # rate like this:
+        #         ####|####        |            |
+        #       ##    |    ##      |            |
+        #     ##      |      ##    |            |
+        # ####        |        ####|####        |        ####
+        #             |            |    ##      |      ##
+        #             |            |      ##    |    ##
+        #             |            |        ####|####
 
-            # 1 / 4 Time  | 2 / 4 Time            | 1 / 4 Time
-            #         ####|######                 |
-            #       ##    |      ###              |
-            #     ##      |         ##            |
-            # ####        |           #           |        ####
-            #             |            ##         |      ##
-            #             |              ###      |    ##
-            #             |                 ######|####
+        # However, this looks weird in the middle between two ripples. Therefore the
+        # middle phases do actually use only one appropriately scaled version of the
+        # rate like this:
 
-            # Mirrored looks better in the way the wave is used.
-            t = 1 - t
+        # 1 / 4 Time  | 2 / 4 Time            | 1 / 4 Time
+        #         ####|######                 |
+        #       ##    |      ###              |
+        #     ##      |         ##            |
+        # ####        |           #           |        ####
+        #             |            ##         |      ##
+        #             |              ###      |    ##
+        #             |                 ######|####
 
-            # Clamp input
-            if t >= 1 or t <= 0:
-                return 0
+        # Mirrored looks better in the way the wave is used.
+        t = 1 - t
 
-            phases = ripples * 2
-            phase = int(t * phases)
-            if phase == 0:
-                # First rising ripple
-                return wave_func(t * phases)
-            elif phase == phases - 1:
-                # last ripple. Rising or falling depending on the number of ripples
-                # The (ripples % 2)-term is used to make this distinction.
-                t -= phase / phases  # Time relative to the phase
-                return (1 - wave_func(t * phases)) * (2 * (ripples % 2) - 1)
-            else:
-                # Longer phases:
-                phase = int((phase - 1) / 2)
-                t -= (2 * phase + 1) / phases
+        # Clamp input
+        if t >= 1 or t <= 0:
+            return 0
 
-                # Similar to last ripple:
-                return (1 - 2 * wave_func(t * ripples)) * (1 - 2 * ((phase) % 2))
+        phases = self.ripples * 2
+        phase = int(t * phases)
+        if phase == 0:
+            # First rising ripple
+            return self.wave_func(t * phases)
+        elif phase == phases - 1:
+            # last ripple. Rising or falling depending on the number of ripples
+            # The (ripples % 2)-term is used to make this distinction.
+            t -= phase / phases  # Time relative to the phase
+            return (1 - self.wave_func(t * phases)) * (2 * (self.ripples % 2) - 1)
+        else:
+            # Longer phases:
+            phase = int((phase - 1) / 2)
+            t -= (2 * phase + 1) / phases
 
-        def homotopy(
-            x: float,
-            y: float,
-            z: float,
-            t: float,
-        ) -> tuple[float, float, float]:
-            upper = interpolate(0, 1 + time_width, t)
-            lower = upper - time_width
-            relative_x = inverse_interpolate(x_min, x_max, x)
-            wave_phase = inverse_interpolate(lower, upper, relative_x)
-            nudge = wave(wave_phase) * vect
-            return_value: tuple[float, float, float] = np.array([x, y, z]) + nudge
-            return return_value
+            # Similar to last ripple:
+            return (1 - 2 * self.wave_func(t * self.ripples)) * (1 - 2 * ((phase) % 2))
 
-        super().__init__(homotopy, mobject, run_time=run_time, **kwargs)
+    def _nudge(
+        self,
+        x: float,
+        y: float,
+        z: float,
+        t: float,
+    ) -> tuple[float, float, float]:
+        upper = interpolate(0, 1 + self.time_width, t)
+        lower = upper - self.time_width
+        relative_x = inverse_interpolate(self.x_min, self.x_max, x)
+        wave_phase = inverse_interpolate(lower, upper, relative_x)
+        nudge = self._wave(wave_phase) * self.vect
+        return_value: tuple[float, float, float] = np.array([x, y, z]) + nudge
+        return return_value
 
 
 class Wiggle(LaggedAnimation):
@@ -687,23 +700,14 @@ class Circumscribe(Succession):
         **kwargs: Any,
     ):
         self.scene = scene
-        if shape is Rectangle:
-            frame: SurroundingRectangle | Circle = SurroundingRectangle(
-                mobject,
-                color=color,
-                buff=buff,
-                stroke_width=stroke_width,
-            )
-        elif shape is Circle:
-            frame = Circle(color=color, stroke_width=stroke_width).surround(
-                mobject,
-                buffer_factor=1,
-            )
-            radius = frame.width / 2
-            frame.scale((radius + buff) / radius)
-        else:
-            raise ValueError("shape should be either Rectangle or Circle.")
-        self.frame = frame
+        self.source = mobject
+        self.shape = shape
+        self.buff = buff
+        self.color = color
+        self.stroke_width = stroke_width
+        # A frame that was faded in is undrawn from its start.
+        self.reverse_frame = fade_in and not fade_out
+        self.frame = frame = self.create_frame()
 
         if fade_in and fade_out:
             super().__init__(
@@ -712,7 +716,6 @@ class Circumscribe(Succession):
                 **kwargs,
             )
         elif fade_in:
-            frame.reverse_direction()
             super().__init__(
                 FadeIn(frame, run_time=run_time / 2),
                 Uncreate(frame, run_time=run_time / 2),
@@ -729,7 +732,30 @@ class Circumscribe(Succession):
                 ShowPassingFlash(frame, time_width, run_time=run_time), **kwargs
             )
 
+    def create_frame(self) -> SurroundingRectangle | Circle:
+        """Create the frame around the current state of the mobject."""
+        if self.shape is Rectangle:
+            frame: SurroundingRectangle | Circle = SurroundingRectangle(
+                self.source,
+                color=self.color,
+                buff=self.buff,
+                stroke_width=self.stroke_width,
+            )
+        elif self.shape is Circle:
+            frame = Circle(color=self.color, stroke_width=self.stroke_width).surround(
+                self.source,
+                buffer_factor=1,
+            )
+            radius = frame.width / 2
+            frame.scale((radius + self.buff) / radius)
+        else:
+            raise ValueError("shape should be either Rectangle or Circle.")
+        if self.reverse_frame:
+            frame.reverse_direction()
+        return frame
+
     def begin(self) -> None:
+        self.frame.become(self.create_frame())
         super().begin()
         self.scene.add(self.frame)
 

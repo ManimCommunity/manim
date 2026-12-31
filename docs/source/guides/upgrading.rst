@@ -463,12 +463,14 @@ by default. This changes how some animations look:
 
 In your own animations, the ``alpha`` of :meth:`.Animation.interpolate` and
 :meth:`.MobjectAnimation.interpolate_mobject` already includes the rate function, so do not apply
-one again. :meth:`.Animation.finish` no longer calls ``interpolate(1)``. If you run an
-animation without a scene, set its last state before you finish it:
+one again. :meth:`.Animation.begin` no longer calls ``interpolate(0)`` and
+:meth:`.Animation.finish` no longer calls ``interpolate(1)``. If you run an animation
+without a scene, set its first and its last state yourself:
 
 .. code-block:: python
 
     animation.begin()
+    animation.interpolate(0)
     animation.interpolate(0.5)
     animation.interpolate(1)
     animation.finish()
@@ -492,6 +494,51 @@ and :class:`.UpdateFromFunc`, used to ignore a ``lag_ratio``. Now they raise a
 
 If you have an animation of your own that implements ``interpolate_submobject``, extend
 :class:`.LaggedAnimation`. Other animations no longer call this method.
+
+Animations read and change mobjects only when they are played
+-------------------------------------------------------------
+
+Creating an animation does not change its mobjects any more, and the state from which it
+starts is read when it begins. In a :class:`.Succession`, this is when its turn comes:
+
+- :class:`.ShowIncreasingSubsets`, :class:`.ShowSubmobjectsOneByOne`,
+  :class:`.AddTextLetterByLetter` and :class:`.SpiralIn` no longer hide or move their
+  mobject when they are created. Like with :class:`.Create`, a mobject that is in the
+  scene is visible until its animation starts.
+- :class:`.AddEdges`, :class:`.RemoveEdges` and :class:`.RemoveVertices` change the graph
+  when they begin. If you create several of them before you play them, each one sees the
+  graph as it is at that time.
+- :class:`.Rotate`, :class:`.GrowFromCenter`, :class:`.GrowFromEdge`, :class:`.GrowArrow`,
+  :class:`.FadeIn` and :class:`.FadeOut` with a ``target_position``, :class:`.ApplyWave`,
+  :class:`.Flash`, :class:`.Circumscribe`, :class:`.Broadcast` and
+  :class:`.ChangeDecimalToValue` use the position or value that the mobject has when they
+  begin. They can follow another animation of the same mobject.
+- :class:`.FadeTransform` and :class:`.TransformMatchingShapes` no longer overwrite the
+  state that you saved with :meth:`.Mobject.save_state`.
+- Only one :class:`.ChangeSpeed` with ``affects_speed_updaters=True`` can be *played* at a
+  time, but you can create several.
+
+The target of ``mobject.animate`` is still made when you write it.
+
+Divide the work in your own animations in the same way: store the arguments in
+``__init__``, read the state of the mobjects in :meth:`.Animation.begin`, and show a state
+only in :meth:`.Animation.interpolate`. ``begin`` does not have to show the start:
+``interpolate`` is called right after it. If your ``begin`` relied on ``super().begin()``
+to do that, call ``self.interpolate(0)`` yourself.
+
+.. code-block:: python
+
+    # before
+    class GrowHigher(MobjectAnimation):
+        def __init__(self, mobject, **kwargs):
+            self.start_height = mobject.height
+            super().__init__(mobject, **kwargs)
+
+    # after
+    class GrowHigher(MobjectAnimation):
+        def begin(self):
+            self.start_height = self.mobject.height
+            super().begin()
 
 .. _upgrading-scene-argument:
 

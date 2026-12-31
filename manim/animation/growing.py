@@ -140,6 +140,11 @@ class GrowFromCenter(GrowFromPoint):
         point = mobject.get_center()
         super().__init__(mobject, point, point_color=point_color, **kwargs)
 
+    def begin(self) -> None:
+        # The mobject can have moved since the animation was created.
+        self.point = self.mobject.get_center()
+        super().begin()
+
 
 class GrowFromEdge(GrowFromPoint):
     """Introduce an :class:`~.Mobject` by growing it from one of its bounding box edges.
@@ -181,8 +186,13 @@ class GrowFromEdge(GrowFromPoint):
         point_color: ParsableManimColor | None = None,
         **kwargs: Any,
     ):
+        self.edge = edge
         point = mobject.get_critical_point(edge)
         super().__init__(mobject, point, point_color=point_color, **kwargs)
+
+    def begin(self) -> None:
+        self.point = self.mobject.get_critical_point(self.edge)
+        super().begin()
 
 
 class GrowArrow(GrowFromPoint):
@@ -216,6 +226,10 @@ class GrowArrow(GrowFromPoint):
     ):
         point = arrow.get_start()
         super().__init__(arrow, point, point_color=point_color, **kwargs)
+
+    def begin(self) -> None:
+        self.point = cast("Arrow", self.mobject).get_start()
+        super().begin()
 
     def create_starting_mobject(self) -> Mobject:
         start_arrow = cast("Arrow", self.mobject.copy())

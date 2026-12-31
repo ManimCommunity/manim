@@ -86,7 +86,6 @@ def test_cached_play_goes_to_its_last_frame(scene, monkeypatch):
     assert observed == [
         ("begin", 2),
         ("interpolate", 2, 0.0),
-        ("interpolate", 2, 0.0),
         ("interpolate", 2.25, pytest.approx(0.25 / 0.3)),
         ("interpolate", 2.5, 1.0),
         ("finish", 2.5),

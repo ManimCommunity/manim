@@ -774,55 +774,6 @@ class GenericGraph(Group):
 
         return self.vertices[vertex]
 
-    def _add_vertex(
-        self,
-        vertex: Hashable,
-        position: Point3DLike | None = None,
-        label: bool = False,
-        label_fill_color: str = BLACK,
-        vertex_type: type[Mobject] = Dot,
-        vertex_config: dict | None = None,
-        vertex_mobject: dict | None = None,
-    ) -> Mobject:
-        """Add a vertex to the graph.
-
-        Parameters
-        ----------
-
-        vertex
-            A hashable vertex identifier.
-        position
-            The coordinates where the new vertex should be added. If ``None``, the center
-            of the graph is used.
-        label
-            Controls whether or not the vertex is labeled. If ``False`` (the default),
-            the vertex is not labeled; if ``True`` it is labeled using its
-            names (as specified in ``vertex``) via :class:`~.MathTex`. Alternatively,
-            any :class:`~.Mobject` can be passed to be used as the label.
-        label_fill_color
-            Sets the fill color of the default labels generated when ``labels``
-            is set to ``True``. Has no effect for other values of ``label``.
-        vertex_type
-            The mobject class used for displaying vertices in the scene.
-        vertex_config
-            A dictionary containing keyword arguments to be passed to
-            the class specified via ``vertex_type``.
-        vertex_mobject
-            The mobject to be used as the vertex. Overrides all other
-            vertex customization options.
-        """
-        return self._add_created_vertex(
-            *self._create_vertex(
-                vertex=vertex,
-                position=position,
-                label=label,
-                label_fill_color=label_fill_color,
-                vertex_type=vertex_type,
-                vertex_config=vertex_config,
-                vertex_mobject=vertex_mobject,
-            )
-        )
-
     def _create_vertices(
         self,
         *vertices: Hashable,
@@ -930,6 +881,14 @@ class GenericGraph(Group):
             )
         ]
 
+    def _incident_edges(self, vertex: Hashable) -> list[tuple[Hashable, Hashable]]:
+        """The edges that start or end at a vertex."""
+        if vertex not in self.vertices:
+            raise ValueError(
+                f"The graph does not contain a vertex with identifier '{vertex}'",
+            )
+        return [e for e in self.edges if vertex in e]
+
     def _remove_vertex(self, vertex):
         """Remove a vertex (as well as all incident edges) from the graph.
 
@@ -946,18 +905,13 @@ class GenericGraph(Group):
             A mobject containing all removed objects.
 
         """
-        if vertex not in self.vertices:
-            raise ValueError(
-                f"The graph does not contain a vertex with identifier '{vertex}'",
-            )
-
+        edge_tuples = self._incident_edges(vertex)
         self._graph.remove_node(vertex)
         self._layout.pop(vertex)
         if vertex in self._labels:
             self._labels.pop(vertex)
         self._vertex_config.pop(vertex)
 
-        edge_tuples = [e for e in self.edges if vertex in e]
         for e in edge_tuples:
             self._edge_config.pop(e)
         to_remove = [self.edges.pop(e) for e in edge_tuples]
@@ -993,56 +947,59 @@ class GenericGraph(Group):
             mobjects.extend(self._remove_vertex(v).submobjects)
         return self.get_group_class()(*mobjects)
 
-    def _add_edge(
+    def _create_edges(
         self,
-        edge: tuple[Hashable, Hashable],
+        *edges: tuple[Hashable, Hashable],
         edge_type: type[Mobject] = Line,
         edge_config: dict | None = None,
-    ):
-        """Add a new edge to the graph.
+        **kwargs,
+    ) -> tuple[
+        list[tuple[Hashable, Point3D, dict, Mobject]],
+        list[tuple[tuple[Hashable, Hashable], dict, Mobject]],
+    ]:
+        """Create edges, and the vertices that they need, without adding them to the graph.
 
-        Parameters
-        ----------
-
-        edge
-            The edge (as a tuple of vertex identifiers) to be added. If a non-existing
-            vertex is passed, a new vertex with default settings will be created. Create
-            new vertices yourself beforehand to customize them.
-        edge_type
-            The mobject class used for displaying edges in the scene.
-        edge_config
-            A dictionary containing keyword arguments to be passed
-            to the class specified via ``edge_type``.
+        See :meth:`add_edges` for the parameters.
 
         Returns
         -------
-        Group
-            A group containing all newly added vertices and edges.
-
+        tuple
+            The arguments of :meth:`_add_created_vertex` for each new vertex and those of
+            :meth:`_add_created_edge` for each edge.
         """
         if edge_config is None:
-            edge_config = self.default_edge_config.copy()
-        added_mobjects = [self._add_vertex(v) for v in edge if v not in self.vertices]
-        u, v = edge
-
-        self._graph.add_edge(u, v)
-
+            edge_config = {}
+        non_edge_settings = {k: v for (k, v) in edge_config.items() if k not in edges}
         base_edge_config = self.default_edge_config.copy()
-        base_edge_config.update(edge_config)
-        edge_config = base_edge_config
-        self._edge_config[(u, v)] = edge_config
+        base_edge_config.update(non_edge_settings)
 
-        edge_mobject = edge_type(
-            start=self[u].get_center(),
-            end=self[v].get_center(),
-            z_index=-1,
-            **edge_config,
-        )
-        self.edges[(u, v)] = edge_mobject
+        edge_vertices = set(it.chain(*edges))
+        new_vertices = [v for v in edge_vertices if v not in self.vertices]
+        created_vertices = self._create_vertices(*new_vertices, **kwargs)
+        vertices = {**self.vertices, **{v[0]: v[-1] for v in created_vertices}}
 
+        created_edges = []
+        for edge in edges:
+            config = {**base_edge_config, **edge_config.get(edge, {})}
+            u, v = edge
+            edge_mobject = edge_type(
+                start=vertices[u].get_center(),
+                end=vertices[v].get_center(),
+                z_index=-1,
+                **config,
+            )
+            created_edges.append((edge, config, edge_mobject))
+        return created_vertices, created_edges
+
+    def _add_created_edge(
+        self, edge: tuple[Hashable, Hashable], edge_config: dict, edge_mobject: Mobject
+    ) -> Mobject:
+        """Add an edge to the graph whose vertices are part of it already."""
+        self._graph.add_edge(*edge)
+        self._edge_config[edge] = edge_config
+        self.edges[edge] = edge_mobject
         self.add(edge_mobject)
-        added_mobjects.append(edge_mobject)
-        return self.get_group_class()(*added_mobjects)
+        return edge_mobject
 
     def add_edges(
         self,
@@ -1080,32 +1037,19 @@ class GenericGraph(Group):
             A group containing all newly added vertices and edges.
 
         """
-        if edge_config is None:
-            edge_config = {}
-        non_edge_settings = {k: v for (k, v) in edge_config.items() if k not in edges}
-        base_edge_config = self.default_edge_config.copy()
-        base_edge_config.update(non_edge_settings)
-        base_edge_config = {e: base_edge_config.copy() for e in edges}
-        for e in edges:
-            base_edge_config[e].update(edge_config.get(e, {}))
-        edge_config = base_edge_config
-
-        edge_vertices = set(it.chain(*edges))
-        new_vertices = [v for v in edge_vertices if v not in self.vertices]
-        added_vertices = self.add_vertices(*new_vertices, **kwargs)
-
-        added_mobjects = sum(
-            (
-                self._add_edge(
-                    edge,
-                    edge_type=edge_type,
-                    edge_config=edge_config[edge],
-                ).submobjects
-                for edge in edges
-            ),
-            added_vertices,
+        created_vertices, created_edges = self._create_edges(
+            *edges, edge_type=edge_type, edge_config=edge_config, **kwargs
         )
+        added_mobjects = [
+            *(self._add_created_vertex(*vertex) for vertex in created_vertices),
+            *(self._add_created_edge(*edge) for edge in created_edges),
+        ]
         return self.get_group_class()(*added_mobjects)
+
+    def _get_edge(self, edge: tuple[Hashable, Hashable]) -> Mobject:
+        if edge not in self.edges:
+            raise ValueError(f"The graph does not contain a edge '{edge}'")
+        return self.edges[edge]
 
     def _remove_edge(self, edge: tuple[Hashable, Hashable]):
         """Remove an edge from the graph.
@@ -1123,10 +1067,8 @@ class GenericGraph(Group):
             The removed edge.
 
         """
-        if edge not in self.edges:
-            raise ValueError(f"The graph does not contain a edge '{edge}'")
-
-        edge_mobject = self.edges.pop(edge)
+        edge_mobject = self._get_edge(edge)
+        self.edges.pop(edge)
 
         self._graph.remove_edge(*edge)
         self._edge_config.pop(edge, None)
