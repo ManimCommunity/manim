@@ -6,13 +6,13 @@ from manim._config import logger
 from manim.mobject.mobject import Group, Mobject, _AnimationBuilder
 from manim.utils.rate_functions import linear, smooth
 
-__all__ = ["Animation", "Wait", "Add", "override_animation"]
+__all__ = ["Animation", "Wait", "Add"]
 
 
 from collections.abc import Callable, Iterable, Sequence
 from copy import deepcopy
 from functools import partialmethod
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from manim.scene.scene import Scene
@@ -101,25 +101,6 @@ class Animation:
 
     """
 
-    def __new__(
-        cls,
-        mobject: Mobject | None = None,
-        *args: Any,
-        use_override: bool = True,
-        **kwargs: Any,
-    ) -> Self:
-        if isinstance(mobject, Mobject) and use_override:
-            func = mobject.animation_override_for(cls)
-            if func is not None:
-                anim = func(mobject, *args, **kwargs)
-                logger.debug(
-                    f"The {cls.__name__} animation has been overridden for "
-                    f"{type(mobject).__name__} mobjects. use_override = False can "
-                    f" be used as keyword argument to prevent animation overriding.",
-                )
-                return anim  # type: ignore[no-any-return]
-        return super().__new__(cls)
-
     def __init__(
         self,
         mobject: Mobject | None,
@@ -133,7 +114,6 @@ class Animation:
         introducer: bool = False,
         *,
         _on_finish: Callable[[Scene], None] = lambda _: None,
-        use_override: bool = True,  # included here to avoid TypeError if passed from a subclass' constructor
     ) -> None:
         self._typecheck_input(mobject)
         self.run_time: float = run_time
@@ -698,49 +678,3 @@ class Add(Animation):
 
     def interpolate(self, alpha: float) -> None:
         pass
-
-
-def override_animation(
-    animation_class: type[Animation],
-) -> Callable[[Callable], Callable]:
-    """Decorator used to mark methods as overrides for specific :class:`~.Animation` types.
-
-    Should only be used to decorate methods of classes derived from :class:`~.Mobject`.
-    ``Animation`` overrides get inherited to subclasses of the ``Mobject`` who defined
-    them. They don't override subclasses of the ``Animation`` they override.
-
-    See Also
-    --------
-    :meth:`~.Mobject.add_animation_override`
-
-    Parameters
-    ----------
-    animation_class
-        The animation to be overridden.
-
-    Returns
-    -------
-    Callable[[Callable], Callable]
-        The actual decorator. This marks the method as overriding an animation.
-
-    Examples
-    --------
-
-    .. manim:: OverrideAnimationExample
-
-        class MySquare(Square):
-            @override_animation(FadeIn)
-            def _fade_in_override(self, **kwargs):
-                return Create(self, **kwargs)
-
-        class OverrideAnimationExample(Scene):
-            def construct(self):
-                self.play(FadeIn(MySquare()))
-
-    """
-
-    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
-        func._override_animation = animation_class  # type: ignore[attr-defined]
-        return func
-
-    return decorator

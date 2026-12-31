@@ -129,8 +129,6 @@ Functions
 ---------
 Throughout the codebase, many different types of functions are used. The most obvious example
 is a rate function, which takes in a float and outputs a float (``Callable[[float], float]``).
-Another example is for overriding animations. One will often need to map a :class:`.Mobject`
-to an overridden :class:`.Animation`, and for that we have the :class:`~.typing.FunctionOverride` type hint.
 
 :class:`~.typing.PathFuncType` and :class:`~.typing.MappingFunction` are more niche, but are related to moving objects
 along a path, or applying functions. If you need to use it, you'll know.

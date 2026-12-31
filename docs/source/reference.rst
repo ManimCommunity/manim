@@ -20,8 +20,10 @@ Animations
    manim.animation.composition
    manim.animation.creation
    manim.animation.fading
+   manim.animation.graph
    manim.animation.growing
    manim.animation.indication
+   manim.animation.logo
    manim.animation.movement
    manim.animation.numbers
    manim.animation.rotation

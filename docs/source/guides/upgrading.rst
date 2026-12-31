@@ -94,6 +94,73 @@ its own records for this, so its ``fixed_in_frame_mobjects`` and
 
 Copies of fixed mobjects inherit the camera-relative properties of the original.
 
+Animation overrides are removed
+-------------------------------
+
+A mobject can no longer replace an animation that is played on it: an animation
+class now does the same for every mobject, and ``.animate`` always interpolates
+between the mobject before and after the method calls. What used to be an override
+is an animation class of its own.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - ``Create(banner)`` for a :class:`.ManimBanner`, ``banner.create()``
+     - :class:`CreateManimBanner(banner) <.CreateManimBanner>`.
+       ``Create(banner)`` now draws the banner like any other mobject.
+   * - ``graph.animate.add_vertices(...)``
+     - :class:`AddVertices(graph, ...) <.AddVertices>`
+   * - ``graph.animate.remove_vertices(...)``
+     - :class:`RemoveVertices(graph, ...) <.RemoveVertices>`
+   * - ``graph.animate.add_edges(...)``
+     - :class:`AddEdges(graph, ...) <.AddEdges>`. Arguments for new vertices, such as
+       ``labels``, are passed as ``vertex_options={"labels": True}``.
+   * - ``graph.animate.remove_edges(...)``
+     - :class:`RemoveEdges(graph, ...) <.RemoveEdges>`
+   * - ``@override_animation``, ``@override_animate``,
+       ``Mobject.add_animation_override()``, ``Mobject.animation_override_for()``
+     - Your own subclass of :class:`.Animation` or :class:`.AnimationGroup`
+   * - The ``use_override`` argument of :class:`.Animation`
+     - Nothing: animations are never overridden.
+   * - ``MultiAnimationOverrideException``, ``manim.typing.FunctionOverride``
+     - None.
+
+Arguments given to ``.animate`` are passed to the animation class instead:
+
+.. code-block:: python
+
+    # before
+    self.play(graph.animate(animation=FadeIn, run_time=2).add_vertices(4))
+    # after
+    self.play(AddVertices(graph, 4, animation=FadeIn, run_time=2))
+
+To replace an override of your own, move its body into the constructor of an animation
+class:
+
+.. code-block:: python
+
+    # before
+    class CircleWithContent(VGroup):
+        ...
+
+        @override_animate(clear_content)
+        def _clear_content_animation(self, anim_args=None):
+            anim = Uncreate(self.content, **(anim_args or {}))
+            self.clear_content()
+            return anim
+
+    self.play(my_mobject.animate.clear_content())
+
+    # after
+    class ClearContent(Uncreate):
+        def __init__(self, mobject, **kwargs):
+            super().__init__(mobject.content, **kwargs)
+            mobject.clear_content()
+
+    self.play(ClearContent(my_mobject))
+
 .. _upgrading-opengl-mobjects:
 
 OpenGL-specific mobject classes are removed

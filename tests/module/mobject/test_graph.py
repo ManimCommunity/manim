@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from manim import DiGraph, Graph, LabeledLine, Scene, Text, tempconfig
+from manim import DiGraph, Graph, LabeledLine, Text
 from manim.mobject.graph import _get_layouts
 
 
@@ -133,20 +133,6 @@ def test_graph_accepts_labeledline_as_edge_type():
     for edge_obj in G_directed.edges.values():
         assert isinstance(edge_obj, LabeledLine)
         assert hasattr(edge_obj, "label")
-
-
-def test_custom_animation_mobject_list():
-    G = Graph([1, 2, 3], [(1, 2), (2, 3)])
-    with tempconfig({"dry_run": True, "quality": "low_quality"}):
-        scene = Scene()
-        scene.add(G)
-        assert scene.mobjects == [G]
-        scene.play(G.animate.add_vertices(4))
-        assert str(G) == "Undirected graph on 4 vertices and 2 edges"
-        assert scene.mobjects == [G]
-        scene.play(G.animate.remove_vertices(2))
-        assert str(G) == "Undirected graph on 3 vertices and 0 edges"
-        assert scene.mobjects == [G]
 
 
 def test_custom_graph_layout_dict():

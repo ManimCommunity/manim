@@ -63,6 +63,7 @@ def checkhealth() -> None:
             from manim._config import tempconfig
             from manim.animation.creation import Write
             from manim.animation.fading import FadeOut
+            from manim.animation.logo import CreateManimBanner
             from manim.constants import DOWN, RIGHT, UP
             from manim.mobject.logo import ManimBanner
             from manim.mobject.text.tex_mobject import MathTex
@@ -73,7 +74,7 @@ def checkhealth() -> None:
             class CheckHealthDemo(Scene):
                 def _inner_construct(self) -> None:
                     banner = ManimBanner().shift(UP * 0.5)
-                    self.play(banner.create())
+                    self.play(CreateManimBanner(banner))
                     self.wait(0.5)
                     self.play(banner.expand())
                     self.wait(0.5)

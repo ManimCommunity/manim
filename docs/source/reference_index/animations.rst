@@ -11,8 +11,10 @@ Animations
    ~animation.composition
    ~animation.creation
    ~animation.fading
+   ~animation.graph
    ~animation.growing
    ~animation.indication
+   ~animation.logo
    ~animation.movement
    ~animation.numbers
    ~animation.rotation

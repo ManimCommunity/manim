@@ -21,20 +21,17 @@ if TYPE_CHECKING:
 
     import networkx as nx
 
-    from manim.scene.scene import Scene
     from manim.typing import Point3D, Point3DLike
+    from manim.utils.color import ParsableManimColor
 
     NxGraph: TypeAlias = nx.classes.graph.Graph | nx.classes.digraph.DiGraph
 else:
     nx = lazy_import("networkx")
 
-from manim.animation.composition import AnimationGroup
-from manim.animation.creation import Create, Uncreate
 from manim.mobject.geometry.arc import Dot, LabeledDot
 from manim.mobject.geometry.line import Line
-from manim.mobject.mobject import Group, Mobject, override_animate
+from manim.mobject.mobject import Group, Mobject
 from manim.mobject.text.tex_mobject import MathTex
-from manim.mobject.types.vectorized_mobject import VGroup
 from manim.utils.color.manim_colors import BLACK
 
 
@@ -826,11 +823,11 @@ class GenericGraph(Group):
         )
 
     def _create_vertices(
-        self: Graph,
+        self,
         *vertices: Hashable,
         positions: dict | None = None,
-        labels: bool = False,
-        label_fill_color: str = BLACK,
+        labels: bool | dict[Hashable, bool | Mobject] = False,
+        label_fill_color: ParsableManimColor = BLACK,
         vertex_type: type[Mobject] = Dot,
         vertex_config: dict | None = None,
         vertex_mobjects: dict | None = None,
@@ -880,16 +877,18 @@ class GenericGraph(Group):
         ]
 
     def add_vertices(
-        self: Graph,
+        self,
         *vertices: Hashable,
         positions: dict | None = None,
-        labels: bool = False,
-        label_fill_color: str = BLACK,
+        labels: bool | dict[Hashable, bool | Mobject] = False,
+        label_fill_color: ParsableManimColor = BLACK,
         vertex_type: type[Mobject] = Dot,
         vertex_config: dict | None = None,
         vertex_mobjects: dict | None = None,
     ):
         """Add a list of vertices to the graph.
+
+        Play :class:`~.AddVertices` to animate this.
 
         Parameters
         ----------
@@ -930,26 +929,6 @@ class GenericGraph(Group):
             )
         ]
 
-    @override_animate(add_vertices)
-    def _add_vertices_animation(self, *args, anim_args=None, **kwargs):
-        if anim_args is None:
-            anim_args = {}
-
-        animation = anim_args.pop("animation", Create)
-
-        vertex_mobjects = self._create_vertices(*args, **kwargs)
-
-        def on_finish(scene: Scene):
-            for v in vertex_mobjects:
-                scene.remove(v[-1])
-                self._add_created_vertex(*v)
-
-        return AnimationGroup(
-            *(animation(v[-1], **anim_args) for v in vertex_mobjects),
-            group=self,
-            _on_finish=on_finish,
-        )
-
     def _remove_vertex(self, vertex):
         """Remove a vertex (as well as all incident edges) from the graph.
 
@@ -986,8 +965,10 @@ class GenericGraph(Group):
         self.remove(*to_remove)
         return self.get_group_class()(*to_remove)
 
-    def remove_vertices(self, *vertices):
+    def remove_vertices(self, *vertices: Hashable) -> Group:
         """Remove several vertices from the graph.
+
+        Play :class:`~.RemoveVertices` to animate this.
 
         Parameters
         ----------
@@ -1010,18 +991,6 @@ class GenericGraph(Group):
         for v in vertices:
             mobjects.extend(self._remove_vertex(v).submobjects)
         return self.get_group_class()(*mobjects)
-
-    @override_animate(remove_vertices)
-    def _remove_vertices_animation(self, *vertices, anim_args=None):
-        if anim_args is None:
-            anim_args = {}
-
-        animation = anim_args.pop("animation", Uncreate)
-
-        mobjects = self.remove_vertices(*vertices)
-        return AnimationGroup(
-            *(animation(mobj, **anim_args) for mobj in mobjects), group=self
-        )
 
     def _add_edge(
         self,
@@ -1083,6 +1052,8 @@ class GenericGraph(Group):
     ):
         """Add new edges to the graph.
 
+        Play :class:`~.AddEdges` to animate this.
+
         Parameters
         ----------
 
@@ -1135,18 +1106,7 @@ class GenericGraph(Group):
         )
         return self.get_group_class()(*added_mobjects)
 
-    @override_animate(add_edges)
-    def _add_edges_animation(self, *args, anim_args=None, **kwargs):
-        if anim_args is None:
-            anim_args = {}
-        animation = anim_args.pop("animation", Create)
-
-        mobjects = self.add_edges(*args, **kwargs)
-        return AnimationGroup(
-            *(animation(mobj, **anim_args) for mobj in mobjects), group=self
-        )
-
-    def _remove_edge(self, edge: tuple[Hashable]):
+    def _remove_edge(self, edge: tuple[Hashable, Hashable]):
         """Remove an edge from the graph.
 
         Parameters
@@ -1173,8 +1133,10 @@ class GenericGraph(Group):
         self.remove(edge_mobject)
         return edge_mobject
 
-    def remove_edges(self, *edges: tuple[Hashable]) -> VGroup:
+    def remove_edges(self, *edges: tuple[Hashable, Hashable]) -> Group:
         """Remove several edges from the graph.
+
+        Play :class:`~.RemoveEdges` to animate this.
 
         Parameters
         ----------
@@ -1189,16 +1151,6 @@ class GenericGraph(Group):
         """
         edge_mobjects = [self._remove_edge(edge) for edge in edges]
         return self.get_group_class()(*edge_mobjects)
-
-    @override_animate(remove_edges)
-    def _remove_edges_animation(self, *edges, anim_args=None):
-        if anim_args is None:
-            anim_args = {}
-
-        animation = anim_args.pop("animation", Uncreate)
-
-        mobjects = self.remove_edges(*edges)
-        return AnimationGroup(*(animation(mobj, **anim_args) for mobj in mobjects))
 
     @classmethod
     def from_networkx(

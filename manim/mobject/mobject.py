@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__all__ = ["Mobject", "Group", "override_animate"]
+__all__ = ["Mobject", "Group"]
 
 
 import copy
@@ -50,7 +50,6 @@ from manim.utils.color import (
     color_gradient,
     interpolate_color,
 )
-from manim.utils.exceptions import MultiAnimationOverrideException
 from manim.utils.iterables import (
     list_difference_update,
     make_even,
@@ -81,7 +80,6 @@ if TYPE_CHECKING:
     from manim.mobject.types.point_cloud_mobject import Point
     from manim.renderer.protocol import RendererFactory
     from manim.typing import (
-        FunctionOverride,
         MappingFunction,
         MatrixMN,
         MultiMappingFunction,
@@ -241,10 +239,6 @@ class Mobject(Generic[M]):
 
     original_id: str
     _original__init__: Callable[..., None]
-    animation_overrides: dict[
-        type[Animation],
-        FunctionOverride,
-    ] = {}
 
     @classmethod
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -256,8 +250,6 @@ class Mobject(Generic[M]):
             # What it overrides may compute what is drawn: draw it anew every frame.
             cls._drawn_from_fields = False
 
-        cls.animation_overrides = {}
-        cls._add_intrinsic_animation_overrides()
         if "__init__" in cls.__dict__:
             # An __init__ that leaves a field unassigned raises when it returns.
             cls.__init__ = _checking_fields(cls, cls.__dict__["__init__"])
@@ -344,77 +336,6 @@ class Mobject(Generic[M]):
                     f"itself (at index {i})."
                 )
         return self
-
-    @classmethod
-    def animation_override_for(
-        cls,
-        animation_class: type[Animation],
-    ) -> FunctionOverride | None:
-        """Returns the function defining a specific animation override for this class.
-
-        Parameters
-        ----------
-        animation_class
-            The animation class for which the override function should be returned.
-
-        Returns
-        -------
-        Optional[Callable[[Mobject, ...], Animation]]
-            The function returning the override animation or ``None`` if no such animation
-            override is defined.
-        """
-        if animation_class in cls.animation_overrides:
-            return cls.animation_overrides[animation_class]
-
-        return None
-
-    @classmethod
-    def _add_intrinsic_animation_overrides(cls) -> None:
-        """Initializes animation overrides marked with the :func:`~.override_animation`
-        decorator.
-        """
-        for method_name in dir(cls):
-            # Ignore dunder methods
-            if method_name.startswith("__"):
-                continue
-
-            method = getattr(cls, method_name)
-            if hasattr(method, "_override_animation"):
-                animation_class = method._override_animation
-                cls.add_animation_override(animation_class, method)
-
-    @classmethod
-    def add_animation_override(
-        cls,
-        animation_class: type[Animation],
-        override_func: FunctionOverride,
-    ) -> None:
-        """Add an animation override.
-
-        This does not apply to subclasses.
-
-        Parameters
-        ----------
-        animation_class
-            The animation type to be overridden
-        override_func
-            The function returning an animation replacing the default animation. It gets
-            passed the parameters given to the animation constructor.
-
-        Raises
-        ------
-        MultiAnimationOverrideException
-            If the overridden animation was already overridden.
-        """
-        if animation_class not in cls.animation_overrides:
-            cls.animation_overrides[animation_class] = override_func
-        else:
-            raise MultiAnimationOverrideException(
-                f"The animation {animation_class.__name__} for "
-                f"{cls.__name__} is overridden by more than one method: "
-                f"{cls.animation_overrides[animation_class].__qualname__} and "
-                f"{override_func.__qualname__}.",
-            )
 
     @classmethod
     def set_default(cls, **kwargs: Any) -> None:
@@ -520,11 +441,6 @@ class Mobject(Generic[M]):
                 mobject1.animate(run_time=2).rotate(PI),
                 mobject2.animate(rate_func=there_and_back).shift(RIGHT),
             )
-
-        .. seealso::
-
-            :func:`override_animate`
-
 
         Examples
         --------
@@ -4093,8 +4009,6 @@ class _AnimationBuilder:
         self.mobject = mobject
         self.mobject.generate_target()
 
-        self.overridden_animation: Animation | None = None
-        self.is_chaining = False
         self.methods: list[MethodWithArgs] = []
 
         # Whether animation args can be passed
@@ -4114,27 +4028,12 @@ class _AnimationBuilder:
 
     def __getattr__(self, method_name: str) -> Callable[..., _AnimationBuilder]:
         method = getattr(self.mobject.target, method_name)
-        has_overridden_animation = hasattr(method, "_override_animate")
-
-        if (self.is_chaining and has_overridden_animation) or self.overridden_animation:
-            raise NotImplementedError(
-                "Method chaining is currently not supported for overridden animations",
-            )
 
         def update_target(*method_args: Any, **method_kwargs: Any) -> _AnimationBuilder:
-            if has_overridden_animation:
-                self.overridden_animation = method._override_animate(
-                    self.mobject,
-                    *method_args,
-                    anim_args=self.anim_args,
-                    **method_kwargs,
-                )
-            else:
-                self.methods.append(MethodWithArgs(method, method_args, method_kwargs))
-                method(*method_args, **method_kwargs)
+            self.methods.append(MethodWithArgs(method, method_args, method_kwargs))
+            method(*method_args, **method_kwargs)
             return self
 
-        self.is_chaining = True
         self.cannot_pass_args = True
 
         return update_target
@@ -4143,7 +4042,7 @@ class _AnimationBuilder:
         # local import to avoid import cycle
         from manim.animation.transform import _MethodAnimation
 
-        anim = self.overridden_animation or _MethodAnimation(self.mobject, self.methods)
+        anim = _MethodAnimation(self.mobject, self.methods)
 
         for attr, value in self.anim_args.items():
             setattr(anim, attr, value)
@@ -4167,66 +4066,3 @@ class _UpdaterBuilder:
             return self
 
         return add_updater
-
-
-def override_animate(
-    method: types.MethodType,
-) -> Callable[[types.MethodType], types.MethodType]:
-    r"""Decorator for overriding method animations.
-
-    This allows to specify a method (returning an :class:`~.Animation`)
-    which is called when the decorated method is used with the ``.animate`` syntax
-    for animating the application of a method.
-
-    .. seealso::
-
-        :attr:`~.Mobject.animate`
-
-    .. note::
-
-        Overridden methods cannot be combined with normal or other overridden
-        methods using method chaining with the ``.animate`` syntax.
-
-
-    Examples
-    --------
-
-    .. manim:: AnimationOverrideExample
-
-        class CircleWithContent(VGroup):
-            def __init__(self, content):
-                super().__init__()
-                self.circle = Circle()
-                self.content = content
-                self.add(self.circle, content)
-                content.move_to(self.circle.get_center())
-
-            def clear_content(self):
-                self.remove(self.content)
-                self.content = None
-
-            @override_animate(clear_content)
-            def _clear_content_animation(self, anim_args=None):
-                if anim_args is None:
-                    anim_args = {}
-                anim = Uncreate(self.content, **anim_args)
-                self.clear_content()
-                return anim
-
-        class AnimationOverrideExample(Scene):
-            def construct(self):
-                t = Text("hello!")
-                my_mobject = CircleWithContent(t)
-                self.play(Create(my_mobject))
-                self.play(my_mobject.animate.clear_content())
-                self.wait()
-
-    """
-    temp_method = cast(_AnimationBuilder, method)
-
-    def decorator(animation_method: types.MethodType) -> types.MethodType:
-        # error: "Callable[..., Animation]" has no attribute "_override_animate"  [attr-defined]
-        temp_method._override_animate = animation_method  # type: ignore[attr-defined]
-        return animation_method
-
-    return decorator

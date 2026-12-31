@@ -8,10 +8,7 @@ from typing import Self
 
 import svgelements as se
 
-from manim.animation.animation import override_animation
-from manim.animation.composition import AnimationGroup, Succession
-from manim.animation.creation import Create, SpiralIn
-from manim.animation.fading import FadeIn
+from manim.animation.composition import Succession
 from manim.animation.updaters.update import UpdateFromAlphaFunc
 from manim.constants import (
     DEFAULT_FONT_SIZE,
@@ -114,7 +111,7 @@ MANIM_SVG_PATHS: list[se.Path] = [
 class ManimBanner(VGroup):
     r"""Convenience class representing Manim's banner.
 
-    Can be animated using custom methods.
+    Can be animated using :class:`~.CreateManimBanner` and :meth:`expand`.
 
     Parameters
     ----------
@@ -130,7 +127,7 @@ class ManimBanner(VGroup):
         class DarkThemeBanner(Scene):
             def construct(self):
                 banner = ManimBanner()
-                self.play(banner.create())
+                self.play(CreateManimBanner(banner))
                 self.play(banner.expand())
                 self.wait()
                 self.play(Unwrite(banner))
@@ -141,7 +138,7 @@ class ManimBanner(VGroup):
             def construct(self):
                 self.camera.background_color = "#ece6e2"
                 banner = ManimBanner(dark_theme=False)
-                self.play(banner.create())
+                self.play(CreateManimBanner(banner))
                 self.play(banner.expand())
                 self.wait()
                 self.play(Unwrite(banner))
@@ -216,26 +213,6 @@ class ManimBanner(VGroup):
             self.anim.scale(scale_factor, scale_stroke, **kwargs)
         super().scale(scale_factor, scale_stroke, **kwargs)
         return self
-
-    @override_animation(Create)
-    def create(self, run_time: float = 2) -> AnimationGroup:
-        """The creation animation for Manim's logo.
-
-        Parameters
-        ----------
-        run_time
-            The run time of the animation.
-
-        Returns
-        -------
-        :class:`~.AnimationGroup`
-            An animation to be used in a :meth:`.Scene.play` call.
-        """
-        return AnimationGroup(
-            SpiralIn(self.shapes, run_time=run_time),
-            FadeIn(self.M, run_time=run_time / 2),
-            lag_ratio=0.1,
-        )
 
     def expand(self, run_time: float = 1.5, direction: str = "center") -> Succession:
         """An animation that expands Manim's logo into its banner.
