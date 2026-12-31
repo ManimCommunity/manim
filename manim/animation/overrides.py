@@ -35,6 +35,16 @@ class AnimationOverride(Generic[MethodParams, ReturnedAnim]):
     """Wrapper for :class:`~Animation` overrides made by marking a custom
     :class:`Mobject` method with the :func:`override_animation` decorator.
 
+    This wrapper can be used as if it was its underlying method overriding the
+    :class:`~Animation`:
+
+    -   It is a descriptor, bounding the underlying method to a :class:`Mobject`
+        instance: it can be used as ``my_mob_instance.animation_method(...)``.
+
+    -   It is callable, allowing to access directly the underlying unbound method
+        :attr:`other_animation_unbound_method`: it can be used as
+        ``MyMob.animation_method(my_mob_instance, ...)``.
+
     See Also
     --------
     :func:`override_animation`
@@ -147,6 +157,16 @@ class AnimateOverride(Generic[MethodParams, ReturnedAnim]):
     """Wrapper for :class:`~Mobject` method overrides made by marking a :class:`~Mobject`
     method with the :func:`override_animate` decorator.
 
+    This wrapper can be used as if it was its underlying method overriding another
+    method on ``.animate``:
+
+    -   It is a descriptor, bounding the underlying method to a :class:`Mobject`
+        instance: it can be used as ``my_mob_instance._my_method_on_animate(...)``.
+
+    -   It is callable, allowing to access directly the underlying unbound method
+        :attr:`other_animation_unbound_method`: it can be used as
+        ``MyMob._my_method_on_animate(my_mob_instance, ...)``.
+
     See Also
     --------
     :func:`override_animate`
@@ -159,8 +179,8 @@ class AnimateOverride(Generic[MethodParams, ReturnedAnim]):
         This method is not bound to an instance of ``MyMob``.
     unbound_method_on_animate
         The method override which will be called instead of ``MyMob().my_method``
-        when chained after `.animate`, as in `MyMob().animate.my_method(...)` or
-        `MyMob.animate(**anim_args).my_method(...)`. This override
+        when chained after `.animate`, as in ``MyMob().animate.my_method(...)`` or
+        ``MyMob.animate(**anim_args).my_method(...)``. This override
         returns an :class:`~.Animation` instead. It is not bound to an instance of
         ``MyMob`` and must be manually bound to it in :meth:`__get__`.
     """
@@ -301,12 +321,6 @@ def override_animation(
         ``Animation`` overrides get inherited to subclasses of the ``Mobject`` that
         defined them. They don't override subclasses of the ``Animation`` they override.
 
-    See Also
-    --------
-        :class:`AnimationOverride`
-        :meth:`~.Mobject.add_animation_override`
-        :meth:`~.ManimBanner.create`
-
     Parameters
     ----------
     animation_class
@@ -314,6 +328,7 @@ def override_animation(
 
     Returns
     -------
+    Callable[[Callable], AnimationOverride]
         The decorator which converts ``MyMob.my_animation_method`` into an
         :class:`AnimationOverride` for ``SomeAnimation``.
 
@@ -331,6 +346,11 @@ def override_animation(
             def construct(self):
                 self.play(FadeIn(MySquare()))
 
+    See Also
+    --------
+    :class:`AnimationOverride`
+    :meth:`~.Mobject.add_animation_override`
+    :meth:`~.ManimBanner.create`
     """
 
     def decorator(
@@ -367,12 +387,12 @@ def override_animate(
             def _my_method_on_animate(self, *args, anim_args=None, **kwargs):
                 # do the same thing, but with a custom animation returned by this method
 
-    to customize the behavior of ``MyMob().animate.my_method(*args, **kwargs)`` or
-    ``MyMob().animate(**anim_args).my_method(*args, **kwargs)``. Normally, if you don't
-    override ``my_method`` on `.animate`, the default animation will be an interpolation
-    between the states of ``MyMob()`` before and after calling ``my_method``. However,
-    overriding ``my_method`` allows defining in ``_my_method_on_animate`` a custom
-    :class:`~Animation` which will be played instead.
+    to customize the behavior of playing ``MyMob().animate.my_method(*args, **kwargs)``
+    or ``MyMob().animate(**anim_args).my_method(*args, **kwargs)``. Normally, if you
+    don't override ``my_method`` on ``.animate``, the default animation will be an
+    interpolation between the states of ``MyMob()`` before and after calling
+    ``my_method``. However, overriding ``my_method`` allows defining in
+    ``_my_method_on_animate`` a custom :class:`~Animation` which will be played instead.
 
     .. note::
 
@@ -399,10 +419,12 @@ def override_animate(
         passing it to the custom animation. An example could look like this:
 
         .. code-block:: python
+
             @override_animate(my_method)
             def _my_method_on_animate(self, *args, anim_args=None, **kwargs):
                 if anim_args is None:
                     anim_args = {}
+                # do something related to the original my_method...
                 return SomeAnimation(some_mobject, **anim_args)
 
     .. note::
@@ -412,16 +434,6 @@ def override_animate(
         currently not supported. For example, ``MyMob().animate.my_method().shift(UP)``
         will raise a ``NotImplementedError``.
 
-    .. seealso::
-
-        :class:`AnimateOverride`
-        :attr:`~.Mobject.animate`
-        :meth:`~.Mobject.add_animate_override`
-        :meth:`~.GenericGraph.add_vertices`
-        :meth:`~.GenericGraph.remove_vertices`
-        :meth:`~.GenericGraph.add_edges`
-        :meth:`~.GenericGraph.remove_edges`
-
     Parameters
     ----------
     method
@@ -429,6 +441,7 @@ def override_animate(
 
     Returns
     -------
+    Callable[[Callable], AnimateOverride]
         The decorator which converts the override ``MyMob._my_method_on_animate`` into an
         :class:`AnimateOverride` for the original ``MyMob.my_method`` on ``.animate``.
 
@@ -465,6 +478,15 @@ def override_animate(
                 self.play(my_mobject.animate.clear_content())
                 self.wait()
 
+    See Also
+    --------
+    :class:`AnimateOverride`
+    :attr:`~.Mobject.animate`
+    :meth:`~.Mobject.add_animate_override`
+    :meth:`~.GenericGraph.add_vertices`
+    :meth:`~.GenericGraph.remove_vertices`
+    :meth:`~.GenericGraph.add_edges`
+    :meth:`~.GenericGraph.remove_edges`
     """
 
     def decorator(
