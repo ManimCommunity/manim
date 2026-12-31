@@ -14,7 +14,6 @@ from manim.utils.parameter_parsing import flatten_iterable_parameters
 
 if TYPE_CHECKING:
     from manim.mobject.types.vectorized_mobject import VGroup
-    from manim.scene.scene import Scene
 
 __all__ = ["AnimationGroup", "Succession", "LaggedStart", "LaggedStartMap"]
 
@@ -78,19 +77,11 @@ class AnimationGroup(Animation):
         for anim in self.animations:
             anim.begin()
 
-    def _setup_scene(self, scene: Scene) -> None:
-        for anim in self.animations:
-            anim._setup_scene(scene)
-
     def finish(self) -> None:
         for anim in self.animations:
             anim.finish()
         self.anims_begun[:] = True
         self.anims_finished[:] = True
-
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        for anim in self.animations:
-            anim.clean_up_from_scene(scene)
 
     def update_mobjects(self, dt: float) -> None:
         # Also update animations that wait for their start or are over, because the
@@ -182,8 +173,12 @@ class Succession(AnimationGroup):
 
     Every animation starts when its turn comes, so a mobject that is already in the
     scene is visible until then. Use :class:`~.Add` to add it in time, for example
-    ``Succession(Create(circle), Add(square), Create(square))``, and :class:`~.Remove` to
-    remove a mobject before the next animation starts.
+    ``Succession(Create(circle), Add(square, scene=self), Create(square))``.
+
+    It also finishes when the next one starts. A mobject that was hidden by
+    :class:`~.FadeOut` or :class:`~.ShowPassingFlash` has its original look again then, so
+    add :class:`~.Remove` right after such an animation, for example
+    ``Succession(FadeOut(circle), Remove(circle, scene=self), Create(square))``.
 
     Parameters
     ----------
@@ -238,10 +233,6 @@ class Succession(AnimationGroup):
         if self.active_animation:
             self.active_animation.update_mobjects(dt)
 
-    def _setup_scene(self, scene: Scene) -> None:
-        # Each animation sets up the scene when its turn comes.
-        self.scene = scene
-
     def update_active_animation(self, index: int) -> None:
         self.active_index = index
         if index >= len(self.animations):
@@ -250,7 +241,6 @@ class Succession(AnimationGroup):
             self.active_end_time: float | None = None
         else:
             self.active_animation = self.animations[index]
-            self.active_animation._setup_scene(self.scene)
             self.active_animation.begin()
             self.active_start_time = self.anims_with_timings[index]["start"]
             self.active_end_time = self.anims_with_timings[index]["end"]

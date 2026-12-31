@@ -195,7 +195,7 @@ def test_ReplacementTransform(scene):
     purple = Circle(fill_opacity=1.0, fill_color=PURPLE)
     purple.move_to(green)
 
-    scene.play(ReplacementTransform(green, purple))
+    scene.play(ReplacementTransform(green, purple, scene=scene))
     # This pause is important to verify the purple circle remains behind
     # the blue and orange squares, and the blue square remains behind the
     # orange square after the transform fully completes.
@@ -250,7 +250,7 @@ def test_FadeTransformPieces(scene):
     target.shift(3 * RIGHT)
 
     scene.add(src)
-    scene.play(FadeTransformPieces(src, target))
+    scene.play(FadeTransformPieces(src, target, scene=scene))
 
 
 @frames_comparison(last_frame=False)
@@ -262,7 +262,7 @@ def test_FadeTransform(scene):
     target.shift(3 * RIGHT)
 
     scene.add(src)
-    scene.play(FadeTransform(src, target))
+    scene.play(FadeTransform(src, target, scene=scene))
 
 
 @frames_comparison(last_frame=False)
@@ -275,4 +275,4 @@ def test_FadeTransform_TargetIsEmpty_FadesOutInPlace(scene):
     target.shift(3 * RIGHT)
 
     scene.add(src)
-    scene.play(FadeTransform(src, target))
+    scene.play(FadeTransform(src, target, scene=scene))

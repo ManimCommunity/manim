@@ -91,7 +91,7 @@ def test_add_adds_the_mobject_when_its_turn_comes(scene):
 
     scene.add_updater(look)
     scene.add(first)
-    scene.play(Succession(Create(first), Add(second), Create(second)))
+    scene.play(Succession(Create(first), Add(second, scene=scene), Create(second)))
     assert seen[0] == (True, False)
     assert seen[-1] == (True, True)
     assert seen == sorted(seen)
@@ -104,11 +104,15 @@ def test_add_adds_the_mobject_when_its_turn_comes(scene):
         Flash,
         FocusOn,
         Circumscribe,
-        lambda mobject: Circumscribe(mobject, fade_out=True),
-        lambda mobject: Circumscribe(mobject, fade_in=True),
-        lambda mobject: Circumscribe(mobject, fade_in=True, fade_out=True),
-        lambda mobject: Broadcast(Circle()),
-        lambda mobject: ShowPassingFlashWithThinningStrokeWidth(Circle()),
+        lambda mobject, **kwargs: Circumscribe(mobject, fade_out=True, **kwargs),
+        lambda mobject, **kwargs: Circumscribe(mobject, fade_in=True, **kwargs),
+        lambda mobject, **kwargs: Circumscribe(
+            mobject, fade_in=True, fade_out=True, **kwargs
+        ),
+        lambda mobject, **kwargs: Broadcast(Circle(), **kwargs),
+        lambda mobject, **kwargs: ShowPassingFlashWithThinningStrokeWidth(
+            Circle(), **kwargs
+        ),
     ],
 )
 @pytest.mark.parametrize("nested", [False, True])
@@ -119,7 +123,7 @@ def test_mobjects_created_by_an_animation_are_shown_only_while_it_is_played(
     scene.add(square)
     counts = []
     scene.add_updater(lambda dt: counts.append(len(scene.get_mobject_family_members())))
-    played = animation(square)
+    played = animation(square, scene=scene)
     scene.play(Succession(played, Wait(0.1)) if nested else played)
     assert max(counts) > 1
     assert scene.mobjects == [square]
@@ -137,13 +141,13 @@ def test_mobjects_created_by_an_animation_are_shown_only_while_it_is_played(
 def test_replacing_animations_leave_only_the_target(scene, transform):
     start, target = VGroup(Square(), Circle()), VGroup(Circle(), Square())
     scene.add(start)
-    scene.play(transform(start, target))
+    scene.play(transform(start, target, scene=scene))
     assert scene.mobjects == [target]
 
 
 def test_replacement_transform_needs_its_mobject_in_the_scene(scene):
     with pytest.raises(ValueError, match="Could not find"):
-        scene.play(ReplacementTransform(Square(), Circle()))
+        scene.play(ReplacementTransform(Square(), Circle(), scene=scene))
 
 
 @pytest.mark.parametrize(
@@ -177,7 +181,9 @@ def test_remove_takes_effect_when_its_turn_comes(scene):
 
     scene.add_updater(look)
     scene.add(first, VGroup(second, kept))
-    scene.play(Succession(FadeOut(first), Remove(first, second), Rotate(kept)))
+    scene.play(
+        Succession(FadeOut(first), Remove(first, second, scene=scene), Rotate(kept))
+    )
     assert seen[0] == (True, True)
     assert seen[-1] == (False, False)
     assert seen == sorted(seen, reverse=True)
@@ -188,16 +194,16 @@ def test_remove_takes_effect_when_its_turn_comes(scene):
 def test_remove_ignores_mobjects_that_are_not_in_the_scene(scene):
     group, kept, missing = VGroup(Square(), Circle()), Circle(), Square()
     scene.add(group, kept)
-    scene.play(Remove(missing, run_time=0.1))
+    scene.play(Remove(missing, run_time=0.1, scene=scene))
     assert scene.mobjects == [group, kept]
-    scene.play(Remove(group, missing, run_time=0.1))
+    scene.play(Remove(group, missing, run_time=0.1, scene=scene))
     assert scene.mobjects == [kept]
 
 
 def test_remove_can_wait_after_removing(scene):
     first, second = Square(), Circle()
     scene.add(first, second)
-    scene.play(Remove(first, run_time=0.5))
+    scene.play(Remove(first, run_time=0.5, scene=scene))
     assert scene.mobjects == [second]
     assert scene.time == pytest.approx(0.5)
 
@@ -244,8 +250,12 @@ def test_stream_lines_end_with_the_whole_lines(scene, flash):
         virtual_time=0.5,
     )
     scene.add(lines)
+    points = [line.points.copy() for line in lines.stream_lines]
     lines.start_animation(warm_up=False, line_animation_class=flash)
     scene.wait(0.2)
     scene.play(lines.end_animation())
     assert scene.mobjects == [lines]
     assert set(lines.submobjects) == set(lines.stream_lines)
+    for line, original in zip(lines.stream_lines, points, strict=True):
+        assert line.points == pytest.approx(original)
+        assert line.get_stroke_opacity() == 1

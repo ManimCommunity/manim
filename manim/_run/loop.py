@@ -309,7 +309,6 @@ class _RunLoop:
         for animation in scene.animations:
             animation.interpolate(play.rate_func(1.0))
             animation.finish()
-            animation.clean_up_from_scene(scene)
         scene.update_mobjects(0)
 
     def _unobserved(self, play: _Play, scene: Scene) -> bool:

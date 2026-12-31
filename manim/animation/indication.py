@@ -13,12 +13,14 @@ Examples
             self.add(names[0])
             for i in range(len(names)):
                 if indications[i] is Flash:
-                    self.play(Flash(UP))
+                    self.play(Flash(UP, scene=self))
                 elif indications[i] is ShowPassingFlash:
                     underline = Underline(names[i])
                     self.add(underline)
                     self.play(ShowPassingFlash(underline))
                     self.remove(underline)
+                elif indications[i] in (Circumscribe, FocusOn):
+                    self.play(indications[i](names[i], scene=self))
                 else:
                     self.play(indications[i](names[i]))
                 next_name = names[(i+1)%len(names)]
@@ -89,6 +91,9 @@ class FocusOn(Transform):
         The color of the spotlight.
     run_time
         The duration of the animation.
+    scene
+        The scene in which the animation is played, usually ``self``. The spotlight is added to it
+        for the time of the animation.
 
     Examples
     --------
@@ -98,9 +103,11 @@ class FocusOn(Transform):
             def construct(self):
                 dot = Dot(color=PURE_YELLOW).shift(DOWN)
                 self.add(Tex("Focusing on the dot below:"), dot)
-                self.play(FocusOn(dot))
+                self.play(FocusOn(dot, scene=self))
                 self.wait()
     """
+
+    scene: Scene
 
     def __init__(
         self,
@@ -108,6 +115,8 @@ class FocusOn(Transform):
         opacity: float = 0.2,
         color: ParsableManimColor = GREY,
         run_time: float = 2,
+        *,
+        scene: Scene,
         **kwargs: Any,
     ):
         self.focus_point = focus_point
@@ -119,14 +128,15 @@ class FocusOn(Transform):
             fill_color=self.color,
             fill_opacity=0,
         )
-        super().__init__(starting_dot, run_time=run_time, **kwargs)
+        super().__init__(starting_dot, scene=scene, run_time=run_time, **kwargs)
 
-    def _setup_scene(self, scene: Scene) -> None:
-        scene.add(self.mobject)
+    def begin(self) -> None:
+        super().begin()
+        self.scene.add(self.mobject)
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
-        scene.remove(self.mobject)
+    def finish(self) -> None:
+        super().finish()
+        self.scene.remove(self.mobject)
 
     def create_target(self) -> Dot:
         little_dot = Dot(radius=0)
@@ -203,6 +213,9 @@ class Flash(AnimationGroup):
         The time width used for the flash lines. See :class:`.~ShowPassingFlash` for more details.
     run_time
         The duration of the animation.
+    scene
+        The scene in which the animation is played, usually ``self``. The lines are added to it
+        for the time of the animation.
     kwargs
         Additional arguments to be passed to the :class:`~.Succession` constructor
 
@@ -214,7 +227,7 @@ class Flash(AnimationGroup):
             def construct(self):
                 dot = Dot(color=PURE_YELLOW).shift(DOWN)
                 self.add(Tex("Flash the dot below:"), dot)
-                self.play(Flash(dot))
+                self.play(Flash(dot, scene=self))
                 self.wait()
 
     .. manim:: FlashOnCircle
@@ -229,6 +242,7 @@ class Flash(AnimationGroup):
                     num_lines=30, color=RED,
                     flash_radius=radius+SMALL_BUFF,
                     time_width=0.3, run_time=2,
+                    scene=self,
                 ), rate_func=rush_from)
     """
 
@@ -242,8 +256,11 @@ class Flash(AnimationGroup):
         color: ParsableManimColor = PURE_YELLOW,
         time_width: float = 1,
         run_time: float = 1.0,
+        *,
+        scene: Scene,
         **kwargs: Any,
     ):
+        self.scene = scene
         if isinstance(point, Mobject):
             self.point: Point3D = point.get_center()
         else:
@@ -261,13 +278,13 @@ class Flash(AnimationGroup):
         animations = self.create_line_anims()
         super().__init__(*animations, group=self.lines)
 
-    def _setup_scene(self, scene: Scene) -> None:
-        super()._setup_scene(scene)
-        scene.add(self.lines)
+    def begin(self) -> None:
+        super().begin()
+        self.scene.add(self.lines)
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
-        scene.remove(self.lines)
+    def finish(self) -> None:
+        super().finish()
+        self.scene.remove(self.lines)
 
     def create_lines(self) -> VGroup[Line]:
         lines: VGroup[Line] = VGroup()
@@ -346,8 +363,8 @@ class ShowPassingFlash(ShowPartial):
         lower = max(lower, 0)
         return (lower, upper)
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
+    def finish(self) -> None:
+        super().finish()
         for submob, start in self.get_all_families_zipped():
             submob.pointwise_become_partial(start, 0, 1)
 
@@ -358,8 +375,11 @@ class ShowPassingFlashWithThinningStrokeWidth(AnimationGroup):
         vmobject: VMobject,
         n_segments: int = 10,
         time_width: float = 0.1,
+        *,
+        scene: Scene,
         **kwargs: Any,
     ):
+        self.scene = scene
         self.n_segments = n_segments
         self.time_width = time_width
         max_stroke_width = vmobject.get_stroke_width()
@@ -379,13 +399,13 @@ class ShowPassingFlashWithThinningStrokeWidth(AnimationGroup):
             ),
         )
 
-    def _setup_scene(self, scene: Scene) -> None:
-        super()._setup_scene(scene)
-        scene.add(*self.group)
+    def begin(self) -> None:
+        super().begin()
+        self.scene.add(*self.group)
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
-        scene.remove(*self.group)
+    def finish(self) -> None:
+        super().finish()
+        self.scene.remove(*self.group)
 
 
 class ApplyWave(Homotopy):
@@ -624,6 +644,9 @@ class Circumscribe(Succession):
         The color of the surrounding shape.
     run_time
         The duration of the entire animation.
+    scene
+        The scene in which the animation is played, usually ``self``. The frame is added to it
+        for the time of the animation.
     kwargs
         Additional arguments to be passed to the :class:`~.Succession` constructor
 
@@ -636,11 +659,11 @@ class Circumscribe(Succession):
             def construct(self):
                 lbl = Tex(r"Circum-\\scribe").scale(2)
                 self.add(lbl)
-                self.play(Circumscribe(lbl))
-                self.play(Circumscribe(lbl, Circle))
-                self.play(Circumscribe(lbl, fade_out=True))
-                self.play(Circumscribe(lbl, time_width=2))
-                self.play(Circumscribe(lbl, Circle, True))
+                self.play(Circumscribe(lbl, scene=self))
+                self.play(Circumscribe(lbl, Circle, scene=self))
+                self.play(Circumscribe(lbl, fade_out=True, scene=self))
+                self.play(Circumscribe(lbl, time_width=2, scene=self))
+                self.play(Circumscribe(lbl, Circle, True, scene=self))
 
     """
 
@@ -655,8 +678,11 @@ class Circumscribe(Succession):
         color: ParsableManimColor = PURE_YELLOW,
         run_time: float = 1,
         stroke_width: float = DEFAULT_STROKE_WIDTH,
+        *,
+        scene: Scene,
         **kwargs: Any,
     ):
+        self.scene = scene
         if shape is Rectangle:
             frame: SurroundingRectangle | Circle = SurroundingRectangle(
                 mobject,
@@ -699,13 +725,13 @@ class Circumscribe(Succession):
                 ShowPassingFlash(frame, time_width, run_time=run_time), **kwargs
             )
 
-    def _setup_scene(self, scene: Scene) -> None:
-        super()._setup_scene(scene)
-        scene.add(self.frame)
+    def begin(self) -> None:
+        super().begin()
+        self.scene.add(self.frame)
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
-        scene.remove(self.frame)
+    def finish(self) -> None:
+        super().finish()
+        self.scene.remove(self.frame)
 
 
 class Blink(Succession):

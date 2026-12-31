@@ -163,7 +163,7 @@ def test_apply_rate_function_plays_the_whole_animation(scene):
     scene.add(dot)
     counts = []
     scene.add_updater(lambda dt: counts.append(len(scene.mobjects)))
-    scene.play(Smooth(Flash(dot)))
+    scene.play(Smooth(Flash(dot, scene=scene)))
     assert max(counts) == 2
     assert scene.mobjects == [dot]
 

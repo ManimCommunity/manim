@@ -89,12 +89,12 @@ def test_groups_have_a_lag_ratio(group):
 @pytest.mark.parametrize(
     "make",
     [
-        Add,
         Animation,
-        Remove,
         Rotating,
         ShowIncreasingSubsets,
         SpiralIn,
+        lambda pair, **kwargs: Add(pair, scene=None, **kwargs),
+        lambda pair, **kwargs: Remove(pair, scene=None, **kwargs),
         lambda pair, **kwargs: ChangeDecimalToValue(DecimalNumber(), 1, **kwargs),
         lambda pair, **kwargs: ChangeSpeed(FadeIn(pair), {0: 1}, False, **kwargs),
         lambda pair, **kwargs: MoveAlongPath(pair, Line(), **kwargs),

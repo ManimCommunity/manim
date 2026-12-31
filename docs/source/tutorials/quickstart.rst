@@ -375,6 +375,7 @@ The difference between ``Transform`` and ``ReplacementTransform`` is that ``Tran
 (as well as other attributes like color) of ``mob1`` into the points/attributes of ``mob2``.
 
 ``ReplacementTransform(mob1, mob2)`` on the other hand literally replaces ``mob1`` on the scene with ``mob2``.
+It needs to know the scene for this, so pass ``scene=self``.
 
 The use of ``ReplacementTransform`` or ``Transform`` is mostly up to personal preference. They can be used to accomplish the same effect, as shown below.
 
@@ -396,8 +397,8 @@ The use of ``ReplacementTransform`` or ``Transform`` is mostly up to personal pr
             b = Square()
             c = Triangle()
             self.add(a)
-            self.play(ReplacementTransform(a, b))
-            self.play(ReplacementTransform(b, c))
+            self.play(ReplacementTransform(a, b, scene=self))
+            self.play(ReplacementTransform(b, c, scene=self))
             self.play(FadeOut(c))
             self.remove(c)
 

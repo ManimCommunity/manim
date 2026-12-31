@@ -134,7 +134,7 @@ Arguments given to ``.animate`` are passed to the animation class instead:
     # before
     self.play(graph.animate(animation=FadeIn, run_time=2).add_vertices(4))
     # after
-    self.play(AddVertices(graph, 4, animation=FadeIn, run_time=2))
+    self.play(AddVertices(graph, 4, animation=FadeIn, run_time=2, scene=self))
 
 To replace an override of your own, move its body into the constructor of an animation
 class:
@@ -155,18 +155,21 @@ class:
 
     # after
     class ClearContent(Uncreate):
-        def __init__(self, mobject, **kwargs):
+        def __init__(self, mobject, *, scene, **kwargs):
             super().__init__(mobject.content, **kwargs)
+            self.scene = scene
             mobject.clear_content()
 
         # The content is not part of the mobject anymore, so show it only for this play.
-        def _setup_scene(self, scene):
-            scene.add(self.mobject)
+        def begin(self):
+            super().begin()
+            self.scene.add(self.mobject)
 
-        def clean_up_from_scene(self, scene):
-            scene.remove(self.mobject)
+        def finish(self):
+            super().finish()
+            self.scene.remove(self.mobject)
 
-    self.play(ClearContent(my_mobject))
+    self.play(ClearContent(my_mobject, scene=self))
 
 Animations do not add mobjects to the scene
 -------------------------------------------
@@ -196,14 +199,15 @@ add them in time:
 .. code-block:: python
 
     self.add(circle)
-    self.play(Succession(Create(circle), Add(square), Create(square)))
+    self.play(Succession(Create(circle), Add(square, scene=self), Create(square)))
 
 Animations still add the mobjects that they create themselves, such as the lines of
 :class:`.Flash`, the frame of :class:`.Circumscribe` or the new vertices of
 :class:`.AddVertices`. Animations that replace a mobject by another one, such as
 :class:`.ReplacementTransform`, :class:`.FadeTransform` and
 :class:`.TransformMatchingShapes`, still leave the new one in the scene; only the mobject
-they start from has to be added.
+they start from has to be added. They all need the scene for this, see
+:ref:`upgrading-scene-argument`.
 
 .. list-table::
    :header-rows: 1
@@ -213,7 +217,8 @@ they start from has to be added.
    * - The ``introducer`` argument and attribute of :class:`.Animation`,
        ``Animation.is_introducer()``
      - :meth:`.Scene.add` before the play, or the :class:`.Add` animation. An animation
-       class that creates mobjects itself can add them in ``_setup_scene``.
+       class that creates mobjects itself can take the scene as an argument and add
+       them in ``begin``.
    * - ``Scene.add_mobjects_from_animations()``
      - :meth:`.Scene.add`
 
@@ -252,7 +257,11 @@ animation:
 
 .. code-block:: python
 
-    self.play(Succession(FadeOut(circle), Remove(circle), square.animate.shift(RIGHT)))
+    self.play(
+        Succession(
+            FadeOut(circle), Remove(circle, scene=self), square.animate.shift(RIGHT)
+        )
+    )
 
 After the play, a mobject that was animated with :class:`.FadeOut` or
 :class:`.ShowPassingFlash` has its original look again, as before. If you do not remove
@@ -272,8 +281,7 @@ scene.
    * - The ``remover`` argument and attribute of :class:`.Animation`,
        ``Animation.is_remover()``
      - :meth:`.Scene.remove` after the play, or the :class:`.Remove` animation. An
-       animation class that adds mobjects in ``_setup_scene`` can remove them in
-       ``clean_up_from_scene``.
+       animation class that adds mobjects in ``begin`` can remove them in ``finish``.
    * - The ``remover`` argument of :class:`.Broadcast` and
        ``ShowPassingFlashWithThinningStrokeWidth``
      - None. They always remove the copies that they show.
@@ -452,6 +460,70 @@ and :class:`.UpdateFromFunc`, used to ignore a ``lag_ratio``. Now they raise a
 If you have an animation of your own that extends :class:`.Animation` and implements
 ``interpolate_submobject``, it now animates all submobjects together. Extend
 :class:`.LaggedAnimation` instead to keep the ``lag_ratio``.
+
+.. _upgrading-scene-argument:
+
+Animations that change the scene take it as an argument
+-------------------------------------------------------
+
+Animations no longer know the scene in which they are played. Those that add or remove
+mobjects need it as the keyword argument ``scene``:
+
+- :class:`.Add` and :class:`.Remove`,
+- :class:`.ReplacementTransform`, :class:`.FadeTransform`, :class:`.FadeTransformPieces`,
+  :class:`.TransformMatchingShapes` and :class:`.TransformMatchingTex`, and
+  :class:`.Transform` with ``replace_mobject_with_target_in_scene=True``,
+- :class:`.Flash`, :class:`.FocusOn`, :class:`.Circumscribe`, :class:`.Broadcast` and
+  ``ShowPassingFlashWithThinningStrokeWidth``,
+- :class:`.AddVertices`, :class:`.RemoveVertices` and :class:`.RemoveEdges`.
+
+.. code-block:: python
+
+    # before
+    self.play(ReplacementTransform(square, circle))
+
+    # after
+    self.play(ReplacementTransform(square, circle, scene=self))
+
+In your own animations, replace ``_setup_scene`` and ``clean_up_from_scene``, which are
+removed:
+
+.. code-block:: python
+
+    # before
+    class ShowLabel(Write):
+        def _setup_scene(self, scene):
+            scene.add(self.mobject)
+
+        def clean_up_from_scene(self, scene):
+            scene.remove(self.mobject)
+
+    # after
+    class ShowLabel(Write):
+        def __init__(self, label, *, scene, **kwargs):
+            super().__init__(label, **kwargs)
+            self.scene = scene
+
+        def begin(self):
+            super().begin()
+            self.scene.add(self.mobject)
+
+        def finish(self):
+            super().finish()
+            self.scene.remove(self.mobject)
+
+In a :class:`.Succession`, an animation now changes the scene as soon as it is over, and no
+longer when the whole play ends. So the target of a :class:`.ReplacementTransform` can be
+animated by the next animation. But a mobject also has its original look again right after
+its :class:`.FadeOut` or :class:`.ShowPassingFlash`. Remove it before the next animation:
+
+.. code-block:: python
+
+    # before
+    self.play(Succession(FadeOut(circle), Create(square)))
+
+    # after
+    self.play(Succession(FadeOut(circle), Remove(circle, scene=self), Create(square)))
 
 .. _upgrading-opengl-mobjects:
 

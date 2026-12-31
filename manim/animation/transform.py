@@ -81,6 +81,9 @@ class Transform(LaggedAnimation):
 
         If set to True, ``mobject`` will be removed from the scene and ``target_mobject`` will
         replace it. Otherwise, ``target_mobject`` is never added and ``mobject`` just takes its shape.
+    scene
+        The scene that contains ``mobject``, usually ``self``. Only needed if
+        ``replace_mobject_with_target_in_scene`` is ``True``.
     lag_ratio
         When the transformation of the next submobject starts, relative to the duration of
         the current one. By default, all are transformed together. This does not change
@@ -169,8 +172,15 @@ class Transform(LaggedAnimation):
         path_arc_axis: np.ndarray = OUT,
         path_arc_centers: Point3DLike | Point3DLike_Array | None = None,
         replace_mobject_with_target_in_scene: bool = False,
+        *,
+        scene: Scene | None = None,
         **kwargs,
     ) -> None:
+        if replace_mobject_with_target_in_scene and scene is None:
+            raise ValueError(
+                "Pass the scene to replace the mobject with its target, e.g. scene=self."
+            )
+        self.scene = scene
         self.path_arc_axis: np.ndarray = path_arc_axis
         self.path_arc_centers: Point3DLike | Point3DLike_Array | None = path_arc_centers
         self.path_arc: float = path_arc
@@ -241,9 +251,11 @@ class Transform(LaggedAnimation):
         # in subclasses
         return self.target_mobject
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
+    def finish(self) -> None:
+        super().finish()
         if self.replace_mobject_with_target_in_scene:
+            scene = self.scene
+            assert scene is not None
             shown = scene.get_mobject_family_members()
             if self.mobject not in shown and any(
                 submobject in shown for submobject in self.mobject.get_family()
@@ -289,6 +301,8 @@ class ReplacementTransform(Transform):
         The starting :class:`~.Mobject`.
     target_mobject
         The target :class:`~.Mobject`.
+    scene
+        The scene that contains ``mobject``, usually ``self``.
     kwargs
         Further keyword arguments that are passed to :class:`Transform`.
 
@@ -318,8 +332,8 @@ class ReplacementTransform(Transform):
                 self.add(ints, texts)
 
                 # The mobs replace each other and none are left behind
-                self.play(ReplacementTransform(r_transform[0], r_transform[1]))
-                self.play(ReplacementTransform(r_transform[1], r_transform[2]))
+                self.play(ReplacementTransform(r_transform[0], r_transform[1], scene=self))
+                self.play(ReplacementTransform(r_transform[1], r_transform[2], scene=self))
 
                 # The mobs linger after the Transform()
                 self.play(Transform(transform[0], transform[1]))
@@ -328,9 +342,15 @@ class ReplacementTransform(Transform):
 
     """
 
-    def __init__(self, mobject: Mobject, target_mobject: Mobject, **kwargs) -> None:
+    def __init__(
+        self, mobject: Mobject, target_mobject: Mobject, *, scene: Scene, **kwargs
+    ) -> None:
         super().__init__(
-            mobject, target_mobject, replace_mobject_with_target_in_scene=True, **kwargs
+            mobject,
+            target_mobject,
+            replace_mobject_with_target_in_scene=True,
+            scene=scene,
+            **kwargs,
         )
 
 
@@ -875,6 +895,9 @@ class FadeTransform(Transform):
         it is shifted in. Setting this to 0, 1, and 2, respectively,
         matches the length of the target with the length of the starting
         :class:`~.Mobject` in x, y, and z direction, respectively.
+    scene
+        The scene that contains ``mobject``, usually ``self``. ``target_mobject`` takes its
+        place there.
     kwargs
         Further keyword arguments are passed to the parent class.
 
@@ -893,9 +916,9 @@ class FadeTransform(Transform):
                 self.add(*starts)
                 self.play(*[FadeIn(s) for s in starts])
                 self.play(
-                    FadeTransform(starts[0], targets[0], stretch=True),
-                    FadeTransform(starts[1], targets[1], stretch=False, dim_to_match=0),
-                    FadeTransform(starts[2], targets[2], stretch=False, dim_to_match=1)
+                    FadeTransform(starts[0], targets[0], stretch=True, scene=self),
+                    FadeTransform(starts[1], targets[1], stretch=False, dim_to_match=0, scene=self),
+                    FadeTransform(starts[2], targets[2], stretch=False, dim_to_match=1, scene=self)
                 )
 
                 self.play(*[FadeOut(mobj) for mobj in self.mobjects])
@@ -903,12 +926,16 @@ class FadeTransform(Transform):
 
     """
 
+    scene: Scene
+
     def __init__(
         self,
         mobject: Mobject,
         target_mobject: Mobject,
         stretch: bool = True,
         dim_to_match: int = 1,
+        *,
+        scene: Scene,
         **kwargs: Any,
     ):
         self.to_add_on_completion = target_mobject
@@ -916,7 +943,7 @@ class FadeTransform(Transform):
         self.dim_to_match = dim_to_match
         mobject.save_state()
         group = Group(mobject, target_mobject.copy())
-        super().__init__(group, **kwargs)
+        super().__init__(group, scene=scene, **kwargs)
 
     def begin(self):
         """Initial setup for the animation.
@@ -934,6 +961,8 @@ class FadeTransform(Transform):
         start, end = self.starting_mobject, self.ending_mobject
         for m0, m1 in ((start[1], start[0]), (end[0], end[1])):
             self.ghost_to(m0, m1)
+        # The copy of the target; the scene has to contain the source already.
+        self.scene.add(self.mobject[1])
 
     def ghost_to(self, source, target):
         """Replaces the source by the target and sets the opacity to 0.
@@ -956,14 +985,10 @@ class FadeTransform(Transform):
     def get_all_families_zipped(self):
         return Animation.get_all_families_zipped(self)
 
-    def _setup_scene(self, scene: Scene) -> None:
-        # The copy of the target; the scene has to contain the source already.
-        scene.add(self.mobject[1])
-
-    def clean_up_from_scene(self, scene):
-        scene.remove(*self.mobject.get_family())
+    def finish(self) -> None:
+        self.scene.remove(*self.mobject.get_family())
         self.mobject[0].restore()
-        scene.add(self.to_add_on_completion)
+        self.scene.add(self.to_add_on_completion)
 
 
 class FadeTransformPieces(FadeTransform):
@@ -990,8 +1015,8 @@ class FadeTransformPieces(FadeTransform):
                 self.add(src, src_copy)
                 self.play(FadeIn(src), FadeIn(src_copy))
                 self.play(
-                    FadeTransform(src, target),
-                    FadeTransformPieces(src_copy, target_copy)
+                    FadeTransform(src, target, scene=self),
+                    FadeTransformPieces(src_copy, target_copy, scene=self)
                 )
                 self.play(*[FadeOut(mobj) for mobj in self.mobjects])
                 self.clear()

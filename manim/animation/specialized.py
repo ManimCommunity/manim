@@ -35,6 +35,9 @@ class Broadcast(LaggedStart):
         The time between each iteration of the mobject, by default 0.2.
     run_time
         The total duration of the animation, by default 3.
+    scene
+        The scene in which the animation is played, usually ``self``. The copies are added to it
+        for the time of the animation.
     kwargs
         Additional arguments to be passed to :class:`~.LaggedStart`.
 
@@ -46,7 +49,7 @@ class Broadcast(LaggedStart):
         class BroadcastExample(Scene):
             def construct(self):
                 mob = Circle(radius=4, color=TEAL_A)
-                self.play(Broadcast(mob))
+                self.play(Broadcast(mob, scene=self))
     """
 
     def __init__(
@@ -59,8 +62,11 @@ class Broadcast(LaggedStart):
         initial_width: float = 0.0,
         lag_ratio: float = 0.2,
         run_time: float = 3,
+        *,
+        scene: Scene,
         **kwargs: Any,
     ):
+        self.scene = scene
         self.focal_point = focal_point
         self.n_mobs = n_mobs
         self.initial_opacity = initial_opacity
@@ -93,10 +99,10 @@ class Broadcast(LaggedStart):
 
         super().__init__(*anims, run_time=run_time, lag_ratio=lag_ratio, **kwargs)
 
-    def _setup_scene(self, scene: Scene) -> None:
-        super()._setup_scene(scene)
-        scene.add(self.group)
+    def begin(self) -> None:
+        super().begin()
+        self.scene.add(self.group)
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
-        scene.remove(self.group)
+    def finish(self) -> None:
+        super().finish()
+        self.scene.remove(self.group)

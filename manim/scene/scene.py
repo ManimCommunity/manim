@@ -1168,7 +1168,6 @@ class Scene:
         """Start the animations of the scene."""
         assert self.animations is not None
         for animation in self.animations:
-            animation._setup_scene(self)
             animation.begin()
 
     def is_current_animation_frozen_frame(self) -> bool:

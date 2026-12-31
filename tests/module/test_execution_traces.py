@@ -39,10 +39,6 @@ def test_animation_clock_trace(backend, duration, skip):
                 trace.append(("finish", scene.time))
                 super().finish()
 
-            def clean_up_from_scene(self, scene):
-                trace.append(("cleanup", scene.time))
-                super().clean_up_from_scene(scene)
-
         scene.add_updater(lambda dt: trace.append(("update", scene.time, float(dt))))
         with scene._get_manager():
             scene.play(Probe(scene.mobjects[0], run_time=duration))
@@ -57,7 +53,6 @@ def test_animation_clock_trace(backend, duration, skip):
     assert updates == expected
     finish_time = count / 4
     assert ("finish", finish_time) in trace
-    assert ("cleanup", finish_time) in trace
     assert final_time == count / 4
     assert plays == 1
 

@@ -42,7 +42,7 @@ class InteractiveDevelopment(Scene):
 
         # Try copying and pasting some of the lines below into
         # the interactive shell
-        self.play(ReplacementTransform(square, circle))
+        self.play(ReplacementTransform(square, circle, scene=self))
         self.wait()
         self.play(circle.animate.stretch(4, 0))
         self.play(Rotate(circle, 90 * DEGREES))
@@ -152,7 +152,7 @@ class SurfaceExample(ThreeDScene):
         light_text.move_to(surface_text)
         # Fixed in the frame, but not added: FadeTransform fades it in.
         light_text.fix_in_frame()
-        self.play(FadeTransform(surface_text, light_text))
+        self.play(FadeTransform(surface_text, light_text, scene=self))
         light = self.camera.light_source
         self.play(light.animate.move_to(3 * IN), run_time=5)
         self.play(light.animate.shift(10 * OUT), run_time=5)

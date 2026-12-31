@@ -273,7 +273,7 @@ Animations
             )
             self.wait()
             self.play(
-                ReplacementTransform(framebox1,framebox2),
+                ReplacementTransform(framebox1,framebox2, scene=self),
             )
             self.wait()
 

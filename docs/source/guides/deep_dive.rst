@@ -32,7 +32,7 @@ this article, we will focus on the following toy example::
             orange_square = Square(color=ORANGE, fill_opacity=0.5)
             blue_circle = Circle(color=BLUE, fill_opacity=0.5)
             self.add(orange_square)
-            self.play(ReplacementTransform(orange_square, blue_circle, run_time=3))
+            self.play(ReplacementTransform(orange_square, blue_circle, run_time=3, scene=self))
             small_dot = Dot()
             small_dot.add_updater(lambda mob: mob.next_to(blue_circle, DOWN))
             self.add(small_dot)
@@ -65,7 +65,7 @@ Actually rendering the code yields the following video:
             orange_square = Square(color=ORANGE, fill_opacity=0.5)
             blue_circle = Circle(color=BLUE, fill_opacity=0.5)
             self.add(orange_square)
-            self.play(ReplacementTransform(orange_square, blue_circle, run_time=3))
+            self.play(ReplacementTransform(orange_square, blue_circle, run_time=3, scene=self))
             small_dot = Dot()
             small_dot.add_updater(lambda mob: mob.next_to(blue_circle, DOWN))
             self.add(small_dot)
@@ -212,7 +212,7 @@ have created a file ``toy_example.py`` which looks like this::
             orange_square = Square(color=ORANGE, fill_opacity=0.5)
             blue_circle = Circle(color=BLUE, fill_opacity=0.5)
             self.add(orange_square)
-            self.play(ReplacementTransform(orange_square, blue_circle, run_time=3))
+            self.play(ReplacementTransform(orange_square, blue_circle, run_time=3, scene=self))
             small_dot = Dot()
             small_dot.add_updater(lambda mob: mob.next_to(blue_circle, DOWN))
             self.add(small_dot)
@@ -753,7 +753,7 @@ Let us look at the next line of code in our toy example, which includes
 the initialization of an animation class,
 ::
 
-  ReplacementTransform(orange_square, blue_circle, run_time=3)
+  ReplacementTransform(orange_square, blue_circle, run_time=3, scene=self)
 
 Hence it is time to talk about :class:`.Animation`.
 
@@ -807,7 +807,8 @@ our toy example and the code that is run when initializing the
 The initialization method of :class:`.ReplacementTransform` only
 consists of a call to the constructor of its parent class,
 :class:`.Transform`, with the additional keyword argument
-``replace_mobject_with_target_in_scene`` set to ``True``.
+``replace_mobject_with_target_in_scene`` set to ``True``,
+which is why it needs the ``scene``.
 :class:`.Transform` then sets attributes that control how the
 points of the starting mobject are deformed into the points of
 the target mobject, and then passes on to the initialization
@@ -925,11 +926,12 @@ bounds the number of pending frame buffers held by each encoder (the renderer
 waits when the queue is full, so memory use does not grow with scene length).
 
 First, it literally *begins* all of the animations by calling their
-setup methods (:meth:`.Animation._setup_scene`, :meth:`.Animation.begin`).
+:meth:`.Animation.begin` methods.
 The mobjects passed to an animation are not added to the scene here, which is
 why our toy example adds ``small_dot`` before it plays :class:`.Create`. Only
 animations that show mobjects which they create themselves, like the lines of
-:class:`.Flash`, add these to the scene. Furthermore, the animation sets its
+:class:`.Flash`, add these to the scene. They get the scene as an argument for this.
+Furthermore, the animation sets its
 mobject to the state that corresponds to the first frame of the animation. This is
 also why the dot is not visible in full before it is drawn. The updater of the dot
 keeps running while the animation is played.
@@ -1046,9 +1048,9 @@ wait of the same requested duration instead repeats one frame and advances by
 frames: the time is the number of frames played so far divided by the frame
 rate.
 
-After the last step, ``finish()`` and ``clean_up_from_scene()`` see the time at
+After the last step, ``finish()`` sees the time at
 the end of the frames processed so far. This also applies when a stop condition
-ends a non-frozen wait early. We will return to those methods below.
+ends a non-frozen wait early. We will return to this method below.
 
 A TL;DR for the render loop, in the context of our toy example, reads as follows:
 
@@ -1071,9 +1073,10 @@ Completing the render loop
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The last few steps of the run loop are not too exciting: for every animation,
-the corresponding :meth:`.Animation.finish` and
-:meth:`.Animation.clean_up_from_scene` methods are called. In the latter, animations
-like :class:`.Flash` remove the mobjects that they added themselves. The mobjects passed
+the corresponding :meth:`.Animation.finish` method is called. In it, our
+:class:`.ReplacementTransform` replaces the square with the circle in the scene that it was
+given as ``scene=self``, and animations
+like :class:`.Flash` remove the mobjects that they added themselves. The other mobjects passed
 to an animation stay in the scene, which is why our toy example removes ``blue_circle``
 and ``small_dot`` after it plays :class:`.FadeOut`.
 

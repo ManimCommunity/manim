@@ -11,10 +11,10 @@
                 layout={1: 3 * LEFT, 2: UP, 3: 3 * RIGHT},
             )
             self.add(graph)
-            self.play(AddVertices(graph, 4, positions={4: 2 * DOWN}))
+            self.play(AddVertices(graph, 4, positions={4: 2 * DOWN}, scene=self))
             self.play(AddEdges(graph, (1, 4), (3, 4)))
-            self.play(RemoveEdges(graph, (1, 2)))
-            self.play(RemoveVertices(graph, 2))
+            self.play(RemoveEdges(graph, (1, 2), scene=self))
+            self.play(RemoveVertices(graph, 2, scene=self))
             self.wait()
 
 """
@@ -56,6 +56,9 @@ class AddVertices(AnimationGroup):
         The animation played for each new vertex.
     positions, labels, label_fill_color, vertex_type, vertex_config, vertex_mobjects
         How the vertices are created, see :meth:`.GenericGraph.add_vertices`.
+    scene
+        The scene that contains the graph, usually ``self``. The new vertices are shown in
+        it until they become part of the graph.
     kwargs
         Additional arguments to be passed to the ``animation`` of each vertex.
 
@@ -67,7 +70,7 @@ class AddVertices(AnimationGroup):
             def construct(self):
                 graph = Graph([1, 2], [(1, 2)], layout={1: 2 * LEFT, 2: 2 * RIGHT})
                 self.add(graph)
-                self.play(AddVertices(graph, 3, positions={3: UP}))
+                self.play(AddVertices(graph, 3, positions={3: UP}, scene=self))
                 self.play(
                     AddVertices(
                         graph,
@@ -76,6 +79,7 @@ class AddVertices(AnimationGroup):
                         labels=True,
                         animation=GrowFromCenter,
                         run_time=2,
+                        scene=self,
                     )
                 )
 
@@ -95,8 +99,10 @@ class AddVertices(AnimationGroup):
         vertex_type: type[Mobject] = Dot,
         vertex_config: dict[Any, Any] | None = None,
         vertex_mobjects: dict[Hashable, Mobject] | None = None,
+        scene: Scene,
         **kwargs: Any,
     ) -> None:
+        self.scene = scene
         self.graph = graph
         self.created_vertices = graph._create_vertices(
             *vertices,
@@ -112,14 +118,14 @@ class AddVertices(AnimationGroup):
             group=graph,
         )
 
-    def _setup_scene(self, scene: Scene) -> None:
-        super()._setup_scene(scene)
-        scene.add(*(vertex[-1] for vertex in self.created_vertices))
+    def begin(self) -> None:
+        super().begin()
+        self.scene.add(*(vertex[-1] for vertex in self.created_vertices))
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
+    def finish(self) -> None:
+        super().finish()
         for vertex in self.created_vertices:
-            scene.remove(vertex[-1])
+            self.scene.remove(vertex[-1])
             self.graph._add_created_vertex(*vertex)
 
 
@@ -136,6 +142,9 @@ class RemoveVertices(AnimationGroup):
         Identifiers of the vertices to remove.
     animation
         The animation played for each removed vertex and edge.
+    scene
+        The scene that contains the graph, usually ``self``. The removed mobjects are shown
+        in it while they disappear.
     kwargs
         Additional arguments to be passed to the ``animation`` of each vertex and edge.
 
@@ -147,8 +156,8 @@ class RemoveVertices(AnimationGroup):
             def construct(self):
                 graph = Graph([1, 2, 3], [(1, 2), (2, 3), (3, 1)], layout="circular")
                 self.add(graph)
-                self.play(RemoveVertices(graph, 1))
-                self.play(RemoveVertices(graph, 2, animation=FadeOut, shift=DOWN))
+                self.play(RemoveVertices(graph, 1, scene=self))
+                self.play(RemoveVertices(graph, 2, animation=FadeOut, shift=DOWN, scene=self))
 
     See Also
     --------
@@ -160,8 +169,10 @@ class RemoveVertices(AnimationGroup):
         graph: GenericGraph,
         *vertices: Hashable,
         animation: Callable[..., Animation] = Uncreate,
+        scene: Scene,
         **kwargs: Any,
     ) -> None:
+        self.scene = scene
         self.graph = graph
         super().__init__(
             *(
@@ -170,14 +181,14 @@ class RemoveVertices(AnimationGroup):
             )
         )
 
-    def _setup_scene(self, scene: Scene) -> None:
-        super()._setup_scene(scene)
+    def begin(self) -> None:
+        super().begin()
         # They are not part of the graph anymore.
-        scene.add(*self.group)
+        self.scene.add(*self.group)
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
-        scene.remove(*self.group)
+    def finish(self) -> None:
+        super().finish()
+        self.scene.remove(*self.group)
 
 
 class AddEdges(AnimationGroup):
@@ -275,6 +286,9 @@ class RemoveEdges(AnimationGroup):
         The edges to remove, as tuples of vertex identifiers.
     animation
         The animation played for each removed edge.
+    scene
+        The scene that contains the graph, usually ``self``. The removed mobjects are shown
+        in it while they disappear.
     kwargs
         Additional arguments to be passed to the ``animation`` of each edge.
 
@@ -286,8 +300,8 @@ class RemoveEdges(AnimationGroup):
             def construct(self):
                 graph = Graph([1, 2, 3], [(1, 2), (2, 3), (3, 1)], layout="circular")
                 self.add(graph)
-                self.play(RemoveEdges(graph, (1, 2)))
-                self.play(RemoveEdges(graph, (2, 3), (3, 1), animation=FadeOut))
+                self.play(RemoveEdges(graph, (1, 2), scene=self))
+                self.play(RemoveEdges(graph, (2, 3), (3, 1), animation=FadeOut, scene=self))
 
     See Also
     --------
@@ -299,18 +313,20 @@ class RemoveEdges(AnimationGroup):
         graph: GenericGraph,
         *edges: tuple[Hashable, Hashable],
         animation: Callable[..., Animation] = Uncreate,
+        scene: Scene,
         **kwargs: Any,
     ) -> None:
+        self.scene = scene
         self.graph = graph
         super().__init__(
             *(animation(mobject, **kwargs) for mobject in graph.remove_edges(*edges))
         )
 
-    def _setup_scene(self, scene: Scene) -> None:
-        super()._setup_scene(scene)
+    def begin(self) -> None:
+        super().begin()
         # They are not part of the graph anymore.
-        scene.add(*self.group)
+        self.scene.add(*self.group)
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
-        scene.remove(*self.group)
+    def finish(self) -> None:
+        super().finish()
+        self.scene.remove(*self.group)

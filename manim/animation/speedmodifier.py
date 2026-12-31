@@ -12,7 +12,6 @@ from manim.mobject.mobject import Mobject, _AnimationBuilder
 
 if TYPE_CHECKING:
     from manim.mobject.mobject import Updater
-    from manim.scene.scene import Scene
 
 __all__ = ["ChangeSpeed"]
 
@@ -264,9 +263,3 @@ class ChangeSpeed(Animation):
 
     def begin(self) -> None:
         self.anim.begin()
-
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        self.anim.clean_up_from_scene(scene)
-
-    def _setup_scene(self, scene) -> None:
-        self.anim._setup_scene(scene)

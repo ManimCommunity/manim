@@ -10,7 +10,7 @@ __module_test__ = "indication"
 def test_FocusOn(scene):
     square = Square()
     scene.add(square)
-    scene.play(FocusOn(square))
+    scene.play(FocusOn(square, scene=scene))
 
 
 @frames_comparison(last_frame=False)
@@ -24,14 +24,14 @@ def test_Indicate(scene):
 def test_Flash(scene):
     square = Square()
     scene.add(square)
-    scene.play(Flash(ORIGIN))
+    scene.play(Flash(ORIGIN, scene=scene))
 
 
 @frames_comparison(last_frame=False)
 def test_Circumscribe(scene):
     square = Square()
     scene.add(square)
-    scene.play(Circumscribe(square))
+    scene.play(Circumscribe(square, scene=scene))
     scene.wait()
 
 

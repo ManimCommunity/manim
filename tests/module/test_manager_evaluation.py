@@ -37,10 +37,6 @@ class TraceScene(Scene):
                 scene.trace.append(("finish", scene.time))
                 super().finish()
 
-            def clean_up_from_scene(self, scene):
-                scene.trace.append(("cleanup", scene.time))
-                super().clean_up_from_scene(scene)
-
         self.add_updater(lambda dt: self.trace.append(("update", self.time, float(dt))))
         square = Square()
         self.add(square)

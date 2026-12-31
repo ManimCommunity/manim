@@ -11,7 +11,7 @@ def test_TransformMatchingLeavesOneObject(scene):
     square = Square()
     circle = Circle().shift(RIGHT)
     scene.add(square)
-    scene.play(TransformMatchingShapes(square, circle))
+    scene.play(TransformMatchingShapes(square, circle, scene=scene))
     assert len(scene.mobjects) == 1
     assert isinstance(scene.mobjects[0], Circle)
 
@@ -21,7 +21,7 @@ def test_TransformMatchingDisplaysCorrect(scene):
     square = Square()
     circle = Circle().shift(RIGHT)
     scene.add(square)
-    scene.play(TransformMatchingShapes(square, circle))
+    scene.play(TransformMatchingShapes(square, circle, scene=scene))
     # Wait to make sure object isn't missing in-between animations
     scene.wait(0.5)
     # Shift to make sure object isn't duplicated if moved
@@ -34,7 +34,7 @@ def test_TransformMatchingTex(scene):
     end = MathTex("C", "=", "B", "-", "A")
 
     scene.add(start)
-    scene.play(TransformMatchingTex(start, end))
+    scene.play(TransformMatchingTex(start, end, scene=scene))
 
 
 @frames_comparison(last_frame=False)
@@ -43,7 +43,9 @@ def test_TransformMatchingTex_FadeTransformMismatches(scene):
     end = MathTex("C", "=", "B", "-", "A")
 
     scene.add(start)
-    scene.play(TransformMatchingTex(start, end, fade_transform_mismatches=True))
+    scene.play(
+        TransformMatchingTex(start, end, fade_transform_mismatches=True, scene=scene)
+    )
 
 
 @frames_comparison(last_frame=False)
@@ -52,7 +54,7 @@ def test_TransformMatchingTex_TransformMismatches(scene):
     end = MathTex("C", "=", "B", "-", "A")
 
     scene.add(start)
-    scene.play(TransformMatchingTex(start, end, transform_mismatches=True))
+    scene.play(TransformMatchingTex(start, end, transform_mismatches=True, scene=scene))
 
 
 @frames_comparison(last_frame=False)
@@ -62,4 +64,6 @@ def test_TransformMatchingTex_FadeTransformMismatches_NothingToFade(scene):
     end = MathTex("B", r"\to", "A")
 
     scene.add(start)
-    scene.play(TransformMatchingTex(start, end, fade_transform_mismatches=True))
+    scene.play(
+        TransformMatchingTex(start, end, fade_transform_mismatches=True, scene=scene)
+    )

@@ -100,45 +100,22 @@ class Animation:
         initialization as possible, especially any mobject copying, should live in this
         method.
 
+        The mobjects that an animation is given are not added to the scene; it has to
+        contain them already. Animations that show mobjects which they create themselves
+        have a ``scene`` argument, and add them to it here.
+
         """
         self.starting_mobject = self.create_starting_mobject()
         self.interpolate(0)
 
     def finish(self) -> None:
-        # TODO: finish should require a scene as parameter. That way
-        # Animation.clean_up_from_scene could be removed.
         """Finish the animation.
 
         This method gets called when the animation is over, after :meth:`interpolate` has
         set the final state. That is not always ``interpolate(1)``: it depends on the rate
-        function. This does nothing by default.
+        function. This does nothing by default. Animations that have added mobjects to
+        the scene in :meth:`begin` remove them here.
 
-        """
-
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        """Clean up the :class:`~.Scene` after finishing the animation.
-
-        This does nothing by default. Animations that add mobjects in
-        :meth:`_setup_scene` remove them here. The mobjects that an animation is given
-        are not removed.
-
-        Parameters
-        ----------
-        scene
-            The scene the animation should be cleaned up from.
-        """
-
-    def _setup_scene(self, scene: Scene) -> None:
-        """Set up the :class:`~.Scene` before starting the animation.
-
-        This does nothing by default. Animations that show mobjects which they create
-        themselves add them to the scene here. The mobjects that an animation is given
-        are not added; the scene has to contain them already.
-
-        Parameters
-        ----------
-        scene
-            The scene the animation is played in.
         """
 
     def create_starting_mobject(self) -> Mobject:
@@ -192,6 +169,22 @@ class Animation:
             A copy of ``self``
         """
         return deepcopy(self)
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Animation:
+        # Local import to avoid an import cycle.
+        from manim.scene.scene import Scene
+
+        result = self.__class__.__new__(self.__class__)
+        memo[id(self)] = result
+        for name, value in self.__dict__.items():
+            # The copy is played in the same scene, unless the scene itself is copied.
+            copied = (
+                memo.get(id(value), value)
+                if isinstance(value, Scene)
+                else deepcopy(value, memo)
+            )
+            result.__dict__[name] = copied
+        return result
 
     # Methods for interpolation, the mean of an Animation
 
@@ -436,9 +429,6 @@ class Wait(Animation):
     def finish(self) -> None:
         pass
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        pass
-
     def update_mobjects(self, dt: float) -> None:
         pass
 
@@ -455,6 +445,8 @@ class Add(Animation):
     ----------
     mobjects
         One :class:`~.Mobject` or more to add to a scene.
+    scene
+        The scene to add them to. Usually ``self``.
     run_time
         The duration of the animation after adding the ``mobjects``. Defaults
         to 0, which means this is an instant animation without extra wait time
@@ -481,10 +473,10 @@ class Add(Animation):
                     Succession(
                         Wait(1.0),
                         # You can Add a Mobject in the middle of an animation...
-                        Add(text_1),
+                        Add(text_1, scene=self),
                         Wait(1.0),
                         # ...or multiple Mobjects at once!
-                        Add(text_2, text_3),
+                        Add(text_2, text_3, scene=self),
                     ),
                 )
                 self.wait()
@@ -502,7 +494,7 @@ class Add(Animation):
                     Succession(
                         # Add a run_time of 0.2 to wait for 0.2 seconds after
                         # adding the circle, instead of using Wait(0.2) after Add!
-                        *[Add(circle, run_time=0.2) for circle in circles],
+                        *[Add(circle, scene=self, run_time=0.2) for circle in circles],
                     )
                 )
                 self.wait()
@@ -513,22 +505,17 @@ class Add(Animation):
     """
 
     def __init__(
-        self, *mobjects: Mobject, run_time: float = 0.0, **kwargs: Any
+        self, *mobjects: Mobject, scene: Scene, run_time: float = 0.0, **kwargs: Any
     ) -> None:
+        self.scene = scene
         mobject = mobjects[0] if len(mobjects) == 1 else Group(*mobjects)
         super().__init__(mobject, run_time=run_time, **kwargs)
 
-    def _setup_scene(self, scene: Scene) -> None:
-        if self.mobject not in scene.get_mobject_family_members():
-            scene.add(self.mobject)
-
     def begin(self) -> None:
-        pass
+        if self.mobject not in self.scene.get_mobject_family_members():
+            self.scene.add(self.mobject)
 
     def finish(self) -> None:
-        pass
-
-    def clean_up_from_scene(self, scene: Scene) -> None:
         pass
 
     def update_mobjects(self, dt: float) -> None:
@@ -545,13 +532,14 @@ class Remove(Animation):
 
     The mobjects are removed as soon as the animation starts. In a :class:`.Succession`,
     this is when its turn comes. An :class:`.AnimationGroup` starts all of its animations
-    at once. Animations like :class:`.ReplacementTransform` add their target when the whole
-    play ends, so remove such a target with :meth:`.Scene.remove` after the play.
+    at once.
 
     Parameters
     ----------
     mobjects
         One :class:`~.Mobject` or more to remove from a scene.
+    scene
+        The scene to remove them from. Usually ``self``.
     run_time
         The duration of the animation after removing the ``mobjects``. Defaults
         to 0, which means this is an instant animation without extra wait time
@@ -578,10 +566,10 @@ class Remove(Animation):
                     Succession(
                         Wait(1.0),
                         # You can Remove a Mobject in the middle of an animation...
-                        Remove(text_1),
+                        Remove(text_1, scene=self),
                         Wait(1.0),
                         # ...or multiple Mobjects at once!
-                        Remove(text_2, text_3),
+                        Remove(text_2, text_3, scene=self),
                     ),
                 )
                 self.remove(rect)
@@ -593,17 +581,15 @@ class Remove(Animation):
     """
 
     def __init__(
-        self, *mobjects: Mobject, run_time: float = 0.0, **kwargs: Any
+        self, *mobjects: Mobject, scene: Scene, run_time: float = 0.0, **kwargs: Any
     ) -> None:
+        self.scene = scene
         mobject = mobjects[0] if len(mobjects) == 1 else Group(*mobjects)
         super().__init__(mobject, run_time=run_time, **kwargs)
 
-    def _setup_scene(self, scene: Scene) -> None:
-        # Several mobjects are in a new group, which is not in the scene itself.
-        scene.remove(self.mobject, *self.mobject.submobjects)
-
     def begin(self) -> None:
-        pass
+        # Several mobjects are in a new group, which is not in the scene itself.
+        self.scene.remove(self.mobject, *self.mobject.submobjects)
 
     def finish(self) -> None:
         pass

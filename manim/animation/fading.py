@@ -8,7 +8,7 @@
             tex_out = Tex("Fade", "Out").scale(3)
             self.add(tex_in)
             self.play(FadeIn(tex_in, shift=DOWN, scale=0.66))
-            self.play(ReplacementTransform(tex_in, tex_out))
+            self.play(ReplacementTransform(tex_in, tex_out, scene=self))
             self.play(FadeOut(tex_out, shift=DOWN * 2, scale=1.5))
             self.remove(tex_out)
 
@@ -30,7 +30,7 @@ from manim.constants import ORIGIN
 from manim.mobject.mobject import Group, Mobject
 
 if TYPE_CHECKING:
-    from manim.scene.scene import Scene
+    pass
 
 
 class _Fade(Transform):
@@ -195,6 +195,6 @@ class FadeOut(_Fade):
     def create_target(self) -> Mobject:
         return self._create_faded_mobject(fadeIn=False)
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
+    def finish(self) -> None:
+        super().finish()
         self.interpolate(0)

@@ -85,7 +85,6 @@ import numpy as np
 if TYPE_CHECKING:
     from manim.mobject.text.text_mobject import Text
     from manim.mobject.three_d.mesh import MeshMobject
-    from manim.scene.scene import Scene
 
 from manim._config import config
 from manim.animation.animation import Animation, LaggedAnimation
@@ -732,11 +731,6 @@ class TypeWithCursor(AddTextLetterByLetter):
             self.cursor.set_opacity(0)
             self.mobject.remove(self.cursor)
         super().finish()
-
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        if not self.leave_cursor_on:
-            scene.remove(self.cursor)
-        super().clean_up_from_scene(scene)
 
     def update_submobject_list(self, index: int) -> None:
         for mobj in self.all_submobs[:index]:
