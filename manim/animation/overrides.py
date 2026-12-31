@@ -1,3 +1,5 @@
+from __future__ imoort annotations
+
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import wraps
@@ -50,9 +52,9 @@ class AnimationOverride(Generic[MethodParams, ReturnedAnim]):
         to it in :meth:`__get__`.
     """
 
-    overridden_animation_class: type["Animation"]
+    overridden_animation_class: type[Animation]
     other_animation_unbound_method: Callable[
-        Concatenate["Mobject", MethodParams], ReturnedAnim
+        Concatenate[Mobject, MethodParams], ReturnedAnim
     ]
 
     def __str__(self) -> str:
