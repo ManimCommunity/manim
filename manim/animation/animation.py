@@ -49,9 +49,7 @@ class Animation:
 
     reverse_rate_function
         Reverses the rate function of the animation. Setting ``reverse_rate_function``
-        does not have any effect on ``remover`` or ``introducer``. These need to be
-        set explicitly if an introducer-animation should be turned into a remover one
-        and vice versa.
+        does not have any effect on ``remover``, which needs to be set explicitly.
     name
         The name of the animation. This gets displayed while rendering the animation.
         Defaults to <class-name>(<Mobject-name>).
@@ -60,6 +58,11 @@ class Animation:
     suspend_mobject_updating
         Whether updaters of the mobject should be suspended during the animation.
 
+
+    .. NOTE::
+
+        Playing an animation does not add its mobject to the scene. Add the mobject
+        with :meth:`.Scene.add` before the animation is played, or it will not be shown.
 
     .. NOTE::
 
@@ -97,6 +100,7 @@ class Animation:
                 ]))
 
                 # lag_ratio also works recursively on nested submobjects:
+                self.add(groups)
                 self.play(groups.animate(run_time=1, lag_ratio=0.1).shift(UP * 2))
 
     """
@@ -111,7 +115,6 @@ class Animation:
         name: str | None = None,
         remover: bool = False,  # remove a mobject from the screen?
         suspend_mobject_updating: bool = True,
-        introducer: bool = False,
     ) -> None:
         self._typecheck_input(mobject)
         self.run_time: float = run_time
@@ -119,7 +122,6 @@ class Animation:
         self.reverse_rate_function: bool = reverse_rate_function
         self.name: str | None = name
         self.remover: bool = remover
-        self.introducer: bool = introducer
         self.suspend_mobject_updating: bool = suspend_mobject_updating
         self.lag_ratio: float = lag_ratio
         self.starting_mobject = Mobject()
@@ -180,9 +182,8 @@ class Animation:
         self.interpolate(0)
 
     def finish(self) -> None:
-        # TODO: begin and finish should require a scene as parameter.
-        # That way Animation.clean_up_from_screen and Scene.add_mobjects_from_animations
-        # could be removed as they fulfill basically the same purpose.
+        # TODO: finish should require a scene as parameter. That way
+        # Animation.clean_up_from_scene could be removed.
         """Finish the animation.
 
         This method gets called when the animation is over.
@@ -204,26 +205,22 @@ class Animation:
             The scene the animation should be cleaned up from.
         """
         if self.is_remover():
-            scene.remove(self.mobject)
+            # The scene may contain the submobjects without the mobject itself, for
+            # example those of a group that was only made for this animation.
+            scene.remove(*self.mobject.get_family())
 
     def _setup_scene(self, scene: Scene) -> None:
-        """Setup up the :class:`~.Scene` before starting the animation.
+        """Set up the :class:`~.Scene` before starting the animation.
 
-        This includes to :meth:`~.Scene.add` the Animation's
-        :class:`~.Mobject` if the animation is an introducer.
+        This does nothing by default. Animations that show mobjects which they create
+        themselves add them to the scene here. The mobjects that an animation is given
+        are not added; the scene has to contain them already.
 
         Parameters
         ----------
         scene
-            The scene the animation should be cleaned up from.
+            The scene the animation is played in.
         """
-        if scene is None:
-            return
-        if (
-            self.is_introducer()
-            and self.mobject not in scene.get_mobject_family_members()
-        ):
-            scene.add(self.mobject)
 
     def create_starting_mobject(self) -> Mobject:
         # Keep track of where the mobject starts
@@ -442,16 +439,6 @@ class Animation:
         """
         return self.remover
 
-    def is_introducer(self) -> bool:
-        """Test if the animation is an introducer.
-
-        Returns
-        -------
-        bool
-            ``True`` if the animation is an introducer, ``False`` otherwise.
-        """
-        return self.introducer
-
     @classmethod
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -621,6 +608,7 @@ class Add(Animation):
                 texts = VGroup(text_1, text_2, text_3).arrange(DOWN)
                 rect = SurroundingRectangle(texts, buff=0.5)
 
+                self.add(rect)
                 self.play(
                     Create(rect, run_time=3.0),
                     Succession(
@@ -658,7 +646,11 @@ class Add(Animation):
         self, *mobjects: Mobject, run_time: float = 0.0, **kwargs: Any
     ) -> None:
         mobject = mobjects[0] if len(mobjects) == 1 else Group(*mobjects)
-        super().__init__(mobject, run_time=run_time, introducer=True, **kwargs)
+        super().__init__(mobject, run_time=run_time, **kwargs)
+
+    def _setup_scene(self, scene: Scene) -> None:
+        if self.mobject not in scene.get_mobject_family_members():
+            scene.add(self.mobject)
 
     def begin(self) -> None:
         pass

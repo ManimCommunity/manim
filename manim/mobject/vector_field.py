@@ -896,7 +896,8 @@ class StreamLines(VectorField):
     ) -> AnimationGroup:
         """The creation animation of the stream lines.
 
-        The stream lines appear in random order.
+        The stream lines appear in random order. Add them to the scene before playing
+        the animation.
 
         Parameters
         ----------
@@ -929,6 +930,7 @@ class StreamLines(VectorField):
                         virtual_time=1,  # use shorter lines
                         max_anchors_per_line=5,  # better performance with fewer anchors
                     )
+                    self.add(stream_lines)
                     self.play(stream_lines.create())  # uses virtual_time as run_time
                     self.wait()
 
@@ -1054,6 +1056,13 @@ class StreamLines(VectorField):
         if self.flow_animation is None:
             raise ValueError("You have to start the animation before fading it out.")
 
+        def finish_flow(line: StreamLine) -> None:
+            assert line.anim is not None
+            # Depending on the animation class, it animates the line itself or copies.
+            if line.anim.mobject is not line:
+                self.remove(line.anim.mobject)
+            line.anim.finish()
+
         def hide_and_wait(mob: Mobject, alpha: float) -> None:
             if alpha == 0:
                 mob.set_stroke(opacity=0)
@@ -1066,8 +1075,7 @@ class StreamLines(VectorField):
             line.time += dt * self.flow_speed
             line.anim.interpolate(min(line.time / line.anim.run_time, 1))
             if alpha == 1:
-                self.remove(line.anim.mobject)
-                line.anim.finish()
+                finish_flow(line)
 
         max_run_time = self.virtual_time / self.flow_speed
         creation_rate_func = ease_out_sine
@@ -1101,8 +1109,7 @@ class StreamLines(VectorField):
                         create,
                     ),
                 )
-                self.remove(line.anim.mobject)
-                line.anim.finish()
+                finish_flow(line)
             else:
                 remaining_time = max_run_time - line.time / self.flow_speed
                 animations.append(

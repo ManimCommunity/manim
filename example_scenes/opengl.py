@@ -16,8 +16,9 @@ class TextTest(Scene):
             .scale(2)
             .next_to(text, DOWN)
         )
-        # self.add(text, text2)
+        self.add(text)
         self.play(Write(text))
+        self.add(text2)
         self.play(Write(text2))
         self.interactive_embed()
 
@@ -29,6 +30,7 @@ class InteractiveDevelopment(Scene):
         circle.set_stroke(BLUE_E, width=4)
         square = Square()
 
+        self.add(square)
         self.play(Create(square))
         self.wait()
 
@@ -52,6 +54,7 @@ class InteractiveDevelopment(Scene):
         #     is very helpful when developing new scenes
         # """
         # )
+        # self.add(text)
         # self.play(Write(text))
 
         # # In the interactive shell, you can just type
@@ -122,6 +125,7 @@ class SurfaceExample(ThreeDScene):
 
         surface = surfaces[0]
         wireframe = surface.get_wireframe(color=BLUE, stroke_width=0.5)
+        self.add(surface, wireframe)
         self.play(
             FadeIn(surface),
             Create(wireframe, lag_ratio=0.01, run_time=3),

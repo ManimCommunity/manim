@@ -12,6 +12,7 @@ from tests.helpers.graphical_units import set_test_scene
 class YourClassTest(Scene):  # e.g. RoundedRectangleTest
     def construct(self):
         circle = Circle()
+        self.add(circle)
         self.play(Animation(circle))
 
 

@@ -57,7 +57,9 @@ def test_skipping_status_with_from_to_and_up_to(using_temp_config, disabling_cac
             number = Integer(0)
             self.add(number)
             for i in range(10):
-                self.play(Animation(Square()))
+                square = Square()
+                self.add(square)
+                self.play(Animation(square))
 
                 assert ((i >= 2) and (i <= 6)) or self._get_manager().skip_animations
 
@@ -122,7 +124,9 @@ class _FailHalfway(Animation):
 
 class _RecoversFromFailedPlays(Scene):
     def construct(self):
-        self.play(Create(Circle()), run_time=0.2)
+        circle = Circle()
+        self.add(circle)
+        self.play(Create(circle), run_time=0.2)
         with pytest.raises(ValueError, match="no animations"):
             self.play()
         with pytest.raises(RuntimeError, match="failed halfway"):
@@ -130,7 +134,9 @@ class _RecoversFromFailedPlays(Scene):
         # Fails after all of its frames were played.
         with pytest.raises(RuntimeError, match="no subcaptions"):
             self.play(Create(Square()), run_time=0.2, subcaption="caption")
-        self.play(Create(Square()), run_time=0.2)
+        square = Square()
+        self.add(square)
+        self.play(Create(square), run_time=0.2)
 
     def add_subcaption(self, *args, **kwargs):
         raise RuntimeError("no subcaptions")
@@ -158,7 +164,9 @@ def test_handled_play_failure_does_not_hide_an_earlier_encoder_failure(
 
     class FailsAfterAnEncodedPlay(Scene):
         def construct(self):
-            self.play(Create(Circle()), run_time=0.2)
+            circle = Circle()
+            self.add(circle)
+            self.play(Create(circle), run_time=0.2)
             # The first play's segment is in flight; let it fail on join.
             [job] = self._get_manager().file_writer._inflight_encode_jobs
             monkeypatch.setattr(job, "join", Mock(side_effect=earlier))

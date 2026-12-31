@@ -153,9 +153,6 @@ def test_opengl_cache_inputs_and_per_play_policy(
         def compile_animations(self, *args, **kwargs):
             return []
 
-        def add_mobjects_from_animations(self, animations):
-            pass
-
     class FakeRenderer:
         anti_alias_width = 1.5
         file_writer = Mock(

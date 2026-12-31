@@ -75,6 +75,7 @@ class Polygram(VMobject):
                 self.add(hexagram)
 
                 dot = Dot()
+                self.add(dot)
                 self.play(MoveAlongPath(dot, hexagram), run_time=5, rate_func=linear)
                 self.remove(dot)
                 self.wait()
@@ -505,7 +506,7 @@ class Star(Polygon):
                 pentagram = RegularPolygram(5, radius=2)
                 star = Star(outer_radius=2, color=RED)
 
-                self.add(pentagram)
+                self.add(pentagram, star)
                 self.play(Create(star), run_time=3)
                 self.play(FadeOut(star), run_time=2)
 
@@ -785,6 +786,7 @@ class Cutout(VMobject):
                 s4 = RegularPolygon(5).shift(DOWN + LEFT).scale(0.5)
                 s5 = RegularPolygon(6).shift(UP + LEFT).scale(0.5)
                 c = Cutout(s1, s2, s3, s4, s5, fill_opacity=1, color=BLUE, stroke_color=RED)
+                self.add(c)
                 self.play(Write(c), run_time=4)
                 self.wait()
     """

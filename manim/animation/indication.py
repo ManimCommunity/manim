@@ -15,12 +15,16 @@ Examples
                 if indications[i] is Flash:
                     self.play(Flash(UP))
                 elif indications[i] is ShowPassingFlash:
-                    self.play(ShowPassingFlash(Underline(names[i])))
+                    underline = Underline(names[i])
+                    self.add(underline)
+                    self.play(ShowPassingFlash(underline))
                 else:
                     self.play(indications[i](names[i]))
+                next_name = names[(i+1)%len(names)]
+                self.add(next_name)
                 self.play(AnimationGroup(
                     FadeOut(names[i], shift=UP*1.5),
-                    FadeIn(names[(i+1)%len(names)], shift=UP*1.5),
+                    FadeIn(next_name, shift=UP*1.5),
                 ))
 
 """
@@ -116,6 +120,9 @@ class FocusOn(Transform):
         )
         super().__init__(starting_dot, run_time=run_time, remover=remover, **kwargs)
 
+    def _setup_scene(self, scene: Scene) -> None:
+        scene.add(self.mobject)
+
     def create_target(self) -> Dot:
         little_dot = Dot(radius=0)
         little_dot.set_fill(self.color, opacity=self.opacity)
@@ -146,6 +153,7 @@ class Indicate(Transform):
         class UsingIndicate(Scene):
             def construct(self):
                 tex = Tex("Indicate").scale(3)
+                self.add(tex)
                 self.play(Indicate(tex))
                 self.wait()
     """
@@ -249,6 +257,10 @@ class Flash(AnimationGroup):
         animations = self.create_line_anims()
         super().__init__(*animations, group=self.lines)
 
+    def _setup_scene(self, scene: Scene) -> None:
+        super()._setup_scene(scene)
+        scene.add(self.lines)
+
     def create_lines(self) -> VGroup[Line]:
         lines: VGroup[Line] = VGroup()
         for angle in np.arange(0, TAU, TAU / self.num_lines):
@@ -294,8 +306,10 @@ class ShowPassingFlash(ShowPartial):
                 p = p.copy().set_color(BLUE)
                 for time_width in [0.2, 0.5, 1, 2]:
                     lbl.become(Tex(r"\texttt{time\_width={{%.1f}}}"%time_width))
+                    flash = p.copy()
+                    self.add(flash)
                     self.play(ShowPassingFlash(
-                        p.copy().set_color(BLUE),
+                        flash,
                         run_time=2,
                         time_width=time_width
                     ))
@@ -310,7 +324,7 @@ class ShowPassingFlash(ShowPartial):
         self, mobject: VMobject, time_width: float = 0.1, **kwargs: Any
     ) -> None:
         self.time_width = time_width
-        super().__init__(mobject, remover=True, introducer=True, **kwargs)
+        super().__init__(mobject, remover=True, **kwargs)
 
     def _get_bounds(self, alpha: float) -> tuple[float, float]:
         tw = self.time_width
@@ -355,6 +369,10 @@ class ShowPassingFlashWithThinningStrokeWidth(AnimationGroup):
             ),
         )
 
+    def _setup_scene(self, scene: Scene) -> None:
+        super()._setup_scene(scene)
+        scene.add(*self.group)
+
 
 class ApplyWave(Homotopy):
     """Send a wave through the Mobject distorting it temporarily.
@@ -384,6 +402,7 @@ class ApplyWave(Homotopy):
         class ApplyingWaves(Scene):
             def construct(self):
                 tex = Tex("WaveWaveWaveWaveWave").scale(2)
+                self.add(tex)
                 self.play(ApplyWave(tex))
                 self.play(ApplyWave(
                     tex,
@@ -514,6 +533,7 @@ class Wiggle(Animation):
         class ApplyingWaves(Scene):
             def construct(self):
                 tex = Tex("Wiggle").scale(3)
+                self.add(tex)
                 self.play(Wiggle(tex))
                 self.wait()
 
@@ -640,6 +660,7 @@ class Circumscribe(Succession):
             frame.scale((radius + buff) / radius)
         else:
             raise ValueError("shape should be either Rectangle or Circle.")
+        self.frame = frame
 
         if fade_in and fade_out:
             super().__init__(
@@ -664,6 +685,10 @@ class Circumscribe(Succession):
             super().__init__(
                 ShowPassingFlash(frame, time_width, run_time=run_time), **kwargs
             )
+
+    def _setup_scene(self, scene: Scene) -> None:
+        super()._setup_scene(scene)
+        scene.add(self.frame)
 
 
 class Blink(Succession):

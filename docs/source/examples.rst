@@ -104,29 +104,38 @@ Basic Concepts
             ellipse2 = ellipse1.copy().set_color(color=RED).move_to(RIGHT)
             bool_ops_text = MarkupText("<u>Boolean Operation</u>").next_to(ellipse1, UP * 3)
             ellipse_group = Group(bool_ops_text, ellipse1, ellipse2).move_to(LEFT * 3)
+            self.add(ellipse_group)
             self.play(FadeIn(ellipse_group))
 
             i = Intersection(ellipse1, ellipse2, color=GREEN, fill_opacity=0.5)
+            self.add(i)
             self.play(i.animate.scale(0.25).move_to(RIGHT * 5 + UP * 2.5))
             intersection_text = Text("Intersection", font_size=23).next_to(i, UP)
+            self.add(intersection_text)
             self.play(FadeIn(intersection_text))
 
             u = Union(ellipse1, ellipse2, color=ORANGE, fill_opacity=0.5)
             union_text = Text("Union", font_size=23)
+            self.add(u)
             self.play(u.animate.scale(0.3).next_to(i, DOWN, buff=union_text.height * 3))
             union_text.next_to(u, UP)
+            self.add(union_text)
             self.play(FadeIn(union_text))
 
             e = Exclusion(ellipse1, ellipse2, color=YELLOW, fill_opacity=0.5)
             exclusion_text = Text("Exclusion", font_size=23)
+            self.add(e)
             self.play(e.animate.scale(0.3).next_to(u, DOWN, buff=exclusion_text.height * 3.5))
             exclusion_text.next_to(e, UP)
+            self.add(exclusion_text)
             self.play(FadeIn(exclusion_text))
 
             d = Difference(ellipse1, ellipse2, color=PINK, fill_opacity=0.5)
             difference_text = Text("Difference", font_size=23)
+            self.add(d)
             self.play(d.animate.scale(0.3).next_to(u, LEFT, buff=difference_text.height * 3.5))
             difference_text.next_to(d, UP)
+            self.add(difference_text)
             self.play(FadeIn(difference_text))
 
 
@@ -146,6 +155,7 @@ Animations
             line = Line([3, 0, 0], [5, 0, 0])
             self.add(line)
 
+            self.add(circle)
             self.play(GrowFromCenter(circle))
             self.play(Transform(dot, dot2))
             self.play(MoveAlongPath(dot, circle), run_time=2, rate_func=linear)
@@ -159,6 +169,7 @@ Animations
         def construct(self):
             square = Square(color=BLUE, fill_opacity=1)
 
+            self.add(square)
             self.play(square.animate.shift(LEFT))
             self.play(square.animate.set_fill(ORANGE))
             self.play(square.animate.scale(0.3))
@@ -252,9 +263,11 @@ Animations
                 "\\frac{d}{dx}f(x)g(x)=","f(x)\\frac{d}{dx}g(x)","+",
                 "g(x)\\frac{d}{dx}f(x)"
             )
+            self.add(text)
             self.play(Write(text))
             framebox1 = SurroundingRectangle(text[1], buff = .1)
             framebox2 = SurroundingRectangle(text[3], buff = .1)
+            self.add(framebox1)
             self.play(
                 Create(framebox1),
             )
@@ -458,7 +471,7 @@ Plotting with Manim
             dot.add_updater(lambda x: x.move_to(ax.c2p(t.get_value(), k / t.get_value())))
             dot.set_z_index(10)
 
-            self.add(ax, graph, dot)
+            self.add(ax, graph, dot, polygon)
             self.play(Create(polygon))
             self.play(t.animate.set_value(10))
             self.play(t.animate.set_value(k / 10))
@@ -514,7 +527,8 @@ Special Camera Settings
             dot_1 = Dot(ax.i2gp(graph.t_min, graph))
             dot_2 = Dot(ax.i2gp(graph.t_max, graph))
 
-            self.add(ax, graph, dot_1, dot_2, moving_dot)
+            # the frame needs to be in the scene for its updater to be called
+            self.add(ax, graph, dot_1, dot_2, moving_dot, self.camera.frame)
             self.play(self.camera.frame.animate.scale(0.5).move_to(moving_dot))
 
             def update_curve(mob):
@@ -572,11 +586,13 @@ Special Camera Settings
 
             frame_text.next_to(frame, DOWN)
 
+            self.add(frame, frame_text)
             self.play(Create(frame), FadeIn(frame_text, shift=UP))
             self.activate_zooming()
 
             self.play(self.get_zoomed_display_pop_out_animation(), unfold_camera)
             zoomed_camera_text.next_to(zoomed_display_frame, DOWN)
+            self.add(zoomed_camera_text)
             self.play(FadeIn(zoomed_camera_text, shift=UP))
             # Scale in        x   y  z
             scale_factor = [0.5, 1.5, 0]
@@ -707,6 +723,7 @@ Advanced Projects
             title = Tex(r"This is some \LaTeX")
             basel = MathTex(r"\sum_{n=1}^\infty \frac{1}{n^2} = \frac{\pi^2}{6}")
             VGroup(title, basel).arrange(DOWN)
+            self.add(title, basel)
             self.play(
                 Write(title),
                 FadeIn(basel, shift=DOWN),

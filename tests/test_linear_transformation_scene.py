@@ -1,4 +1,4 @@
-from manim import RIGHT, UP, LinearTransformationScene, Vector, VGroup
+from manim import RIGHT, UP, Dot, LinearTransformationScene, Vector, VGroup
 
 __module_test__ = "vector_space_scene"
 
@@ -37,6 +37,24 @@ def test_moving_mobjects_survive_plays(dry_run: None) -> None:
     scene = Moving()
     scene.render()
     assert [type(mobject) for mobject in scene.moving] == [Vector]
+
+
+def test_ghosts_are_drawn_below_everything_that_moves(dry_run: None) -> None:
+    class Ghosts(LinearTransformationScene):
+        def construct(self):
+            self.add_vector([1, 2])
+            self.add_moving_mobject(Dot())
+            self.apply_matrix([[1, 1], [0, 1]])
+
+    scene = Ghosts(leave_ghost_vectors=True)
+    scene.render()
+    ghosts = [scene.mobjects.index(ghost) for ghost in scene.get_ghost_vectors()]
+    moved = [
+        scene.mobjects.index(mobject)
+        for mobject in (*scene.moving_vectors, *scene.moving_mobjects)
+    ]
+    assert len(ghosts) == 2
+    assert max(ghosts) < min(moved)
 
 
 def test_lock_in_faded_grid_keeps_a_faded_plane(dry_run: None) -> None:

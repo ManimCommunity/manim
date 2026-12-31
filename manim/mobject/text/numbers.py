@@ -389,6 +389,7 @@ class Variable(VMobject):
                 on_screen_var.label.set_color(RED)
                 on_screen_var.value.set_color(GREEN)
 
+                self.add(on_screen_var)
                 self.play(Write(on_screen_var))
                 # The above line will just display the variable with
                 # its initial value on the screen. If you also wish to
@@ -406,6 +407,7 @@ class Variable(VMobject):
                 on_screen_int_var.label.set_color(RED)
                 on_screen_int_var.value.set_color(GREEN)
 
+                self.add(on_screen_int_var)
                 self.play(Write(on_screen_int_var))
                 self.wait()
                 var_tracker = on_screen_int_var.tracker
@@ -420,6 +422,7 @@ class Variable(VMobject):
                 on_screen_subscript_var = Variable(subscript_label_var, "{a}_{i}").next_to(
                     on_screen_int_var, DOWN
                 )
+                self.add(on_screen_subscript_var)
                 self.play(Write(on_screen_subscript_var))
                 self.wait()
 

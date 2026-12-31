@@ -67,6 +67,7 @@ class ArrowTip(VMobject):
         >>> from manim import Scene, Create
         >>> class CustomTipExample(Scene):
         ...     def construct(self):
+        ...         self.add(arr)
         ...         self.play(Create(arr))
 
     Using a class inherited from :class:`ArrowTip` to get a non-filled

@@ -112,6 +112,10 @@ class AddVertices(AnimationGroup):
             group=graph,
         )
 
+    def _setup_scene(self, scene: Scene) -> None:
+        super()._setup_scene(scene)
+        scene.add(*(vertex[-1] for vertex in self.created_vertices))
+
     def clean_up_from_scene(self, scene: Scene) -> None:
         super().clean_up_from_scene(scene)
         for vertex in self.created_vertices:
@@ -160,14 +164,17 @@ class RemoveVertices(AnimationGroup):
         **kwargs: Any,
     ) -> None:
         self.graph = graph
-        # The removed mobjects are not part of the graph anymore, so the graph must not
-        # be the group of this animation: they would not be shown while they disappear.
         super().__init__(
             *(
                 animation(mobject, **kwargs)
                 for mobject in graph.remove_vertices(*vertices)
             )
         )
+
+    def _setup_scene(self, scene: Scene) -> None:
+        super()._setup_scene(scene)
+        # They are not part of the graph anymore.
+        scene.add(*self.group)
 
 
 class AddEdges(AnimationGroup):
@@ -285,3 +292,8 @@ class RemoveEdges(AnimationGroup):
         super().__init__(
             *(animation(mobject, **kwargs) for mobject in graph.remove_edges(*edges))
         )
+
+    def _setup_scene(self, scene: Scene) -> None:
+        super()._setup_scene(scene)
+        # They are not part of the graph anymore.
+        scene.add(*self.group)

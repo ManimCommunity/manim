@@ -2006,6 +2006,7 @@ class VMobject(Mobject[VM]):
                     cw = RegularPolygon(5)
                     cw.shift(RIGHT).reverse_direction()
 
+                    self.add(ccw, cw)
                     self.play(Create(ccw), Create(cw),
                     run_time=4)
         """
@@ -2311,6 +2312,7 @@ class VDict(VMobject):
                 my_dict = VDict(pairs, show_keys=True)
 
                 # display it just like a VGroup
+                self.add(my_dict)
                 self.play(Create(my_dict))
                 self.wait()
 
@@ -2356,11 +2358,13 @@ class VDict(VMobject):
 
                 vdict_from_plain_dict = VDict(plain_dict)
                 vdict_from_plain_dict.shift(1.5 * (UP + LEFT))
+                self.add(vdict_from_plain_dict)
                 self.play(Create(vdict_from_plain_dict))
 
                 # you can even use zip
                 vdict_using_zip = VDict(zip(["s", "c", "r"], [Square(), Circle(), Rectangle()]))
                 vdict_using_zip.shift(1.5 * RIGHT)
+                self.add(vdict_using_zip)
                 self.play(Create(vdict_using_zip))
                 self.wait()
     """
@@ -2459,6 +2463,7 @@ class VDict(VMobject):
         --------
         Normal usage::
 
+           self.add(my_dict["s"])
            self.play(Create(my_dict["s"]))
         """
         submob = self.submob_dict[key]
@@ -2558,6 +2563,7 @@ class VDict(VMobject):
         Normal usage::
 
             for submob in my_dict.get_all_submobjects():
+                self.add(submob)
                 self.play(Create(submob))
         """
         submobjects = self.submob_dict.values()

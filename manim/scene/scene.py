@@ -183,7 +183,9 @@ class Scene:
 
         class MyScene(Scene):
             def construct(self):
-                self.play(Write(Text("Hello World!")))
+                text = Text("Hello World!")
+                self.add(text)
+                self.play(Write(text))
 
     """
 
@@ -416,7 +418,9 @@ class Scene:
 
             class MyScene(Scene):
                 def construct(self):
-                    self.play(Write(Text("Hello World!")))
+                    text = Text("Hello World!")
+                    self.add(text)
+                    self.play(Write(text))
 
         See Also
         --------
@@ -574,18 +578,6 @@ class Scene:
         self.restructure_mobjects(to_remove=mobjects)
         self.mobjects += mobjects
         return self
-
-    def add_mobjects_from_animations(self, animations: list[Animation]) -> None:
-        curr_mobjects = self.get_mobject_family_members()
-        for animation in animations:
-            if animation.is_introducer():
-                continue
-            # Anything animated that's not already in the
-            # scene gets added to the scene
-            mob = animation.mobject
-            if mob is not None and mob not in curr_mobjects:
-                self.add(mob)
-                curr_mobjects += mob.get_family()
 
     def remove(self, *mobjects: Mobject) -> Self:
         """
@@ -987,6 +979,9 @@ class Scene:
     ) -> None:
         r"""Plays an animation in this scene.
 
+        Animations do not add the mobjects they are given to the scene. Use :meth:`add`
+        before the play, or they will not be shown.
+
         Parameters
         ----------
 
@@ -1137,7 +1132,6 @@ class Scene:
             raise ValueError("Called Scene.play with no animations")
 
         self.animations = self.compile_animations(*animations, **play_kwargs)
-        self.add_mobjects_from_animations(self.animations)
 
         self.last_t = 0
         self.stop_condition = None
@@ -1508,6 +1502,7 @@ class Scene:
                 def construct(self):
                     square = Square()
                     circle = Circle()
+                    self.add(square)
 
                     # first option: via the add_subcaption method
                     self.add_subcaption("Hello square!", duration=1)

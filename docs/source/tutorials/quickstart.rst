@@ -61,7 +61,8 @@ Animating a circle
          def construct(self):
              circle = Circle()  # create a circle
              circle.set_fill(PINK, opacity=0.5)  # set the color and transparency
-             self.play(Create(circle))  # show the circle on screen
+             self.add(circle)  # add the circle to the scene
+             self.play(Create(circle))  # animate the creation of the circle
 
 
 2. Open the command line, navigate to your project folder, and execute
@@ -81,7 +82,8 @@ Your default movie player will play the MP4 file, displaying the following anima
        def construct(self):
            circle = Circle()                   # create a circle
            circle.set_fill(PINK, opacity=0.5)  # set the color and transparency
-           self.play(Create(circle))     # show the circle on screen
+           self.add(circle)                    # add the circle to the scene
+           self.play(Create(circle))           # animate the creation of the circle
 
 If you see an animation of a pink circle being drawn, congratulations!
 You just wrote your first Manim scene from scratch.
@@ -129,12 +131,20 @@ The next two lines create a circle and set its color and opacity:
            circle = Circle()  # create a circle
            circle.set_fill(PINK, opacity=0.5)  # set the color and transparency
 
-Finally, the last line uses the animation :class:`.Create` to display the
-circle on your screen:
+The next line adds the circle to the scene. Only mobjects that have been added to the
+scene are displayed:
 
 .. code-block:: python
 
-           self.play(Create(circle))  # show the circle on screen
+           self.add(circle)  # add the circle to the scene
+
+Finally, the last line uses the animation :class:`.Create` to draw the circle on your
+screen. Since the animation starts right after the circle has been added, the circle
+is not visible before it is drawn:
+
+.. code-block:: python
+
+           self.play(Create(circle))  # animate the creation of the circle
 
 .. tip:: All animations must reside within the :meth:`~.Scene.construct` method of a
          class derived from :class:`.Scene`.  Other code, such as auxiliary
@@ -158,6 +168,7 @@ With our circle animation complete, let's move on to something a little more com
            square = Square()  # create a square
            square.rotate(PI / 4)  # rotate a certain amount
 
+           self.add(square)  # add the square to the scene
            self.play(Create(square))  # animate the creation of the square
            self.play(Transform(square, circle))  # interpolate the square into the circle
            self.play(FadeOut(square))  # fade out animation
@@ -181,6 +192,7 @@ The following animation will render:
            square = Square()  # create a square
            square.rotate(PI / 4)  # rotate a certain amount
 
+           self.add(square)  # add the square to the scene
            self.play(Create(square))  # animate the creation of the square
            self.play(Transform(square, circle))  # interpolate the square into the circle
            self.play(FadeOut(square))  # fade out animation
@@ -208,7 +220,8 @@ Next, let's go over some basic techniques for positioning ``Mobject``\s.
            square.set_fill(BLUE, opacity=0.5)  # set the color and transparency
 
            square.next_to(circle, RIGHT, buff=0.5)  # set the position
-           self.play(Create(circle), Create(square))  # show the shapes on screen
+           self.add(circle, square)  # add the shapes to the scene
+           self.play(Create(circle), Create(square))  # animate their creation
 
 2. Render ``SquareAndCircle`` by running the following command in the command line:
 
@@ -230,7 +243,8 @@ The following animation will render:
            square.set_fill(BLUE, opacity=0.5) # set the color and transparency
 
            square.next_to(circle, RIGHT, buff=0.5) # set the position
-           self.play(Create(circle), Create(square))  # show the shapes on screen
+           self.add(circle, square)  # add the shapes to the scene
+           self.play(Create(circle), Create(square))  # animate their creation
 
 ``next_to`` is a ``Mobject`` method for positioning ``Mobject``\s.
 
@@ -269,7 +283,8 @@ and animating those method calls with ``.animate``.
            circle = Circle()  # create a circle
            square = Square()  # create a square
 
-           self.play(Create(square))  # show the square on screen
+           self.add(square)  # add the square to the scene
+           self.play(Create(square))  # animate the creation of the square
            self.play(square.animate.rotate(PI / 4))  # rotate the square
            self.play(Transform(square, circle))  # transform the square into a circle
            self.play(
@@ -292,7 +307,8 @@ The following animation will render:
            circle = Circle()  # create a circle
            square = Square()  # create a square
 
-           self.play(Create(square))  # show the square on screen
+           self.add(square)  # add the square to the scene
+           self.play(Create(square))  # animate the creation of the square
            self.play(square.animate.rotate(PI / 4))  # rotate the square
            self.play(Transform(square, circle))  # transform the square into a circle
            self.play(square.animate.set_fill(PINK, opacity=0.5))  # color the circle on screen
@@ -313,6 +329,7 @@ Try other methods, like ``flip`` or ``shift``, and see what happens.
        def construct(self):
            left_square = Square(color=BLUE, fill_opacity=0.7).shift(2 * LEFT)
            right_square = Square(color=GREEN, fill_opacity=0.7).shift(2 * RIGHT)
+           self.add(left_square, right_square)
            self.play(
                left_square.animate.rotate(PI), Rotate(right_square, angle=PI), run_time=2
            )
@@ -333,6 +350,7 @@ The following animation will render:
        def construct(self):
            left_square = Square(color=BLUE, fill_opacity=0.7).shift(2*LEFT)
            right_square = Square(color=GREEN, fill_opacity=0.7).shift(2*RIGHT)
+           self.add(left_square, right_square)
            self.play(left_square.animate.rotate(PI), Rotate(right_square, angle=PI), run_time=2)
            self.wait()
 
@@ -365,6 +383,7 @@ The use of ``ReplacementTransform`` or ``Transform`` is mostly up to personal pr
             a = Circle()
             b = Square()
             c = Triangle()
+            self.add(a)
             self.play(Transform(a, b))
             self.play(Transform(a, c))
             self.play(FadeOut(a))
@@ -373,6 +392,7 @@ The use of ``ReplacementTransform`` or ``Transform`` is mostly up to personal pr
             a = Circle()
             b = Square()
             c = Triangle()
+            self.add(a)
             self.play(ReplacementTransform(a, b))
             self.play(ReplacementTransform(b, c))
             self.play(FadeOut(c))

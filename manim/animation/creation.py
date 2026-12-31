@@ -159,7 +159,9 @@ class Create(ShowPartial):
 
         class CreateScene(Scene):
             def construct(self):
-                self.play(Create(Square()))
+                square = Square()
+                self.add(square)
+                self.play(Create(square))
 
     See Also
     --------
@@ -171,10 +173,9 @@ class Create(ShowPartial):
         self,
         mobject: VMobject | MeshMobject,
         lag_ratio: float = 1.0,
-        introducer: bool = True,
         **kwargs,
     ) -> None:
-        super().__init__(mobject, lag_ratio=lag_ratio, introducer=introducer, **kwargs)
+        super().__init__(mobject, lag_ratio=lag_ratio, **kwargs)
 
     def _get_bounds(self, alpha: float) -> tuple[float, float]:
         return (0, alpha)
@@ -189,7 +190,9 @@ class Uncreate(Create):
 
         class ShowUncreate(Scene):
             def construct(self):
-                self.play(Uncreate(Square()))
+                square = Square()
+                self.add(square)
+                self.play(Uncreate(square))
 
     See Also
     --------
@@ -207,7 +210,6 @@ class Uncreate(Create):
         super().__init__(
             mobject,
             reverse_rate_function=reverse_rate_function,
-            introducer=False,
             remover=remover,
             **kwargs,
         )
@@ -222,7 +224,9 @@ class DrawBorderThenFill(Animation):
 
         class ShowDrawBorderThenFill(Scene):
             def construct(self):
-                self.play(DrawBorderThenFill(Square(fill_opacity=1, fill_color=ORANGE)))
+                square = Square(fill_opacity=1, fill_color=ORANGE)
+                self.add(square)
+                self.play(DrawBorderThenFill(square))
     """
 
     def __init__(
@@ -232,13 +236,11 @@ class DrawBorderThenFill(Animation):
         rate_func: Callable[[float], float] = double_smooth,
         stroke_width: float = 2,
         stroke_color: str = None,
-        introducer: bool = True,
         **kwargs,
     ) -> None:
         super().__init__(
             vmobject,
             run_time=run_time,
-            introducer=introducer,
             rate_func=rate_func,
             **kwargs,
         )
@@ -307,13 +309,17 @@ class Write(DrawBorderThenFill):
 
         class ShowWrite(Scene):
             def construct(self):
-                self.play(Write(Text("Hello", font_size=144)))
+                text = Text("Hello", font_size=144)
+                self.add(text)
+                self.play(Write(text))
 
     .. manim:: ShowWriteReversed
 
         class ShowWriteReversed(Scene):
             def construct(self):
-                self.play(Write(Text("Hello", font_size=144), reverse=True, remover=False))
+                text = Text("Hello", font_size=144)
+                self.add(text)
+                self.play(Write(text, reverse=True, remover=False))
 
     Tests
     -----
@@ -347,7 +353,6 @@ class Write(DrawBorderThenFill):
             rate_func=rate_func,
             run_time=run_time,
             lag_ratio=lag_ratio,
-            introducer=not reverse,
             **kwargs,
         )
 
@@ -455,6 +460,7 @@ class SpiralIn(Animation):
                 circle = Circle(color=GREEN_C, fill_opacity=1).shift(LEFT)
                 square = Square(color=BLUE_D, fill_opacity=1).shift(UP)
                 shapes = VGroup(pi, circle, square)
+                self.add(shapes)
                 self.play(SpiralIn(shapes))
     """
 
@@ -478,7 +484,7 @@ class SpiralIn(Animation):
             shape.move_to(shape.initial_position)
             shape.save_state()
 
-        super().__init__(shapes, introducer=True, **kwargs)
+        super().__init__(shapes, **kwargs)
 
     def interpolate_mobject(self, alpha: float) -> None:
         alpha = self.rate_func(alpha)
@@ -574,7 +580,6 @@ class AddTextLetterByLetter(ShowIncreasingSubsets):
         time_per_char: float = 0.1,
         run_time: float | None = None,
         reverse_rate_function=False,
-        introducer=True,
         **kwargs,
     ) -> None:
         self.time_per_char = time_per_char
@@ -594,7 +599,6 @@ class AddTextLetterByLetter(ShowIncreasingSubsets):
             rate_func=rate_func,
             run_time=run_time,
             reverse_rate_function=reverse_rate_function,
-            introducer=introducer,
             **kwargs,
         )
 
@@ -622,7 +626,6 @@ class RemoveTextLetterByLetter(AddTextLetterByLetter):
         time_per_char: float = 0.1,
         run_time: float | None = None,
         reverse_rate_function=True,
-        introducer=False,
         remover=True,
         **kwargs,
     ) -> None:
@@ -634,7 +637,6 @@ class RemoveTextLetterByLetter(AddTextLetterByLetter):
             time_per_char=time_per_char,
             run_time=run_time,
             reverse_rate_function=reverse_rate_function,
-            introducer=introducer,
             remover=remover,
             **kwargs,
         )
@@ -722,6 +724,7 @@ class TypeWithCursor(AddTextLetterByLetter):
                     width = 0.5,
                 ).move_to(text[0]) # Position the cursor
 
+                self.add(text)
                 self.play(TypeWithCursor(text, cursor))
                 self.play(Blink(cursor, blinks=2))
 
@@ -736,7 +739,6 @@ class TypeWithCursor(AddTextLetterByLetter):
         leave_cursor_on: bool = True,
         time_per_char: float = 0.1,
         reverse_rate_function=False,
-        introducer=True,
         **kwargs,
     ) -> None:
         self.cursor = cursor
@@ -747,7 +749,6 @@ class TypeWithCursor(AddTextLetterByLetter):
             text,
             time_per_char=time_per_char,
             reverse_rate_function=reverse_rate_function,
-            introducer=introducer,
             **kwargs,
         )
 
@@ -832,7 +833,9 @@ class UntypeWithCursor(TypeWithCursor):
                     width = 0.5,
                 ).move_to(text[0]) # Position the cursor
 
+                self.add(text)
                 self.play(UntypeWithCursor(text, cursor))
+                self.add(cursor)
                 self.play(Blink(cursor, blinks=2))
 
     """
@@ -843,7 +846,6 @@ class UntypeWithCursor(TypeWithCursor):
         cursor: VMobject | None = None,
         time_per_char: float = 0.1,
         reverse_rate_function=True,
-        introducer=False,
         remover=True,
         **kwargs,
     ) -> None:
@@ -852,7 +854,6 @@ class UntypeWithCursor(TypeWithCursor):
             cursor=cursor,
             time_per_char=time_per_char,
             reverse_rate_function=reverse_rate_function,
-            introducer=introducer,
             remover=remover,
             **kwargs,
         )

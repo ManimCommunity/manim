@@ -465,6 +465,7 @@ def test_last_frame_output_shows_the_final_state(tmp_path: Path, renderer: str) 
     class Moves(Scene):
         def construct(self):
             square = Square(fill_opacity=1)
+            self.add(square)
             self.play(square.animate.shift(3 * RIGHT), run_time=0.5)
 
     with tempconfig(

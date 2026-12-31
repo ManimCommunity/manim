@@ -79,7 +79,8 @@ should look like this:
            square.flip(RIGHT)                   # flip horizontally
            square.rotate(-3 * TAU / 8)          # rotate a certain amount
 
-           self.play(Create(square))      # animate the creation of the square
+           self.add(square)                     # add the square to the scene
+           self.play(Create(square))            # animate the creation of the square
            self.play(Transform(square, circle)) # interpolate the square into the circle
            self.play(FadeOut(square))           # fade out animation
 

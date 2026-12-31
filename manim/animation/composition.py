@@ -31,7 +31,10 @@ class AnimationGroup(Animation):
     animations
         Sequence of :class:`~.Animation` objects to be played.
     group
-        A group of multiple :class:`~.Mobject`.
+        The mobject of this animation, whose updating is suspended while it is played.
+        By default, a group of the mobjects of all ``animations``. With
+        ``suspend_mobject_updating=False``, each animation decides on its own whether the
+        updating of its mobject is suspended.
     run_time
         The duration of the animation in seconds.
     rate_func
@@ -61,7 +64,7 @@ class AnimationGroup(Animation):
         self.rate_func = rate_func
         if group is None:
             mobjects = remove_list_redundancies(
-                [anim.mobject for anim in self.animations if not anim.is_introducer()],
+                [anim.mobject for anim in self.animations],
             )
             self.group: Group | VGroup = Group(*mobjects)
         else:
@@ -188,6 +191,10 @@ class AnimationGroup(Animation):
 class Succession(AnimationGroup):
     """Plays a series of animations in succession.
 
+    Every animation starts when its turn comes, so a mobject that is already in the
+    scene is visible until then. Use :class:`~.Add` to add it in time, for example
+    ``Succession(Create(circle), Add(square), Create(square))``.
+
     Parameters
     ----------
     animations
@@ -241,14 +248,8 @@ class Succession(AnimationGroup):
         if self.active_animation:
             self.active_animation.update_mobjects(dt)
 
-    def _setup_scene(self, scene: Scene | None) -> None:
-        if scene is None:
-            return
-        if self.is_introducer():
-            for anim in self.animations:
-                if not anim.is_introducer() and anim.mobject is not None:
-                    scene.add(anim.mobject)
-
+    def _setup_scene(self, scene: Scene) -> None:
+        # Each animation sets up the scene when its turn comes.
         self.scene = scene
 
     def update_active_animation(self, index: int) -> None:
@@ -318,7 +319,7 @@ class LaggedStart(AnimationGroup):
                     color=RED
                 )
                 label = Text("25%", font_size=24).next_to(line_25, UP)
-                self.add(title, dot1, dot2, dot3, line_25, label)
+                self.add(title, line_25, label, dot1, dot2, dot3)
 
                 self.play(LaggedStart(
                     dot1.animate.shift(RIGHT * 4),

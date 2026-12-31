@@ -135,15 +135,18 @@ class Rotate(Transform):
 
         class UsingRotate(Scene):
             def construct(self):
+                square_1 = Square(side_length=0.5).shift(UP * 2)
+                square_2 = Square(side_length=0.5)
+                self.add(square_1, square_2)
                 self.play(
                     Rotate(
-                        Square(side_length=0.5).shift(UP * 2),
+                        square_1,
                         angle=2*PI,
                         about_point=ORIGIN,
                         rate_func=linear,
                     ),
-                    Rotate(Square(side_length=0.5), angle=2*PI, rate_func=linear),
-                    )
+                    Rotate(square_2, angle=2*PI, rate_func=linear),
+                )
 
     See also
     --------

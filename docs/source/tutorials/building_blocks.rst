@@ -221,13 +221,17 @@ Animations
 **********
 
 At the heart of manim is animation.  Generally, you can add an animation to
-your scene by calling the :meth:`~.Scene.play` method.
+your scene by calling the :meth:`~.Scene.play` method.  Playing an animation does
+not add its mobject to the scene, so call :meth:`~.Scene.add` first.
 
 .. manim:: SomeAnimations
 
     class SomeAnimations(Scene):
         def construct(self):
             square = Square()
+
+            # a mobject has to be in the scene to be animated
+            self.add(square)
 
             # some animations display mobjects, ...
             self.play(FadeIn(square))
@@ -415,6 +419,7 @@ It is also possible to transform a mobject into another mobject like this:
             self.camera.background_color = WHITE
             m1 = Square().set_color(RED)
             m2 = Rectangle().set_color(RED).rotate(0.2)
+            self.add(m1)
             self.play(Transform(m1,m2))
 
 The Transform function maps points of the previous mobject to the points of the
@@ -439,6 +444,7 @@ function of numpy:
             points = np.roll(points, int(len(points)/4), axis=0)
             m2a.points = points
 
+            self.add(m1a, m2a)
             self.play(Transform(m1a,m1b),Transform(m2a,m2b), run_time=1)
 
 ******

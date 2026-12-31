@@ -113,7 +113,9 @@ def test_a_failed_render_closes_the_plain_renderer(tmp_path: Path) -> None:
     class Fails(Scene):
         def construct(self):
             self.add(Square())
-            self.play(Square().animate.shift([1, 0, 0]), run_time=0.5)
+            square = Square()
+            self.add(square)
+            self.play(square.animate.shift([1, 0, 0]), run_time=0.5)
             raise ValueError("construct failed")
 
     with _settings(tmp_path):

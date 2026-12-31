@@ -140,7 +140,7 @@ def always_shift(
                 # shifted to the right
                 always_shift(sq, RIGHT, rate=5)
 
-                self.add(sq)
+                self.add(sq, tri)
                 self.play(tri.animate.set_fill(opacity=1))
     """
     mobject.add_updater(lambda m, dt: m.shift(dt * rate * normalize(direction)))
@@ -206,6 +206,7 @@ def turn_animation_into_updater(
                 turn_animation_into_updater(Write(words, run_time=0.9))
                 self.add(words)
                 self.wait(0.5)
+                self.add(banner)
                 self.play(banner.expand(), run_time=0.5)
     """
     mobject = animation.mobject

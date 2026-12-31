@@ -20,6 +20,7 @@ class OpeningManim(Scene):
         title = Tex(r"This is some \LaTeX")
         basel = MathTex(r"\sum_{n=1}^\infty \frac{1}{n^2} = \frac{\pi^2}{6}")
         VGroup(title, basel).arrange(DOWN)
+        self.add(title, basel)
         self.play(
             Write(title),
             FadeIn(basel, shift=DOWN),
@@ -79,6 +80,7 @@ class SquareToCircle(Scene):
         square.rotate(-3 * TAU / 8)
         circle.set_fill(PINK, opacity=0.5)
 
+        self.add(square)
         self.play(Create(square))
         self.play(Transform(square, circle))
         self.play(FadeOut(square))
@@ -87,6 +89,7 @@ class SquareToCircle(Scene):
 class WarpSquare(Scene):
     def construct(self):
         square = Square()
+        self.add(square)
         self.play(
             ApplyPointwiseFunction(
                 lambda point: complex_to_R3(np.exp(R3_to_complex(point))),
@@ -106,7 +109,9 @@ class WriteStuff(Scene):
         group.arrange(DOWN)
         group.width = config["frame_width"] - 2 * LARGE_BUFF
 
+        self.add(example_text)
         self.play(Write(example_text))
+        self.add(example_tex)
         self.play(Write(example_tex))
         self.wait()
 
@@ -158,6 +163,7 @@ class SpiralInExample(Scene):
             stroke_width=0,
         ).shift(UP + 2 * RIGHT)
         shapes = VGroup(triangle, square, circle, pentagon, pi)
+        self.add(shapes)
         self.play(SpiralIn(shapes, fade_in_fraction=0.9))
         self.wait()
         self.play(FadeOut(shapes))

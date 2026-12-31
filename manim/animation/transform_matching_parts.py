@@ -139,6 +139,11 @@ class TransformMatchingAbstractBase(AnimationGroup):
             shape_map[key].add(cast("VMobject", sm))
         return shape_map
 
+    def _setup_scene(self, scene: Scene) -> None:
+        super()._setup_scene(scene)
+        # The groups that the parts were sorted into.
+        scene.add(self.mobject)
+
     def clean_up_from_scene(self, scene: Scene) -> None:
         # Interpolate all animations back to 0 to ensure source mobjects remain unchanged.
         for anim in self.animations:
@@ -178,6 +183,7 @@ class TransformMatchingShapes(TransformMatchingAbstractBase):
             def construct(self):
                 src = Text("the morse code")
                 tar = Text("here come dots")
+                self.add(src)
                 self.play(Write(src))
                 self.wait(0.5)
                 self.play(TransformMatchingShapes(src, tar, path_arc=PI/2))

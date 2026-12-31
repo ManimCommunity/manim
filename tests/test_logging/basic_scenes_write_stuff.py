@@ -15,4 +15,5 @@ class WriteStuff(Scene):
         group.arrange(DOWN)
         group.width = config["frame_width"] - 2 * LARGE_BUFF
 
+        self.add(example_text)
         self.play(Write(example_text))

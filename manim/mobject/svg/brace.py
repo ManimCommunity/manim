@@ -370,7 +370,10 @@ class BraceBetweenPoints(Brace):
                     p1 = [0,0,0]
                     p2 = [1,2,0]
                     brace = BraceBetweenPoints(p1,p2)
-                    self.play(Create(NumberPlane()))
+                    plane = NumberPlane()
+                    self.add(plane)
+                    self.play(Create(plane))
+                    self.add(brace)
                     self.play(Create(brace))
                     self.wait(2)
     """

@@ -282,11 +282,11 @@ def test_guide_example_prints_and_saves_what_the_guide_shows(tmp_path, monkeypat
         "section",
         "6",
         "play",
-        "7",
+        "9",
         "caption",
-        "7",
+        "9",
         "wait",
-        "8",
+        "10",
     ]
 
 

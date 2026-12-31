@@ -146,7 +146,9 @@ class ZoomedScene(Scene):
         assert isinstance(self.camera, MultiCamera)
         self.camera.add_image_mobject_from_camera(self.zoomed_display)
         if animate:
+            self.add(self.zoomed_camera.frame)
             self.play(self.get_zoom_in_animation())
+            self.add(self.zoomed_display)
             self.play(self.get_zoomed_display_pop_out_animation())
         # Drawn above the mobjects of the scene that keep the default z_index.
         self.zoomed_camera.frame.set_z_index(1)

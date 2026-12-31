@@ -35,6 +35,7 @@ this article, we will focus on the following toy example::
             self.play(ReplacementTransform(orange_square, blue_circle, run_time=3))
             small_dot = Dot()
             small_dot.add_updater(lambda mob: mob.next_to(blue_circle, DOWN))
+            self.add(small_dot)
             self.play(Create(small_dot))
             self.play(blue_circle.animate.shift(RIGHT))
             self.wait()
@@ -66,6 +67,7 @@ Actually rendering the code yields the following video:
             self.play(ReplacementTransform(orange_square, blue_circle, run_time=3))
             small_dot = Dot()
             small_dot.add_updater(lambda mob: mob.next_to(blue_circle, DOWN))
+            self.add(small_dot)
             self.play(Create(small_dot))
             self.play(blue_circle.animate.shift(RIGHT))
             self.wait()
@@ -211,6 +213,7 @@ have created a file ``toy_example.py`` which looks like this::
             self.play(ReplacementTransform(orange_square, blue_circle, run_time=3))
             small_dot = Dot()
             small_dot.add_updater(lambda mob: mob.next_to(blue_circle, DOWN))
+            self.add(small_dot)
             self.play(Create(small_dot))
             self.play(blue_circle.animate.shift(RIGHT))
             self.wait()
@@ -870,9 +873,6 @@ animations. This happens once per play call and includes the following steps:
   or ``rate_func``) passed to :meth:`.Scene.play` to each individual
   animation. The processed animations are then stored in the ``animations``
   attribute of the scene for the manager to use during playback.
-- It adds all mobjects to which the animations that are played are
-  bound to the scene (provided the animation is not an mobject-introducing
-  animation -- for these, the addition to the scene happens later).
 - In case the played animation is a :class:`.Wait` animation (this is the
   case in a :meth:`.Scene.wait` call), the method checks whether a static
   image should be rendered, or whether the render loop should be processed
@@ -923,11 +923,13 @@ waits when the queue is full, so memory use does not grow with scene length).
 
 First, it literally *begins* all of the animations by calling their
 setup methods (:meth:`.Animation._setup_scene`, :meth:`.Animation.begin`).
-In doing so, the mobjects that are newly introduced by an animation
-(like via :class:`.Create` etc.) are added to the scene. Furthermore, the
-animation suspends updater functions being called on its mobject, and
-it sets its mobject to the state that corresponds to the first frame
-of the animation.
+The mobjects passed to an animation are not added to the scene here, which is
+why our toy example adds ``small_dot`` before it plays :class:`.Create`. Only
+animations that show mobjects which they create themselves, like the lines of
+:class:`.Flash`, add these to the scene. Furthermore, the animation suspends
+updater functions being called on its mobject, and it sets its mobject to the
+state that corresponds to the first frame of the animation. This is also why the
+dot is not visible in full before it is drawn.
 
 Up to this very point, we did not actually render any (partial)
 image or movie files from the scene yet. This is, however, about to change.

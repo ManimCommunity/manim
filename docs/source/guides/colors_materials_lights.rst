@@ -96,6 +96,7 @@ camera keeps the colors where they are in the scene.
                 resolution=(140, 80),
             )
             wave = FunctionGraph(np.sin, x_range=(-7, 7)).set_stroke(field, width=12)
+            self.add(wave)
             self.play(Create(wave))
             self.play(wave.animate.shift(2 * UP))
 

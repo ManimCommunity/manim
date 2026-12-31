@@ -161,6 +161,72 @@ class:
 
     self.play(ClearContent(my_mobject))
 
+Animations do not add mobjects to the scene
+-------------------------------------------
+
+Playing an animation used to add its mobject to the scene. Now you add every mobject
+yourself with :meth:`.Scene.add`, also for animations like :class:`.Create`,
+:class:`.Write` and :class:`.FadeIn`. A mobject that is not in the scene is not shown,
+and :class:`.ReplacementTransform` raises a ``ValueError`` for it.
+
+.. code-block:: python
+
+    # before
+    self.play(Create(Circle()))
+
+    # after
+    circle = Circle()
+    self.add(circle)
+    self.play(Create(circle))
+
+The circle does not flash up before it is drawn: ``add`` renders no frame, and the first
+frame of the play already shows the start of the animation.
+
+In a :class:`.Succession`, every animation starts when its turn comes, so mobjects that
+were added before the play are visible until then. Use the :class:`.Add` animation to
+add them in time:
+
+.. code-block:: python
+
+    self.add(circle)
+    self.play(Succession(Create(circle), Add(square), Create(square)))
+
+Animations still add the mobjects that they create themselves, such as the lines of
+:class:`.Flash`, the frame of :class:`.Circumscribe` or the new vertices of
+:class:`.AddVertices`. Animations that replace a mobject by another one, such as
+:class:`.ReplacementTransform`, :class:`.FadeTransform` and
+:class:`.TransformMatchingShapes`, still leave the new one in the scene; only the mobject
+they start from has to be added.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - The ``introducer`` argument and attribute of :class:`.Animation`,
+       ``Animation.is_introducer()``
+     - :meth:`.Scene.add` before the play, or the :class:`.Add` animation. An animation
+       class that creates mobjects itself can add them in ``_setup_scene``.
+   * - ``Scene.add_mobjects_from_animations()``
+     - :meth:`.Scene.add`
+
+Two side effects of the automatic adding are gone as well:
+
+- An :class:`.AnimationGroup` (or :class:`.LaggedStart`, etc.) no longer brings its
+  mobjects to the front. Add the mobjects in the order in which they should be drawn, or
+  use :meth:`.Scene.bring_to_front`.
+- It also no longer takes them out of a group which is in the scene. If that group has an
+  updater that moves its submobjects, such as a :class:`.Graph`, the updater now keeps
+  running and can undo the animation. Pass the group as ``group=...`` to suspend it.
+
+An :class:`.AnimationGroup` now suspends the updaters of all its mobjects, also those of
+animations like :class:`.Create`, which used to be left out. To let each animation decide,
+pass ``suspend_mobject_updating=False`` to the group as well.
+
+Updaters only run for mobjects in the scene. This also applies to the frame of a
+:class:`.MovingCameraScene`, which used to be added by animating it: if the frame has an
+updater, call ``self.add(self.camera.frame)``.
+
 .. _upgrading-opengl-mobjects:
 
 OpenGL-specific mobject classes are removed

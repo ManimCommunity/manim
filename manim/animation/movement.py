@@ -68,6 +68,7 @@ class Homotopy(Animation):
                         wave_progress = (t - 0.25) / 0.75
                         return (x, y + 0.2 * np.sin(x + 10 * wave_progress), z)
 
+                self.add(square)
                 self.play(Homotopy(homotopy, square, rate_func= linear, run_time=2))
 
     """

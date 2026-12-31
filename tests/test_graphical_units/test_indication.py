@@ -39,7 +39,9 @@ def test_Circumscribe(scene):
 def test_ShowPassingFlash(scene):
     square = Square()
     scene.add(square)
-    scene.play(ShowPassingFlash(square.copy()))
+    flash = square.copy()
+    scene.add(flash)
+    scene.play(ShowPassingFlash(flash))
 
 
 @frames_comparison(last_frame=False)

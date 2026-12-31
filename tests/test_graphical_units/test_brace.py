@@ -30,4 +30,6 @@ def test_braceTip(scene):
 
 @frames_comparison
 def test_arcBrace(scene):
-    scene.play(Animation(ArcBrace()))
+    brace = ArcBrace()
+    scene.add(brace)
+    scene.play(Animation(brace))

@@ -6,6 +6,7 @@
         def construct(self):
             tex_in = Tex("Fade", "In").scale(3)
             tex_out = Tex("Fade", "Out").scale(3)
+            self.add(tex_in)
             self.play(FadeIn(tex_in, shift=DOWN, scale=0.66))
             self.play(ReplacementTransform(tex_in, tex_out))
             self.play(FadeOut(tex_out, shift=DOWN * 2, scale=1.5))
@@ -129,12 +130,13 @@ class FadeIn(_Fade):
                     FadeIn(tex[2], target_position=dot),
                     FadeIn(tex[3], scale=1.5),
                 ]
+                self.add(tex)
                 self.play(AnimationGroup(*animations, lag_ratio=0.5))
 
     """
 
     def __init__(self, *mobjects: Mobject, **kwargs: Any) -> None:
-        super().__init__(*mobjects, introducer=True, **kwargs)
+        super().__init__(*mobjects, **kwargs)
 
     def create_target(self) -> Mobject:
         return self.mobject
@@ -176,6 +178,7 @@ class FadeOut(_Fade):
                     FadeOut(tex[2], target_position=dot),
                     FadeOut(tex[3], scale=0.5),
                 ]
+                self.add(tex)
                 self.play(AnimationGroup(*animations, lag_ratio=0.5))
 
 

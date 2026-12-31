@@ -15,6 +15,7 @@ class StarScene(Scene):
         circle.to_corner(DR).shift(DR)
         self.add(circle)
         star = Star()
+        self.add(star)
         self.play(Create(star))
         click_path = (
             Path(__file__).parent.parent.parent

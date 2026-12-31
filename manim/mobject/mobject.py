@@ -398,10 +398,13 @@ class Mobject(Generic[M]):
         For example, :code:`square.set_fill(WHITE)` sets the fill color of a square,
         while :code:`square.animate.set_fill(WHITE)` animates this action.
 
+        The mobject has to be in the scene to be shown: see :meth:`.Scene.add`.
+
         Multiple methods can be put in a single animation once via chaining:
 
         ::
 
+            self.add(my_mobject)
             self.play(my_mobject.animate.shift(RIGHT).rotate(PI))
 
         .. warning::
@@ -450,6 +453,7 @@ class Mobject(Generic[M]):
             class AnimateExample(Scene):
                 def construct(self):
                     s = Square()
+                    self.add(s)
                     self.play(Create(s))
                     self.play(s.animate.shift(RIGHT))
                     self.play(s.animate.scale(2))
@@ -462,6 +466,7 @@ class Mobject(Generic[M]):
             class AnimateChainExample(Scene):
                 def construct(self):
                     s = Square()
+                    self.add(s)
                     self.play(Create(s))
                     self.play(s.animate.shift(RIGHT).scale(2).rotate(PI / 2))
                     self.play(Uncreate(s))
@@ -1816,7 +1821,7 @@ class Mobject(Generic[M]):
                             lambda x: np.exp(x+t.get_value()*1j)
                         )).set_color(BLUE)
                     )
-                    self.add(circ_ref)
+                    self.add(circ_ref, circ)
                     self.play(TransformFromCopy(circ_ref, circ))
                     self.play(t.animate.set_value(TAU), run_time=3)
         """
@@ -3233,6 +3238,7 @@ class Mobject(Generic[M]):
                     s2 = s.copy()
                     s2.invert()
                     s2.shift(DOWN)
+                    self.add(s, s2)
                     self.play(Write(s), Write(s2))
         """
         if recursive:
@@ -3281,6 +3287,7 @@ class Mobject(Generic[M]):
                     s2= s.copy()
                     s2.shuffle_submobjects()
                     s2.shift(DOWN)
+                    self.add(s, s2)
                     self.play(Write(s), Write(s2))
         """
         return self.shuffle(*args, **kwargs)

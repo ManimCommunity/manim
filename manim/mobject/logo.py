@@ -127,6 +127,7 @@ class ManimBanner(VGroup):
         class DarkThemeBanner(Scene):
             def construct(self):
                 banner = ManimBanner()
+                self.add(banner)
                 self.play(CreateManimBanner(banner))
                 self.play(banner.expand())
                 self.wait()
@@ -138,6 +139,7 @@ class ManimBanner(VGroup):
             def construct(self):
                 self.camera.background_color = "#ece6e2"
                 banner = ManimBanner(dark_theme=False)
+                self.add(banner)
                 self.play(CreateManimBanner(banner))
                 self.play(banner.expand())
                 self.wait()
@@ -249,6 +251,7 @@ class ManimBanner(VGroup):
             class ExpandDirections(Scene):
                 def construct(self):
                     banners = [ManimBanner().scale(0.5).shift(UP*x) for x in [-2, 0, 2]]
+                    self.add(*banners)
                     self.play(
                         banners[0].expand(direction="right"),
                         banners[1].expand(direction="center"),

@@ -35,6 +35,7 @@ class CreateManimBanner(AnimationGroup):
         class CreateManimBannerExample(Scene):
             def construct(self):
                 banner = ManimBanner()
+                self.add(banner)
                 self.play(CreateManimBanner(banner))
                 self.play(banner.expand())
 

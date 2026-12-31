@@ -212,6 +212,13 @@ class Transform(Animation):
     def clean_up_from_scene(self, scene: Scene) -> None:
         super().clean_up_from_scene(scene)
         if self.replace_mobject_with_target_in_scene:
+            shown = scene.get_mobject_family_members()
+            if self.mobject not in shown and any(
+                submobject in shown for submobject in self.mobject.get_family()
+            ):
+                # The scene contains submobjects without the mobject itself, for example
+                # those of a group that was only made for this animation.
+                scene.add(self.mobject)
             scene.replace(self.mobject, self.target_mobject)
 
     def get_all_mobjects(self) -> Sequence[Mobject]:
@@ -296,7 +303,10 @@ class ReplacementTransform(Transform):
 
 
 class TransformFromCopy(Transform):
-    """Preserves a copy of the original VMobject and transforms only it's copy to the target VMobject"""
+    """Preserves a copy of the original VMobject and transforms only it's copy to the target VMobject
+
+    The mobject that moves is ``target_mobject``. Add it to the scene before the play.
+    """
 
     def __init__(self, mobject: Mobject, target_mobject: Mobject, **kwargs) -> None:
         super().__init__(target_mobject, mobject, **kwargs)
@@ -503,6 +513,7 @@ class ApplyPointwiseFunction(ApplyMethod):
         class WarpSquare(Scene):
             def construct(self):
                 square = Square()
+                self.add(square)
                 self.play(
                     ApplyPointwiseFunction(
                         lambda point: complex_to_R3(np.exp(R3_to_complex(point))), square
@@ -542,7 +553,9 @@ class FadeToColor(ApplyMethod):
 
         class FadeToColorExample(Scene):
             def construct(self):
-                self.play(FadeToColor(Text("Hello World!"), color=RED))
+                text = Text("Hello World!")
+                self.add(text)
+                self.play(FadeToColor(text, color=RED))
 
     """
 
@@ -560,7 +573,9 @@ class ScaleInPlace(ApplyMethod):
 
         class ScaleInPlaceExample(Scene):
             def construct(self):
-                self.play(ScaleInPlace(Text("Hello World!"), 2))
+                text = Text("Hello World!")
+                self.add(text)
+                self.play(ScaleInPlace(text, 2))
 
     """
 
@@ -578,7 +593,9 @@ class ShrinkToCenter(ScaleInPlace):
 
         class ShrinkToCenterExample(Scene):
             def construct(self):
-                self.play(ShrinkToCenter(Text("Hello World!")))
+                text = Text("Hello World!")
+                self.add(text)
+                self.play(ShrinkToCenter(text))
 
     """
 
@@ -600,6 +617,7 @@ class Restore(ApplyMethod):
             def construct(self):
                 s = Square()
                 s.save_state()
+                self.add(s)
                 self.play(FadeIn(s))
                 self.play(s.animate.set_color(PURPLE).set_opacity(0.5).shift(2*LEFT).scale(3))
                 self.play(s.animate.shift(5*DOWN).rotate(PI/4))
@@ -648,7 +666,10 @@ class ApplyMatrix(ApplyPointwiseFunction):
         class ApplyMatrixExample(Scene):
             def construct(self):
                 matrix = [[1, 1], [0, 2/3]]
-                self.play(ApplyMatrix(matrix, Text("Hello World!")), ApplyMatrix(matrix, NumberPlane()))
+                text = Text("Hello World!")
+                plane = NumberPlane()
+                self.add(text, plane)
+                self.play(ApplyMatrix(matrix, text), ApplyMatrix(matrix, plane))
 
     """
 
@@ -753,6 +774,7 @@ class Swap(CyclicReplace):
                 text_a = Text("A").move_to(LEFT)
                 text_b = Text("B").move_to(RIGHT)
                 text_group = Group(text_a, text_b)
+                self.add(text_group)
                 self.play(FadeIn(text_group))
                 self.play(Swap(text_group))
                 self.wait()
@@ -833,6 +855,7 @@ class FadeTransform(Transform):
                 targets = [Circle(fill_opacity=1).scale(0.25) for _ in range(3)]
                 VGroup(*targets).arrange(DOWN, buff=1).shift(3*RIGHT)
 
+                self.add(*starts)
                 self.play(*[FadeIn(s) for s in starts])
                 self.play(
                     FadeTransform(starts[0], targets[0], stretch=True),
@@ -897,9 +920,13 @@ class FadeTransform(Transform):
     def get_all_families_zipped(self):
         return Animation.get_all_families_zipped(self)
 
+    def _setup_scene(self, scene: Scene) -> None:
+        # The copy of the target; the scene has to contain the source already.
+        scene.add(self.mobject[1])
+
     def clean_up_from_scene(self, scene):
         Animation.clean_up_from_scene(self, scene)
-        scene.remove(self.mobject)
+        scene.remove(*self.mobject.get_family())
         self.mobject[0].restore()
         scene.add(self.to_add_on_completion)
 
@@ -925,6 +952,7 @@ class FadeTransformPieces(FadeTransform):
                 target.shift(3*RIGHT + 2*UP)
                 target_copy = target.copy().shift(4*DOWN)
 
+                self.add(src, src_copy)
                 self.play(FadeIn(src), FadeIn(src_copy))
                 self.play(
                     FadeTransform(src, target),

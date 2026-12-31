@@ -162,14 +162,22 @@ def test_parallel_encoding_cache_behavior(tmp_path):
 def test_disable_caching_is_evaluated_per_play(config, tmp_path):
     class DynamicCachePolicyScene(Scene):
         def construct(self):
-            self.play(FadeIn(Square()), run_time=0.1)
+            square = Square()
+            self.add(square)
+            self.play(FadeIn(square), run_time=0.1)
             self.clear()
             with tempconfig({"disable_caching": True}):
-                self.play(FadeIn(Square()), run_time=0.1)
+                square = Square()
+                self.add(square)
+                self.play(FadeIn(square), run_time=0.1)
             self.clear()
-            self.play(FadeIn(Square()), run_time=0.1)
+            square = Square()
+            self.add(square)
+            self.play(FadeIn(square), run_time=0.1)
             self.clear()
-            self.play(FadeIn(Square()), run_time=0.1)
+            square = Square()
+            self.add(square)
+            self.play(FadeIn(square), run_time=0.1)
 
     with tempconfig(
         {
@@ -199,6 +207,7 @@ def test_no_encoder_threads_survive_render(config, tmp_path):
         def construct(self):
             for index in range(3):
                 square = Square(side_length=0.3 + index / 10)
+                self.add(square)
                 self.play(FadeIn(square), run_time=0.1)
                 self.clear()
 
@@ -813,6 +822,7 @@ def test_end_scene_early_keeps_completed_partials(config, tmp_path):
         def construct(self):
             for index in range(3):
                 square = Square(side_length=0.3 + index / 10)
+                self.add(square)
                 self.play(FadeIn(square), run_time=0.1)
                 self.clear()
 

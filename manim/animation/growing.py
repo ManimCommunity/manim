@@ -13,10 +13,15 @@
             VGroup(square, circle, triangle).set_x(0).arrange(buff=1.5).set_y(2)
             VGroup(arrow, star).move_to(DOWN).set_x(0).arrange(buff=1.5).set_y(-2)
 
+            self.add(square)
             self.play(GrowFromPoint(square, ORIGIN))
+            self.add(circle)
             self.play(GrowFromCenter(circle))
+            self.add(triangle)
             self.play(GrowFromEdge(triangle, DOWN))
+            self.add(arrow)
             self.play(GrowArrow(arrow))
+            self.add(star)
             self.play(SpinInFromNothing(star))
 
 """
@@ -66,10 +71,13 @@ class GrowFromPoint(Transform):
                 dot = Dot(3 * UR, color=GREEN)
                 squares = [Square() for _ in range(4)]
                 VGroup(*squares).set_x(0).arrange(buff=1)
-                self.add(dot)
+                self.add(dot, squares[0])
                 self.play(GrowFromPoint(squares[0], ORIGIN))
+                self.add(squares[1])
                 self.play(GrowFromPoint(squares[1], [-2, 2, 0]))
+                self.add(squares[2])
                 self.play(GrowFromPoint(squares[2], [3, -2, 0], RED))
+                self.add(squares[3])
                 self.play(GrowFromPoint(squares[3], dot, dot.get_color()))
 
     """
@@ -83,7 +91,7 @@ class GrowFromPoint(Transform):
     ):
         self.point = point
         self.point_color = point_color
-        super().__init__(mobject, introducer=True, **kwargs)
+        super().__init__(mobject, **kwargs)
 
     def create_target(self) -> Mobject:
         return self.mobject
@@ -116,7 +124,9 @@ class GrowFromCenter(GrowFromPoint):
             def construct(self):
                 squares = [Square() for _ in range(2)]
                 VGroup(*squares).set_x(0).arrange(buff=2)
+                self.add(squares[0])
                 self.play(GrowFromCenter(squares[0]))
+                self.add(squares[1])
                 self.play(GrowFromCenter(squares[1], point_color=RED))
 
     """
@@ -152,9 +162,13 @@ class GrowFromEdge(GrowFromPoint):
             def construct(self):
                 squares = [Square() for _ in range(4)]
                 VGroup(*squares).set_x(0).arrange(buff=1)
+                self.add(squares[0])
                 self.play(GrowFromEdge(squares[0], DOWN))
+                self.add(squares[1])
                 self.play(GrowFromEdge(squares[1], RIGHT))
+                self.add(squares[2])
                 self.play(GrowFromEdge(squares[2], UR))
+                self.add(squares[3])
                 self.play(GrowFromEdge(squares[3], UP, point_color=RED))
 
 
@@ -190,7 +204,9 @@ class GrowArrow(GrowFromPoint):
             def construct(self):
                 arrows = [Arrow(2 * LEFT, 2 * RIGHT), Arrow(2 * DR, 2 * UL)]
                 VGroup(*arrows).set_x(0).arrange(buff=2)
+                self.add(arrows[0])
                 self.play(GrowArrow(arrows[0]))
+                self.add(arrows[1])
                 self.play(GrowArrow(arrows[1], point_color=RED))
 
     """
@@ -231,8 +247,11 @@ class SpinInFromNothing(GrowFromCenter):
             def construct(self):
                 squares = [Square() for _ in range(3)]
                 VGroup(*squares).set_x(0).arrange(buff=2)
+                self.add(squares[0])
                 self.play(SpinInFromNothing(squares[0]))
+                self.add(squares[1])
                 self.play(SpinInFromNothing(squares[1], angle=2 * PI))
+                self.add(squares[2])
                 self.play(SpinInFromNothing(squares[2], point_color=RED))
 
     """

@@ -94,6 +94,7 @@ following code::
          square = Square()
          circle = Circle()
          circle.set_fill(PINK, opacity=0.5)
+         self.add(square)
          self.play(Create(square))
          self.play(Transform(square, circle))
          self.wait()

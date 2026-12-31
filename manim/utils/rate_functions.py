@@ -69,11 +69,11 @@ There are primarily 3 kinds of standard easing functions:
             label2 = Tex("Ease out").next_to(line2, RIGHT)
             label3 = Tex("Ease In Out").next_to(line3, RIGHT)
 
-            self.play(
-                FadeIn(VGroup(line1, line2, line3)),
-                FadeIn(VGroup(dot1, dot2, dot3)),
-                Write(VGroup(label1, label2, label3)),
-            )
+            lines = VGroup(line1, line2, line3)
+            dots = VGroup(dot1, dot2, dot3)
+            labels = VGroup(label1, label2, label3)
+            self.add(lines, dots, labels)
+            self.play(FadeIn(lines), FadeIn(dots), Write(labels))
             self.play(
                 MoveAlongPath(dot1, line1, rate_func=rate_functions.ease_in_sine),
                 MoveAlongPath(dot2, line2, rate_func=rate_functions.ease_out_sine),

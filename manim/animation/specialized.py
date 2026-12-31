@@ -3,12 +3,15 @@ from __future__ import annotations
 __all__ = ["Broadcast"]
 
 from collections.abc import Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from manim.animation.composition import LaggedStart
 from manim.animation.transform import Restore
 from manim.constants import ORIGIN
 from manim.mobject.mobject import Mobject
+
+if TYPE_CHECKING:
+    from manim.scene.scene import Scene
 
 
 class Broadcast(LaggedStart):
@@ -92,3 +95,7 @@ class Broadcast(LaggedStart):
             anims.append(Restore(mob, remover=remover))
 
         super().__init__(*anims, run_time=run_time, lag_ratio=lag_ratio, **kwargs)
+
+    def _setup_scene(self, scene: Scene) -> None:
+        super()._setup_scene(scene)
+        scene.add(self.group)

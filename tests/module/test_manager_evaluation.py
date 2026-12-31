@@ -42,7 +42,9 @@ class TraceScene(Scene):
                 super().clean_up_from_scene(scene)
 
         self.add_updater(lambda dt: self.trace.append(("update", self.time, float(dt))))
-        self.play(Probe(Square(), run_time=0.3), subcaption="first")
+        square = Square()
+        self.add(square)
+        self.play(Probe(square, run_time=0.3), subcaption="first")
         self.wait(0.3, frozen_frame=True)
         start = self.time
         self.wait(1, stop_condition=lambda: self.time >= start + 0.5)

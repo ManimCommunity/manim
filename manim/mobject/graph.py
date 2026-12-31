@@ -1179,6 +1179,7 @@ class GenericGraph(Group):
             class ImportNetworkxGraph(Scene):
                 def construct(self):
                     G = Graph.from_networkx(nxgraph, layout="spring", layout_scale=3.5)
+                    self.add(G)
                     self.play(Create(G))
                     self.play(*[G[v].animate.move_to(5*RIGHT*np.cos(ind/7 * PI) +
                                                      3*UP*np.sin(ind/7 * PI))
@@ -1212,6 +1213,7 @@ class GenericGraph(Group):
                               layout={1: [-2, 0, 0], 2: [-1, 0, 0], 3: [0, 0, 0],
                                       4: [1, 0, 0], 5: [2, 0, 0]}
                               )
+                    self.add(G)
                     self.play(Create(G))
                     self.play(G.animate.change_layout("circular"))
                     self.wait()
@@ -1321,17 +1323,21 @@ class Graph(GenericGraph):
                 vertices = [1, 2, 3, 4]
                 edges = [(1, 2), (2, 3), (3, 4), (1, 3), (1, 4)]
                 g = Graph(vertices, edges)
+                self.add(g)
                 self.play(Create(g))
                 self.wait()
                 self.play(g[1].animate.move_to([1, 1, 0]),
                           g[2].animate.move_to([-1, 1, 0]),
                           g[3].animate.move_to([1, -1, 0]),
                           g[4].animate.move_to([-1, -1, 0]))
+                # The graph has an updater that keeps the edges between their vertices.
+                # With group=g it is suspended, so that the edges can wiggle.
                 self.play(LaggedStart(Wiggle(g[(1, 2)]),
                                       Wiggle(g[(2, 3)]),
                                       Wiggle(g[(3, 4)]),
                                       Wiggle(g[(1, 3)]),
-                                      Wiggle(g[(1, 4)])))
+                                      Wiggle(g[(1, 4)]),
+                                      group=g))
                 self.wait()
 
     There are several automatic positioning algorithms to choose from:
@@ -1413,6 +1419,7 @@ class Graph(GenericGraph):
                 G.add_nodes_from([0, 1, 2, 3])
                 G.add_edges_from([(0, 2), (0,3), (1, 2)])
                 graph = Graph(list(G.nodes), list(G.edges), layout="partite", partitions=[[0, 1]])
+                self.add(graph)
                 self.play(Create(graph))
 
     The representation of a linear artificial neural network is facilitated
@@ -1472,8 +1479,9 @@ class Graph(GenericGraph):
                     G.add_edge("Child_%i" % i, "Grandchild_%i" % i)
                     G.add_edge("Grandchild_%i" % i, "Greatgrandchild_%i" % i)
 
-                self.play(Create(
-                    Graph(list(G.nodes), list(G.edges), layout="tree", root_vertex="ROOT")))
+                graph = Graph(list(G.nodes), list(G.edges), layout="tree", root_vertex="ROOT")
+                self.add(graph)
+                self.play(Create(graph))
 
     The following code sample illustrates the use of the ``vertex_spacing``
     layout parameter specific to the ``"tree"`` layout. As mentioned
@@ -1685,6 +1693,7 @@ class DiGraph(GenericGraph):
                     edge_config=edge_config,
                 ).scale(1.4)
 
+                self.add(g)
                 self.play(Create(g))
                 self.wait()
 
@@ -1717,6 +1726,7 @@ class DiGraph(GenericGraph):
                     edge_config=edge_config,
                 ).scale(1.4)
 
+                self.add(g)
                 self.play(Create(g))
                 self.wait()
 

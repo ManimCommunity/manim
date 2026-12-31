@@ -34,10 +34,14 @@ class Stateful(Scene):
         self.dot = Dot().add_updater(count)
         self.add(self.dot)
         self.next_section("intro", skip_animations=self.skip_intro)
-        self.play(Square().animate.shift([0, 1, 0]), run_time=1)
+        square = Square()
+        self.add(square)
+        self.play(square.animate.shift([0, 1, 0]), run_time=1)
         self.wait(0.5, frozen_frame=False)
         self.next_section("main")
-        self.play(Square().animate.shift([0, -1, 0]), run_time=1)
+        square = Square()
+        self.add(square)
+        self.play(square.animate.shift([0, -1, 0]), run_time=1)
 
 
 @pytest.mark.parametrize(
@@ -80,7 +84,9 @@ def test_the_final_state_is_drawn_after_a_skipped_render(tmp_path):
     class Moves(Scene):
         def construct(self):
             self.add(Square(fill_opacity=1).shift(3 * RIGHT))
-            self.play(Square(fill_opacity=1).animate.shift(3 * LEFT), run_time=0.5)
+            square = Square(fill_opacity=1)
+            self.add(square)
+            self.play(square.animate.shift(3 * LEFT), run_time=0.5)
 
     with tempconfig({**SETTINGS, "media_dir": str(tmp_path)}):
         drawn = Moves(skip_animations=True)
@@ -172,6 +178,7 @@ def test_skipped_plays_step_only_when_something_runs_per_frame(
             square = Square()
             if with_updater:
                 square.add_updater(lambda mobject, dt: None)
+            self.add(square)
             self.play(square.animate.shift(RIGHT).rotate(1), run_time=1)
             self.square = square
 
@@ -204,7 +211,9 @@ def test_a_progress_bar_counts_the_frames_of_its_play(tmp_path, skip):
 
     class Plays(Scene):
         def construct(self):
-            self.play(Square().animate.shift(RIGHT), run_time=0.3)
+            square = Square()
+            self.add(square)
+            self.play(square.animate.shift(RIGHT), run_time=0.3)
 
     # A disabled bar does not count, so show it.
     settings = {**SETTINGS, "frame_rate": 10, "progress_bar": "display"}
@@ -234,7 +243,9 @@ def test_a_cached_play_is_known_as_not_drawn_before_any_listener(tmp_path):
 
     class Once(Scene):
         def construct(self):
-            self.play(Square().animate.shift(RIGHT), run_time=0.5)
+            square = Square()
+            self.add(square)
+            self.play(square.animate.shift(RIGHT), run_time=0.5)
 
     settings = {**SETTINGS, "format": "mp4", "disable_caching": False}
     with tempconfig({**settings, "media_dir": str(tmp_path)}):

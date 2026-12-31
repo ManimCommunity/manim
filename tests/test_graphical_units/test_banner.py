@@ -9,5 +9,6 @@ __module_test__ = "logo"
 @frames_comparison(last_frame=False)
 def test_banner(scene):
     banner = ManimBanner()
+    scene.add(banner)
     scene.play(CreateManimBanner(banner), run_time=0.5)
     scene.play(banner.expand(), run_time=0.5)

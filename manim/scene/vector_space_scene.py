@@ -11,7 +11,7 @@ import numpy as np
 
 from manim._config import config
 from manim.animation.animation import Animation
-from manim.animation.creation import Create, DrawBorderThenFill, Group, Write
+from manim.animation.creation import Create, DrawBorderThenFill, Write
 from manim.animation.fading import FadeOut
 from manim.animation.growing import GrowArrow
 from manim.animation.transform import ApplyFunction, ApplyPointwiseFunction, Transform
@@ -86,9 +86,9 @@ class VectorScene(Scene):
             The NumberPlane object.
         """
         plane = NumberPlane(**kwargs)
+        self.add(plane)
         if animate:
             self.play(Create(plane, lag_ratio=0.5))
-        self.add(plane)
         return plane
 
     def add_axes(
@@ -107,9 +107,9 @@ class VectorScene(Scene):
             The color of the axes. Defaults to WHITE.
         """
         axes = Axes(color=color, axis_config={"unit_size": 1})
+        self.add(axes)
         if animate:
             self.play(Create(axes))
-        self.add(axes)
         return axes
 
     def lock_in_faded_grid(
@@ -197,9 +197,9 @@ class VectorScene(Scene):
         """
         if not isinstance(vector, Arrow):
             vector = Vector(np.asarray(vector), color=color, **kwargs)
+        self.add(vector)
         if animate:
             self.play(GrowArrow(vector))
-        self.add(vector)
         return vector
 
     def write_vector_coordinates(self, vector: Vector, **kwargs: Any) -> Matrix:
@@ -221,6 +221,7 @@ class VectorScene(Scene):
             The column matrix representing the vector.
         """
         coords: Matrix = vector.coordinate_label(**kwargs)
+        self.add(coords)
         self.play(Write(coords))
         return coords
 
@@ -382,9 +383,9 @@ class VectorScene(Scene):
             The rendered label mobject.
         """
         mathtex_label = self.get_vector_label(vector, label, **kwargs)
+        self.add(mathtex_label)
         if animate:
             self.play(Write(mathtex_label, run_time=1))
-        self.add(mathtex_label)
         return mathtex_label
 
     def position_x_coordinate(
@@ -447,6 +448,7 @@ class VectorScene(Scene):
         x_coord = mob_matrix[0][0]
         y_coord = mob_matrix[1][0]
 
+        self.add(array)
         self.play(Write(array, run_time=1))
         self.wait()
         self.play(
@@ -455,6 +457,7 @@ class VectorScene(Scene):
                 x_coord,
             ),
         )
+        self.add(x_line)
         self.play(Create(x_line))
         animations = [
             ApplyFunction(
@@ -466,7 +469,9 @@ class VectorScene(Scene):
         self.play(*animations)
         # TODO: Can we delete the line below? I don't think it have any purpose.
         # y_coord, _ = (anim.mobject for anim in animations)
+        self.add(y_line)
         self.play(Create(y_line))
+        self.add(arrow)
         self.play(Create(arrow))
         self.wait()
         if clean_up:
@@ -520,10 +525,14 @@ class VectorScene(Scene):
         brackets = array.get_brackets()
 
         if show_creation:
+            self.add(arrow)
             self.play(Create(arrow))
+        self.add(x_line, x_coord_start)
         self.play(Create(x_line), Write(x_coord_start), run_time=1)
+        self.add(y_line, y_coord_start)
         self.play(Create(y_line), Write(y_coord_start), run_time=1)
         self.wait()
+        self.add(brackets)
         self.play(
             Transform(x_coord_start, x_coord, lag_ratio=0),
             Transform(y_coord_start, y_coord, lag_ratio=0),
@@ -573,6 +582,7 @@ class VectorScene(Scene):
         dots_halfway = dots.copy().shift(vector_cleaned / 2).set_fill(WHITE, 1)
         dots_end = dots.copy().shift(vector_cleaned)
 
+        self.add(dots)
         self.play(Transform(dots, dots_halfway, rate_func=rush_into))
         self.play(Transform(dots, dots_end, rate_func=rush_from))
         self.remove(dots)
@@ -861,13 +871,10 @@ class LinearTransformationScene(VectorScene):
             The unit square.
         """
         square = self.get_unit_square(**kwargs)
-        if animate:
-            self.play(
-                DrawBorderThenFill(square),
-                Animation(Group(*self.moving_vectors)),
-            )
         self.add_transformable_mobject(square)
         self.bring_to_front(*self.moving_vectors)
+        if animate:
+            self.play(DrawBorderThenFill(square))
         self.square = square
         return self
 
@@ -1009,9 +1016,9 @@ class LinearTransformationScene(VectorScene):
             title = Tex(title).scale(scale_factor)
         title.to_edge(UP)
         title.add_background_rectangle()
+        self.add_foreground_mobject(title)
         if animate:
             self.play(Write(title))
-        self.add_foreground_mobject(title)
         self.title = title
         return self
 
@@ -1279,5 +1286,9 @@ class LinearTransformationScene(VectorScene):
             ]
             + [Animation(f_mob) for f_mob in self.foreground_mobjects]
             + added_anims
+        )
+        # Draw what moves above the ghosts that were just added for it.
+        self.bring_to_front(
+            *self.moving_vectors, *self.transformable_labels, *self.moving_mobjects
         )
         self.play(*anims, **kwargs)

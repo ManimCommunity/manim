@@ -324,6 +324,7 @@ class DrawLissajousFigures(LissajousTableScene):
         self.initiate_paths(stroke_width=2)
 
         self.wait(2)
+        self.add(*self.row_circles, *self.column_circles)
         self.play(
             AnimationGroup(
                 LaggedStart(
@@ -339,9 +340,11 @@ class DrawLissajousFigures(LissajousTableScene):
             )
         )
         self.wait(2)
+        lines = VGroup(hor_lines, vert_lines)
+        self.add(lines, self.paths)
         self.play(
             AnimationGroup(
-                Create(VGroup(hor_lines, vert_lines), lag_ratio=1),
+                Create(lines, lag_ratio=1),
                 Create(self.paths, lag_ratio=0.25),
                 lag_ratio=1,
                 run_time=4,
