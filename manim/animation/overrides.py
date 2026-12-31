@@ -368,10 +368,9 @@ def override_animate(
     to customize the behavior of ``MyMob().animate.my_method(*args, **kwargs)`` or
     ``MyMob().animate(**anim_args).my_method(*args, **kwargs)``. Normally, if you don't
     override ``my_method`` on `.animate`, the default animation will be an interpolation
-    between the state of ``MyMob()`` before and after calling ``my_method``, which should
-    return a target Mobject as the final state. However, overriding ``my_method`` allows
-    defining in ``_my_method_on_animate`` a custom :class:`~Animation` which will be
-    played instead.
+    between the states of ``MyMob()`` before and after calling ``my_method``. However,
+    overriding ``my_method`` allows defining in ``_my_method_on_animate`` a custom
+    :class:`~Animation` which will be played instead.
 
     .. note::
 
@@ -382,14 +381,14 @@ def override_animate(
 
         .. code-block:: python
 
-            MyMobject().animate(run_time=2.0, rate_func=linear).my_method(...)
+            MyMob().animate(run_time=2.0, rate_func=linear).my_method(...)
 
         ``anim_args`` will have the value ``{"run_time": 2.0, "rate_func": linear}``.
         However, in the following expression where ``.animate`` receives no parameters:
 
         .. code-block:: python
 
-            MyMobject().animate.my_method(...)
+            MyMob().animate.my_method(...)
 
         ``anim_args`` will be ``None`` instead.
 
