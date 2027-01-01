@@ -26,6 +26,7 @@ from manim.animation.growing import *
 from manim.animation.indication import *
 from manim.animation.movement import *
 from manim.animation.numbers import *
+from manim.animation.overrides import *
 from manim.animation.rotation import *
 from manim.animation.specialized import *
 from manim.animation.speedmodifier import *

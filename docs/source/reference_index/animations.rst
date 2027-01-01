@@ -15,6 +15,7 @@ Animations
    ~animation.indication
    ~animation.movement
    ~animation.numbers
+   ~animation.overrides
    ~animation.rotation
    ~animation.specialized
    ~animation.speedmodifier
