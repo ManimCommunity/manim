@@ -154,7 +154,7 @@ class LogBase(_ScaleBase):
     def inverse_function(self, value: float) -> float:
         """Inverse of ``function``. The value must be greater than 0"""
         if isinstance(value, np.ndarray):
-            condition = value.any() <= 0
+            condition = bool(np.any(value <= 0))
 
             func: Callable[[float, float], float]
 

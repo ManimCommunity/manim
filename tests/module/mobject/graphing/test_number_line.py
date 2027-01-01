@@ -154,6 +154,17 @@ def test_scaled_coordinate_round_trip(scaling, transformed):
         np.testing.assert_allclose(point.tolist() @ line, number, atol=1e-12)
 
 
+@pytest.mark.parametrize(
+    "number",
+    [0, -1, [1, 10, 0], [-1, 10], np.array([[1.0, 10.0], [100.0, -5.0]])],
+    ids=["zero", "negative", "array-with-zero", "array-with-negative", "2d-array"],
+)
+def test_log_scale_rejects_nonpositive_numbers(number):
+    line = NumberLine(x_range=[0, 3], scaling=LogBase(), length=6)
+    with pytest.raises(ValueError, match="in the domain of the function"):
+        line.number_to_point(number)
+
+
 def test_start_and_end_at_same_point():
     line = DashedLine(np.zeros(3), np.zeros(3))
     line.put_start_and_end_on(np.zeros(3), np.array([0, 0, 0]))
