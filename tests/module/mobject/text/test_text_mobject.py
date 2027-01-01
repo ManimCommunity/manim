@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from manim import RED, WHITE
+from manim import BLUE, GREEN, RED, WHITE
 from manim.mobject.text.text_mobject import MarkupText, Text
 
 
@@ -82,3 +82,44 @@ def test_text_color_does_not_break_t2c():
     text = Text("ab", t2c={"a": RED})
     assert text.get_color() == WHITE
     assert [c.get_color() for c in text.chars] == [RED, WHITE]
+
+
+def test_rtl_text_renders_with_gradient_t2g_and_t2c():
+    """RTL ``Text`` should render glyphs rather than clipping or emptying with styles."""
+    # Font fallback on minimal runners (e.g. Windows without Hebrew/Arabic fonts)
+    # may split missing glyphs into multi-subpath tofu boxes, so compare styled
+    # glyph counts against the unstyled baseline instead of hardcoding path counts.
+    plain_short = Text("שלום")
+    assert len(plain_short) >= 4
+
+    hebrew_baseline = len(Text("שלום עולם"))
+    assert hebrew_baseline >= 8
+
+    hebrew_grad = Text("שלום עולם", gradient=(RED, BLUE, GREEN))
+    assert len(hebrew_grad) == hebrew_baseline
+    assert len({char.get_color().to_hex() for char in hebrew_grad}) > 1
+
+    hebrew_t2g = Text("שלום עולם", t2g={"עולם": (RED, BLUE)})
+    assert len(hebrew_t2g) == hebrew_baseline
+    assert len({char.get_color().to_hex() for char in hebrew_t2g}) > 1
+
+    hebrew_t2c = Text("שלום עולם", t2c={"שלום": RED})
+    assert len(hebrew_t2c) == hebrew_baseline
+    assert {char.get_color() for char in hebrew_t2c} == {RED, WHITE}
+    red_x = [char.get_center()[0] for char in hebrew_t2c if char.get_color() == RED]
+    white_x = [char.get_center()[0] for char in hebrew_t2c if char.get_color() == WHITE]
+    assert sum(red_x) / len(red_x) > sum(white_x) / len(white_x)
+    if hebrew_baseline == 8:
+        assert min(red_x) > max(white_x)
+
+    arabic_baseline = len(Text("مرحبا بالعالم"))
+    arabic_grad = Text("مرحبا بالعالم", gradient=(RED, BLUE))
+    assert len(arabic_grad) == arabic_baseline >= 12
+
+
+def test_rtl_multiline_text_with_special_xml_chars():
+    """RTL Pango markup serialization should escape XML chars and keep newlines."""
+    baseline = len(Text("שלום & <עולם>\nבוקר"))
+    text = Text("שלום & <עולם>\nבוקר", t2c={"שלום": RED})
+    assert len(text) == baseline >= 15
+    assert {char.get_color() for char in text} == {RED, WHITE}
