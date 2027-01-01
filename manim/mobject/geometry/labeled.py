@@ -177,9 +177,13 @@ class LabeledLine(Line):
         )
 
         # Compute Label Position
-        line_start, line_end = self.get_start_and_end()
-        new_vec = (line_end - line_start) * label_position
-        label_coords = line_start + new_vec
+        if self.path_arc:
+            # A curved line: place the label on the arc, not on its chord
+            label_coords = self.point_from_proportion(label_position)
+        else:
+            line_start, line_end = self.get_start_and_end()
+            new_vec = (line_end - line_start) * label_position
+            label_coords = line_start + new_vec
 
         self.label.move_to(label_coords)
         self.add(self.label)
