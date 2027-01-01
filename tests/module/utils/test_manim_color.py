@@ -62,6 +62,19 @@ def test_init_with_string() -> None:
     nt.assert_array_equal(color._internal_value, BLACK._internal_value)
 
 
+def test_init_with_string_and_alpha_keeps_named_color_unchanged() -> None:
+    red_rgba = RED.to_rgba()
+
+    color = ManimColor("RED", alpha=0.5)
+    nt.assert_array_equal(color.to_rgba(), [*red_rgba[:3], 0.5])
+    nt.assert_array_equal(RED.to_rgba(), red_rgba)
+
+    colors = ManimColor.parse(["red", "yellow"], alpha=0.25)
+    nt.assert_array_equal([c.to_rgba()[3] for c in colors], [0.25, 0.25])
+    nt.assert_array_equal(RED.to_rgba(), red_rgba)
+    assert YELLOW.to_rgba()[3] == 1.0
+
+
 def test_init_with_tuple_int() -> None:
     color = ManimColor((50, 10, 50))
     nt.assert_array_equal(
