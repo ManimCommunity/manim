@@ -18,11 +18,12 @@ from typing import TYPE_CHECKING, Any, Self, cast
 import numpy as np
 
 from manim._config import config
+from manim.animation.animation import Animation
 from manim.animation.composition import AnimationGroup, Succession
 from manim.animation.creation import Create
 from manim.animation.indication import ShowPassingFlash
 from manim.animation.updaters.update import UpdateFromAlphaFunc
-from manim.appearance.paint import ColorField
+from manim.appearance.paint import ColorField, Paint
 from manim.constants import OUT, RIGHT, UP
 from manim.mobject.geometry.line import Vector
 from manim.mobject.graphing.coordinate_systems import CoordinateSystem
@@ -648,7 +649,12 @@ class StreamLine(VMobject):
         #: The current virtual time position of the flowing animation.
         self.time: float = 0
         #: The animation currently flashing this line, if any.
-        self.anim: ShowPassingFlash | None = None
+        self.anim: Animation | None = None
+        #: The copies of this line that the animation flashes, if it does not flash the
+        #: line itself.
+        self.flashing_copies: list[Mobject] = []
+        #: The stroke of the line while it is hidden, because copies of it are flashing.
+        self.hidden_stroke: Paint | None = None
 
 
 class StreamLines(VectorField):
@@ -953,7 +959,7 @@ class StreamLines(VectorField):
         flow_speed: float = 1,
         time_width: float = 0.3,
         rate_func: Callable[[float], float] = linear,
-        line_animation_class: type[ShowPassingFlash] = ShowPassingFlash,
+        line_animation_class: Callable[..., Animation] = ShowPassingFlash,
         **kwargs: Any,
     ) -> Self:
         """Animates the stream lines using an updater.
@@ -971,7 +977,8 @@ class StreamLines(VectorField):
         rate_func
             The rate function of each stream line flashing
         line_animation_class
-            The animation class being used
+            The animation class being used. If it animates copies of the lines, the lines
+            themselves are hidden.
 
         Examples
         --------
@@ -1001,7 +1008,15 @@ class StreamLines(VectorField):
             line.time = random.random() * self.virtual_time
             if warm_up:
                 line.time *= -1
-            self.add(cast("VMobject", anim.mobject))
+            # The mobject of a group leaves out what its animations introduce.
+            anims = anim.animations if isinstance(anim, AnimationGroup) else [anim]
+            mobjects = [a.mobject for a in anims]
+            if line not in mobjects:
+                # Whole lines would cover the flashes of their copies.
+                line.flashing_copies = mobjects
+                line.hidden_stroke = line.stroke
+                line.set_stroke(opacity=0)
+            self.add(*(cast("VMobject", mobject) for mobject in mobjects))
 
         def updater(mob: Mobject, dt: float) -> object:
             assert isinstance(mob, StreamLines)
@@ -1054,6 +1069,21 @@ class StreamLines(VectorField):
         if self.flow_animation is None:
             raise ValueError("You have to start the animation before fading it out.")
 
+        def finish_flow(line: StreamLine) -> None:
+            assert line.anim is not None
+            line.anim.finish()
+            if line.hidden_stroke is None:
+                self.remove(line)
+                # The flash left only a part of the line.
+                line.pointwise_become_partial(
+                    cast("VMobject", line.anim.starting_mobject), 0, 1
+                )
+            else:
+                self.remove(*line.flashing_copies)
+                line.flashing_copies = []
+                line.stroke = line.hidden_stroke
+                line.hidden_stroke = None
+
         def hide_and_wait(mob: Mobject, alpha: float) -> None:
             if alpha == 0:
                 mob.set_stroke(opacity=0)
@@ -1066,8 +1096,7 @@ class StreamLines(VectorField):
             line.time += dt * self.flow_speed
             line.anim.interpolate(min(line.time / line.anim.run_time, 1))
             if alpha == 1:
-                self.remove(line.anim.mobject)
-                line.anim.finish()
+                finish_flow(line)
 
         max_run_time = self.virtual_time / self.flow_speed
         creation_rate_func = ease_out_sine
@@ -1101,8 +1130,7 @@ class StreamLines(VectorField):
                         create,
                     ),
                 )
-                self.remove(line.anim.mobject)
-                line.anim.finish()
+                finish_flow(line)
             else:
                 remaining_time = max_run_time - line.time / self.flow_speed
                 animations.append(

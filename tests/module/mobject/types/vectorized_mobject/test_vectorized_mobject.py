@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from manim import (
+    BLUE,
     Circle,
     CurvesAsSubmobjects,
     Line,
@@ -836,3 +837,20 @@ def test_init_colors_keeps_the_opacities_after_a_failed_constructor() -> None:
     fresh = VMobject(fill_opacity=0.25, stroke_opacity=0.5)
     assert fresh.get_fill_opacity() == 0.25
     assert fresh.get_stroke_opacity() == 0.5
+
+
+def test_constructor_takes_several_opacities():
+    mob = Square(
+        color=BLUE,
+        fill_opacity=[0.25, 0.75],
+        stroke_opacity=[0, 1],
+        background_stroke_opacity=[1, 0.5],
+    )
+    expected = Square(color=BLUE)
+    expected.set_fill(opacity=[0.25, 0.75])
+    expected.set_stroke(opacity=[0, 1])
+    expected.set_stroke(opacity=[1, 0.5], background=True)
+    assert mob.fill == expected.fill
+    assert mob.stroke == expected.stroke
+    assert mob.background_stroke == expected.background_stroke
+    assert list(mob.stroke.opacities) == [0, 1]
