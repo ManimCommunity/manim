@@ -656,7 +656,7 @@ class Arrow(Line):
         if has_tip:
             self.add_tip(tip=old_tips[0])
         if has_start_tip:
-            self.add_tip(tip=old_tips[1], at_start=True)
+            self.add_tip(tip=old_tips[-1], at_start=True)
         return self
 
     def get_normal_vector(self) -> Vector3D:
