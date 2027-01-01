@@ -179,8 +179,8 @@ class LissajousTableScene(Scene):
         self.arrange_column_circles_to_match_buff()
 
     def get_grid_size(self) -> tuple[int, int]:
-        row_length = config["frame_width"] - 2 * self.left_edge_buff
-        column_length = config["frame_height"] - 2 * self.top_edge_buff
+        row_length = config.frame_width - 2 * self.left_edge_buff
+        column_length = config.frame_height - 2 * self.top_edge_buff
         n_rows = self.get_max_circles(row_length, self.row_buff)
         n_cols = self.get_max_circles(column_length, self.column_buff)
         return (n_rows, n_cols)
@@ -203,12 +203,12 @@ class LissajousTableScene(Scene):
         self, row_circles: VGroup | None = None
     ) -> VGroup:
         circles = row_circles or self.row_circles
-        y = config["frame_height"] / 2 - (self.top_edge_buff + self.radius)
+        y = config.frame_height / 2 - (self.top_edge_buff + self.radius)
         x = (
             2 * self.radius
             + self.row_buff
             + self.left_edge_buff
-            - config["frame_width"] / 2
+            - config.frame_width / 2
         )
         return circles.next_to(x * RIGHT + y * UP, buff=0)
 
@@ -216,8 +216,8 @@ class LissajousTableScene(Scene):
         self, column_circles: VGroup | None = None
     ) -> VGroup:
         circles = column_circles or self.column_circles
-        x = self.left_edge_buff + self.radius - config["frame_width"] / 2
-        y = config["frame_height"] / 2 - (
+        x = self.left_edge_buff + self.radius - config.frame_width / 2
+        y = config.frame_height / 2 - (
             self.top_edge_buff + 2 * self.radius + self.column_buff
         )
         aligned_edge = self.column_circles.get_critical_point(UP)
@@ -234,7 +234,7 @@ class LissajousTableScene(Scene):
         for circ in circles:
             start = circ.dot.get_center()
             end = np.array(
-                [config["frame_width"] / 2 - self.left_edge_buff, circ.dot.get_y(), 0]
+                [config.frame_width / 2 - self.left_edge_buff, circ.dot.get_y(), 0]
             )
             lines.add(line_style(start, end))
         return lines.set_style(**style)
@@ -250,7 +250,7 @@ class LissajousTableScene(Scene):
         for circ in circles:
             start = circ.dot.get_center()
             end = np.array(
-                [circ.dot.get_x(), self.top_edge_buff - config["frame_height"] / 2, 0]
+                [circ.dot.get_x(), self.top_edge_buff - config.frame_height / 2, 0]
             )
             lines.add(line_style(start, end))
         return lines.set_style(**style)
