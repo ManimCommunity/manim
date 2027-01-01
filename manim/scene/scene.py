@@ -102,6 +102,24 @@ def _detach_log_handler(handler: logging.Handler) -> None:
     handler.close()
 
 
+def _user_stacklevel() -> int:
+    """Return the stacklevel of the first caller outside the ``manim`` package."""
+    frame = inspect.currentframe()
+    if frame is None:
+        return 2
+    try:
+        level = 0
+        while frame is not None:
+            module_name = frame.f_globals.get("__name__") or ""
+            if module_name != "manim" and not module_name.startswith("manim."):
+                return level
+            frame = frame.f_back
+            level += 1
+    finally:
+        del frame
+    return 2
+
+
 @dataclass
 class SceneInteractContinue:
     """Object which, when encountered in :meth:`.Scene.interact`, triggers
@@ -619,7 +637,10 @@ class Scene:
             raise ValueError("Specified mobjects cannot be None")
 
         def replace_in_list(
-            mobj_list: list[Mobject], old_m: Mobject, new_m: Mobject
+            mobj_list: list[Mobject],
+            old_m: Mobject,
+            new_m: Mobject,
+            depth: int = 0,
         ) -> bool:
             # Avoid duplicate references to the same object in self.mobjects
             if new_m in mobj_list:
@@ -629,7 +650,9 @@ class Scene:
                     # This might be unexpected, so raise a warning.
                     logger.warning(
                         f"Attempted to replace {type(old_m).__name__} "
-                        "with itself in Scene.mobjects."
+                        "with itself in Scene.mobjects.",
+                        stack_info=True,
+                        stacklevel=3 + depth,
                     )
                     return True
                 mobj_list.remove(new_m)
@@ -644,7 +667,7 @@ class Scene:
                     return True
             # Now check all the children of all these mobs.
             for mob in mobj_list:  # noqa: SIM110
-                if replace_in_list(mob.submobjects, old_m, new_m):
+                if replace_in_list(mob.submobjects, old_m, new_m, depth + 1):
                     # If we found it in a submobject, stop looking.
                     return True
             # If we did not find the mobject in the mobject list or any submobjects,
@@ -952,7 +975,9 @@ class Scene:
                 f"The original {parameter_name} of {method_name}, "
                 f"{run_time:g} seconds, is too short for the current frame "
                 f"rate of {fps:g} FPS. Rendering with the shortest possible "
-                f"{parameter_name} of {seconds_per_frame:g} seconds instead."
+                f"{parameter_name} of {seconds_per_frame:g} seconds instead.",
+                stack_info=True,
+                stacklevel=_user_stacklevel(),
             )
             run_time = seconds_per_frame
 
@@ -1361,10 +1386,18 @@ class Scene:
         if self.manager is not None:
             self.manager._mode.check("Interactive preview")
         if not self.session_spec.presentation.live_preview:
-            logger.warning("Called embed() while no live preview window is available.")
+            logger.warning(
+                "Called embed() while no live preview window is available.",
+                stack_info=True,
+                stacklevel=2,
+            )
             return
         if self.session_spec.output.enabled:
-            logger.warning("embed() is skipped while writing to a file.")
+            logger.warning(
+                "embed() is skipped while writing to a file.",
+                stack_info=True,
+                stacklevel=2,
+            )
             return
 
         self._get_manager()._render_preview_frame()
