@@ -15,6 +15,7 @@ from manim import (
     Scene,
     Square,
     ThreeDCamera,
+    tempconfig,
 )
 from manim.animation.animation import Wait
 from manim.renderer.backends import Cairo
@@ -61,6 +62,22 @@ def test_scene_time(dry_run):
     scene.skip_animations = True
     scene.play(FadeIn(Square()), run_time=5)  # this animation gets skipped.
     assert pytest.approx(scene.time) == 7.5
+
+
+@pytest.mark.parametrize("renderer", ["cairo", "opengl"])
+def test_wait_and_pause_keep_scene_mobjects(dry_run, renderer):
+    with tempconfig({"renderer": renderer}):
+        scene = Scene()
+        square = Square()
+        scene.add(square)
+
+        scene.wait(0.5)
+        assert scene.mobjects == [square]
+        scene.pause(0.5)
+        assert scene.mobjects == [square]
+        scene.wait(0.5, frozen_frame=False)
+        assert scene.mobjects == [square]
+        assert scene.time == pytest.approx(1.5)
 
 
 def test_subcaption(dry_run):
