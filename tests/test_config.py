@@ -373,9 +373,10 @@ predictor = 1
         ["--encoder-option", "=missing-key"],
         ["--encoder-option", "missing-value="],
         ["--encoder-option", "crf=18", "--encoder-option", "crf=20"],
+        ["--renderer-option", "Shade=1", "--renderer-option", "shade=2"],
     ],
 )
-def test_encoder_cli_options_reject_malformed_or_duplicate_entries(tmp_path, options):
+def test_cli_options_reject_malformed_or_duplicate_entries(tmp_path, options):
     scene_file = tmp_path / "trivial_scene.py"
     scene_file.touch()
 
@@ -383,6 +384,50 @@ def test_encoder_cli_options_reject_malformed_or_duplicate_entries(tmp_path, opt
 
     assert result.exit_code == 2
     assert "Invalid value" in result.output
+
+
+def test_renderer_cli_options_merge_only_the_selected_section(tmp_path, config):
+    cfg = tmp_path / "manim.cfg"
+    cfg.write_text(
+        "[CLI]\nrenderer = Other:configure\n"
+        "[renderer.Other:configure]\nshade = 42\n"
+        "[renderer.Local:Plain.from_options]\nshade = 16\nlabel = 50%\n"
+    )
+    config.digest_file(cfg)
+    assert config.renderer == "Other:configure"
+    # The scene directory isn't on the import path at argument parsing time.
+    args = [
+        "scene.py",
+        "--jupyter",
+        "--renderer-option",
+        "Shade=48",
+        "--renderer=Local:Plain.from_options",
+        "--renderer-option",
+        "text=a=b",
+    ]
+    result = CliRunner().invoke(render, args, standalone_mode=False)
+    assert result.exception is None
+    original = config.renderer_options
+    with tempconfig({}):
+        config.digest_args(result.return_value)
+        assert config.renderer == "Local:Plain.from_options"
+        assert config.renderer_options[config.renderer] == {
+            "shade": "48",
+            "label": "50%",
+            "text": "a=b",
+        }
+        assert config.renderer_options["Other:configure"]["shade"] == "42"
+    assert config.renderer_options == original
+
+
+def test_renderer_options_are_copied(config):
+    supplied = {"Plain": {"Shade": "100"}}
+    config.renderer_options = supplied
+    supplied["Plain"]["Shade"] = "200"
+    config.renderer_options["plain"]["shade"] = "255"
+    assert config.renderer_options == {"plain": {"shade": "100"}}
+    with pytest.raises(TypeError, match="strings"):
+        config.renderer_options = {"plain": {"shade": 42}}
 
 
 def test_cli_distinguishes_preview_from_live_preview(tmp_path):

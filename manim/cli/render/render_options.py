@@ -3,12 +3,15 @@ from __future__ import annotations
 import logging
 import re
 import sys
+from functools import partial
 from typing import TYPE_CHECKING
 
 from click import BadParameter
 from cloup import Choice, IntRange, option, option_group
 
-from manim.constants import QUALITIES, RendererType
+from manim._config.utils import _BUILTIN_RENDERERS, _renderer_name
+from manim.constants import QUALITIES
+from manim.renderer.backends import _renderer_entry_point
 
 if TYPE_CHECKING:
     from click import Context, Option
@@ -64,12 +67,26 @@ def validate_scene_range(
     return start, end
 
 
-def validate_encoder_options(
+def validate_renderer(ctx: Context, param: Option, value: str | None) -> str | None:
+    """Check names and reference syntax without importing renderer code."""
+    if value is None:
+        return None
+    try:
+        name = _renderer_name(value)
+        if ":" not in name and name not in _BUILTIN_RENDERERS:
+            _renderer_entry_point(name)
+    except ValueError as exc:
+        raise BadParameter(str(exc), ctx=ctx, param=param) from exc
+    return name
+
+
+def validate_options(
+    kind: str,
     ctx: Context,
     param: Option,
     value: tuple[str, ...],
 ) -> dict[str, str] | None:
-    """Parse repeatable ``KEY=VALUE`` encoder options."""
+    """Parse repeatable ``KEY=VALUE`` encoder or renderer options."""
     if not value:
         return None
 
@@ -77,15 +94,17 @@ def validate_encoder_options(
     for entry in value:
         key, separator, option_value = entry.partition("=")
         key = key.strip()
+        if kind == "renderer":
+            key = key.lower()  # Match ConfigParser option names.
         if not separator or not key or not option_value:
             raise BadParameter(
-                "encoder options must use KEY=VALUE with nonempty key and value",
+                f"{kind} options must use KEY=VALUE with nonempty key and value",
                 ctx=ctx,
                 param=param,
             )
         if key in options:
             raise BadParameter(
-                f"encoder option {key!r} was supplied more than once",
+                f"{kind} option {key!r} was supplied more than once",
                 ctx=ctx,
                 param=param,
             )
@@ -227,7 +246,7 @@ render_options = option_group(
         "video_encoder_options",
         multiple=True,
         default=None,
-        callback=validate_encoder_options,
+        callback=partial(validate_options, "encoder"),
         metavar="KEY=VALUE",
         help="Set a codec option; repeat to set multiple options.",
     ),
@@ -249,12 +268,18 @@ render_options = option_group(
     ),
     option(
         "--renderer",
-        type=Choice(
-            [renderer_type.value for renderer_type in RendererType],
-            case_sensitive=False,
-        ),
-        help="Select a renderer for your Scene.",
+        metavar="NAME|MODULE:CALLABLE",
+        callback=validate_renderer,
+        help="Select cairo, opengl, an installed renderer or a callable such as boxes:configure.",
         default=None,
+    ),
+    option(
+        "--renderer-option",
+        "renderer_options",
+        multiple=True,
+        callback=partial(validate_options, "renderer"),
+        metavar="KEY=VALUE",
+        help="Set an option for the selected renderer; repeat to set multiple options.",
     ),
     option(
         "--save_sections",

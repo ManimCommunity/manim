@@ -8,7 +8,9 @@ and calls :meth:`renderer.render(nodes, config) <.Renderer.render>`. Everything
 else (the animation clock, the play cache, sections, sound, output files) is
 handled by the manager and never passed to the renderer.
 
-This page builds a small renderer that draws the bounding box of every mobject.
+In this guide we'll build a renderer that draws each mobject as a filled
+rectangle the size of its bounding box. Save the renderer and its factory in
+``plain_renderer.py``.
 
 The renderer
 ------------
@@ -146,14 +148,16 @@ change it afterwards.
 The factory
 -----------
 
-A scene is not given a single renderer, but rather a *factory*:
-a renderer selection along with its options (as specified by the
-:class:`.RendererFactory` protocol).
-It is immutable, knows in advance what its renderers can do, and creates one
-renderer per scene, plus one for images apart from the frames of a run
-(:meth:`.Scene.get_image`, evaluation).
-Outside a render, image renderers are kept by factory, which is therefore
-hashable; see :func:`.draw_image`.
+A :class:`.RendererFactory` is an immutable description of a renderer and its
+settings. For example, ``Plain(shade=200)`` specifies a light gray fill for
+the boxes. Before creating a renderer, Manim can check the factory's
+``capabilities`` to see whether it supports live preview.
+
+Each scene gets its own renderer. To take a snapshot with :meth:`.Scene.get_image`
+without disturbing a render in progress, Manim asks the factory for a second
+renderer. Outside a render, :func:`.draw_image` can reuse an image renderer
+if the factory is hashable. A frozen dataclass works well here because our
+only setting, ``shade``, is an integer.
 
 .. code-block:: python
 
@@ -192,19 +196,107 @@ hashable; see :func:`.draw_image`.
                 raise ValueError("The plain renderer has no preview window.")
             return PlainRenderer(self.shade)
 
-Select it in code:
+To try it out, save this scene in ``scene.py``:
 
 .. code-block:: python
+
+    from manim import Create, Scene, Square
+
 
     class MyScene(Scene):
         def construct(self) -> None:
             self.play(Create(Square()))
 
+With both files in the same directory, you can render the scene from a Python
+shell without installing or registering the renderer:
+
+.. code-block:: python
+
+    from plain_renderer import Plain
+    from scene import MyScene
 
     MyScene(renderer=Plain(shade=200)).render()
 
-``config.renderer`` and ``--renderer`` only name the built-in renderers
-(:mod:`manim.renderer.backends`).
+.. _local-renderer:
+
+Trying the renderer from the command line
+-----------------------------------------
+
+To use ``Plain`` with the Manim CLI, we need a way to turn command-line
+options into a factory. Manim passes a mapping with lowercase keys and string
+values. Add this function to ``plain_renderer.py`` to check the options and
+convert ``shade`` to an integer:
+
+.. code-block:: python
+
+    def configure(options: Mapping[str, str]) -> Plain:
+        unknown = options.keys() - {"shade"}
+        if unknown:
+            raise ValueError(f"Unknown options: {', '.join(sorted(unknown))}")
+        shade = int(options.get("shade", "255"))
+        if not 0 <= shade <= 255:
+            raise ValueError("shade must be between 0 and 255")
+        return Plain(shade=shade)
+
+Run this command from the directory containing both files:
+
+.. code-block:: bash
+
+    manim --renderer=plain_renderer:configure --renderer-option shade=200 scene.py MyScene
+
+The part before the colon names the Python module, without the ``.py`` suffix.
+The part after it names the callable. Manim imports ``plain_renderer`` and
+calls ``configure({"shade": "200"})``, giving us the same ``Plain(shade=200)``
+factory we used in the Python shell. No installation is necessary.
+
+This also works with a package or a class method. For example, if you move
+``configure`` onto ``Plain`` as a class method in ``mypackage.boxes``, use
+``--renderer=mypackage.boxes:Plain.configure``. Python names are case-sensitive.
+
+.. _registering-a-renderer:
+
+Sharing the renderer
+--------------------
+
+If you want to use the renderer across projects, you can give it a short
+name and distribute it as a Python package. Register the same ``configure``
+function as an entry point in the ``manim.renderers`` group. For our example,
+save this ``pyproject.toml`` next to ``plain_renderer.py``:
+
+.. code-block:: toml
+
+    [build-system]
+    requires = ["setuptools>=61"]
+    build-backend = "setuptools.build_meta"
+
+    [tool.setuptools]
+    py-modules = ["plain_renderer"]
+
+    [project]
+    name = "manim-plain-example"
+    version = "0.1.0"
+
+    [project.entry-points."manim.renderers"]
+    plain = "plain_renderer:configure"
+
+Quote ``"manim.renderers"`` so TOML treats the dot as part of the group name.
+The entry point name, ``plain``, must match the factory's ``name`` property.
+Choose a unique lowercase name. Manim reserves ``cairo`` and ``opengl`` and
+reports an error if two packages register the same third-party name.
+
+With Manim's virtual environment active, run these commands from the
+directory containing ``pyproject.toml`` to install the package and render
+``scene.py``:
+
+.. code-block:: bash
+
+    uv pip install .
+    manim --renderer=plain --renderer-option shade=200 scene.py MyScene
+
+You can now use ``--renderer=plain`` from any project in this environment.
+Both forms call the same function and use the resulting factory's ``name``
+and ``cache_identity`` for the animation cache. See :ref:`renderer-options`
+to set a default shade in ``manim.cfg``.
 
 The preview window
 ------------------

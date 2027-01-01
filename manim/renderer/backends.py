@@ -1,14 +1,14 @@
-"""Renderer selection: the factories of the built-in renderers.
+"""Renderer selection by factory or by name.
 
 A factory is a renderer selection with its options. It is immutable and knows what
 its renderers can do without creating one; :meth:`create` makes a renderer (each
-scene gets its own). A scene is given a factory, or the name of a built-in renderer::
+scene gets its own). A scene is given a factory or a renderer name::
 
     Scene(renderer="opengl")
     Scene(renderer=OpenGL(anti_alias_width=2))
 
-This module is composition code: it names the renderer packages and imports them
-only when a renderer is created.
+For third-party renderers, select an installed ``manim.renderers`` entry point
+or refer to the same callable directly, e.g. ``"plain_renderer:configure"``.
 """
 
 from __future__ import annotations
@@ -17,8 +17,12 @@ import atexit
 import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cache
+from importlib.metadata import EntryPoint, entry_points
+from pkgutil import resolve_name
 from typing import TYPE_CHECKING, Any
 
+from manim._config.utils import _BUILTIN_RENDERERS, _renderer_name
 from manim.constants import RendererType
 from manim.renderer.opengl.window_settings import _WindowSettings
 from manim.renderer.protocol import (
@@ -126,14 +130,56 @@ class OpenGL:
         return renderer
 
 
+# Repeated get_image() calls should not rescan all installed distributions.
+@cache
+def _renderer_entry_point(name: str) -> EntryPoint:
+    """Find one provider by name, without importing any renderer packages."""
+    entries = entry_points(group="manim.renderers")
+    matches = [ep for ep in entries if ep.name.lower() == name]
+    if not matches:
+        names = set(_BUILTIN_RENDERERS)
+        names.update(ep.name.lower() for ep in entries)
+        raise ValueError(
+            f"Unknown renderer {name!r}. Available renderers: {', '.join(sorted(names))}."
+        )
+    if len(matches) > 1:
+        providers = sorted(ep.dist.name if ep.dist else ep.value for ep in matches)
+        raise ValueError(
+            f"Multiple providers for renderer {name!r}: {', '.join(providers)}."
+        )
+    return matches[0]
+
+
+def _configured_factory(name: str, options: Mapping[str, str]) -> RendererFactory:
+    # Resolve references here, after the CLI has added the scene directory to sys.path.
+    entry = None if ":" in name else _renderer_entry_point(name)
+    try:
+        configure = entry.load() if entry is not None else resolve_name(name)
+    except Exception as exc:
+        raise ImportError(f"Cannot load renderer {name!r}: {exc}") from exc
+    if not callable(configure):
+        raise TypeError(f"Renderer provider {name!r} must be callable.")
+    try:
+        factory = configure(options)
+    except ValueError as exc:
+        raise ValueError(f"Invalid options for renderer {name!r}: {exc}") from exc
+    if not isinstance(factory, RendererFactory):
+        raise TypeError(f"Renderer provider {name!r} must return a RendererFactory.")
+    if entry is not None and factory.name != name:
+        raise ValueError(
+            f"Renderer {name!r} returned a factory named {factory.name!r}."
+        )
+    return factory
+
+
 def backend(
     selection: str | RendererType | RendererFactory | None, config: ManimConfig
 ) -> RendererFactory:
     """The factory a scene's ``renderer`` argument selects.
 
-    ``None`` selects ``config.renderer``; the name of a built-in renderer selects
-    its factory with the options the configuration has for it; a factory selects
-    itself.
+    ``None`` selects ``config.renderer``. Names and ``module:callable``
+    references use the options configured for that selection. An explicit
+    factory selects itself.
 
     Raises
     ------
@@ -142,8 +188,16 @@ def backend(
     """
     if selection is None:
         selection = config.renderer
-    if isinstance(selection, str) and not isinstance(selection, RendererType):
-        selection = RendererType(selection.lower())
+    if isinstance(selection, (RendererType, str)):
+        name = _renderer_name(selection)
+        options = config.renderer_options.get(name, {})
+        if name not in _BUILTIN_RENDERERS:
+            return _configured_factory(name, options)
+        if options:
+            raise ValueError(
+                f"Unsupported options for renderer {name!r}: {', '.join(sorted(options))}."
+            )
+        selection = _BUILTIN_RENDERERS[name]
     if selection is RendererType.CAIRO:
         return Cairo()
     if selection is RendererType.OPENGL:

@@ -32,7 +32,6 @@ from manim.utils.color.core import ManimColor
 from manim.utils.tex import TexTemplate
 
 if TYPE_CHECKING:
-    from enum import EnumMeta
     from typing import Self
 
     from manim.typing import StrPath, Vector3D
@@ -132,6 +131,23 @@ def make_config_parser(
     parser.read(other_files, encoding="utf-8-sig")  # optional files
 
     return parser
+
+
+_BUILTIN_RENDERERS = {renderer.value: renderer for renderer in RendererType}
+
+
+def _renderer_name(value: str | RendererType) -> str:
+    """Normalize names, but preserve case in Python references. Never import here."""
+    if not isinstance(value, str):
+        return RendererType(value).value
+    if ":" in value:
+        parts = value.replace(":", ".", 1).split(".")
+        if not all(part.isidentifier() for part in parts):
+            raise ValueError(f"Expected module:callable, got {value!r}")
+        return value
+    if not re.fullmatch(r"[\w.-]+", value):
+        raise ValueError(f"Invalid renderer name: {value!r}")
+    return value.lower()
 
 
 def _determine_quality(qual: str | None) -> str:
@@ -305,6 +321,7 @@ class ManimConfig(MutableMapping):
         "text_dir",
         "upto_animation_number",
         "renderer",
+        "renderer_options",
         "enable_gui",
         "gui_location",
         "verbosity",
@@ -441,31 +458,6 @@ class ManimConfig(MutableMapping):
         else:
             raise ValueError(f"attempted to set {key} to {val}; must be in {values}")
 
-    def _set_from_enum(self, key: str, enum_value: Any, enum_class: EnumMeta) -> None:
-        """Set ``key`` to the enum object with value ``enum_value`` in the given
-        ``enum_class``.
-
-        Tests::
-
-            >>> from enum import Enum
-            >>> class Fruit(Enum):
-            ...     APPLE = 1
-            ...     BANANA = 2
-            ...     CANTALOUPE = 3
-            >>> test_config = ManimConfig()
-            >>> test_config._set_from_enum("fruit", 1, Fruit)
-            >>> test_config._d['fruit']
-            <Fruit.APPLE: 1>
-            >>> test_config._set_from_enum("fruit", Fruit.BANANA, Fruit)
-            >>> test_config._d['fruit']
-            <Fruit.BANANA: 2>
-            >>> test_config._set_from_enum("fruit", 42, Fruit)
-            Traceback (most recent call last):
-            ...
-            ValueError: 42 is not a valid Fruit
-        """
-        self._d[key] = enum_class(enum_value)
-
     def _set_boolean(self, key: str, val: Any) -> None:
         """Set ``key`` to ``val`` if ``val`` is Boolean."""
         if val in [True, False]:
@@ -588,6 +580,12 @@ class ManimConfig(MutableMapping):
         self.video_encoder_options = dict(
             parser.items("video_encoder.options", raw=True),
         )
+
+        self.renderer_options = {
+            section.removeprefix("renderer."): dict(parser.items(section, raw=True))
+            for section in parser.sections()
+            if section.startswith("renderer.")
+        }
 
         # boolean keys
         for key in [
@@ -796,6 +794,13 @@ class ManimConfig(MutableMapping):
                 # not change the current config
                 if attr is not None:
                     self[key] = attr
+
+        # Bind CLI options to the selected name, after --renderer has taken effect.
+        if overrides := getattr(args, "renderer_options", None):
+            name = _renderer_name(self.renderer)
+            options = self.renderer_options
+            options.setdefault(name, {}).update(overrides)
+            self.renderer_options = options
 
         for key in [
             "media_dir",  # always set this one first
@@ -1353,10 +1358,12 @@ class ManimConfig(MutableMapping):
         self._set_boolean("dry_run", val)
 
     @property
-    def renderer(self) -> RendererType:
-        """The currently active renderer.
+    def renderer(self) -> RendererType | str:
+        """The default renderer for scenes and images.
 
-        Populated with one of the available renderers in :class:`.RendererType`.
+        Built-ins use :class:`.RendererType`. Installed names are lowercase;
+        explicit ``module:callable`` references are case-sensitive. Manim
+        loads the selected provider only when it needs a factory.
 
         Tests::
 
@@ -1371,20 +1378,45 @@ class ManimConfig(MutableMapping):
             ...
             ValueError: 42 is not a valid RendererType
 
-        Check that capitalization of renderer types is irrelevant::
+        Built-in and installed names ignore case. Python references do not::
 
             >>> test_config.renderer = 'OpenGL'
-            >>> test_config.renderer = 'cAirO'
+            >>> test_config.renderer
+            <RendererType.OPENGL: 'opengl'>
+            >>> test_config.renderer = 'local:Plain.from_options'
+            >>> test_config.renderer
+            'local:Plain.from_options'
         """
         return self._d["renderer"]
 
     @renderer.setter
     def renderer(self, value: str | RendererType) -> None:
         """The setter of the renderer property."""
-        if isinstance(value, str):
-            value = value.lower()
-        renderer = RendererType(value)
-        self._set_from_enum("renderer", renderer, RendererType)
+        name = _renderer_name(value)
+        self._d["renderer"] = _BUILTIN_RENDERERS.get(name, name)
+
+    @property
+    def renderer_options(self) -> dict[str, dict[str, str]]:
+        """String options by renderer name, from ``[renderer.<name>]`` sections."""
+        return {
+            name: dict(options)
+            for name, options in (self._d["renderer_options"] or {}).items()
+        }
+
+    @renderer_options.setter
+    def renderer_options(self, value: Mapping[str, Mapping[str, str]]) -> None:
+        if not isinstance(value, Mapping):
+            raise TypeError("renderer_options must map renderer names to options")
+        result: dict[str, dict[str, str]] = {}
+        for name, options in value.items():
+            if not isinstance(name, str) or not isinstance(options, Mapping):
+                raise TypeError("renderer_options must map renderer names to options")
+            target = result.setdefault(_renderer_name(name), {})
+            for key, option in options.items():
+                if not isinstance(key, str) or not isinstance(option, str):
+                    raise TypeError(f"Options for {name!r} must map strings to strings")
+                target[key.lower()] = option
+        self._d["renderer_options"] = result
 
     @property
     def media_dir(self) -> str:
