@@ -6,7 +6,7 @@ from scipy.spatial.transform import Rotation
 
 from manim.constants import IN, OUT, RIGHT
 from manim.utils.space_ops import *
-from manim.utils.space_ops import shoelace
+from manim.utils.space_ops import shoelace, shoelace_direction
 
 
 def test_rotate_vector():
@@ -166,7 +166,32 @@ def test_line_intersection():
 
 
 def test_shoelace():
-    assert shoelace(np.array([[1, 2], [3, 4]])) == 6
+    # Two vertices do not enclose any area.
+    assert shoelace(np.array([[1, 2], [3, 4]])) == 0
+
+    square = np.array([[0, 0], [1, 0], [1, 1], [0, 1]])
+    assert shoelace(square) == -1
+    assert shoelace(square[::-1]) == 1
+
+    # The edge from the last vertex back to the first one is part of the
+    # polygon: this diamond has an area of 2.
+    diamond = np.array([[1, 0], [0, 1], [-1, 0], [0, -1]])
+    assert shoelace(diamond) == -2
+    assert shoelace(diamond[::-1]) == 2
+
+
+def test_shoelace_direction_is_translation_invariant():
+    # A regular pentagon with its vertices listed counterclockwise.
+    pentagon = np.array(
+        [
+            [np.cos(angle), np.sin(angle)]
+            for angle in np.arange(5) * 2 * np.pi / 5 + np.pi / 2
+        ]
+    )
+    for shift in (0, 3, -3, 10):
+        shifted = pentagon + np.array([0, shift])
+        assert shoelace_direction(shifted) == "CCW"
+        assert shoelace_direction(shifted[::-1]) == "CW"
 
 
 def test_polar_coords():
