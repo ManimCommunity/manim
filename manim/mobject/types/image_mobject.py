@@ -11,21 +11,23 @@ import numpy as np
 from PIL import Image
 from PIL.Image import Resampling
 
-from manim.mobject.geometry.shape_matchers import SurroundingRectangle
-
-from ..._config import config
-from ...constants import *
-from ...mobject.mobject import Mobject
-from ...utils.bezier import interpolate
-from ...utils.color import (
-    WHITE,
-    YELLOW_C,
-    ManimColor,
-    ParsableManimColor,
-    color_to_int_rgb,
+from manim._config import config
+from manim.constants import (
+    DEFAULT_QUALITY,
+    DOWN,
+    LEFT,
+    QUALITIES,
+    RESAMPLING_ALGORITHMS,
+    RIGHT,
+    UP,
 )
-from ...utils.images import change_to_rgba_array, get_full_raster_image_path
-from ...utils.versioned_fields import ArrayField, Field
+from manim.mobject.geometry.shape_matchers import SurroundingRectangle
+from manim.mobject.mobject import Mobject
+from manim.utils.bezier import interpolate
+from manim.utils.color.core import ManimColor, ParsableManimColor, color_to_int_rgb
+from manim.utils.color.manim_colors import WHITE, YELLOW_C
+from manim.utils.images import change_to_rgba_array, get_full_raster_image_path
+from manim.utils.versioned_fields import ArrayField, Field
 
 __all__ = ["ImageMobject", "ImageMobjectFromCamera"]
 

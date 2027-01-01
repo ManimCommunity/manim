@@ -3,23 +3,23 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Self
 
-from ..._config import logger
-from .._reuse import PrefixMemo, node_key, view_key
-from .._view import sort_for_display
-from ..protocol import PixelFrame, RenderConfig, RendererState
-from ..snapshot import RMesh
-from ._mesh_faces import mesh_faces
-from .rendering import _CairoDrawingContext
-from .target import (
+from manim._config import logger
+from manim.renderer._reuse import PrefixMemo, node_key, view_key
+from manim.renderer._view import sort_for_display
+from manim.renderer.cairo._mesh_faces import mesh_faces
+from manim.renderer.cairo.rendering import _CairoDrawingContext
+from manim.renderer.cairo.target import (
     _CairoRasterSettings,
     _CairoRenderTarget,
     _ImageFiles,
     background_key,
 )
+from manim.renderer.protocol import PixelFrame, RenderConfig, RendererState
+from manim.renderer.snapshot import RMesh
 
 if TYPE_CHECKING:
-    from ...typing import RGBAPixelArray
-    from ..snapshot import MobjectUid, RCameraView, RNode
+    from manim.renderer.snapshot import MobjectUid, RCameraView, RNode
+    from manim.typing import RGBAPixelArray
 
 __all__ = ["CairoRenderer"]
 

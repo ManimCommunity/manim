@@ -38,8 +38,13 @@ import numpy as np
 from manim.constants import UL
 from manim.renderer.snapshot import RColorField, RLinearGradient, RSolidColor
 from manim.utils._path_points import path_anchors
-from manim.utils.color import BLACK, ManimColor, ParsableManimColor
-from manim.utils.color.core import _are_color_channels, re_hex
+from manim.utils.color.core import (
+    ManimColor,
+    ParsableManimColor,
+    _are_color_channels,
+    re_hex,
+)
+from manim.utils.color.manim_colors import BLACK
 
 if TYPE_CHECKING:
     from typing import Self
