@@ -37,8 +37,8 @@ Options
 Configuration
 -------------
 
-The directive reads two values from ``conf.py``; both can be overridden on
-the command line with ``-D``:
+The following settings in ``conf.py`` can be overridden on the command line
+with ``-D``:
 
 ``manim_config``
     Manim config applied to every example, as with :func:`.tempconfig`.
@@ -48,6 +48,10 @@ the command line with ``-D``:
     Whether to render examples that are not cached yet (default ``True``).
     With ``-D manim_render=0``, such examples are shown as their code only;
     this is how doctests and translation templates are built.
+``manim_binder``
+    Include the extra source block and scripts for running examples on Binder
+    (default ``True``). Set this to ``False`` in projects that do not provide
+    ``manim-binder.min.js`` to show only the syntax-highlighted source.
 
 Rendered examples are cached in ``_manim`` in the build's output directory,
 named after a hash of the scene, its code and its config, so an example is
@@ -82,6 +86,7 @@ import jinja2
 from docutils import nodes
 from docutils.parsers.rst.directives import choice, flag
 from sphinx.application import Sphinx
+from sphinx.config import Config
 from sphinx.environment import BuildEnvironment
 from sphinx.util import logging
 from sphinx.util.docutils import SphinxDirective
@@ -194,6 +199,7 @@ class ManimDirective(SphinxDirective):
             autoplay="no_autoplay" not in self.options,
             source_code="\n".join(self.content),
             code=code,
+            binder=self.config.manim_binder,
             references=references,
             hide_source="hide_source" in self.options and uri is not None,
         )
@@ -308,20 +314,27 @@ def _report_renders(app: Sphinx, exception: Exception | None) -> None:
     logger.info("\n".join(lines))
 
 
+def _add_binder_scripts(app: Sphinx, config: Config) -> None:
+    """Load the Binder scripts only when examples include Binder source blocks."""
+    if config.manim_binder:
+        app.add_js_file("manim-binder.min.js")
+        app.add_js_file(
+            None,
+            body=f'window.initManimBinder({{branch: "v{__version__}"}})',
+        )
+
+
 def setup(app: Sphinx) -> ExtensionMetadata:
     app.add_config_value("manim_config", {}, "env", dict)
     app.add_config_value("manim_render", True, "env", bool)
+    app.add_config_value("manim_binder", True, "env", bool)
     app.add_config_value("manim_cache", "", "", str)
     app.add_directive("manim", ManimDirective)
+    app.connect("config-inited", _add_binder_scripts)
     app.connect("env-before-read-docs", _reset_renders)
     app.connect("env-merge-info", _merge_renders)
     app.connect("build-finished", _report_renders)
 
-    app.add_js_file("manim-binder.min.js")
-    app.add_js_file(
-        None,
-        body=f'window.initManimBinder({{branch: "v{__version__}"}})',
-    )
     return {
         "parallel_read_safe": True,
         "parallel_write_safe": True,
@@ -362,12 +375,14 @@ _TEMPLATE = jinja2.Template(
 
 {{ source_code | indent(4, first=True) | safe }}
 
+{% if binder %}
 .. raw:: html
 
     <pre data-manim-binder data-manim-classname="{{ clsname }}">
 {{ code | indent(4, first=True) }}
     </pre>
 
+{% endif %}
 {% endif %}
 {% if not hide_source and references %}
 References: {{ references | join(" ") | safe }}

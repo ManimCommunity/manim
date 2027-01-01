@@ -25,7 +25,13 @@ Page
 
 
 def _build(
-    tmp_path: Path, options: str, monkeypatch, warnings: io.StringIO | None = None
+    tmp_path: Path,
+    options: str,
+    monkeypatch,
+    warnings: io.StringIO | None = None,
+    *,
+    builder: str = "dummy",
+    confoverrides: dict | None = None,
 ) -> dict:
     """Build a one-page project and return the config Example rendered with."""
     seen: dict = {}
@@ -45,13 +51,28 @@ def _build(
         source,
         tmp_path / "out",
         tmp_path / "doctrees",
-        "dummy",
+        builder,
+        confoverrides=confoverrides,
         status=None,
         warning=warnings,
         freshenv=True,
     )
     app.build()
     return seen
+
+
+@pytest.mark.parametrize(
+    ("config", "enabled"), [({}, True), ({"manim_binder": False}, False)]
+)
+def test_binder_can_be_disabled_without_hiding_the_example_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, config: dict, enabled: bool
+) -> None:
+    _build(tmp_path, "", monkeypatch, builder="html", confoverrides=config)
+    html = (tmp_path / "out" / "index.html").read_text(encoding="utf-8")
+    assert "highlight-python" in html
+    assert ("data-manim-binder" in html) is enabled
+    assert ("manim-binder.min.js" in html) is enabled
+    assert ("window.initManimBinder" in html) is enabled
 
 
 def test_examples_render_with_the_configured_renderer_by_default(
