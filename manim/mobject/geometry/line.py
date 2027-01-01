@@ -985,6 +985,7 @@ class Angle(VMobject):
         super().__init__(**kwargs)
         self.lines = (line1, line2)
         self.quadrant = quadrant
+        self.other_angle = other_angle
         self.dot_distance = dot_distance
         self.elbow = elbow
         try:
@@ -1028,6 +1029,23 @@ class Angle(VMobject):
         anchor_angle_1 = inter + quadrant[0] * radius * line1.get_unit_vector()
         anchor_angle_2 = inter + quadrant[1] * radius * line2.get_unit_vector()
 
+        angle_1 = angle_of_vector(anchor_angle_1 - inter)
+        angle_2 = angle_of_vector(anchor_angle_2 - inter)
+        start_angle = angle_1
+        if not other_angle:
+            if angle_2 > angle_1:
+                angle_fin = angle_2 - angle_1
+            else:
+                angle_fin = 2 * np.pi - (angle_1 - angle_2)
+        else:
+            if angle_2 < angle_1:
+                angle_fin = -angle_1 + angle_2
+            else:
+                angle_fin = -2 * np.pi + (angle_2 - angle_1)
+        # Set for elbow angles as well, so that get_value() also works
+        # for RightAngle instead of raising AttributeError.
+        self.angle_value = angle_fin
+
         if elbow:
             anchor_middle = (
                 inter
@@ -1039,24 +1057,6 @@ class Angle(VMobject):
                 np.array([anchor_angle_1, anchor_middle, anchor_angle_2]),
             )
         else:
-            angle_1 = angle_of_vector(anchor_angle_1 - inter)
-            angle_2 = angle_of_vector(anchor_angle_2 - inter)
-
-            if not other_angle:
-                start_angle = angle_1
-                if angle_2 > angle_1:
-                    angle_fin = angle_2 - angle_1
-                else:
-                    angle_fin = 2 * np.pi - (angle_1 - angle_2)
-            else:
-                start_angle = angle_1
-                if angle_2 < angle_1:
-                    angle_fin = -angle_1 + angle_2
-                else:
-                    angle_fin = -2 * np.pi + (angle_2 - angle_1)
-
-            self.angle_value = angle_fin
-
             angle_mobject = Arc(
                 radius=radius,
                 angle=self.angle_value,
@@ -1082,6 +1082,35 @@ class Angle(VMobject):
                 self.add(right_dot)
 
         self.set_points(angle_mobject.points)
+
+    def become(
+        self,
+        mobject: Mobject,
+        match_height: bool = False,
+        match_width: bool = False,
+        match_depth: bool = False,
+        match_center: bool = False,
+        stretch: bool = False,
+    ) -> Self:
+        super().become(
+            mobject,
+            match_height=match_height,
+            match_width=match_width,
+            match_depth=match_depth,
+            match_center=match_center,
+            stretch=stretch,
+        )
+        if isinstance(mobject, Angle):
+            # Mobject.become only copies points, colors and submobjects.
+            # Without this, always_redraw (which refreshes via become)
+            # keeps reporting the angle the mobject was created with.
+            self.angle_value = mobject.angle_value
+            self.lines = mobject.lines
+            self.quadrant = mobject.quadrant
+            self.other_angle = mobject.other_angle
+            self.elbow = mobject.elbow
+            self.dot_distance = mobject.dot_distance
+        return self
 
     def get_lines(self) -> VGroup[Line]:
         """Get the lines forming an angle of the :class:`Angle` class.
