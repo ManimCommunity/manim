@@ -22,10 +22,13 @@ from manim import (
     Line,
     Polygon,
     Polygram,
+    RightAngle,
     Sector,
     Square,
     SurroundingRectangle,
     TangentialArc,
+    VGroup,
+    always_redraw,
 )
 
 logger = logging.getLogger(__name__)
@@ -370,6 +373,83 @@ def test_angle_non_xy_lines_raise():
 
     with pytest.raises(ValueError, match="xy-plane"):
         Angle(l1, l2)
+
+
+def test_angle_always_redraw_updates_value_and_lines():
+    # Regression test for https://github.com/ManimCommunity/manim/issues/4512
+    l1 = Line(LEFT, RIGHT)
+    l2 = Line(DOWN, UP)
+    angle = always_redraw(lambda: Angle(l1, l2))
+    assert angle.get_value() == pytest.approx(np.pi / 2)
+
+    l1.rotate(np.pi / 4)
+    angle.update()
+    assert angle.get_value() == pytest.approx(np.pi / 4)
+    assert angle.get_value(degrees=True) == pytest.approx(45.0)
+
+    l3 = Line(ORIGIN, LEFT + UP)
+    angle.become(Angle(l3, l2, quadrant=(1, -1), other_angle=True, dot_distance=0.4))
+    assert list(angle.get_lines()) == [l3, l2]
+    assert angle.quadrant == (1, -1)
+    assert angle.dot_distance == 0.4
+    assert angle.elbow is False
+
+
+def test_angle_become_parallel_elbow_and_nested_group():
+    l1 = Line(LEFT, RIGHT)
+    l2 = Line(DOWN, UP)
+    angle = Angle(l1, l2)
+    assert angle.get_value() == pytest.approx(np.pi / 2)
+
+    # Becoming an Angle on parallel lines updates angle_value to 0.0 and back.
+    parallel_angle = Angle(Line(LEFT, RIGHT), Line(UP, UP + RIGHT))
+    angle.become(parallel_angle)
+    assert not angle.has_points()
+    assert angle.get_value() == 0.0
+
+    other = Angle(Line(ORIGIN, RIGHT), Line(ORIGIN, RIGHT + UP))
+    angle.become(other)
+    assert angle.get_value() == pytest.approx(np.pi / 4)
+
+    # Nested Angle inside a VGroup updates via _become().
+    group = VGroup(Angle(l1, l2))
+    group.become(VGroup(other))
+    assert group[0].get_value() == pytest.approx(np.pi / 4)
+
+    # match_points updates geometric angle_value without overwriting lines metadata.
+    target_line1, target_line2 = Line(ORIGIN, RIGHT), Line(ORIGIN, UP)
+    target = Angle(target_line1, target_line2)
+    source = Angle(Line(ORIGIN, RIGHT), Line(ORIGIN, RIGHT + UP))
+    target.match_points(source)
+    assert target.get_value() == pytest.approx(np.pi / 4)
+    assert target.get_lines()[0] is target_line1
+    assert target.get_lines()[1] is target_line2
+
+    # Becoming an elbow RightAngle keeps elbow and angle_value consistent.
+    elbow_angle = RightAngle(Line(ORIGIN, RIGHT), Line(ORIGIN, UP))
+    target.become(elbow_angle)
+    assert target.elbow is True
+    assert hasattr(target, "angle_value") == hasattr(elbow_angle, "angle_value")
+
+    # Cross-mode match_points keeps elbow consistent with geometry and angle_value.
+    arc_target = Angle(target_line1, target_line2)
+    arc_target.match_points(elbow_angle)
+    assert arc_target.elbow is True
+    assert hasattr(arc_target, "angle_value") == hasattr(elbow_angle, "angle_value")
+    assert arc_target.get_lines()[0] is target_line1
+    assert arc_target.get_lines()[1] is target_line2
+
+    # Becoming or matching an arc Angle again restores elbow=False and angle_value.
+    arc_target.match_points(other)
+    assert arc_target.elbow is False
+    assert arc_target.get_value() == pytest.approx(np.pi / 4)
+
+    target.become(other)
+    assert target.elbow is False
+    assert target.get_value() == pytest.approx(np.pi / 4)
+
+    # Becoming a non-Angle mobject does not raise.
+    Angle(l1, l2).become(Circle())
 
 
 def test_round_corners_collinear_points_stays_finite():

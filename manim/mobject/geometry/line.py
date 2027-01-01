@@ -1135,6 +1135,19 @@ class Angle(VMobject):
         """
         return self.angle_value / DEGREES if degrees else self.angle_value
 
+    def _become(self, mobject: Mobject, *, match_style: bool) -> None:
+        super()._become(mobject, match_style=match_style)
+        if isinstance(mobject, Angle):
+            if hasattr(mobject, "angle_value"):
+                self.angle_value = mobject.angle_value
+            elif hasattr(self, "angle_value"):
+                del self.angle_value
+            self.elbow = mobject.elbow
+            if match_style:
+                self.lines = mobject.lines
+                self.quadrant = mobject.quadrant
+                self.dot_distance = mobject.dot_distance
+
     @staticmethod
     def from_three_points(
         A: Point3DLike, B: Point3DLike, C: Point3DLike, **kwargs: Any
