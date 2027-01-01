@@ -4,28 +4,31 @@ from __future__ import annotations
 
 __all__ = ["PMobject", "Mobject1D", "Mobject2D", "PGroup", "PointCloudDot", "Point"]
 
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
-from manim.mobject.opengl.opengl_point_cloud_mobject import OpenGLPMobject
-
-from ...constants import *
-from ...mobject.mobject import Mobject
-from ...utils.bezier import interpolate
-from ...utils.color import (
-    BLACK,
-    PURE_YELLOW,
-    WHITE,
+from manim.constants import (
+    DEFAULT_POINT_DENSITY_1D,
+    DEFAULT_POINT_DENSITY_2D,
+    DEFAULT_STROKE_WIDTH,
+    ORIGIN,
+    RIGHT,
+    UP,
+)
+from manim.mobject.mobject import Mobject
+from manim.utils.bezier import interpolate
+from manim.utils.color.core import (
     ManimColor,
     ParsableManimColor,
     color_gradient,
     color_to_rgba,
     rgba_to_color,
 )
-from ...utils.iterables import stretch_array_to_length
+from manim.utils.color.manim_colors import BLACK, PURE_YELLOW, WHITE
+from manim.utils.iterables import stretch_array_to_length
+from manim.utils.versioned_fields import ArrayField, Field
 
 __all__ = ["PMobject", "Mobject1D", "Mobject2D", "PGroup", "PointCloudDot", "Point"]
 
@@ -44,7 +47,7 @@ if TYPE_CHECKING:
     )
 
 
-class PMobject(Mobject, metaclass=ConvertToOpenGL):
+class PMobject(Mobject["PMobject"]):
     """A disc made of a cloud of Dots
 
     Examples
@@ -73,7 +76,12 @@ class PMobject(Mobject, metaclass=ConvertToOpenGL):
 
     """
 
-    def __init__(self, stroke_width: int = DEFAULT_STROKE_WIDTH, **kwargs: Any) -> None:
+    rgbas: ArrayField[FloatRGBA_Array] = ArrayField(np.float64)
+    stroke_width: Field[float] = Field()
+
+    def __init__(
+        self, stroke_width: float = DEFAULT_STROKE_WIDTH, **kwargs: Any
+    ) -> None:
         self.stroke_width = stroke_width
         super().__init__(**kwargs)
 
@@ -84,6 +92,9 @@ class PMobject(Mobject, metaclass=ConvertToOpenGL):
 
     def get_array_attrs(self) -> list[str]:
         return super().get_array_attrs() + ["rgbas"]
+
+    def family_members_with_points(self) -> Sequence[PMobject]:
+        return cast("Sequence[PMobject]", super().family_members_with_points())
 
     def add_points(
         self,
@@ -109,20 +120,21 @@ class PMobject(Mobject, metaclass=ConvertToOpenGL):
         self.rgbas = np.append(self.rgbas, rgbas, axis=0)
         return self
 
-    def set_color(
+    # Like VMobject.set_color, this takes no ``alpha``, unlike Mobject.set_color.
+    def set_color(  # type: ignore[override]
         self, color: ParsableManimColor = PURE_YELLOW, family: bool = True
     ) -> Self:
         rgba = color_to_rgba(color)
         mobs = self.family_members_with_points() if family else [self]
         for mob in mobs:
-            mob.rgbas[:, :] = rgba
+            mob.rgbas = np.repeat([rgba], len(mob.rgbas), axis=0)
         self.color = ManimColor.parse(color)
         return self
 
-    def get_stroke_width(self) -> int:
+    def get_stroke_width(self) -> float:
         return self.stroke_width
 
-    def set_stroke_width(self, width: int, family: bool = True) -> Self:
+    def set_stroke_width(self, width: float, family: bool = True) -> Self:
         mobs = self.family_members_with_points() if family else [self]
         for mob in mobs:
             mob.stroke_width = width
@@ -145,7 +157,7 @@ class PMobject(Mobject, metaclass=ConvertToOpenGL):
         if center is None:
             center = self.get_center()
         for mob in self.family_members_with_points():
-            distances = np.abs(self.points - center)
+            distances = np.abs(mob.points - center)
             alphas = np.linalg.norm(distances, axis=1) / radius
 
             mob.rgbas = np.array(
@@ -170,7 +182,7 @@ class PMobject(Mobject, metaclass=ConvertToOpenGL):
     def thin_out(self, factor: int = 5) -> Self:
         """Removes all but every nth point for n = factor"""
         for mob in self.family_members_with_points():
-            num_points = self.get_num_points()
+            num_points = mob.get_num_points()
             mob.apply_over_attr_arrays(
                 lambda arr, n=num_points: arr[np.arange(0, n, factor)],  # type: ignore[misc]
             )
@@ -251,7 +263,7 @@ class PMobject(Mobject, metaclass=ConvertToOpenGL):
 
 
 # TODO, Make the two implementations below non-redundant
-class Mobject1D(PMobject, metaclass=ConvertToOpenGL):
+class Mobject1D(PMobject):
     def __init__(self, density: int = DEFAULT_POINT_DENSITY_1D, **kwargs: Any) -> None:
         self.density = density
         self.epsilon = 1.0 / self.density
@@ -277,7 +289,7 @@ class Mobject1D(PMobject, metaclass=ConvertToOpenGL):
         return self
 
 
-class Mobject2D(PMobject, metaclass=ConvertToOpenGL):
+class Mobject2D(PMobject):
     def __init__(self, density: int = DEFAULT_POINT_DENSITY_2D, **kwargs: Any) -> None:
         self.density = density
         self.epsilon = 1.0 / self.density
@@ -307,11 +319,10 @@ class PGroup(PMobject):
 
     """
 
-    def __init__(self, *pmobs: Any, **kwargs: Any) -> None:
-        if not all(isinstance(m, (PMobject, OpenGLPMobject)) for m in pmobs):
+    def __init__(self, *pmobs: PMobject, **kwargs: Any) -> None:
+        if not all(isinstance(m, PMobject) for m in pmobs):
             raise ValueError(
-                "All submobjects must be of type PMobject or OpenGLPMObject"
-                " if using the opengl renderer",
+                "All submobjects must be of type PMobject",
             )
         super().__init__(**kwargs)
         self.add(*pmobs)
@@ -361,7 +372,7 @@ class PointCloudDot(Mobject1D):
         self,
         center: Point3DLike = ORIGIN,
         radius: float = 2.0,
-        stroke_width: int = 2,
+        stroke_width: float = 2,
         density: int = DEFAULT_POINT_DENSITY_1D,
         color: ManimColor = PURE_YELLOW,
         **kwargs: Any,
@@ -372,11 +383,6 @@ class PointCloudDot(Mobject1D):
             stroke_width=stroke_width, density=density, color=color, **kwargs
         )
         self.shift(center)
-
-    def init_points(self) -> Self:
-        self.reset_points()
-        self.generate_points()
-        return self
 
     def generate_points(self) -> Self:
         self.add_points(
@@ -422,12 +428,6 @@ class Point(PMobject):
     ) -> None:
         self.location = location
         super().__init__(color=color, **kwargs)
-
-    def init_points(self) -> Self:
-        self.reset_points()
-        self.generate_points()
-        self.set_points([self.location])
-        return self
 
     def generate_points(self) -> Self:
         self.add_points(np.array([self.location]))

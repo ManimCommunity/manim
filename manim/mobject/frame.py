@@ -10,9 +10,8 @@ __all__ = [
 
 from typing import Any
 
+from manim._config import config
 from manim.mobject.geometry.polygram import Rectangle
-
-from .._config import config
 
 
 class ScreenRectangle(Rectangle):
@@ -38,4 +37,4 @@ class ScreenRectangle(Rectangle):
 class FullScreenRectangle(ScreenRectangle):
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        self.height = config["frame_height"]
+        self.height = config.frame_height

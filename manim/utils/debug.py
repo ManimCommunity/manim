@@ -9,10 +9,9 @@ from typing import Any
 
 from manim.mobject.mobject import Mobject
 from manim.mobject.text.numbers import Integer
-from manim.utils.color import ManimColor
-
-from ..mobject.types.vectorized_mobject import VGroup
-from .color import BLACK
+from manim.mobject.types.vectorized_mobject import VGroup
+from manim.utils.color.core import ManimColor
+from manim.utils.color.manim_colors import BLACK
 
 
 def print_family(mobject: Mobject, n_tabs: int = 0) -> None:
@@ -28,7 +27,7 @@ def index_labels(
     background_stroke_width: float = 5,
     background_stroke_color: ManimColor = BLACK,
     **kwargs: Any,
-) -> VGroup:
+) -> VGroup[Integer]:
     r"""Returns a :class:`~.VGroup` of :class:`~.Integer` mobjects
     that shows the index of each submobject.
 
@@ -70,7 +69,7 @@ def index_labels(
 
                 self.add(text, indices)
     """
-    labels = VGroup()
+    labels: VGroup[Integer] = VGroup()
     for n, submob in enumerate(mobject):
         label = Integer(n, **kwargs)
         label.set_stroke(

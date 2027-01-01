@@ -22,11 +22,10 @@ from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
-from manim.constants import *
+from manim.constants import DL, DOWN, DR, RIGHT, TAU, UL, UR
 from manim.mobject.geometry.arc import ArcBetweenPoints
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
-from manim.utils.color import BLUE, WHITE, ParsableManimColor
+from manim.utils.color.manim_colors import BLUE, WHITE
 from manim.utils.iterables import adjacent_n_tuples, adjacent_pairs
 from manim.utils.qhull import QuickHull
 from manim.utils.space_ops import angle_between_vectors, normalize, regular_vertices
@@ -36,16 +35,17 @@ if TYPE_CHECKING:
 
     import numpy.typing as npt
 
+    from manim.mobject.geometry.line import Line
     from manim.typing import (
         Point3D,
         Point3D_Array,
         Point3DLike,
         Point3DLike_Array,
     )
-    from manim.utils.color import ParsableManimColor
+    from manim.utils.color.core import ParsableManimColor
 
 
-class Polygram(VMobject, metaclass=ConvertToOpenGL):
+class Polygram(VMobject):
     """A generalized :class:`Polygon`, allowing for disconnected sets of edges.
 
     Parameters
@@ -131,7 +131,7 @@ class Polygram(VMobject, metaclass=ConvertToOpenGL):
         Examples
         --------
         ::
-
+            >>> from manim import *
             >>> poly = Polygram([ORIGIN, RIGHT, UP, LEFT + UP], [LEFT, LEFT + UP, 2 * LEFT])
             >>> groups = poly.get_vertex_groups()
             >>> len(groups)
@@ -488,7 +488,7 @@ class Star(Polygon):
         The angle the vertices start at; the rotation of
         the :class:`Star`.
     kwargs
-        Forwardeds to the parent constructor.
+        Forwarded to the parent constructor.
 
     Raises
     ------
@@ -647,7 +647,7 @@ class Rectangle(Polygon):
         self.stretch_to_fit_height(height)
 
         v = self.get_vertices()
-        self.grid_lines = VGroup()
+        self.grid_lines: VGroup[VGroup[Line]] = VGroup()
 
         if grid_xstep or grid_ystep:
             # local import to avoid import cycle
@@ -754,7 +754,7 @@ class RoundedRectangle(Rectangle):
         self.round_corners(self.corner_radius)
 
 
-class Cutout(VMobject, metaclass=ConvertToOpenGL):
+class Cutout(VMobject):
     """A shape with smaller cutouts.
 
     Parameters

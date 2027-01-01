@@ -8,10 +8,9 @@ __all__ = ["ChangingDecimal", "ChangeDecimalToValue"]
 from collections.abc import Callable
 from typing import Any
 
+from manim.animation.animation import Animation
 from manim.mobject.text.numbers import DecimalNumber
-
-from ..animation.animation import Animation
-from ..utils.bezier import interpolate
+from manim.utils.bezier import interpolate
 
 
 class ChangingDecimal(Animation):
@@ -68,7 +67,7 @@ class ChangingDecimal(Animation):
             raise TypeError("ChangingDecimal can only take in a DecimalNumber")
 
     def interpolate_mobject(self, alpha: float) -> None:
-        self.mobject.set_value(self.number_update_func(self.rate_func(alpha)))  # type: ignore[attr-defined]
+        self.mobject.set_value(self.number_update_func(self.rate_func(alpha)))
 
 
 class ChangeDecimalToValue(ChangingDecimal):

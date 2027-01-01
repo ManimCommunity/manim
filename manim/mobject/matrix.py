@@ -45,13 +45,11 @@ from typing import Any, Self
 
 import numpy as np
 
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
+from manim.constants import DOWN, DR, LEFT, MED_SMALL_BUFF, RIGHT
 from manim.mobject.text.numbers import DecimalNumber, Integer
 from manim.mobject.text.tex_mobject import MathTex, Tex
+from manim.mobject.types.vectorized_mobject import VGroup, VMobject
 from manim.typing import Vector2DLike, Vector3DLike
-
-from ..constants import *
-from ..mobject.types.vectorized_mobject import VGroup, VMobject
 
 # TO DO : The following two functions are not used in this file.
 #         Not sure if we should keep it or not.
@@ -72,7 +70,7 @@ def matrix_to_mobject(matrix: np.ndarray) -> MathTex:
     return MathTex(matrix_to_tex_string(matrix))
 
 
-class Matrix(VMobject, metaclass=ConvertToOpenGL):
+class Matrix(VMobject):
     r"""A mobject that displays a matrix on the screen.
 
     Parameters
@@ -88,7 +86,7 @@ class Matrix(VMobject, metaclass=ConvertToOpenGL):
     bracket_v_buff
         Height of the brackets, by default ``MED_SMALL_BUFF``.
     add_background_rectangles_to_entries
-        ``True`` if should add backgraound rectangles to entries, by default ``False``.
+        ``True`` if should add background rectangles to entries, by default ``False``.
     include_background_rectangle
         ``True`` if should include background rectangle, by default ``False``.
     element_to_mobject
@@ -111,7 +109,7 @@ class Matrix(VMobject, metaclass=ConvertToOpenGL):
     Examples
     --------
     The first example shows a variety of uses of this module while the second example
-    exlpains the use of the options `add_background_rectangles_to_entries` and
+    explains the use of the options `add_background_rectangles_to_entries` and
     `include_background_rectangle`.
 
     .. manim:: MatrixExamples
@@ -281,7 +279,7 @@ class Matrix(VMobject, metaclass=ConvertToOpenGL):
         self.add(l_bracket, r_bracket)
         return self
 
-    def get_columns(self) -> VGroup:
+    def get_columns(self) -> VGroup[VGroup]:
         r"""Return columns of the matrix as VGroups.
 
         Returns
@@ -338,7 +336,7 @@ class Matrix(VMobject, metaclass=ConvertToOpenGL):
             column.set_color(color)
         return self
 
-    def get_rows(self) -> VGroup:
+    def get_rows(self) -> VGroup[VGroup]:
         r"""Return rows of the matrix as VGroups.
 
         Returns
@@ -438,7 +436,7 @@ class Matrix(VMobject, metaclass=ConvertToOpenGL):
         """
         return self.elements
 
-    def get_brackets(self) -> VGroup:
+    def get_brackets(self) -> VGroup[MathTex]:
         r"""Return the bracket mobjects.
 
         Returns

@@ -11,10 +11,9 @@ __all__ = [
 from dataclasses import dataclass
 from typing import Protocol
 
+from manim._config.output import OutputFormat, OutputSpec
+from manim._config.video_encoder import VideoEncoderSpec, resolve_video_encoder
 from manim.renderer.protocol import RendererCapabilities
-
-from .output import OutputFormat, OutputSpec
-from .video_encoder import VideoEncoderSpec, resolve_video_encoder
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +34,8 @@ class RenderSessionSpec:
     dry_run: bool
     frame_rate: float
     video_encoder: VideoEncoderSpec | None
+    pixel_size: tuple[int, int]
+    """The width and height in pixels of the scene's frames."""
 
 
 class _SessionConfigSource(Protocol):
@@ -125,4 +126,5 @@ def resolve_render_session(
         dry_run=dry_run,
         frame_rate=float(config.frame_rate),
         video_encoder=video_encoder,
+        pixel_size=(int(config.pixel_width), int(config.pixel_height)),
     )

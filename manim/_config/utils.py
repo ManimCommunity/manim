@@ -28,7 +28,7 @@ import numpy as np
 
 from manim._config.output import OutputFormat
 from manim.constants import DOWN, LEFT, QUALITIES, RIGHT, UP, RendererType
-from manim.utils.color import ManimColor
+from manim.utils.color.core import ManimColor
 from manim.utils.tex import TexTemplate
 
 if TYPE_CHECKING:
@@ -307,8 +307,6 @@ class ManimConfig(MutableMapping):
         "renderer",
         "enable_gui",
         "gui_location",
-        "use_projection_fill_shaders",
-        "use_projection_stroke_shaders",
         "verbosity",
         "video_codec",
         "video_dir",
@@ -376,12 +374,12 @@ class ManimConfig(MutableMapping):
 
         """
         if isinstance(obj, ManimConfig):
-            renderer = obj.renderer
+            # Unset options must clear their old values, but some setters
+            # (e.g. verbosity) reject None.
             self._d.update(obj._d)
-            if renderer is not None:
-                # Apply the renderer through its setter so that the
-                # ConvertToOpenGL class bases stay in sync with the config value.
-                self.renderer = renderer
+            for key, value in obj._d.items():
+                if value is not None:
+                    self[key] = value
             if obj.tex_template:
                 self.tex_template = obj.tex_template
 
@@ -604,8 +602,6 @@ class ManimConfig(MutableMapping):
             "disable_caching_warning",
             "enable_gui",
             "fullscreen",
-            "use_projection_fill_shaders",
-            "use_projection_stroke_shaders",
             "enable_wireframe",
             "no_latex_cleanup",
             "dry_run",
@@ -676,7 +672,9 @@ class ManimConfig(MutableMapping):
 
         # plugins
         plugins = parser["CLI"].get("plugins", fallback="", raw=True)
-        plugin_list = [] if plugins is None or plugins == "" else plugins.split(",")
+        plugin_list = (
+            [] if not plugins else [plugin.strip() for plugin in plugins.split(",")]
+        )
         self.plugins = plugin_list
         # the next two must be set AFTER digesting pixel_width and pixel_height
         self["frame_height"] = parser["CLI"].getfloat("frame_height", 8.0)
@@ -780,8 +778,6 @@ class ManimConfig(MutableMapping):
             "background_color",
             "enable_gui",
             "fullscreen",
-            "use_projection_fill_shaders",
-            "use_projection_stroke_shaders",
             "zero_pad",
             "enable_wireframe",
             "dry_run",
@@ -1384,51 +1380,10 @@ class ManimConfig(MutableMapping):
 
     @renderer.setter
     def renderer(self, value: str | RendererType) -> None:
-        """The setter of the renderer property.
-
-        Takes care of switching inheritance bases using the
-        :class:`.ConvertToOpenGL` metaclass.
-        """
+        """The setter of the renderer property."""
         if isinstance(value, str):
             value = value.lower()
         renderer = RendererType(value)
-        try:
-            from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
-            from manim.mobject.opengl.opengl_mobject import OpenGLMobject
-            from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
-
-            from ..mobject.mobject import Mobject
-            from ..mobject.types.vectorized_mobject import VMobject
-
-            for cls in ConvertToOpenGL._converted_classes:
-                if renderer == RendererType.OPENGL:
-                    conversion_dict = {
-                        Mobject: OpenGLMobject,
-                        VMobject: OpenGLVMobject,
-                    }
-                else:
-                    conversion_dict = {
-                        OpenGLMobject: Mobject,
-                        OpenGLVMobject: VMobject,
-                    }
-
-                cls.__bases__ = tuple(
-                    conversion_dict.get(base, base) for base in cls.__bases__
-                )
-
-            from ..utils.hashing import invalidate_derived_attribute_names
-
-            # Rebasing changes which attributes the cache key must ignore, including
-            # for classes that only inherit from a rebased one.
-            invalidate_derived_attribute_names()
-        except ImportError:
-            # The renderer is set during the initial import of the
-            # library for the first time. The imports above cause an
-            # ImportError due to circular imports. However, the
-            # metaclass sets stuff up correctly in this case, so we
-            # can just do nothing.
-            pass
-
         self._set_from_enum("renderer", renderer, RendererType)
 
     @property
@@ -1484,24 +1439,6 @@ class ManimConfig(MutableMapping):
     @fullscreen.setter
     def fullscreen(self, value: bool) -> None:
         self._set_boolean("fullscreen", value)
-
-    @property
-    def use_projection_fill_shaders(self) -> bool:
-        """Use shaders for OpenGLVMobject fill which are compatible with transformation matrices."""
-        return self._d["use_projection_fill_shaders"]
-
-    @use_projection_fill_shaders.setter
-    def use_projection_fill_shaders(self, value: bool) -> None:
-        self._set_boolean("use_projection_fill_shaders", value)
-
-    @property
-    def use_projection_stroke_shaders(self) -> bool:
-        """Use shaders for OpenGLVMobject stroke which are compatible with transformation matrices."""
-        return self._d["use_projection_stroke_shaders"]
-
-    @use_projection_stroke_shaders.setter
-    def use_projection_stroke_shaders(self, value: bool) -> None:
-        self._set_boolean("use_projection_stroke_shaders", value)
 
     @property
     def zero_pad(self) -> int:
@@ -1577,7 +1514,7 @@ class ManimConfig(MutableMapping):
         Some directories depend on information that is not available to
         :class:`ManimConfig`. For example, the default value of `video_dir`
         includes the name of the input file and the video quality
-        (e.g. 480p15). This informamtion has to be supplied via ``kwargs``:
+        (e.g. 480p15). This information has to be supplied via ``kwargs``:
 
         .. code-block:: pycon
 

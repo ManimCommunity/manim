@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from manim.mobject.mobject import Mobject
-from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
 
 __all__ = ["NumberLine", "UnitInterval"]
 
@@ -20,7 +19,15 @@ if TYPE_CHECKING:
 import numpy as np
 
 from manim._config import config
-from manim.constants import *
+from manim.constants import (
+    DEFAULT_ARROW_TIP_LENGTH,
+    DOWN,
+    LEFT,
+    MED_SMALL_BUFF,
+    OUT,
+    RIGHT,
+    UP,
+)
 from manim.mobject.geometry.line import Line
 from manim.mobject.graphing.scale import LinearBase, _ScaleBase
 from manim.mobject.text.numbers import DecimalNumber
@@ -288,7 +295,7 @@ class NumberLine(Line):
         """Adds ticks to the number line. Ticks can be accessed after creation
         via ``self.ticks``.
         """
-        ticks = VGroup()
+        ticks: VGroup[Line] = VGroup()
         elongated_tick_size = self.tick_size * self.longer_tick_multiple
         elongated_tick_offsets = (
             np.array(self.numbers_with_elongated_ticks) - self.x_min
@@ -325,7 +332,7 @@ class NumberLine(Line):
         result.match_style(self)
         return result
 
-    def get_tick_marks(self) -> VGroup:
+    def get_tick_marks(self) -> VGroup[Line]:
         return self.ticks
 
     def get_tick_range(self) -> np.ndarray:
@@ -335,7 +342,7 @@ class NumberLine(Line):
         Returns
         -------
         np.ndarray
-            A numpy array of floats represnting values along the number line.
+            A NumPy array of floats representing values along the number line.
         """
         x_min, x_max, x_step = self.x_range
         if not self.include_tip:
@@ -668,7 +675,7 @@ class NumberLine(Line):
         :class:`~.VMobject`
             The label.
         """
-        if isinstance(label_tex, (VMobject, OpenGLVMobject)):
+        if isinstance(label_tex, VMobject):
             return label_tex
         if label_constructor is None:
             label_constructor = self.label_constructor

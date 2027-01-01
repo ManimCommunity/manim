@@ -28,26 +28,26 @@ Evaluation needs an *unused* scene: one that has not played animations or
 rendered yet. Each scene can be evaluated once; create another instance for
 another evaluation or a separate render.
 
-What runs
----------
+What is executed during evaluation
+----------------------------------
 
 Evaluation calls ``setup()``, ``construct()`` and ``tear_down()``. Play and wait
 calls use the same animation loop as rendering with caching and skipping turned
 off: interpolation, updaters, stop conditions, and animation finish/cleanup run
-as usual. The clock follows the same frame-rate sampling and frozen-wait rounding
-rules described in :doc:`deep_dive`.
+as usual.
+The clock follows the same frame-rate sampling and frozen-wait rounding rules
+described in :doc:`deep_dive`.
 
 Calls to ``next_section()``, ``add_subcaption()`` and ``add_sound()`` are
 allowed and produce no output. To record them together with the play and wait
-calls, use :doc:`timeline` capture. ``add_sound()`` checks the sound file when
-it is called, in an evaluation as in a render, so a missing or unreadable file
-fails at the call that names it.
+calls, use :doc:`timeline` capture. ``add_sound()`` still checks the sound file
+when it is called, so a missing or unreadable file will raise an error.
 
 Inspection and failures
 -----------------------
 
-After evaluation, read ``scene.time`` and inspect the mobjects or values saved
-by your scene. The manager closes automatically unless it is inside a
+After evaluation, the total scene duration is stored in ``scene.time``.
+The manager closes automatically unless it is inside a
 ``with manager:`` block, in which case it closes when the block ends.
 
 If evaluation fails, the manager cleans up and raises the original exception.
@@ -71,8 +71,9 @@ Drawing frames during evaluation
 --------------------------------
 
 To see the scene at particular times, pass ``frame_times`` and an ``on_frame``
-function. When evaluation reaches the frame shown at one of these times, it
-draws that frame and calls ``on_frame`` with a :class:`.RenderedFrame`. Only the
+callback function. When evaluation reaches the frame shown at one of these times,
+it draws that frame and calls ``on_frame`` with a :class:`.RenderedFrame`.
+Only the
 requested frames are drawn, so this is much faster than rendering the scene up
 to that point:
 
@@ -96,11 +97,8 @@ evaluation to see the final state.
 Limits
 ------
 
-* During evaluation, ``scene.renderer.file_writer``, a nested render of the same
-  scene, and interactive preview raise an error.
-* Ordinary Cairo and OpenGL mobjects whose state is computed in Python can be
-  evaluated. Raw GPU-backed meshes are unsupported, and shader-only visual effects
-  cannot be inspected through Python mobject state.
+* During evaluation, ``manager.file_writer``, a nested render of the same
+  scene, and interactive preview are unavailable and will raise an error.
 * **This is not a sandbox.** The scene's Python code runs as usual and can read
   or write files, start processes, or render other scenes. Use OS-level
   sandboxing to run untrusted code.

@@ -4,24 +4,28 @@ from __future__ import annotations
 
 import datetime
 import platform
+import time
 from bisect import bisect_right
 from typing import TYPE_CHECKING
 
 import srt
 from tqdm import tqdm
 
-from .._config import config, logger
-from ..animation.animation import Wait
-from .frames import frame_count
-from .loop import _Caption, _RunListener, _Section, _Sound
+from manim._config import config, logger
+from manim._run.frames import frame_count
+from manim._run.loop import _Caption, _RunListener, _Section, _Sound
+from manim.animation.animation import Wait
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
-    from ..manager import Manager, RenderedFrame
-    from .loop import _Frame, _Play
+    from manim._run.loop import _Frame, _Play
+    from manim.manager import Manager, RenderedFrame
 
 __all__: list[str] = []
+
+#: Seconds between handling the window's events while a frame stays on screen.
+_POLL_INTERVAL = 1 / 60
 
 
 class _Encoder(_RunListener):
@@ -90,43 +94,37 @@ class _Encoder(_RunListener):
 
 
 class _Preview(_RunListener):
-    """Draw each frame of the output into the renderer's target and show it.
+    """Show each frame of the output in the preview window, paced by wall-clock
+    time: a frame is shown until its time in the play has passed.
 
-    Only OpenGL shows frames, in its preview window, paced by wall-clock time.
+    Only scenes rendered with a live preview show frames.
     """
 
     def __init__(self, manager: Manager) -> None:
         self._manager = manager
+        self._start = 0.0
+
+    def play_started(self, play: _Play) -> None:
+        self._start = time.monotonic()
 
     def frame(self, frame: _Frame) -> None:
         manager = self._manager
-        scene = manager.scene
-        if not frame.play.drawn or scene.skip_animation_preview:
+        preview = manager.preview
+        if (
+            preview is None
+            or not frame.play.drawn
+            or manager.scene.skip_animation_preview
+        ):
             return
-        frame.draw()
-        if frame.play.frozen:
-            manager.renderer._present_frozen_frame(scene, frame.play.run_time)
-        else:
-            manager.renderer._present_frame(scene, frame.offset)
-
-
-class _MeshGuard(_RunListener):
-    """Reject GPU-backed meshes, which evaluation cannot run without a context."""
-
-    def __init__(self, manager: Manager) -> None:
-        self._manager = manager
-
-    def check(self) -> None:
-        if self._manager.scene.meshes:
-            raise RuntimeError(
-                "GPU-backed meshes are unsupported in an evaluated scene."
-            )
-
-    def play_started(self, play: _Play) -> None:
-        self.check()
-
-    def frame(self, frame: _Frame) -> None:
-        self.check()
+        # Shown where the renderer drew it, without reading its pixels back.
+        drawn = frame.drawn()
+        # A frozen frame stays for the whole play; others until the next frame.
+        until = frame.play.run_time if frame.play.frozen else frame.offset
+        preview.present(drawn)
+        # Shown once; the window keeps handling its events until the frame's time.
+        while (remaining := until - (time.monotonic() - self._start)) > 0:
+            time.sleep(min(remaining, _POLL_INTERVAL))
+            preview.poll()
 
 
 class _FrameRequests(_RunListener):
@@ -149,7 +147,7 @@ class _FrameRequests(_RunListener):
 
     def frame(self, frame: _Frame) -> None:
         # local import to avoid import cycle
-        from ..manager import RenderedFrame
+        from manim.manager import RenderedFrame
 
         offset = self._manager._execution.time_offset
         rate = self._manager.session_spec.frame_rate

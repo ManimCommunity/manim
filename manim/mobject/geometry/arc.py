@@ -49,10 +49,21 @@ from typing import TYPE_CHECKING, Any, Self, cast
 
 import numpy as np
 
-from manim.constants import *
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
+from manim.constants import (
+    DEFAULT_ARROW_TIP_LENGTH,
+    DEFAULT_DOT_RADIUS,
+    LEFT,
+    ORIGIN,
+    OUT,
+    PI,
+    RIGHT,
+    SMALL_BUFF,
+    TAU,
+    UP,
+)
 from manim.mobject.types.vectorized_mobject import VGroup, VMobject
-from manim.utils.color import BLACK, BLUE, RED, WHITE, ParsableManimColor
+from manim.utils.color.core import ParsableManimColor
+from manim.utils.color.manim_colors import BLACK, BLUE, RED, WHITE
 from manim.utils.iterables import adjacent_pairs
 from manim.utils.space_ops import (
     angle_between_vectors,
@@ -66,20 +77,19 @@ from manim.utils.space_ops import (
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    import manim.mobject.geometry.tips as tips
     from manim.mobject.geometry.line import Line
+    from manim.mobject.geometry.tips import ArrowTip, ArrowTriangleFilledTip
     from manim.mobject.mobject import Mobject
     from manim.mobject.text.tex_mobject import SingleStringMathTex, Tex
     from manim.mobject.text.text_mobject import Text
     from manim.typing import (
         Point3D,
         Point3DLike,
-        QuadraticSpline,
         Vector3DLike,
     )
 
 
-class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
+class TipableVMobject(VMobject):
     """Meant for shared functionality between Arc and Line.
     Functionality can be classified broadly into these groups:
 
@@ -113,8 +123,8 @@ class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
 
     def add_tip(
         self,
-        tip: tips.ArrowTip | None = None,
-        tip_shape: type[tips.ArrowTip] | None = None,
+        tip: ArrowTip | None = None,
+        tip_shape: type[ArrowTip] | None = None,
         tip_length: float | None = None,
         tip_width: float | None = None,
         at_start: bool = False,
@@ -134,11 +144,11 @@ class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
 
     def create_tip(
         self,
-        tip_shape: type[tips.ArrowTip] | None = None,
+        tip_shape: type[ArrowTip] | None = None,
         tip_length: float | None = None,
         tip_width: float | None = None,
         at_start: bool = False,
-    ) -> tips.ArrowTip:
+    ) -> ArrowTip:
         """Stylises the tip, positions it spatially, and returns
         the newly instantiated tip to the caller.
         """
@@ -148,10 +158,10 @@ class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
 
     def get_unpositioned_tip(
         self,
-        tip_shape: type[tips.ArrowTip] | None = None,
+        tip_shape: type[ArrowTip] | None = None,
         tip_length: float | None = None,
         tip_width: float | None = None,
-    ) -> tips.ArrowTip | tips.ArrowTriangleFilledTip:
+    ) -> ArrowTip | ArrowTriangleFilledTip:
         """Returns a tip that has been stylistically configured,
         but has not yet been given a position in space.
         """
@@ -176,7 +186,7 @@ class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
         tip = tip_shape(length=tip_length, **style)
         return tip
 
-    def position_tip(self, tip: tips.ArrowTip, at_start: bool = False) -> tips.ArrowTip:
+    def position_tip(self, tip: ArrowTip, at_start: bool = False) -> ArrowTip:
         # Last two control points, defining both
         # the end, and the tangency direction
         if at_start:
@@ -206,7 +216,7 @@ class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
         tip.shift(anchor - tip.tip_point)
         return tip
 
-    def reset_endpoints_based_on_tip(self, tip: tips.ArrowTip, at_start: bool) -> Self:
+    def reset_endpoints_based_on_tip(self, tip: ArrowTip, at_start: bool) -> Self:
         if self.get_length() == 0:
             # Zero length, put_start_and_end_on wouldn't work
             return self
@@ -217,7 +227,7 @@ class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
             self.put_start_and_end_on(self.get_start(), tip.base)
         return self
 
-    def assign_tip_attr(self, tip: tips.ArrowTip, at_start: bool) -> Self:
+    def assign_tip_attr(self, tip: ArrowTip, at_start: bool) -> Self:
         if at_start:
             self.start_tip = tip
         else:
@@ -234,9 +244,9 @@ class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
 
     # Getters
 
-    def pop_tips(self) -> VGroup:
+    def pop_tips(self) -> VGroup[ArrowTip]:
         start, end = self.get_start_and_end()
-        result = self.get_group_class()()
+        result = cast("VGroup[ArrowTip]", self.get_group_class()())
         if self.has_tip():
             result.add(self.tip)
             self.remove(self.tip)
@@ -247,18 +257,18 @@ class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
             self.put_start_and_end_on(start, end)
         return result
 
-    def get_tips(self) -> VGroup:
+    def get_tips(self) -> VGroup[ArrowTip]:
         """Returns a VGroup (collection of VMobjects) containing
         the TipableVMObject instance's tips.
         """
-        result = self.get_group_class()()
+        result = cast("VGroup[ArrowTip]", self.get_group_class()())
         if hasattr(self, "tip"):
             result.add(self.tip)
         if hasattr(self, "start_tip"):
             result.add(self.start_tip)
         return result
 
-    def get_tip(self) -> VMobject:
+    def get_tip(self) -> ArrowTip:
         """Returns the TipableVMobject instance's (first) tip,
         otherwise throws an exception.
         """
@@ -266,8 +276,7 @@ class TipableVMobject(VMobject, metaclass=ConvertToOpenGL):
         if len(tips) == 0:
             raise Exception("tip not found")
         else:
-            tip: VMobject = tips[0]
-            return tip
+            return tips[0]
 
     def get_default_tip_length(self) -> float:
         return self.tip_length
@@ -342,44 +351,6 @@ class Arc(TipableVMobject):
         self.scale(self.radius, about_point=ORIGIN)
         self.shift(self.arc_center)
         return self
-
-    # Points are set a bit differently when rendering via OpenGL.
-    # TODO: refactor Arc so that only one strategy for setting points
-    # has to be used.
-    def init_points(self) -> Self:
-        self.set_points(
-            Arc._create_quadratic_bezier_points(
-                angle=self.angle,
-                start_angle=self.start_angle,
-                n_components=self.num_components,
-            ),
-        )
-        self.scale(self.radius, about_point=ORIGIN)
-        self.shift(self.arc_center)
-        return self
-
-    @staticmethod
-    def _create_quadratic_bezier_points(
-        angle: float, start_angle: float = 0, n_components: int = 8
-    ) -> QuadraticSpline:
-        samples = np.array(
-            [
-                [np.cos(a), np.sin(a), 0]
-                for a in np.linspace(
-                    start_angle,
-                    start_angle + angle,
-                    2 * n_components + 1,
-                )
-            ],
-        )
-        theta = angle / n_components
-        samples[1::2] /= np.cos(theta / 2)
-
-        points = np.zeros((3 * n_components, 3))
-        points[0::3] = samples[0:-1:2]
-        points[1::3] = samples[1::2]
-        points[2::3] = samples[2::2]
-        return points
 
     def _set_pre_positioned_points(self) -> None:
         anchors = np.array(
@@ -1034,10 +1005,6 @@ class AnnularSector(Arc):
         self.add_line_to(inner_arc.points[0])
         return self
 
-    def init_points(self) -> Self:
-        self.generate_points()
-        return self
-
 
 class Sector(AnnularSector):
     """A sector of a circle.
@@ -1111,12 +1078,8 @@ class Annulus(Circle):
         self.shift(self.arc_center)
         return self
 
-    def init_points(self) -> Self:
-        self.generate_points()
-        return self
 
-
-class CubicBezier(VMobject, metaclass=ConvertToOpenGL):
+class CubicBezier(VMobject):
     """A cubic Bézier curve.
 
     Example
@@ -1151,7 +1114,7 @@ class CubicBezier(VMobject, metaclass=ConvertToOpenGL):
         self.add_cubic_bezier_curve(start_anchor, start_handle, end_handle, end_anchor)
 
 
-class ArcPolygon(VMobject, metaclass=ConvertToOpenGL):
+class ArcPolygon(VMobject[ArcBetweenPoints]):
     """A generalized polygon allowing for points to be connected with arcs.
 
     This version tries to stick close to the way :class:`Polygon` is used. Points
@@ -1272,7 +1235,7 @@ class ArcPolygon(VMobject, metaclass=ConvertToOpenGL):
         self.arcs = arcs
 
 
-class ArcPolygonFromArcs(VMobject, metaclass=ConvertToOpenGL):
+class ArcPolygonFromArcs(VMobject[Arc]):
     """A generalized polygon allowing for points to be connected with arcs.
 
     This version takes in pre-defined arcs to generate the arcpolygon and introduces
@@ -1391,7 +1354,7 @@ class ArcPolygonFromArcs(VMobject, metaclass=ConvertToOpenGL):
         # because ArcPolygonFromArcs[0] returns itself, not the first Arc.
         self.arcs = [*arcs]
         # local import to avoid import cycle
-        from .line import Line
+        from manim.mobject.geometry.line import Line
 
         for arc1, arc2 in adjacent_pairs(arcs):
             self.append_points(arc1.points)

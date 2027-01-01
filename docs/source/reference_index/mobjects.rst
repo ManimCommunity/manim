@@ -6,10 +6,12 @@ Mobjects
 .. autosummary::
    :toctree: ../reference
 
+   ~appearance
    ~mobject.frame
    ~mobject.geometry
    ~mobject.graph
    ~mobject.graphing
+   ~mobject.light
    ~mobject.logo
    ~mobject.matrix
    ~mobject.mobject
@@ -18,6 +20,5 @@ Mobjects
    ~mobject.text
    ~mobject.three_d
    ~mobject.types
-   ~mobject.utils
    ~mobject.value_tracker
    ~mobject.vector_field

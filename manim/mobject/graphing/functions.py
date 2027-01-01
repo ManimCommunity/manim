@@ -13,19 +13,17 @@ from isosurfaces import plot_isoline
 
 from manim._config import config
 from manim.mobject.graphing.scale import LinearBase, _ScaleBase
-from manim.mobject.opengl.opengl_compatibility import ConvertToOpenGL
 from manim.mobject.types.vectorized_mobject import VMobject
+from manim.utils.color.manim_colors import PURE_YELLOW
 
 if TYPE_CHECKING:
     from typing import Any, Self
 
     from manim.typing import Point3D, Point3DLike
-    from manim.utils.color import ParsableManimColor
-
-from manim.utils.color import PURE_YELLOW
+    from manim.utils.color.core import ParsableManimColor
 
 
-class ParametricFunction(VMobject, metaclass=ConvertToOpenGL):
+class ParametricFunction(VMobject):
     """A parametric curve.
 
     Parameters
@@ -74,7 +72,7 @@ class ParametricFunction(VMobject, metaclass=ConvertToOpenGL):
                         1.2 * np.sin(u),
                         u * 0.05
                     ), color=RED, t_range = (-3*TAU, 5*TAU, 0.01)
-                ).set_shade_in_3d(True)
+                ).set_sort_by_depth(True)
                 axes = ThreeDAxes()
                 self.add(axes, curve1)
                 self.set_camera_orientation(phi=80 * DEGREES, theta=-60 * DEGREES)
@@ -180,10 +178,6 @@ class ParametricFunction(VMobject, metaclass=ConvertToOpenGL):
             self.make_smooth()
         return self
 
-    def init_points(self) -> Self:
-        self.generate_points()
-        return self
-
 
 class FunctionGraph(ParametricFunction):
     """A :class:`ParametricFunction` that spans the length of the scene by default.
@@ -238,7 +232,7 @@ class FunctionGraph(ParametricFunction):
         return self.parametric_function(x)
 
 
-class ImplicitFunction(VMobject, metaclass=ConvertToOpenGL):
+class ImplicitFunction(VMobject):
     def __init__(
         self,
         func: Callable[[float, float], float],
@@ -326,8 +320,4 @@ class ImplicitFunction(VMobject, metaclass=ConvertToOpenGL):
             self.add_points_as_corners(curve[1:])
         if self.use_smoothing:
             self.make_smooth()
-        return self
-
-    def init_points(self) -> Self:
-        self.generate_points()
         return self

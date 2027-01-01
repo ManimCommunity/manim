@@ -2,14 +2,9 @@
 
 from __future__ import annotations
 
-from manim.mobject.opengl.opengl_mobject import OpenGLMobject
-
-from .._config import config, logger
-from ..constants import RendererType
-from ..mobject import mobject
-from ..mobject.mobject import Group, Mobject
-from ..mobject.opengl import opengl_mobject
-from ..utils.rate_functions import linear, smooth
+from manim._config import logger
+from manim.mobject.mobject import Group, Mobject, _AnimationBuilder
+from manim.utils.rate_functions import linear, smooth
 
 __all__ = ["Animation", "Wait", "Add", "override_animation"]
 
@@ -108,10 +103,10 @@ class Animation:
 
     def __new__(
         cls,
-        mobject=None,
-        *args,
-        use_override=True,
-        **kwargs,
+        mobject: Mobject | None = None,
+        *args: Any,
+        use_override: bool = True,
+        **kwargs: Any,
     ) -> Self:
         if isinstance(mobject, Mobject) and use_override:
             func = mobject.animation_override_for(cls)
@@ -122,17 +117,17 @@ class Animation:
                     f"{type(mobject).__name__} mobjects. use_override = False can "
                     f" be used as keyword argument to prevent animation overriding.",
                 )
-                return anim
+                return anim  # type: ignore[no-any-return]
         return super().__new__(cls)
 
     def __init__(
         self,
-        mobject: Mobject | OpenGLMobject | None,
+        mobject: Mobject | None,
         lag_ratio: float = DEFAULT_ANIMATION_LAG_RATIO,
         run_time: float = DEFAULT_ANIMATION_RUN_TIME,
         rate_func: Callable[[float], float] = smooth,
         reverse_rate_function: bool = False,
-        name: str = None,
+        name: str | None = None,
         remover: bool = False,  # remove a mobject from the screen?
         suspend_mobject_updating: bool = True,
         introducer: bool = False,
@@ -150,14 +145,8 @@ class Animation:
         self.suspend_mobject_updating: bool = suspend_mobject_updating
         self.lag_ratio: float = lag_ratio
         self._on_finish: Callable[[Scene], None] = _on_finish
-        if config.renderer == RendererType.OPENGL:
-            self.starting_mobject: OpenGLMobject = OpenGLMobject()
-            self.mobject: OpenGLMobject = (
-                mobject if mobject is not None else OpenGLMobject()
-            )
-        else:
-            self.starting_mobject: Mobject = Mobject()
-            self.mobject: Mobject = mobject if mobject is not None else Mobject()
+        self.starting_mobject = Mobject()
+        self.mobject = mobject if mobject is not None else Mobject()
 
         if hasattr(self, "CONFIG"):
             logger.error(
@@ -183,7 +172,7 @@ class Animation:
     def _typecheck_input(self, mobject: Mobject | None) -> None:
         if mobject is None:
             logger.debug("Animation with empty mobject")
-        elif not isinstance(mobject, (Mobject, OpenGLMobject)):
+        elif not isinstance(mobject, Mobject):
             raise TypeError("Animation only works on Mobjects")
 
     def __str__(self) -> str:
@@ -260,11 +249,11 @@ class Animation:
         ):
             scene.add(self.mobject)
 
-    def create_starting_mobject(self) -> Mobject | OpenGLMobject:
+    def create_starting_mobject(self) -> Mobject:
         # Keep track of where the mobject starts
         return self.mobject.copy()
 
-    def get_all_mobjects(self) -> Sequence[Mobject | OpenGLMobject]:
+    def get_all_mobjects(self) -> Sequence[Mobject]:
         """Get all mobjects involved in the animation.
 
         Ordering must match the ordering of arguments to interpolate_submobject
@@ -277,10 +266,6 @@ class Animation:
         return self.mobject, self.starting_mobject
 
     def get_all_families_zipped(self) -> Iterable[tuple]:
-        if config.renderer == RendererType.OPENGL:
-            return zip(
-                *(mob.get_family() for mob in self.get_all_mobjects()), strict=False
-            )
         return zip(
             *(mob.family_members_with_points() for mob in self.get_all_mobjects()),
             strict=False,
@@ -349,9 +334,9 @@ class Animation:
         families = list(self.get_all_families_zipped())
         for i, mobs in enumerate(families):
             sub_alpha = self.get_sub_alpha(alpha, i, len(families))
-            self.interpolate_submobject(*mobs, sub_alpha)
+            self.interpolate_submobject(*mobs, sub_alpha)  # type: ignore[call-arg]
 
-    def interpolate_submobject(
+    def interpolate_submobject(  # type: ignore[empty-body]
         self,
         submobject: Mobject,
         starting_submobject: Mobject,
@@ -492,7 +477,7 @@ class Animation:
         return self.introducer
 
     @classmethod
-    def __init_subclass__(cls, **kwargs) -> None:
+    def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
 
         cls._original__init__ = cls.__init__
@@ -500,7 +485,7 @@ class Animation:
     _original__init__ = __init__  # needed if set_default() is called with no kwargs directly from Animation
 
     @classmethod
-    def set_default(cls, **kwargs) -> None:
+    def set_default(cls, **kwargs: Any) -> None:
         """Sets the default values of keyword arguments.
 
         If this method is called without any additional keyword
@@ -535,14 +520,12 @@ class Animation:
 
         """
         if kwargs:
-            cls.__init__ = partialmethod(cls.__init__, **kwargs)
+            cls.__init__ = partialmethod(cls.__init__, **kwargs)  # type: ignore[assignment]
         else:
             cls.__init__ = cls._original__init__
 
 
-def prepare_animation(
-    anim: Animation | mobject._AnimationBuilder | opengl_mobject._AnimationBuilder,
-) -> Animation:
+def prepare_animation(anim: Animation | _AnimationBuilder) -> Animation:
     r"""Returns either an unchanged animation, or the animation built
     from a passed animation factory.
 
@@ -569,10 +552,7 @@ def prepare_animation(
         TypeError: Object 42 cannot be converted to an animation
 
     """
-    if isinstance(anim, mobject._AnimationBuilder):
-        return anim.build()
-
-    if isinstance(anim, opengl_mobject._AnimationBuilder):
+    if isinstance(anim, _AnimationBuilder):
         return anim.build()
 
     if isinstance(anim, Animation):
@@ -610,17 +590,15 @@ class Wait(Animation):
         stop_condition: Callable[[], bool] | None = None,
         frozen_frame: bool | None = None,
         rate_func: Callable[[float], float] = linear,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> None:
         if stop_condition and frozen_frame:
             raise ValueError("A static Wait animation cannot have a stop condition.")
 
         self.duration: float = run_time
         self.stop_condition = stop_condition
-        self.is_static_wait: bool = frozen_frame
+        self.is_static_wait: bool | None = frozen_frame
         super().__init__(None, run_time=run_time, rate_func=rate_func, **kwargs)
-        # quick fix to work in opengl setting:
-        self.mobject.shader_wrapper_list = []
 
     def begin(self) -> None:
         pass
@@ -761,8 +739,8 @@ def override_animation(
 
     """
 
-    def decorator(func):
-        func._override_animation = animation_class
+    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+        func._override_animation = animation_class  # type: ignore[attr-defined]
         return func
 
     return decorator
