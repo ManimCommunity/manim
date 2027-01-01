@@ -61,6 +61,8 @@ screen, simply call the :meth:`~.Scene.remove` method from the containing
 :class:`.Scene`.
 
 .. manim:: CreatingMobjects
+    :title: None
+    :hide_levels: 2
 
     class CreatingMobjects(Scene):
         def construct(self):
@@ -79,6 +81,8 @@ some mobjects to it.  This script generates a static picture that displays a
 circle, a square, and a triangle:
 
 .. manim:: Shapes
+    :title: None
+    :hide_levels: 2
 
     class Shapes(Scene):
         def construct(self):
@@ -110,6 +114,8 @@ There are many other possible ways to place mobjects on the screen, for example
 ``MobjectPlacement`` uses all three.
 
 .. manim:: MobjectPlacement
+    :title: None
+    :hide_levels: 2
 
     class MobjectPlacement(Scene):
         def construct(self):
@@ -157,6 +163,8 @@ Styling mobjects
 The following scene changes the default aesthetics of the mobjects.
 
 .. manim:: MobjectStyling
+    :title: None
+    :hide_levels: 2
 
     class MobjectStyling(Scene):
         def construct(self):
@@ -192,6 +200,8 @@ The next scene is exactly the same as the ``MobjectStyling`` scene from the
 previous section, except for exactly one line.
 
 .. manim:: MobjectZOrder
+    :title: None
+    :hide_levels: 2
 
     class MobjectZOrder(Scene):
         def construct(self):
@@ -224,6 +234,8 @@ At the heart of manim is animation.  Generally, you can add an animation to
 your scene by calling the :meth:`~.Scene.play` method.
 
 .. manim:: SomeAnimations
+    :title: None
+    :hide_levels: 2
 
     class SomeAnimations(Scene):
         def construct(self):
@@ -259,6 +271,8 @@ the use of :meth:`.animate`.
 
 .. manim:: AnimateExample
     :ref_classes: Animation
+    :title: None
+    :hide_levels: 2
 
     class AnimateExample(Scene):
         def construct(self):
@@ -284,6 +298,8 @@ By default, any animation passed to :meth:`play` lasts for exactly one second.
 Use the :code:`run_time` argument to control the duration.
 
 .. manim:: RunTime
+    :title: None
+    :hide_levels: 2
 
     class RunTime(Scene):
         def construct(self):
@@ -339,6 +355,7 @@ Once you have defined your ``Count`` animation, you can play it in your :class:`
 .. manim:: CountingScene
     :ref_classes: Animation DecimalNumber
     :ref_methods: Animation.interpolate_mobject Scene.play
+    :title: None
 
     class Count(Animation):
         def __init__(self, number: DecimalNumber, start: float, end: float, **kwargs) -> None:
@@ -409,6 +426,8 @@ Transforming mobjects into other mobjects
 It is also possible to transform a mobject into another mobject like this:
 
 .. manim:: ExampleTransform
+    :title: None
+    :hide_levels: 3
 
     class ExampleTransform(Scene):
         def construct(self):
@@ -426,6 +445,8 @@ Here it might help to use the `flip` function and reposition the points via the
 function of numpy:
 
 .. manim:: ExampleRotation
+    :title: None
+    :hide_levels: 3
 
     class ExampleRotation(Scene):
         def construct(self):
