@@ -364,6 +364,32 @@ def test_angle_parallel_lines_returns_empty():
     assert angle2.get_value() == 0
 
 
+def test_angle_value_updates_after_become():
+    # Regression test for https://github.com/ManimCommunity/manim/issues/4512
+    # always_redraw refreshes a mobject via become(), which only copied
+    # points/colors/submobjects, so get_value() kept the initial angle.
+    from manim import PI, always_redraw
+
+    line1 = Line(LEFT, RIGHT)
+    line2 = Line(DOWN, UP)
+    angle = always_redraw(lambda: Angle(line1, line2))
+    assert angle.get_value(degrees=True) == pytest.approx(90)
+
+    line1.rotate(PI / 4)
+    angle.update(0)
+    assert angle.get_value(degrees=True) == pytest.approx(45)
+
+    angle.become(Angle(Line(LEFT, RIGHT), Line(DOWN, UP), other_angle=True))
+    assert angle.get_value(degrees=True) == pytest.approx(-270)
+
+
+def test_right_angle_get_value():
+    from manim import RightAngle
+
+    right_angle = RightAngle(Line(LEFT, RIGHT), Line(DOWN, UP))
+    assert right_angle.get_value(degrees=True) == pytest.approx(90)
+
+
 def test_angle_non_xy_lines_raise():
     l1 = Line([0, 0, 1], [1, 0, 1])
     l2 = Line([0, 0, 1], [0, 1, 1])
