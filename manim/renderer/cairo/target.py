@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Hashable
+from collections.abc import Hashable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeAlias
@@ -141,6 +142,7 @@ class _CairoRenderTarget:
             (settings.pixel_height, settings.pixel_width, 4),
             dtype=np.uint8,
         )
+        self._pixels_opaque: bool | None = False
         self._current_background: BackgroundKey | None = None
         self._background = np.zeros_like(self._pixels)
         self._context_key: tuple[float, ...] | None = None
@@ -160,6 +162,9 @@ class _CairoRenderTarget:
     @property
     def pixels(self) -> RGBAPixelArray:
         self._ensure_open()
+        # The caller can write to the returned array. Recheck opacity if a
+        # vector batch follows (point clouds can replace pixels directly).
+        self._pixels_opaque = None
         return self._pixels
 
     @property
@@ -184,10 +189,17 @@ class _CairoRenderTarget:
             self._background = self._load_background(config)
             self._current_background = key
         np.copyto(self._pixels, self._background)
+        # A solid background has one alpha; avoid scanning a frame per draw.
+        self._pixels_opaque = (
+            bool(self._background[0, 0, 3] == 255)
+            if config.background_image is None
+            else None
+        )
 
     def clear(self) -> None:
         """Clear this target to transparent black without allocating an array."""
         self.pixels.fill(0)
+        self._pixels_opaque = False
 
     def set_pixels(self, pixels: RGBAPixelArray) -> None:
         self._ensure_open()
@@ -199,6 +211,7 @@ class _CairoRenderTarget:
         if pixels.dtype != np.uint8:
             raise TypeError("Cairo target pixels must use uint8.")
         np.copyto(self._pixels, pixels)
+        self._pixels_opaque = None
 
     def get_context(self, camera: CameraState) -> cairo.Context:
         self._ensure_open()
@@ -235,6 +248,53 @@ class _CairoRenderTarget:
         self._context = context
         self._context_key = view_key
         return context
+
+    @contextmanager
+    def vector_context(self, camera: CameraState) -> Iterator[cairo.Context]:
+        """Draw a batch of vectors without exposing premultiplied RGB to callers."""
+        context = self.get_context(camera)
+        opaque = self._pixels_opaque
+        if opaque is None:
+            opaque = bool(self._pixels[:, :, 3].min() == 255)
+        if opaque:
+            # Source-over keeps an opaque destination opaque, so Cairo and
+            # straight RGBA have the same representation here.
+            yield context
+            return
+
+        # Keep the target in straight RGBA for PIL, camera views and PNG
+        # output. Draw vectors onto a transparent Cairo surface, where their
+        # premultiplied colors are valid, then composite the completed batch.
+        context.push_group()
+        surface = context.get_group_target()
+        try:
+            yield context
+        finally:
+            context.pop_group()
+
+        assert isinstance(surface, cairo.ImageSurface)
+        surface.flush()
+        # Limit conversion and composition to pixels the batch actually drew.
+        layer = Image.frombuffer(
+            "RGBa",
+            self._size,
+            np.frombuffer(surface.get_data(), dtype=np.uint8),
+            "raw",
+            "RGBa",
+            surface.get_stride(),
+            1,
+        )
+        bounds = layer.getbbox()
+        if bounds is not None:
+            x0, y0, x1, y1 = bounds
+            context.get_target().flush()
+            dst = self._pixels[y0:y1, x0:x1]
+            dst[:] = np.asarray(
+                Image.alpha_composite(
+                    Image.fromarray(dst), layer.crop(bounds).convert("RGBA")
+                )
+            )
+            context.get_target().mark_dirty()
 
     def field_pattern(self, field: RColorField) -> cairo.SurfacePattern:
         """The grid of a color field as a premultiplied pattern placed in scene
