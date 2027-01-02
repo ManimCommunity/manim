@@ -46,6 +46,8 @@ embedded alpha, even when the opacity is zero.
 
 .. manim:: PaintsExample
     :save_last_frame:
+    :title: None
+    :hide_levels: 1
 
     class PaintsExample(Scene):
         def construct(self) -> None:
@@ -86,6 +88,8 @@ Moving, trimming or transforming the mobject shows other colors, and a moving
 camera keeps the colors where they are in the scene.
 
 .. manim:: ColorFieldExample
+    :title: None
+    :hide_levels: 1
 
     class ColorFieldExample(Scene):
         def construct(self) -> None:
@@ -148,6 +152,8 @@ two exceptions:
 .. manim:: MaterialsExample
     :save_last_frame:
     :renderer: opengl
+    :title: None
+    :hide_levels: 1
 
     class MaterialsExample(ThreeDScene):
         def construct(self) -> None:
@@ -185,6 +191,8 @@ plain :class:`.Scene` has no light.
 
 .. manim:: LightsExample
     :renderer: opengl
+    :title: None
+    :hide_levels: 1
 
     class LightsExample(ThreeDScene):
         def construct(self) -> None:

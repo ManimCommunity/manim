@@ -118,6 +118,7 @@ Index
    examples
    installation
    tutorials_guides
+   quick_references
    reference
    plugins
    changelog
