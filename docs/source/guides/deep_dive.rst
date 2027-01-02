@@ -777,8 +777,8 @@ The initialization of animations actually is not very exciting,
 ``Animation.__init__`` merely sets the ``run_time``, and
 ``MobjectAnimation.__init__`` additionally sets the ``mobject``
 attribute to the mobject the animation is attached to.
-Animations that change each part of the mobject, like :class:`.Transform`
-and :class:`.Create`, extend :class:`.LaggedAnimation`. Once such an animation
+Animations that can change the parts of the mobject one after another, like
+:class:`.Create`, extend :class:`.LaggedAnimation`. Once such an animation
 is played, its ``starting_mobject`` attribute holds an unmodified copy of the
 mobject.
 

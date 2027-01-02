@@ -55,15 +55,10 @@ def pair():
         ApplyWave,
         Create,
         DrawBorderThenFill,
-        FadeIn,
-        FadeOut,
-        Rotate,
         ShowPassingFlash,
         Wiggle,
         Write,
         lambda pair, **kwargs: Homotopy(lambda *p: p[:3], pair, **kwargs),
-        lambda pair, **kwargs: Transform(pair, pair.copy(), **kwargs),
-        lambda pair, **kwargs: pair.animate(**kwargs).shift(RIGHT).build(),
     ],
 )
 def test_submobjects_are_animated_one_after_another(pair, make):
@@ -75,8 +70,6 @@ def test_submobjects_are_animated_one_after_another(pair, make):
 def test_animations_that_change_the_progress_of_submobjects(pair):
     uncreate = Uncreate(pair, lag_ratio=1)
     assert [uncreate.get_sub_alpha(0.25, i, 2) for i in range(2)] == [0.5, 1]
-    indicate = Indicate(pair, lag_ratio=1)
-    assert [indicate.get_sub_alpha(0.25, i, 2) for i in range(2)] == [1, 0]
 
 
 @pytest.mark.parametrize("group", [AnimationGroup, LaggedStart, Succession])
@@ -89,7 +82,11 @@ def test_groups_have_a_lag_ratio(group):
 @pytest.mark.parametrize(
     "make",
     [
+        FadeIn,
+        FadeOut,
+        Indicate,
         MobjectAnimation,
+        Rotate,
         Rotating,
         ShowIncreasingSubsets,
         SpiralIn,
@@ -100,8 +97,10 @@ def test_groups_have_a_lag_ratio(group):
         lambda pair, **kwargs: MoveAlongPath(pair, Line(), **kwargs),
         lambda pair, **kwargs: PhaseFlow(lambda p: p, pair, **kwargs),
         lambda pair, **kwargs: Smooth(FadeIn(pair), **kwargs),
+        lambda pair, **kwargs: Transform(pair, pair.copy(), **kwargs),
         lambda pair, **kwargs: UpdateFromFunc(pair, lambda m: m, **kwargs),
         lambda pair, **kwargs: Wait(**kwargs),
+        lambda pair, **kwargs: pair.animate(**kwargs).shift(RIGHT).build(),
     ],
 )
 def test_other_animations_have_none(pair, make):

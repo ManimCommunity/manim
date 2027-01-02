@@ -153,9 +153,9 @@ def test_laggedstartmap_only_passes_kwargs_to_subanimations():
         lag_ratio=0.3,
     )
 
+    # FadeIn would raise a TypeError if the lag_ratio was passed to it.
     assert animation.lag_ratio == 0.3
     for subanimation in animation.animations:
-        assert subanimation.lag_ratio == 0
         assert subanimation.shift_vector is UP
 
 

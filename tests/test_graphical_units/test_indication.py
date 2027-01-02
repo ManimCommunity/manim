@@ -42,6 +42,7 @@ def test_ShowPassingFlash(scene):
     flash = square.copy()
     scene.add(flash)
     scene.play(ShowPassingFlash(flash))
+    scene.remove(flash)
 
 
 @frames_comparison(last_frame=False)

@@ -148,6 +148,7 @@ def test_FadeInAndOut(scene):
     annotation.become(Square(color=RED).rotate(PI / 4))
     scene.add(annotation)
     scene.play(FadeOut(square))
+    scene.remove(square)
 
 
 @frames_comparison

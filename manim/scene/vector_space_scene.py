@@ -533,8 +533,8 @@ class VectorScene(Scene):
         self.wait()
         self.add(brackets)
         self.play(
-            Transform(x_coord_start, x_coord, lag_ratio=0),
-            Transform(y_coord_start, y_coord, lag_ratio=0),
+            Transform(x_coord_start, x_coord),
+            Transform(y_coord_start, y_coord),
             Write(brackets, run_time=1),
         )
         self.wait()
@@ -1088,7 +1088,7 @@ class LinearTransformationScene(VectorScene):
             # start.copy() gives a VGroup of Vectors
             self.ghost_vectors.add(start.copy().fade(0.7))
             self.add(self.ghost_vectors[-1])
-        return Transform(start, target, lag_ratio=0)
+        return Transform(start, target)
 
     def get_moving_mobject_movement(self, func: MappingFunction) -> Transform:
         """

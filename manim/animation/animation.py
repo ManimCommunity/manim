@@ -303,7 +303,6 @@ class LaggedAnimation(MobjectAnimation):
         self,
         submobject: Mobject,
         starting_submobject: Mobject,
-        # target_copy: Mobject, #Todo: fix - signature of interpolate_submobject differs in Transform().
         alpha: float,
     ) -> Animation:
         # Typically implemented by subclass

@@ -38,14 +38,18 @@ class _FrameChecker(_RunListener):
             self.check(frame.pixels())
 
     def check_end(self) -> None:
-        """Go to the end of the last play, and check that state too.
+        """Check the state after the last play too.
 
-        The frames of a play end one frame before its end.
+        The frames of a play end one frame before its end. The animation is already
+        finished, so only the updaters are brought to the end of the play.
         """
         if self._last is None:
             return
         play, offset = self._last
-        self._manager._loop._update(play, play.run_time, play.run_time - offset)
+        scene = self._manager.scene
+        dt = play.run_time - offset
+        scene.update_mobjects(dt)
+        scene.update_self(dt)
         if self._tester is not None:
             self.check(np.asarray(self._manager.get_image()))
 

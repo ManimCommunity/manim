@@ -141,7 +141,7 @@ class FadeIn(_Fade):
         super().__init__(*mobjects, **kwargs)
 
     def create_target(self) -> Mobject:
-        return self.mobject
+        return self.mobject.copy()
 
     def create_starting_mobject(self) -> Mobject:
         return self._create_faded_mobject(fadeIn=True)
@@ -197,5 +197,5 @@ class FadeOut(_Fade):
         return self._create_faded_mobject(fadeIn=False)
 
     def finish(self) -> None:
-        super().finish()
         self.interpolate(0)
+        super().finish()

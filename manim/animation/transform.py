@@ -26,12 +26,12 @@ __all__ = [
 
 import inspect
 import types
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from manim.animation.animation import LaggedAnimation
+from manim.animation.animation import DEFAULT_ANIMATION_RUN_TIME, MobjectAnimation
 from manim.constants import (
     DEFAULT_POINTWISE_FUNCTION_RUN_TIME,
     DEGREES,
@@ -44,10 +44,10 @@ from manim.utils.paths import path_along_arc, path_along_circles
 
 if TYPE_CHECKING:
     from manim.scene.scene import Scene
-    from manim.typing import Point3DLike, Point3DLike_Array
+    from manim.typing import PathFuncType, Point3DLike_Array
 
 
-class Transform(LaggedAnimation):
+class Transform(MobjectAnimation):
     """A Transform transforms a Mobject into a target Mobject.
 
     Parameters
@@ -59,19 +59,7 @@ class Transform(LaggedAnimation):
     path_func
         A function defining the path that the points of the ``mobject`` are being moved
         along until they match the points of the ``target_mobject``, see :mod:`.utils.paths`.
-    path_arc
-        The arc angle (in radians) that the points of ``mobject`` will follow to reach
-        the points of the target if using a circular path arc, see ``path_arc_centers``.
-        See also :func:`manim.utils.paths.path_along_arc`.
-    path_arc_axis
-        The axis to rotate along if using a circular path arc, see ``path_arc_centers``.
-    path_arc_centers
-        The center of the circular arcs along which the points of ``mobject`` are
-        moved by the transformation.
-
-        If this is set and ``path_func`` is not set, then a ``path_along_circles`` path will be generated
-        using the ``path_arc`` parameters and stored in ``path_func``. If ``path_func`` is set, this and the
-        other ``path_arc`` fields are set as attributes, but a ``path_func`` is not generated from it.
+        By default, they move in a straight line.
     replace_mobject_with_target_in_scene
         Controls which mobject is replaced when the transformation is complete.
 
@@ -80,12 +68,8 @@ class Transform(LaggedAnimation):
     scene
         The scene that contains ``mobject``, usually ``self``. Only needed if
         ``replace_mobject_with_target_in_scene`` is ``True``.
-    lag_ratio
-        When the transformation of the next submobject starts, relative to the duration of
-        the current one. By default, all are transformed together. This does not change
-        the run time of the whole animation.
-    kwargs
-        Further keyword arguments passed to :class:`.Animation`.
+    run_time
+        The duration of the animation in seconds.
 
     Examples
     --------
@@ -123,36 +107,11 @@ class Transform(LaggedAnimation):
                         desc.set_z_index(2),
                         left_c.set_z_index(3),
                     )
-                    anims.append(Transform(left_c, right_c, path_arc=angle * DEGREES))
+                    path_func = path_along_arc(angle * DEGREES)
+                    anims.append(Transform(left_c, right_c, path_func=path_func))
 
                 self.play(*anims, run_time=2)
                 self.wait()
-
-    .. manim:: LagRatios
-
-        class LagRatios(Scene):
-            def construct(self):
-                ratios = [0, 0.1, 0.5, 1, 2]  # demonstrated lag_ratios
-
-                # Create dot groups
-                group = VGroup(*[Dot() for _ in range(4)]).arrange_submobjects()
-                groups = VGroup(*[group.copy() for _ in ratios]).arrange_submobjects(buff=1)
-                self.add(groups)
-
-                # Label groups
-                self.add(Text("lag_ratio = ", font_size=36).next_to(groups, UP, buff=1.5))
-                for group, ratio in zip(groups, ratios):
-                    self.add(Text(str(ratio), font_size=36).next_to(group, UP))
-
-                #Animate groups with different lag_ratios
-                self.play(AnimationGroup(*[
-                    group.animate(lag_ratio=ratio, run_time=1.5).shift(DOWN * 2)
-                    for group, ratio in zip(groups, ratios)
-                ]))
-
-                # lag_ratio also works recursively on nested submobjects:
-                self.add(groups)
-                self.play(groups.animate(run_time=1, lag_ratio=0.1).shift(UP * 2))
 
     See also
     --------
@@ -161,134 +120,72 @@ class Transform(LaggedAnimation):
 
     def __init__(
         self,
-        mobject: Mobject | None,
+        mobject: Mobject,
         target_mobject: Mobject | None = None,
-        path_func: Callable | None = None,
+        *,
+        path_func: PathFuncType | None = None,
         path_arc: float = 0,
         path_arc_axis: np.ndarray = OUT,
-        path_arc_centers: Point3DLike | Point3DLike_Array | None = None,
+        path_arc_centers: Point3DLike_Array | None = None,
         replace_mobject_with_target_in_scene: bool = False,
-        *,
         scene: Scene | None = None,
-        **kwargs,
+        run_time: float = DEFAULT_ANIMATION_RUN_TIME,
     ) -> None:
         if replace_mobject_with_target_in_scene and scene is None:
-            raise ValueError(
-                "Pass the scene to replace the mobject with its target, e.g. scene=self."
-            )
-        self.scene = scene
-        self.path_arc_axis: np.ndarray = path_arc_axis
-        self.path_arc_centers: Point3DLike | Point3DLike_Array | None = path_arc_centers
-        self.path_arc: float = path_arc
-
-        # path_func is a property a few lines below so it doesn't need to be set in any case
-        if path_func is not None:
-            self.path_func: Callable = path_func
-        elif self.path_arc_centers is not None:
-            self.path_func = path_along_circles(
-                path_arc,
-                self.path_arc_centers,
-                self.path_arc_axis,
-            )
-
-        self.replace_mobject_with_target_in_scene: bool = (
-            replace_mobject_with_target_in_scene
-        )
-        self.target_mobject: Mobject = (
+            msg = "Requires the scene to replace the mobject with its target."
+            raise ValueError(msg)
+        super().__init__(mobject, run_time=run_time)
+        self.target_mobject = (
             target_mobject if target_mobject is not None else Mobject()
         )
-        super().__init__(mobject, **kwargs)
-
-    @property
-    def path_arc(self) -> float:
-        return self._path_arc
-
-    @path_arc.setter
-    def path_arc(self, path_arc: float) -> None:
-        self._path_arc = path_arc
-        self._path_func = path_along_arc(
-            arc_angle=self._path_arc,
-            axis=self.path_arc_axis,
-        )
-
-    @property
-    def path_func(
-        self,
-    ) -> Callable[
-        [Iterable[np.ndarray], Iterable[np.ndarray], float],
-        Iterable[np.ndarray],
-    ]:
-        return self._path_func
-
-    @path_func.setter
-    def path_func(
-        self,
-        path_func: Callable[
-            [Iterable[np.ndarray], Iterable[np.ndarray], float],
-            Iterable[np.ndarray],
-        ],
-    ) -> None:
-        if path_func is not None:
-            self._path_func = path_func
+        self.path_func = path_func
+        self.path_arc = path_arc
+        self.path_arc_axis = path_arc_axis
+        self.path_arc_centers = path_arc_centers
+        self.replace_mobject_with_target_in_scene = replace_mobject_with_target_in_scene
+        self.scene = scene
 
     def begin(self) -> None:
-        # Use a copy of target_mobject for the align_data
-        # call so that the actual target_mobject stays
-        # preserved.
-        self.target_mobject = self.create_target()
-        self.target_copy = self.target_mobject.copy()
-        # Note, this potentially changes the structure
-        # of both mobject and target_mobject
-        self.mobject.align_data(self.target_copy)
-        super().begin()
+        self._target_copy = self.create_target()
+        self.mobject.align_data(self._target_copy)
+        self._starting_copy = self.create_starting_mobject()
 
-    def create_target(self) -> Mobject:
-        # Has no meaningful effect here, but may be useful
-        # in subclasses
-        return self.target_mobject
+        self._path_func = (
+            self.path_func
+            if self.path_func is not None
+            else path_along_circles(
+                self.path_arc, self.path_arc_centers, self.path_arc_axis
+            )
+            if self.path_arc_centers is not None
+            else path_along_arc(self.path_arc, self.path_arc_axis)
+        )
+        self._submobjects = list(
+            zip(
+                self.mobject.family_members_with_points(),
+                self._starting_copy.family_members_with_points(),
+                self._target_copy.family_members_with_points(),
+                strict=True,
+            )
+        )
+
+    def interpolate(self, alpha: float) -> None:
+        for sub_mob, sub_start, sub_target in self._submobjects:
+            sub_mob.interpolate(sub_start, sub_target, alpha, self._path_func)
 
     def finish(self) -> None:
-        super().finish()
         if self.replace_mobject_with_target_in_scene:
-            scene = self.scene
-            assert scene is not None
-            shown = scene.get_mobject_family_members()
-            if self.mobject not in shown and any(
-                submobject in shown for submobject in self.mobject.get_family()
-            ):
-                # The scene contains submobjects without the mobject itself, for example
-                # those of a group that was only made for this animation.
-                scene.add(self.mobject)
-            scene.replace(self.mobject, self.target_mobject)
+            assert self.scene is not None
+            self.scene.replace(self.mobject, self.target_mobject)
+        del self._starting_copy, self._target_copy, self._path_func, self._submobjects
 
     def get_mobjects(self) -> list[Mobject]:
         return [self.mobject, self.target_mobject]
 
-    def get_all_mobjects(self) -> Sequence[Mobject]:
-        return [
-            self.mobject,
-            self.starting_mobject,
-            self.target_mobject,
-            self.target_copy,
-        ]
+    def create_starting_mobject(self) -> Mobject:
+        return self.mobject.copy()
 
-    def get_all_families_zipped(self) -> Iterable[tuple]:  # more precise typing?
-        mobs = [
-            self.mobject,
-            self.starting_mobject,
-            self.target_copy,
-        ]
-        return zip(*(mob.family_members_with_points() for mob in mobs), strict=True)
-
-    def interpolate_submobject(
-        self,
-        submobject: Mobject,
-        starting_submobject: Mobject,
-        target_copy: Mobject,
-        alpha: float,
-    ) -> Transform:
-        submobject.interpolate(starting_submobject, target_copy, alpha, self.path_func)
-        return self
+    def create_target(self) -> Mobject:
+        return self.target_mobject.copy()
 
 
 class ReplacementTransform(Transform):
@@ -490,7 +387,7 @@ class ApplyMethod(Transform):
             )
         assert isinstance(method.__self__, Mobject)
 
-    def create_target(self) -> Mobject:
+    def begin(self) -> None:
         method = self.method
         # Make sure it's a list so that args.pop() works
         args = list(self.method_args)
@@ -499,9 +396,9 @@ class ApplyMethod(Transform):
             method_kwargs = args.pop()
         else:
             method_kwargs = {}
-        target = method.__self__.copy()
-        method.__func__(target, *args, **method_kwargs)
-        return target
+        self.target_mobject = self.mobject.copy()
+        method.__func__(self.target_mobject, *args, **method_kwargs)
+        super().begin()
 
 
 class ApplyPointwiseFunction(ApplyMethod):
@@ -638,13 +535,14 @@ class ApplyFunction(Transform):
         self.function = function
         super().__init__(mobject, **kwargs)
 
-    def create_target(self) -> Any:
+    def begin(self) -> None:
         target = self.function(self.mobject.copy())
         if not isinstance(target, Mobject):
             raise TypeError(
                 "Functions passed to ApplyFunction must return object of type Mobject",
             )
-        return target
+        self.target_mobject = target
+        super().begin()
 
 
 class ApplyMatrix(ApplyPointwiseFunction):
@@ -707,11 +605,6 @@ class ApplyComplexFunction(ApplyMethod):
         method = mobject.apply_complex_function
         super().__init__(method, function, **kwargs)
 
-    def _init_path_func(self) -> None:
-        func1 = self.function(complex(1))
-        self.path_arc = np.log(func1).imag
-        super()._init_path_func()
-
 
 ###
 
@@ -757,12 +650,13 @@ class CyclicReplace(Transform):
             self.group = Group(*mobjects)
         super().__init__(self.group, path_arc=path_arc, **kwargs)
 
-    def create_target(self) -> Group | VGroup:
+    def begin(self) -> None:
         target = self.group.copy()
         cycled_targets = [target[-1], *target[:-1]]
         for m1, m2 in zip(cycled_targets, self.group, strict=True):
             m1.move_to(m2)
-        return target
+        self.target_mobject = target
+        super().begin()
 
 
 class Swap(CyclicReplace):
@@ -849,7 +743,7 @@ class FadeTransform(Transform):
         self.stretch = stretch
         self.dim_to_match = dim_to_match
         group = Group(mobject, target_mobject.copy())
-        super().__init__(group, scene=scene, **kwargs)
+        super().__init__(group, group, scene=scene, **kwargs)
 
     def begin(self):
         """Initial setup for the animation.
@@ -862,16 +756,22 @@ class FadeTransform(Transform):
         self.source_copy = self.mobject[0].copy()
         self.mobject[1].become(self.to_add_on_completion)
         self.align_parts()
-        self.ending_mobject = self.mobject.copy()
-        LaggedAnimation.begin(self)
-        # Both 'start' and 'end' consists of the source and target mobjects.
-        # At the start, the target should be faded replacing the source,
-        # and at the end it should be the other way around.
-        start, end = self.starting_mobject, self.ending_mobject
-        for m0, m1 in ((start[1], start[0]), (end[0], end[1])):
-            self.ghost_to(m0, m1)
+        super().begin()
         # The copy of the target; the scene has to contain the source already.
         self.scene.add(self.mobject[1])
+
+    # Both the start and the end consist of the source and target mobjects.
+    # At the start, the target should be faded replacing the source,
+    # and at the end it should be the other way around.
+    def create_starting_mobject(self) -> Mobject:
+        start = super().create_starting_mobject()
+        self.ghost_to(start[1], start[0])
+        return start
+
+    def create_target(self) -> Mobject:
+        end = super().create_target()
+        self.ghost_to(end[0], end[1])
+        return end
 
     def align_parts(self) -> None:
         """Give the source and the copy of the target the same structure, if needed."""
@@ -887,17 +787,8 @@ class FadeTransform(Transform):
             source.replace(target, stretch=self.stretch, dim_to_match=self.dim_to_match)
         source.set_opacity(0)
 
-    def get_all_mobjects(self) -> Sequence[Mobject]:
-        return [
-            self.mobject,
-            self.starting_mobject,
-            self.ending_mobject,
-        ]
-
-    def get_all_families_zipped(self):
-        return LaggedAnimation.get_all_families_zipped(self)
-
     def finish(self) -> None:
+        super().finish()
         self.scene.remove(*self.mobject.get_family())
         self.mobject[0].become(self.source_copy)
         self.scene.add(self.to_add_on_completion)

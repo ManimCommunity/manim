@@ -139,13 +139,13 @@ class FocusOn(Transform):
         self.scene.remove(self.mobject)
 
     def create_target(self) -> Dot:
-        little_dot = Dot(radius=0)
-        little_dot.set_fill(self.color, opacity=self.opacity)
-        return little_dot
+        self._little_dot = Dot(radius=0)
+        self._little_dot.set_fill(self.color, opacity=self.opacity)
+        return self._little_dot
 
     def interpolate(self, alpha: float) -> None:
         # The focus point can be a mobject that moves.
-        self.target_copy.move_to(self.focus_point)
+        self._target_copy.move_to(self.focus_point)
         super().interpolate(alpha)
 
 
@@ -192,8 +192,8 @@ class Indicate(Transform):
         target.set_color(self.color)
         return target
 
-    def get_sub_alpha(self, alpha: float, index: int, num_submobjects: int) -> float:
-        return there_and_back(super().get_sub_alpha(alpha, index, num_submobjects))
+    def interpolate(self, alpha: float) -> None:
+        super().interpolate(there_and_back(alpha))
 
 
 class Flash(AnimationGroup):

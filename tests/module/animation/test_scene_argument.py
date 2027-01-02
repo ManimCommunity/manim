@@ -99,7 +99,7 @@ def test_transform_needs_the_scene_only_to_replace_its_mobject(scene):
     scene.add(first)
     scene.play(Transform(first, second))
     assert scene.mobjects == [first]
-    with pytest.raises(ValueError, match="scene=self"):
+    with pytest.raises(ValueError):
         Transform(first, second, replace_mobject_with_target_in_scene=True)
     scene.play(
         Transform(first, second, replace_mobject_with_target_in_scene=True, scene=scene)

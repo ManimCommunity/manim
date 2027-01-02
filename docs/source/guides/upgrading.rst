@@ -482,18 +482,46 @@ Only some animations have a lag_ratio
 -------------------------------------
 
 The ``lag_ratio`` argument and attribute of :class:`.Animation` are removed. The
-animations that make use of it keep it: :class:`.Transform`, :class:`.Create`,
-:class:`.ShowPassingFlash`, :class:`.DrawBorderThenFill`, :class:`.Homotopy`,
-:class:`.Wiggle` and their subclasses, such as :class:`.FadeIn` and :class:`.Write`, as
-well as :class:`.AnimationGroup` and its subclasses. ``mobject.animate(lag_ratio=...)``
-works as before, too.
+animations that make use of it keep it: :class:`.Create`, :class:`.ShowPassingFlash`,
+:class:`.DrawBorderThenFill`, :class:`.Homotopy`, :class:`.Wiggle` and their subclasses,
+such as :class:`.Write`, as well as :class:`.AnimationGroup` and its subclasses.
+
+:class:`.Transform` and its subclasses, such as :class:`.FadeIn`, :class:`.FadeOut`,
+:class:`.Rotate` and :class:`.Indicate`, no longer have a ``lag_ratio``, and neither does
+``mobject.animate``. Animate the parts of the mobject in a :class:`.LaggedStart` instead:
+
+.. code-block:: python
+
+    # before
+    self.play(FadeIn(group, lag_ratio=0.5))
+    self.play(group.animate(lag_ratio=0.5).shift(UP))
+
+    # after
+    self.play(LaggedStart(*[FadeIn(part) for part in group], lag_ratio=0.5))
+    self.play(LaggedStart(*[part.animate.shift(UP) for part in group], lag_ratio=0.5))
 
 The others, for example :class:`.Rotating`, :class:`.MoveAlongPath`, :class:`.SpiralIn`
 and :class:`.UpdateFromFunc`, used to ignore a ``lag_ratio``. Now they raise a
 ``TypeError`` for it, so leave it out.
 
 If you have an animation of your own that implements ``interpolate_submobject``, extend
-:class:`.LaggedAnimation`. Other animations no longer call this method.
+:class:`.LaggedAnimation`. Other animations, including :class:`.Transform`, no longer call
+this method.
+
+Transform is simpler
+--------------------
+
+- All arguments of :class:`.Transform` after ``target_mobject`` are keyword-only, including
+  ``path_func``.
+- The path is made when the animation begins. Until then, you can change ``path_func``,
+  ``path_arc``, ``path_arc_axis`` and ``path_arc_centers``. A ``path_func`` takes
+  precedence over the others.
+- ``starting_mobject`` and ``target_copy`` are removed. In a subclass, override
+  ``create_starting_mobject()`` and ``create_target()`` to change the start and the end.
+  Both have to return a new mobject, not ``self.mobject``.
+- A mobject that is replaced, as in :class:`.ReplacementTransform`, has to be in the scene
+  itself. For a group that you only make for the animation, it is not enough that its
+  submobjects are in the scene. Add the group first.
 
 Animations read and change mobjects only when they are played
 -------------------------------------------------------------

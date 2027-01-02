@@ -40,6 +40,7 @@ def test_FadeOut(scene):
     square = Square()
     scene.add(square)
     scene.play(FadeOut(square))
+    scene.remove(square)
 
 
 @frames_comparison(last_frame=False)
