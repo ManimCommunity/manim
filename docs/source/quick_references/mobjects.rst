@@ -1,6 +1,6 @@
-========
-Mobjects
-========
+========================
+Mobjects Quick Reference
+========================
 
 An overview of mobjects.
 

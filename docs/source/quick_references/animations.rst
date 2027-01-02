@@ -1,6 +1,6 @@
-==========
-Animations
-==========
+=========================
+Animation Quick Reference
+=========================
 
 An overview of animations.
 
