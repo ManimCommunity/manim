@@ -218,3 +218,33 @@ def test_input_to_graph_point():
     # test the line_graph implementation
     position = np.around(ax.input_to_graph_point(x=PI, graph=line_graph), decimals=4)
     np.testing.assert_array_equal(position, (2.6928, 1.2876, 0))
+
+
+@pytest.mark.parametrize(
+    ("x_range", "angle"),
+    [
+        ([-4, 4, 1], PI / 4),
+        ([-4, 4, 1], PI / 2),
+        ([0, 12, 1], PI),
+        ([0, 12, 1], -PI / 3),
+    ],
+)
+def test_get_axis_labels_rotated_axes(x_range, angle):
+    """Axis labels should stay near the positive ends of rotated axes."""
+    ax = Axes(x_length=4, y_length=4, x_range=x_range).rotate(angle)
+    x_label, y_label = ax.get_axis_labels(Dot(), Dot())
+
+    assert np.linalg.norm(x_label.get_center() - ax.get_x_axis().get_end()) < 0.6
+    assert np.linalg.norm(y_label.get_center() - ax.get_y_axis().get_end()) < 0.6
+
+
+def test_get_axis_labels_unrotated_matches_individual_getters():
+    ax = Axes(x_length=4, y_length=4)
+    x_label, y_label = ax.get_axis_labels(Dot(), Dot())
+
+    np.testing.assert_allclose(
+        x_label.get_center(), ax.get_x_axis_label(Dot()).get_center()
+    )
+    np.testing.assert_allclose(
+        y_label.get_center(), ax.get_y_axis_label(Dot()).get_center()
+    )
