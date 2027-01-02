@@ -54,6 +54,12 @@ def binary_search(
     """
     lh = lower_bound
     rh = upper_bound
+    # Check reachability even when the interval needs no subdivision.
+    if abs(rh - lh) <= tolerance:
+        low, high = sorted((function(lh), function(rh)))
+        if not low <= target <= high:
+            return None
+
     mh: float = np.mean(np.array([lh, rh]))
     while abs(rh - lh) > tolerance:
         mh = np.mean(np.array([lh, rh]))
