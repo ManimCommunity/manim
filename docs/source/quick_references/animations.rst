@@ -217,12 +217,10 @@ An overview of animations.
 
             class ApplyWaveScene(Scene):
                 def construct(self) -> None:
+                    text = Text("Hello", font_size=144)
                     self.play(
                         ApplyWave(
-                            Text(
-                                "Hello",
-                                font_size=144,
-                            ),
+                            text,
                         )
                     )
 
@@ -307,7 +305,7 @@ An overview of animations.
                                 0.3: 1,
                                 0.4: 0.1,
                                 0.6: 0.1,
-                                1: 1,
+                                1.0: 1.0,
                             },
                         )
                     )
