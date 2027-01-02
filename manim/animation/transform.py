@@ -8,7 +8,6 @@ __all__ = [
     "TransformFromCopy",
     "ClockwiseTransform",
     "CounterclockwiseTransform",
-    "MoveToTarget",
     "ApplyMethod",
     "ApplyPointwiseFunction",
     "ApplyPointwiseFunctionToCenter",
@@ -23,35 +22,32 @@ __all__ = [
     "ApplyComplexFunction",
     "CyclicReplace",
     "Swap",
-    "TransformAnimations",
 ]
 
 import inspect
 import types
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from manim.animation.animation import Animation
+from manim.animation.animation import DEFAULT_ANIMATION_RUN_TIME, MobjectAnimation
 from manim.constants import (
     DEFAULT_POINTWISE_FUNCTION_RUN_TIME,
     DEGREES,
     ORIGIN,
     OUT,
 )
-from manim.data_structures import MethodWithArgs
 from manim.mobject.mobject import Group, Mobject
 from manim.mobject.types.vectorized_mobject import VGroup
 from manim.utils.paths import path_along_arc, path_along_circles
-from manim.utils.rate_functions import smooth, squish_rate_func
 
 if TYPE_CHECKING:
     from manim.scene.scene import Scene
-    from manim.typing import Point3DLike, Point3DLike_Array
+    from manim.typing import PathFuncType, Point3DLike_Array
 
 
-class Transform(Animation):
+class Transform(MobjectAnimation):
     """A Transform transforms a Mobject into a target Mobject.
 
     Parameters
@@ -63,24 +59,17 @@ class Transform(Animation):
     path_func
         A function defining the path that the points of the ``mobject`` are being moved
         along until they match the points of the ``target_mobject``, see :mod:`.utils.paths`.
-    path_arc
-        The arc angle (in radians) that the points of ``mobject`` will follow to reach
-        the points of the target if using a circular path arc, see ``path_arc_centers``.
-        See also :func:`manim.utils.paths.path_along_arc`.
-    path_arc_axis
-        The axis to rotate along if using a circular path arc, see ``path_arc_centers``.
-    path_arc_centers
-        The center of the circular arcs along which the points of ``mobject`` are
-        moved by the transformation.
-
-        If this is set and ``path_func`` is not set, then a ``path_along_circles`` path will be generated
-        using the ``path_arc`` parameters and stored in ``path_func``. If ``path_func`` is set, this and the
-        other ``path_arc`` fields are set as attributes, but a ``path_func`` is not generated from it.
+        By default, they move in a straight line.
     replace_mobject_with_target_in_scene
         Controls which mobject is replaced when the transformation is complete.
 
         If set to True, ``mobject`` will be removed from the scene and ``target_mobject`` will
         replace it. Otherwise, ``target_mobject`` is never added and ``mobject`` just takes its shape.
+    scene
+        The scene that contains ``mobject``, usually ``self``. Only needed if
+        ``replace_mobject_with_target_in_scene`` is ``True``.
+    run_time
+        The duration of the animation in seconds.
 
     Examples
     --------
@@ -118,7 +107,8 @@ class Transform(Animation):
                         desc.set_z_index(2),
                         left_c.set_z_index(3),
                     )
-                    anims.append(Transform(left_c, right_c, path_arc=angle * DEGREES))
+                    path_func = path_along_arc(angle * DEGREES)
+                    anims.append(Transform(left_c, right_c, path_func=path_func))
 
                 self.play(*anims, run_time=2)
                 self.wait()
@@ -130,115 +120,72 @@ class Transform(Animation):
 
     def __init__(
         self,
-        mobject: Mobject | None,
+        mobject: Mobject,
         target_mobject: Mobject | None = None,
-        path_func: Callable | None = None,
+        *,
+        path_func: PathFuncType | None = None,
         path_arc: float = 0,
         path_arc_axis: np.ndarray = OUT,
-        path_arc_centers: Point3DLike | Point3DLike_Array | None = None,
+        path_arc_centers: Point3DLike_Array | None = None,
         replace_mobject_with_target_in_scene: bool = False,
-        **kwargs,
+        scene: Scene | None = None,
+        run_time: float = DEFAULT_ANIMATION_RUN_TIME,
     ) -> None:
-        self.path_arc_axis: np.ndarray = path_arc_axis
-        self.path_arc_centers: Point3DLike | Point3DLike_Array | None = path_arc_centers
-        self.path_arc: float = path_arc
-
-        # path_func is a property a few lines below so it doesn't need to be set in any case
-        if path_func is not None:
-            self.path_func: Callable = path_func
-        elif self.path_arc_centers is not None:
-            self.path_func = path_along_circles(
-                path_arc,
-                self.path_arc_centers,
-                self.path_arc_axis,
-            )
-
-        self.replace_mobject_with_target_in_scene: bool = (
-            replace_mobject_with_target_in_scene
-        )
-        self.target_mobject: Mobject = (
+        if replace_mobject_with_target_in_scene and scene is None:
+            msg = "Requires the scene to replace the mobject with its target."
+            raise ValueError(msg)
+        super().__init__(mobject, run_time=run_time)
+        self.target_mobject = (
             target_mobject if target_mobject is not None else Mobject()
         )
-        super().__init__(mobject, **kwargs)
-
-    @property
-    def path_arc(self) -> float:
-        return self._path_arc
-
-    @path_arc.setter
-    def path_arc(self, path_arc: float) -> None:
-        self._path_arc = path_arc
-        self._path_func = path_along_arc(
-            arc_angle=self._path_arc,
-            axis=self.path_arc_axis,
-        )
-
-    @property
-    def path_func(
-        self,
-    ) -> Callable[
-        [Iterable[np.ndarray], Iterable[np.ndarray], float],
-        Iterable[np.ndarray],
-    ]:
-        return self._path_func
-
-    @path_func.setter
-    def path_func(
-        self,
-        path_func: Callable[
-            [Iterable[np.ndarray], Iterable[np.ndarray], float],
-            Iterable[np.ndarray],
-        ],
-    ) -> None:
-        if path_func is not None:
-            self._path_func = path_func
+        self.path_func = path_func
+        self.path_arc = path_arc
+        self.path_arc_axis = path_arc_axis
+        self.path_arc_centers = path_arc_centers
+        self.replace_mobject_with_target_in_scene = replace_mobject_with_target_in_scene
+        self.scene = scene
 
     def begin(self) -> None:
-        # Use a copy of target_mobject for the align_data
-        # call so that the actual target_mobject stays
-        # preserved.
-        self.target_mobject = self.create_target()
-        self.target_copy = self.target_mobject.copy()
-        # Note, this potentially changes the structure
-        # of both mobject and target_mobject
-        self.mobject.align_data(self.target_copy)
-        super().begin()
+        self._target_copy = self.create_target()
+        self.mobject.align_data(self._target_copy)
+        self._starting_copy = self.create_starting_mobject()
+
+        self._path_func = (
+            self.path_func
+            if self.path_func is not None
+            else path_along_circles(
+                self.path_arc, self.path_arc_centers, self.path_arc_axis
+            )
+            if self.path_arc_centers is not None
+            else path_along_arc(self.path_arc, self.path_arc_axis)
+        )
+        self._submobjects = list(
+            zip(
+                self.mobject.family_members_with_points(),
+                self._starting_copy.family_members_with_points(),
+                self._target_copy.family_members_with_points(),
+                strict=True,
+            )
+        )
+
+    def interpolate(self, alpha: float) -> None:
+        for sub_mob, sub_start, sub_target in self._submobjects:
+            sub_mob.interpolate(sub_start, sub_target, alpha, self._path_func)
+
+    def finish(self) -> None:
+        if self.replace_mobject_with_target_in_scene:
+            assert self.scene is not None
+            self.scene.replace(self.mobject, self.target_mobject)
+        del self._starting_copy, self._target_copy, self._path_func, self._submobjects
+
+    def get_mobjects(self) -> list[Mobject]:
+        return [self.mobject, self.target_mobject]
+
+    def create_starting_mobject(self) -> Mobject:
+        return self.mobject.copy()
 
     def create_target(self) -> Mobject:
-        # Has no meaningful effect here, but may be useful
-        # in subclasses
-        return self.target_mobject
-
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
-        if self.replace_mobject_with_target_in_scene:
-            scene.replace(self.mobject, self.target_mobject)
-
-    def get_all_mobjects(self) -> Sequence[Mobject]:
-        return [
-            self.mobject,
-            self.starting_mobject,
-            self.target_mobject,
-            self.target_copy,
-        ]
-
-    def get_all_families_zipped(self) -> Iterable[tuple]:  # more precise typing?
-        mobs = [
-            self.mobject,
-            self.starting_mobject,
-            self.target_copy,
-        ]
-        return zip(*(mob.family_members_with_points() for mob in mobs), strict=True)
-
-    def interpolate_submobject(
-        self,
-        submobject: Mobject,
-        starting_submobject: Mobject,
-        target_copy: Mobject,
-        alpha: float,
-    ) -> Transform:
-        submobject.interpolate(starting_submobject, target_copy, alpha, self.path_func)
-        return self
+        return self.target_mobject.copy()
 
 
 class ReplacementTransform(Transform):
@@ -250,6 +197,8 @@ class ReplacementTransform(Transform):
         The starting :class:`~.Mobject`.
     target_mobject
         The target :class:`~.Mobject`.
+    scene
+        The scene that contains ``mobject``, usually ``self``.
     kwargs
         Further keyword arguments that are passed to :class:`Transform`.
 
@@ -279,8 +228,8 @@ class ReplacementTransform(Transform):
                 self.add(ints, texts)
 
                 # The mobs replace each other and none are left behind
-                self.play(ReplacementTransform(r_transform[0], r_transform[1]))
-                self.play(ReplacementTransform(r_transform[1], r_transform[2]))
+                self.play(ReplacementTransform(r_transform[0], r_transform[1], scene=self))
+                self.play(ReplacementTransform(r_transform[1], r_transform[2], scene=self))
 
                 # The mobs linger after the Transform()
                 self.play(Transform(transform[0], transform[1]))
@@ -289,14 +238,23 @@ class ReplacementTransform(Transform):
 
     """
 
-    def __init__(self, mobject: Mobject, target_mobject: Mobject, **kwargs) -> None:
+    def __init__(
+        self, mobject: Mobject, target_mobject: Mobject, *, scene: Scene, **kwargs
+    ) -> None:
         super().__init__(
-            mobject, target_mobject, replace_mobject_with_target_in_scene=True, **kwargs
+            mobject,
+            target_mobject,
+            replace_mobject_with_target_in_scene=True,
+            scene=scene,
+            **kwargs,
         )
 
 
 class TransformFromCopy(Transform):
-    """Preserves a copy of the original VMobject and transforms only it's copy to the target VMobject"""
+    """Preserves a copy of the original VMobject and transforms only it's copy to the target VMobject
+
+    The mobject that moves is ``target_mobject``. Add it to the scene before the play.
+    """
 
     def __init__(self, mobject: Mobject, target_mobject: Mobject, **kwargs) -> None:
         super().__init__(target_mobject, mobject, **kwargs)
@@ -394,54 +352,6 @@ class CounterclockwiseTransform(Transform):
         super().__init__(mobject, target_mobject, path_arc=path_arc, **kwargs)
 
 
-class MoveToTarget(Transform):
-    """Transforms a mobject to the mobject stored in its ``target`` attribute.
-
-    After calling the :meth:`~.Mobject.generate_target` method, the :attr:`target`
-    attribute of the mobject is populated with a copy of it. After modifying the attribute,
-    playing the :class:`.MoveToTarget` animation transforms the original mobject
-    into the modified one stored in the :attr:`target` attribute.
-
-    Examples
-    --------
-
-    .. manim:: MoveToTargetExample
-
-        class MoveToTargetExample(Scene):
-            def construct(self):
-                c = Circle()
-
-                c.generate_target()
-                c.target.set_fill(color=GREEN, opacity=0.5)
-                c.target.shift(2*RIGHT + UP).scale(0.5)
-
-                self.add(c)
-                self.play(MoveToTarget(c))
-
-    """
-
-    def __init__(self, mobject: Mobject, **kwargs) -> None:
-        self.check_validity_of_input(mobject)
-        super().__init__(mobject, mobject.target, **kwargs)
-
-    def check_validity_of_input(self, mobject: Mobject) -> None:
-        if not hasattr(mobject, "target"):
-            raise ValueError(
-                "MoveToTarget called on mobjectwithout attribute 'target'",
-            )
-
-
-class _MethodAnimation(MoveToTarget):
-    def __init__(self, mobject: Mobject, methods: list[MethodWithArgs]) -> None:
-        self.methods = methods
-        super().__init__(mobject)
-
-    def finish(self) -> None:
-        for item in self.methods:
-            item.method.__func__(self.mobject, *item.args, **item.kwargs)
-        super().finish()
-
-
 class ApplyMethod(Transform):
     """Animates a mobject by applying a method.
 
@@ -477,7 +387,7 @@ class ApplyMethod(Transform):
             )
         assert isinstance(method.__self__, Mobject)
 
-    def create_target(self) -> Mobject:
+    def begin(self) -> None:
         method = self.method
         # Make sure it's a list so that args.pop() works
         args = list(self.method_args)
@@ -486,9 +396,9 @@ class ApplyMethod(Transform):
             method_kwargs = args.pop()
         else:
             method_kwargs = {}
-        target = method.__self__.copy()
-        method.__func__(target, *args, **method_kwargs)
-        return target
+        self.target_mobject = self.mobject.copy()
+        method.__func__(self.target_mobject, *args, **method_kwargs)
+        super().begin()
 
 
 class ApplyPointwiseFunction(ApplyMethod):
@@ -503,6 +413,7 @@ class ApplyPointwiseFunction(ApplyMethod):
         class WarpSquare(Scene):
             def construct(self):
                 square = Square()
+                self.add(square)
                 self.play(
                     ApplyPointwiseFunction(
                         lambda point: complex_to_R3(np.exp(R3_to_complex(point))), square
@@ -542,7 +453,9 @@ class FadeToColor(ApplyMethod):
 
         class FadeToColorExample(Scene):
             def construct(self):
-                self.play(FadeToColor(Text("Hello World!"), color=RED))
+                text = Text("Hello World!")
+                self.add(text)
+                self.play(FadeToColor(text, color=RED))
 
     """
 
@@ -560,7 +473,9 @@ class ScaleInPlace(ApplyMethod):
 
         class ScaleInPlaceExample(Scene):
             def construct(self):
-                self.play(ScaleInPlace(Text("Hello World!"), 2))
+                text = Text("Hello World!")
+                self.add(text)
+                self.play(ScaleInPlace(text, 2))
 
     """
 
@@ -578,7 +493,9 @@ class ShrinkToCenter(ScaleInPlace):
 
         class ShrinkToCenterExample(Scene):
             def construct(self):
-                self.play(ShrinkToCenter(Text("Hello World!")))
+                text = Text("Hello World!")
+                self.add(text)
+                self.play(ShrinkToCenter(text))
 
     """
 
@@ -600,6 +517,7 @@ class Restore(ApplyMethod):
             def construct(self):
                 s = Square()
                 s.save_state()
+                self.add(s)
                 self.play(FadeIn(s))
                 self.play(s.animate.set_color(PURPLE).set_opacity(0.5).shift(2*LEFT).scale(3))
                 self.play(s.animate.shift(5*DOWN).rotate(PI/4))
@@ -617,13 +535,14 @@ class ApplyFunction(Transform):
         self.function = function
         super().__init__(mobject, **kwargs)
 
-    def create_target(self) -> Any:
+    def begin(self) -> None:
         target = self.function(self.mobject.copy())
         if not isinstance(target, Mobject):
             raise TypeError(
                 "Functions passed to ApplyFunction must return object of type Mobject",
             )
-        return target
+        self.target_mobject = target
+        super().begin()
 
 
 class ApplyMatrix(ApplyPointwiseFunction):
@@ -648,7 +567,10 @@ class ApplyMatrix(ApplyPointwiseFunction):
         class ApplyMatrixExample(Scene):
             def construct(self):
                 matrix = [[1, 1], [0, 2/3]]
-                self.play(ApplyMatrix(matrix, Text("Hello World!")), ApplyMatrix(matrix, NumberPlane()))
+                text = Text("Hello World!")
+                plane = NumberPlane()
+                self.add(text, plane)
+                self.play(ApplyMatrix(matrix, text), ApplyMatrix(matrix, plane))
 
     """
 
@@ -682,11 +604,6 @@ class ApplyComplexFunction(ApplyMethod):
         self.function = function
         method = mobject.apply_complex_function
         super().__init__(method, function, **kwargs)
-
-    def _init_path_func(self) -> None:
-        func1 = self.function(complex(1))
-        self.path_arc = np.log(func1).imag
-        super()._init_path_func()
 
 
 ###
@@ -733,12 +650,13 @@ class CyclicReplace(Transform):
             self.group = Group(*mobjects)
         super().__init__(self.group, path_arc=path_arc, **kwargs)
 
-    def create_target(self) -> Group | VGroup:
+    def begin(self) -> None:
         target = self.group.copy()
         cycled_targets = [target[-1], *target[:-1]]
         for m1, m2 in zip(cycled_targets, self.group, strict=True):
             m1.move_to(m2)
-        return target
+        self.target_mobject = target
+        super().begin()
 
 
 class Swap(CyclicReplace):
@@ -753,51 +671,11 @@ class Swap(CyclicReplace):
                 text_a = Text("A").move_to(LEFT)
                 text_b = Text("B").move_to(RIGHT)
                 text_group = Group(text_a, text_b)
+                self.add(text_group)
                 self.play(FadeIn(text_group))
                 self.play(Swap(text_group))
                 self.wait()
     """
-
-
-# TODO, this may be deprecated...worth reimplementing?
-class TransformAnimations(Transform):
-    def __init__(
-        self,
-        start_anim: Animation,
-        end_anim: Animation,
-        rate_func: Callable = squish_rate_func(smooth),
-        **kwargs,
-    ) -> None:
-        self.start_anim = start_anim
-        self.end_anim = end_anim
-        if "run_time" in kwargs:
-            self.run_time = kwargs.pop("run_time")
-        else:
-            self.run_time = max(start_anim.run_time, end_anim.run_time)
-        for anim in start_anim, end_anim:
-            anim.set_run_time(self.run_time)
-        if (
-            start_anim.starting_mobject is not None
-            and end_anim.starting_mobject is not None
-            and start_anim.starting_mobject.get_num_points()
-            != end_anim.starting_mobject.get_num_points()
-        ):
-            start_anim.starting_mobject.align_data(end_anim.starting_mobject)
-            for anim in start_anim, end_anim:
-                if isinstance(anim, Transform) and anim.starting_mobject is not None:
-                    anim.starting_mobject.align_data(anim.target_mobject)
-
-        super().__init__(
-            start_anim.mobject, end_anim.mobject, rate_func=rate_func, **kwargs
-        )
-        # Rewire starting and ending mobjects
-        start_anim.mobject = self.starting_mobject
-        end_anim.mobject = self.target_mobject
-
-    def interpolate(self, alpha: float) -> None:
-        self.start_anim.interpolate(alpha)
-        self.end_anim.interpolate(alpha)
-        super().interpolate(alpha)
 
 
 class FadeTransform(Transform):
@@ -818,6 +696,9 @@ class FadeTransform(Transform):
         it is shifted in. Setting this to 0, 1, and 2, respectively,
         matches the length of the target with the length of the starting
         :class:`~.Mobject` in x, y, and z direction, respectively.
+    scene
+        The scene that contains ``mobject``, usually ``self``. ``target_mobject`` takes its
+        place there.
     kwargs
         Further keyword arguments are passed to the parent class.
 
@@ -833,16 +714,20 @@ class FadeTransform(Transform):
                 targets = [Circle(fill_opacity=1).scale(0.25) for _ in range(3)]
                 VGroup(*targets).arrange(DOWN, buff=1).shift(3*RIGHT)
 
+                self.add(*starts)
                 self.play(*[FadeIn(s) for s in starts])
                 self.play(
-                    FadeTransform(starts[0], targets[0], stretch=True),
-                    FadeTransform(starts[1], targets[1], stretch=False, dim_to_match=0),
-                    FadeTransform(starts[2], targets[2], stretch=False, dim_to_match=1)
+                    FadeTransform(starts[0], targets[0], stretch=True, scene=self),
+                    FadeTransform(starts[1], targets[1], stretch=False, dim_to_match=0, scene=self),
+                    FadeTransform(starts[2], targets[2], stretch=False, dim_to_match=1, scene=self)
                 )
 
                 self.play(*[FadeOut(mobj) for mobj in self.mobjects])
+                self.clear()
 
     """
+
+    scene: Scene
 
     def __init__(
         self,
@@ -850,14 +735,15 @@ class FadeTransform(Transform):
         target_mobject: Mobject,
         stretch: bool = True,
         dim_to_match: int = 1,
+        *,
+        scene: Scene,
         **kwargs: Any,
     ):
         self.to_add_on_completion = target_mobject
         self.stretch = stretch
         self.dim_to_match = dim_to_match
-        mobject.save_state()
         group = Group(mobject, target_mobject.copy())
-        super().__init__(group, **kwargs)
+        super().__init__(group, group, scene=scene, **kwargs)
 
     def begin(self):
         """Initial setup for the animation.
@@ -867,14 +753,28 @@ class FadeTransform(Transform):
         mobject replaces the starting mobject (and is completely faded). In the
         end, it is set to be the other way around.
         """
-        self.ending_mobject = self.mobject.copy()
-        Animation.begin(self)
-        # Both 'start' and 'end' consists of the source and target mobjects.
-        # At the start, the target should be faded replacing the source,
-        # and at the end it should be the other way around.
-        start, end = self.starting_mobject, self.ending_mobject
-        for m0, m1 in ((start[1], start[0]), (end[0], end[1])):
-            self.ghost_to(m0, m1)
+        self.source_copy = self.mobject[0].copy()
+        self.mobject[1].become(self.to_add_on_completion)
+        self.align_parts()
+        super().begin()
+        # The copy of the target; the scene has to contain the source already.
+        self.scene.add(self.mobject[1])
+
+    # Both the start and the end consist of the source and target mobjects.
+    # At the start, the target should be faded replacing the source,
+    # and at the end it should be the other way around.
+    def create_starting_mobject(self) -> Mobject:
+        start = super().create_starting_mobject()
+        self.ghost_to(start[1], start[0])
+        return start
+
+    def create_target(self) -> Mobject:
+        end = super().create_target()
+        self.ghost_to(end[0], end[1])
+        return end
+
+    def align_parts(self) -> None:
+        """Give the source and the copy of the target the same structure, if needed."""
 
     def ghost_to(self, source, target):
         """Replaces the source by the target and sets the opacity to 0.
@@ -887,21 +787,11 @@ class FadeTransform(Transform):
             source.replace(target, stretch=self.stretch, dim_to_match=self.dim_to_match)
         source.set_opacity(0)
 
-    def get_all_mobjects(self) -> Sequence[Mobject]:
-        return [
-            self.mobject,
-            self.starting_mobject,
-            self.ending_mobject,
-        ]
-
-    def get_all_families_zipped(self):
-        return Animation.get_all_families_zipped(self)
-
-    def clean_up_from_scene(self, scene):
-        Animation.clean_up_from_scene(self, scene)
-        scene.remove(self.mobject)
-        self.mobject[0].restore()
-        scene.add(self.to_add_on_completion)
+    def finish(self) -> None:
+        super().finish()
+        self.scene.remove(*self.mobject.get_family())
+        self.mobject[0].become(self.source_copy)
+        self.scene.add(self.to_add_on_completion)
 
 
 class FadeTransformPieces(FadeTransform):
@@ -925,18 +815,19 @@ class FadeTransformPieces(FadeTransform):
                 target.shift(3*RIGHT + 2*UP)
                 target_copy = target.copy().shift(4*DOWN)
 
+                self.add(src, src_copy)
                 self.play(FadeIn(src), FadeIn(src_copy))
                 self.play(
-                    FadeTransform(src, target),
-                    FadeTransformPieces(src_copy, target_copy)
+                    FadeTransform(src, target, scene=self),
+                    FadeTransformPieces(src_copy, target_copy, scene=self)
                 )
                 self.play(*[FadeOut(mobj) for mobj in self.mobjects])
+                self.clear()
 
     """
 
-    def begin(self):
+    def align_parts(self) -> None:
         self.mobject[0].align_submobjects(self.mobject[1])
-        super().begin()
 
     def ghost_to(self, source, target):
         """Replaces the source submobjects by the target submobjects and sets

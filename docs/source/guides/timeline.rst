@@ -23,7 +23,9 @@ Save this as ``example.py`` and run it with ``python example.py``:
     class Example(Scene):
         def construct(self):
             self.next_section("intro")
-            self.play(Create(Circle()), run_time=0.5, subcaption="A circle")
+            circle = Circle()
+            self.add(circle)
+            self.play(Create(circle), run_time=0.5, subcaption="A circle")
             self.wait(0.25)
 
 
@@ -104,15 +106,15 @@ timeline written by the Python example above, with the hash shortened:
          "animations": [{"type": "manim.animation.creation.Create",
                          "run_time": 0.5}],
          "skipped": false,
-         "source": {"path": "example.py", "line": 7}},
+         "source": {"path": "example.py", "line": 9}},
         {"kind": "caption", "start": 0.0, "end": 0.5, "content": "A circle",
-         "source": {"path": "example.py", "line": 7}},
+         "source": {"path": "example.py", "line": 9}},
         {"kind": "wait", "start": 0.5, "end": 0.75, "run_time": 0.25,
          "frozen": true,
          "animations": [{"type": "manim.animation.animation.Wait",
                          "run_time": 0.25}],
          "skipped": false,
-         "source": {"path": "example.py", "line": 8}}
+         "source": {"path": "example.py", "line": 10}}
       ]
     }
 
@@ -169,8 +171,9 @@ The other fields depend on the kind:
         ``self.wait()`` without updaters. Manim draws such a wait once and repeats
         that frame.
     ``animations``
-        The animations of the call, each with its ``type`` (class name) and
-        ``run_time``. A wait has a single :class:`.Wait` animation.
+        A list with the animation of the call: its ``type`` (class name) and
+        ``run_time``. For a wait, this is a :class:`.Wait`, and for a call with
+        several animations an :class:`.AnimationGroup`.
     ``skipped``
         ``true`` if the call is left out of the rendered output, for example
         because of the ``-n`` option or a section with ``skip_animations=True``.

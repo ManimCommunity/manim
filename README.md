@@ -60,9 +60,11 @@ class SquareToCircle(Scene):
         square.rotate(-3 * TAU / 8)
         circle.set_fill(PINK, opacity=0.5)
 
+        self.add(square)
         self.play(Create(square))
         self.play(Transform(square, circle))
         self.play(FadeOut(square))
+        self.remove(square)
 ```
 
 In order to view the output of this scene, save the code in a file called `example.py`. Then, run the following in a terminal window:

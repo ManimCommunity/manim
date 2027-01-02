@@ -48,6 +48,7 @@ and then record it during rendering:
             self.set_speech_service(RecorderService())
 
             circle = Circle()
+            self.add(circle)
 
             # Surround animation sections with with-statements:
             with self.voiceover(text="This circle is drawn as I speak.") as tracker:

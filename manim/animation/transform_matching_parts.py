@@ -49,6 +49,9 @@ class TransformMatchingAbstractBase(AnimationGroup):
         submobjects (i.e., the return values of the ``get_mobject_key`` method)
         to some keys belonging to the target mobject's submobjects that should
         be transformed although the keys don't match.
+    scene
+        The scene that contains ``mobject``, usually ``self``. ``target_mobject`` takes its
+        place there.
     kwargs
         All further keyword arguments are passed to the submobject transformations.
 
@@ -71,8 +74,11 @@ class TransformMatchingAbstractBase(AnimationGroup):
         transform_mismatches: bool = False,
         fade_transform_mismatches: bool = False,
         key_map: dict | None = None,
+        *,
+        scene: Scene,
         **kwargs: Any,
     ):
+        self.scene = scene
         group_type = mobject.get_group_class()
 
         source_map = self.get_shape_map(mobject)
@@ -89,7 +95,7 @@ class TransformMatchingAbstractBase(AnimationGroup):
         for key in set(source_map).intersection(target_map):
             transform_source.add(source_map[key])
             transform_target.add(target_map[key])
-        anims = [Transform(transform_source, transform_target, **kwargs)]
+        anims = [Transform(transform_source, transform_target, scene=scene, **kwargs)]
         # User can manually specify when one part should transform
         # into another despite not matching by using key_map
         key_mapped_source = group_type()
@@ -102,7 +108,9 @@ class TransformMatchingAbstractBase(AnimationGroup):
                 target_map.pop(key2, None)
         if len(key_mapped_source) > 0:
             anims.append(
-                FadeTransformPieces(key_mapped_source, key_mapped_target, **kwargs),
+                FadeTransformPieces(
+                    key_mapped_source, key_mapped_target, scene=scene, **kwargs
+                ),
             )
 
         fade_source = group_type()
@@ -114,11 +122,11 @@ class TransformMatchingAbstractBase(AnimationGroup):
         fade_target_copy = fade_target.copy()
 
         if transform_mismatches:
-            if "replace_mobject_with_target_in_scene" not in kwargs:
-                kwargs["replace_mobject_with_target_in_scene"] = True
-            anims.append(Transform(fade_source, fade_target, **kwargs))
+            anims.append(Transform(fade_source, fade_target, scene=scene, **kwargs))
         elif fade_transform_mismatches:
-            anims.append(FadeTransformPieces(fade_source, fade_target, **kwargs))
+            anims.append(
+                FadeTransformPieces(fade_source, fade_target, scene=scene, **kwargs)
+            )
         else:
             anims.append(FadeOut(fade_source, target_position=fade_target, **kwargs))
             anims.append(
@@ -127,6 +135,8 @@ class TransformMatchingAbstractBase(AnimationGroup):
 
         super().__init__(*anims)
 
+        # The groups that the parts were sorted into.
+        self.parts = Group(*(anim.mobject for anim in anims))
         self.to_remove = [mobject, fade_target_copy]
         self.to_add = target_mobject
 
@@ -139,13 +149,18 @@ class TransformMatchingAbstractBase(AnimationGroup):
             shape_map[key].add(cast("VMobject", sm))
         return shape_map
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        # Interpolate all animations back to 0 to ensure source mobjects remain unchanged.
+    def begin(self) -> None:
+        super().begin()
+        self.scene.add(self.parts)
+
+    def finish(self) -> None:
+        # The animations are not finished: they would add their own targets to the scene.
+        # Interpolate them back to 0 to ensure source mobjects remain unchanged.
         for anim in self.animations:
             anim.interpolate(0)
-        scene.remove(self.mobject)
-        scene.remove(*self.to_remove)
-        scene.add(self.to_add)
+        self.scene.remove(self.parts)
+        self.scene.remove(*self.to_remove)
+        self.scene.add(self.to_add)
 
     @staticmethod
     def get_mobject_parts(mobject: Mobject) -> list[Mobject]:
@@ -178,9 +193,10 @@ class TransformMatchingShapes(TransformMatchingAbstractBase):
             def construct(self):
                 src = Text("the morse code")
                 tar = Text("here come dots")
+                self.add(src)
                 self.play(Write(src))
                 self.wait(0.5)
-                self.play(TransformMatchingShapes(src, tar, path_arc=PI/2))
+                self.play(TransformMatchingShapes(src, tar, path_arc=PI/2, scene=self))
                 self.wait(0.5)
 
     """
@@ -209,13 +225,11 @@ class TransformMatchingShapes(TransformMatchingAbstractBase):
 
     @staticmethod
     def get_mobject_key(mobject: Mobject) -> int:
-        mobject.save_state()
+        mobject = mobject.copy()
         mobject.center()
         mobject.set(height=1)
         rounded_points = np.round(mobject.points, 3) + 0.0
-        result = hash(rounded_points.tobytes())
-        mobject.restore()
-        return result
+        return hash(rounded_points.tobytes())
 
 
 class TransformMatchingTex(TransformMatchingAbstractBase):
@@ -242,9 +256,9 @@ class TransformMatchingTex(TransformMatchingAbstractBase):
 
                 self.add(eq1)
                 self.wait(0.5)
-                self.play(TransformMatchingTex(Group(eq1, variables), eq2))
+                self.play(TransformMatchingTex(Group(eq1, variables), eq2, scene=self))
                 self.wait(0.5)
-                self.play(TransformMatchingTex(eq2, eq3))
+                self.play(TransformMatchingTex(eq2, eq3, scene=self))
                 self.wait(0.5)
 
     """

@@ -221,7 +221,9 @@ Animations
 **********
 
 At the heart of manim is animation.  Generally, you can add an animation to
-your scene by calling the :meth:`~.Scene.play` method.
+your scene by calling the :meth:`~.Scene.play` method.  Playing an animation does
+not add its mobject to the scene, so call :meth:`~.Scene.add` first.  It does not
+remove the mobject either: call :meth:`~.Scene.remove` after an animation that hides it.
 
 .. manim:: SomeAnimations
 
@@ -229,14 +231,18 @@ your scene by calling the :meth:`~.Scene.play` method.
         def construct(self):
             square = Square()
 
+            # a mobject has to be in the scene to be animated
+            self.add(square)
+
             # some animations display mobjects, ...
             self.play(FadeIn(square))
 
             # ... some move or rotate mobjects around...
             self.play(Rotate(square, PI/4))
 
-            # some animations remove mobjects from the screen
+            # ... and some hide mobjects, which can then be removed
             self.play(FadeOut(square))
+            self.remove(square)
 
             self.wait(1)
 
@@ -297,9 +303,9 @@ Creating a custom animation
 
 Even though Manim has many built-in animations, you will find times when you need to smoothly animate from one state of a :class:`~.Mobject` to another.
 If you find yourself in that situation, then you can define your own custom animation.
-You start by extending the :class:`~.Animation` class and overriding its :meth:`~.Animation.interpolate_mobject`.
-The :meth:`~.Animation.interpolate_mobject` method receives alpha as a parameter that starts at 0 and changes throughout the animation.
-So, you just have to manipulate self.mobject inside Animation according to the alpha value in its interpolate_mobject method.
+You start by extending the :class:`~.MobjectAnimation` class and overriding its :meth:`~.MobjectAnimation.interpolate_mobject`.
+The :meth:`~.MobjectAnimation.interpolate_mobject` method receives alpha as a parameter that starts at 0 and changes throughout the animation.
+So, you just have to manipulate self.mobject according to the alpha value in the interpolate_mobject method of your class.
 Then you get all the benefits of :class:`~.Animation` such as playing it for different run times or using different rate functions.
 
 Let's say you start with a number and want to create a :class:`~.Transform` animation that transforms it to a target number.
@@ -307,16 +313,16 @@ You can do it using :class:`~.FadeTransform`, which will fade out the starting n
 But when we think about transforming a number from one to another, an intuitive way of doing it is by incrementing or decrementing it smoothly.
 Manim has a feature that allows you to customize this behavior by defining your own custom animation.
 
-You can start by creating your own ``Count`` class that extends :class:`~.Animation`.
+You can start by creating your own ``Count`` class that extends :class:`~.MobjectAnimation`.
 The class can have a constructor with three arguments, a :class:`~.DecimalNumber` Mobject, start, and end.
-The constructor will pass the :class:`~.DecimalNumber` Mobject to the super constructor (in this case, the :class:`~.Animation` constructor) and will set start and end.
+The constructor will pass the :class:`~.DecimalNumber` Mobject to the super constructor (in this case, the :class:`~.MobjectAnimation` constructor) and will set start and end.
 
 The only thing that you need to do is to define how you want it to look at every step of the animation.
-Manim provides you with the alpha value in the :meth:`~.Animation.interpolate_mobject` method based on frame rate of video, rate function, and run time of animation played.
+Manim provides you with the alpha value in the :meth:`~.MobjectAnimation.interpolate_mobject` method based on frame rate of video, rate function, and run time of animation played.
 The alpha parameter holds a value between 0 and 1 representing the step of the currently playing animation.
 For example, 0 means the beginning of the animation, 0.5 means halfway through the animation, and 1 means the end of the animation.
 
-In the case of the ``Count`` animation, you just have to figure out a way to determine the number to display at the given alpha value and then set that value in the :meth:`~.Animation.interpolate_mobject` method of the ``Count`` animation.
+In the case of the ``Count`` animation, you just have to figure out a way to determine the number to display at the given alpha value and then set that value in the :meth:`~.MobjectAnimation.interpolate_mobject` method of the ``Count`` animation.
 Suppose you are starting at 50 and incrementing until the :class:`~.DecimalNumber` reaches 100 at the end of the animation.
 
 * If alpha is 0, you want the value to be 50.
@@ -329,18 +335,18 @@ Once you set the calculated value for the :class:`~.DecimalNumber`, you are done
 
 .. note::
 
-    If you're creating a custom animation and want to use a ``rate_func``, you must explicitly apply
-    ``self.rate_func(alpha)`` to the parameter you're animating. For example, try switching the rate
-    function to ``rate_functions.there_and_back`` to observe how it affects the counting behavior.
+    The ``rate_func`` of :meth:`.Scene.play` has already been applied to ``alpha``. For example, try
+    switching the rate function to ``rate_functions.there_and_back`` to observe how it affects the
+    counting behavior.
 
 
 Once you have defined your ``Count`` animation, you can play it in your :class:`~.Scene` for any duration you want for any :class:`~.DecimalNumber` with any rate function.
 
 .. manim:: CountingScene
-    :ref_classes: Animation DecimalNumber
-    :ref_methods: Animation.interpolate_mobject Scene.play
+    :ref_classes: MobjectAnimation DecimalNumber
+    :ref_methods: MobjectAnimation.interpolate_mobject Scene.play
 
-    class Count(Animation):
+    class Count(MobjectAnimation):
         def __init__(self, number: DecimalNumber, start: float, end: float, **kwargs) -> None:
             # Pass number as the mobject of the animation
             super().__init__(number,  **kwargs)
@@ -350,7 +356,7 @@ Once you have defined your ``Count`` animation, you can play it in your :class:`
 
         def interpolate_mobject(self, alpha: float) -> None:
             # Set value of DecimalNumber according to alpha
-            value = self.start + (self.rate_func(alpha) * (self.end - self.start))
+            value = self.start + (alpha * (self.end - self.start))
             self.mobject.set_value(value)
 
 
@@ -415,6 +421,7 @@ It is also possible to transform a mobject into another mobject like this:
             self.camera.background_color = WHITE
             m1 = Square().set_color(RED)
             m2 = Rectangle().set_color(RED).rotate(0.2)
+            self.add(m1)
             self.play(Transform(m1,m2))
 
 The Transform function maps points of the previous mobject to the points of the
@@ -439,6 +446,7 @@ function of numpy:
             points = np.roll(points, int(len(points)/4), axis=0)
             m2a.points = points
 
+            self.add(m1a, m2a)
             self.play(Transform(m1a,m1b),Transform(m2a,m2b), run_time=1)
 
 ******

@@ -18,6 +18,7 @@ from manim.timeline import Timeline
 if TYPE_CHECKING:
     from manim._run.loop import _Play, _Sound
     from manim.manager import Manager
+    from manim.scene.scene import Scene
 
 __all__: list[str] = []
 
@@ -66,7 +67,9 @@ class _RunRecord(_RunListener):
     checks that its values can be exported and :meth:`timeline` exports it.
     """
 
-    def __init__(self, manager: Manager, mode: Literal["evaluate", "render"]) -> None:
+    def __init__(
+        self, manager: Manager[Scene], mode: Literal["evaluate", "render"]
+    ) -> None:
         self._manager = manager
         self.mode = mode
         self.capture = False
@@ -159,29 +162,22 @@ class _RunRecord(_RunListener):
         return time
 
     def play_started(self, play: _Play) -> None:
-        animations = play.animations
-        kind = (
-            "wait"
-            if len(animations) == 1 and isinstance(animations[0], Wait)
-            else "play"
+        animation = play.animation
+        cls = type(animation)
+        name = (
+            f"{cls.__module__}.{cls.__qualname__}"
+            if cls.__module__.startswith("manim.")
+            else cls.__qualname__
         )
-        summaries = []
-        for animation in animations:
-            cls = type(animation)
-            name = (
-                f"{cls.__module__}.{cls.__qualname__}"
-                if cls.__module__.startswith("manim.")
-                else cls.__qualname__
-            )
-            summaries.append({"type": name, "run_time": float(animation.run_time)})
         self._play_start = self._last_time
         self._active = {
-            "kind": kind,
+            "kind": "wait" if isinstance(animation, Wait) else "play",
             "start": self._observe(),
             "end": None,
             "run_time": float(play.run_time),
             "frozen": play.frozen,
-            "animations": summaries,
+            # A list, because plays used to have several animations.
+            "animations": [{"type": name, "run_time": float(animation.run_time)}],
             "skipped": not play.in_output,
             "source": self._location() if self.capture else None,
         }

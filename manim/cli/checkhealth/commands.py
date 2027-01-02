@@ -63,6 +63,7 @@ def checkhealth() -> None:
             from manim._config import tempconfig
             from manim.animation.creation import Write
             from manim.animation.fading import FadeOut
+            from manim.animation.logo import CreateManimBanner
             from manim.constants import DOWN, RIGHT, UP
             from manim.mobject.logo import ManimBanner
             from manim.mobject.text.tex_mobject import MathTex
@@ -73,7 +74,8 @@ def checkhealth() -> None:
             class CheckHealthDemo(Scene):
                 def _inner_construct(self) -> None:
                     banner = ManimBanner().shift(UP * 0.5)
-                    self.play(banner.create())
+                    self.add(banner)
+                    self.play(CreateManimBanner(banner))
                     self.wait(0.5)
                     self.play(banner.expand())
                     self.wait(0.5)
@@ -81,12 +83,14 @@ def checkhealth() -> None:
                     formula_right = MathTex(r"\oint_{\gamma} f(z)~dz = 0")
                     text_tex_group = VGroup(text_left, formula_right)
                     text_tex_group.arrange(RIGHT, buff=1).next_to(banner, DOWN)
+                    self.add(text_tex_group)
                     self.play(Write(text_tex_group))
                     self.wait(0.5)
                     self.play(
                         FadeOut(banner, shift=UP),
                         FadeOut(text_tex_group, shift=DOWN),
                     )
+                    self.remove(banner, text_tex_group)
 
                 def construct(self) -> None:
                     self.execution_time = timeit.timeit(self._inner_construct, number=1)

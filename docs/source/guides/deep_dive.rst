@@ -32,13 +32,15 @@ this article, we will focus on the following toy example::
             orange_square = Square(color=ORANGE, fill_opacity=0.5)
             blue_circle = Circle(color=BLUE, fill_opacity=0.5)
             self.add(orange_square)
-            self.play(ReplacementTransform(orange_square, blue_circle, run_time=3))
+            self.play(ReplacementTransform(orange_square, blue_circle, run_time=3, scene=self))
             small_dot = Dot()
             small_dot.add_updater(lambda mob: mob.next_to(blue_circle, DOWN))
+            self.add(small_dot)
             self.play(Create(small_dot))
             self.play(blue_circle.animate.shift(RIGHT))
             self.wait()
             self.play(FadeOut(blue_circle, small_dot))
+            self.remove(blue_circle, small_dot)
 
 Before we go into details or even look at the rendered output of this scene,
 let us first describe verbally what happens in this *manimation*. In the first
@@ -51,7 +53,7 @@ then a :class:`.Dot` is created (Where do you guess the dot is located when
 it is first added to the scene? Answering this already requires detailed
 knowledge about the render process.). The dot has an updater attached to it, and
 as the circle moves right, the dot moves with it. In the end, all mobjects are
-faded out.
+faded out and removed from the scene.
 
 Actually rendering the code yields the following video:
 
@@ -63,13 +65,15 @@ Actually rendering the code yields the following video:
             orange_square = Square(color=ORANGE, fill_opacity=0.5)
             blue_circle = Circle(color=BLUE, fill_opacity=0.5)
             self.add(orange_square)
-            self.play(ReplacementTransform(orange_square, blue_circle, run_time=3))
+            self.play(ReplacementTransform(orange_square, blue_circle, run_time=3, scene=self))
             small_dot = Dot()
             small_dot.add_updater(lambda mob: mob.next_to(blue_circle, DOWN))
+            self.add(small_dot)
             self.play(Create(small_dot))
             self.play(blue_circle.animate.shift(RIGHT))
             self.wait()
             self.play(FadeOut(blue_circle, small_dot))
+            self.remove(blue_circle, small_dot)
 
 
 For this example, the output (fortunately) coincides with our expectations.
@@ -208,13 +212,15 @@ have created a file ``toy_example.py`` which looks like this::
             orange_square = Square(color=ORANGE, fill_opacity=0.5)
             blue_circle = Circle(color=BLUE, fill_opacity=0.5)
             self.add(orange_square)
-            self.play(ReplacementTransform(orange_square, blue_circle, run_time=3))
+            self.play(ReplacementTransform(orange_square, blue_circle, run_time=3, scene=self))
             small_dot = Dot()
             small_dot.add_updater(lambda mob: mob.next_to(blue_circle, DOWN))
+            self.add(small_dot)
             self.play(Create(small_dot))
             self.play(blue_circle.animate.shift(RIGHT))
             self.wait()
             self.play(FadeOut(blue_circle, small_dot))
+            self.remove(blue_circle, small_dot)
 
     with tempconfig({"quality": "medium_quality", "preview": True}):
         scene = ToyExample()
@@ -747,7 +753,7 @@ Let us look at the next line of code in our toy example, which includes
 the initialization of an animation class,
 ::
 
-  ReplacementTransform(orange_square, blue_circle, run_time=3)
+  ReplacementTransform(orange_square, blue_circle, run_time=3, scene=self)
 
 Hence it is time to talk about :class:`.Animation`.
 
@@ -761,22 +767,20 @@ Initializing animations
 Before we follow the trace of the debugger, let us briefly discuss
 the general structure of the (abstract) base class :class:`.Animation`.
 An animation object holds all the information necessary for the renderer
-to generate the corresponding frames. Animations (in the sense of
-animation objects) in Manim are *always* tied to a specific mobject;
-even in the case of :class:`.AnimationGroup` (which you should actually
-think of as an animation on a group of mobjects rather than a group
-of animations). Moreover, except for in a particular special case,
-the run time of animations is also fixed and known beforehand.
+to generate the corresponding frames. The base class itself only knows
+its run time, which is fixed and known beforehand, and does nothing.
+Most animations extend its subclass :class:`.MobjectAnimation`, which is
+tied to a specific mobject. Others, like :class:`.AnimationGroup`,
+play other animations and have no mobject of their own.
 
 The initialization of animations actually is not very exciting,
-``Animation.__init__`` merely sets some attributes derived
-from the passed keyword arguments and additionally ensures that
-the ``Animation.starting_mobject`` and ``Animation.mobject``
-attributes are populated. Once the animation is played, the
-``starting_mobject`` attribute holds an unmodified copy of the
-mobject the animation is attached to; during the initialization
-it is set to a placeholder mobject. The ``mobject`` attribute
-is set to the mobject the animation is attached to.
+``Animation.__init__`` merely sets the ``run_time``, and
+``MobjectAnimation.__init__`` additionally sets the ``mobject``
+attribute to the mobject the animation is attached to.
+Animations that can change the parts of the mobject one after another, like
+:class:`.Create`, extend :class:`.LaggedAnimation`. Once such an animation
+is played, its ``starting_mobject`` attribute holds an unmodified copy of the
+mobject.
 
 Animations have a few special methods which are called during the
 render loop:
@@ -787,11 +791,11 @@ render loop:
 - :meth:`.Animation.finish` is the counterpart to the ``begin`` method
   which is called at the end of the life cycle of the animation (after
   the last frame has been rendered).
-- :meth:`.Animation.interpolate` is the method that updates the mobject
-  attached to the animation to the corresponding animation completion
-  percentage. For example, if in the render loop,
-  ``some_animation.interpolate(0.5)`` is called, the attached mobject
-  will be updated to the state where 50% of the animation are completed.
+- :meth:`.Animation.interpolate` is the method that sets the animation to
+  the corresponding completion percentage. For example, if in the render loop,
+  ``some_animation.interpolate(0.5)`` is called on a :class:`.MobjectAnimation`,
+  the attached mobject will be updated to the state where 50% of the animation
+  are completed.
 
 We will discuss details about these and some further animation methods
 once we walk through the actual render loop. For now, we continue with
@@ -801,12 +805,13 @@ our toy example and the code that is run when initializing the
 The initialization method of :class:`.ReplacementTransform` only
 consists of a call to the constructor of its parent class,
 :class:`.Transform`, with the additional keyword argument
-``replace_mobject_with_target_in_scene`` set to ``True``.
+``replace_mobject_with_target_in_scene`` set to ``True``,
+which is why it needs the ``scene``.
 :class:`.Transform` then sets attributes that control how the
 points of the starting mobject are deformed into the points of
 the target mobject, and then passes on to the initialization
-method of :class:`.Animation`. Other basic properties of the
-animation (like its ``run_time``, the ``rate_func``, etc.) are
+methods of its base classes. Other basic properties of the
+animation (like its ``run_time``) are
 processed there -- and then the animation object is fully
 initialized and ready to be played.
 
@@ -824,7 +829,11 @@ reuses a cached partial movie file; the *preview* shows frames in OpenGL's
 window; and a progress bar shows how far the play has come. A frame is drawn
 when a listener needs its image, and once per step.
 
-:meth:`.Scene.play` passes the request to :meth:`.Manager.play`. During OpenGL
+:meth:`.Scene.play` first makes sure that all of its arguments are actually animations.
+Calls with the ``.animate`` syntax are assembled to :class:`.Animation`-objects at this
+point. It also sets animation-related keyword arguments (like ``run_time``) on each of
+them. Several animations are put into an :class:`.AnimationGroup`, so from here on, a play
+has exactly one animation. The scene passes it to :meth:`.Manager.play`. During OpenGL
 interaction, calls from another thread are queued for the rendering thread first.
 The manager records the start time so that, after playback, it can place an
 optional subcaption using the elapsed animation time (see
@@ -858,30 +867,18 @@ of the track that the movie shows are kept. A play left out of the output
 therefore cuts sound like it cuts the video, and reusing a cached segment does
 not change the audio. Subcaptions and section videos are placed the same way.
 
-Next, the manager calls :meth:`.Scene.compile_animation_data` to prepare the
-animations. This happens once per play call and includes the following steps:
+Next, the run loop prepares the play. This happens once per play call and includes the
+following steps:
 
-- The method processes all animations and the keyword arguments passed
-  to the initial :meth:`.Scene.play` call. In particular, this means
-  that it makes sure all arguments passed to the play call are actually
-  animations (or ``.animate`` syntax calls, which are also assembled to
-  be actual :class:`.Animation`-objects at that point). It also propagates
-  any animation-related keyword arguments (like ``run_time``,
-  or ``rate_func``) passed to :meth:`.Scene.play` to each individual
-  animation. The processed animations are then stored in the ``animations``
-  attribute of the scene for the manager to use during playback.
-- It adds all mobjects to which the animations that are played are
-  bound to the scene (provided the animation is not an mobject-introducing
-  animation -- for these, the addition to the scene happens later).
+- It determines the run time of the play, which is the one of the animation, but at least
+  one frame. For an :class:`.AnimationGroup`, this is by default the time at which the last
+  of its animations ends.
 - In case the played animation is a :class:`.Wait` animation (this is the
-  case in a :meth:`.Scene.wait` call), the method checks whether a static
+  case in a :meth:`.Scene.wait` call), it checks whether a static
   image should be rendered, or whether the render loop should be processed
-  as usual (see :meth:`.Scene.should_update_mobjects` for the exact conditions,
-  basically it checks whether there are any time-dependent updater functions
-  and so on).
-- Finally, the method determines the total run time of the play call (which
-  at this point is computed as the maximum of the run times of the passed
-  animations). This is stored in the ``duration`` attribute of the scene.
+  as usual: that is the case if the wait has a stop condition, or if there are any
+  time-dependent updater functions (see :meth:`.Scene.has_time_based_updaters` for the
+  exact conditions).
 
 
 **Caching.** If caching is enabled, the encoder computes a key with
@@ -922,12 +919,15 @@ bounds the number of pending frame buffers held by each encoder (the renderer
 waits when the queue is full, so memory use does not grow with scene length).
 
 First, it literally *begins* all of the animations by calling their
-setup methods (:meth:`.Animation._setup_scene`, :meth:`.Animation.begin`).
-In doing so, the mobjects that are newly introduced by an animation
-(like via :class:`.Create` etc.) are added to the scene. Furthermore, the
-animation suspends updater functions being called on its mobject, and
-it sets its mobject to the state that corresponds to the first frame
-of the animation.
+:meth:`.Animation.begin` methods.
+The mobjects passed to an animation are not added to the scene here, which is
+why our toy example adds ``small_dot`` before it plays :class:`.Create`. Only
+animations that show mobjects which they create themselves, like the lines of
+:class:`.Flash`, add these to the scene. They get the scene as an argument for this.
+Furthermore, the animation sets its
+mobject to the state that corresponds to the first frame of the animation. This is
+also why the dot is not visible in full before it is drawn. The updater of the dot
+keeps running while the animation is played.
 
 Up to this very point, we did not actually render any (partial)
 image or movie files from the scene yet. This is, however, about to change.
@@ -965,41 +965,34 @@ also holds the frame in its preview window for the requested wait duration.
 .. NOTE::
 
   An animation is considered a "frozen frame" animation if only a
-  static :class:`.Wait` animation is played. See the description
-  of :meth:`.Scene.compile_animation_data` above, or the
-  implementation of :meth:`.Scene.should_update_mobjects` for
-  more details.
+  static :class:`.Wait` animation is played, as described above.
 
 For a non-frozen animation, such as our transformation, the manager steps through
 the animation and requests a frame at each time stamp. Here is how it does that:
 
-- The manager determines the run time of the animations by calling
-  :meth:`.Scene.get_run_time`. This method basically takes the maximum
-  ``run_time`` attribute of all of the animations passed to the
-  :meth:`.Scene.play` call.
 - The time stamps of the frames are ``i / frame_rate`` for ``i = 0, 1, ...``,
-  relative to the start of the play, for every frame that starts before the total
+  relative to the start of the play, for every frame that starts before the
   run time (see ``manim._run.frames.frame_count``, which allows for rounding, so
   that 0.28 seconds at 25 fps are exactly 7 frames). The progress bar listener
-  shows a ``tqdm`` `progress bar <https://tqdm.github.io>`__ that counts them,
-  stored in ``scene.time_progression``.
+  shows a ``tqdm`` `progress bar <https://tqdm.github.io>`__ that counts them.
 - Then the run loop goes through these time stamps: for each time stamp ``t``,
-  ``Scene.update_to_time`` is called, which ...
+  it ...
 
   - ... first computes the time passed since the last update (which might be 0,
     especially for the initial call) and references it as ``dt``,
-  - then (in the order in which the animations are passed to :meth:`.Scene.play`)
-    calls :meth:`.Animation.update_mobjects` to trigger all updater functions that
-    are attached to the respective animation except for the "main mobject" of
-    the animation (that is, for example, for :class:`.Transform` the unmodified
-    copies of start and target mobject -- see :meth:`.Animation.get_all_mobjects_to_update`
-    for more details),
-  - then the relative time progression with respect to the current animation
-    is computed (``alpha = t / animation.run_time``), which is then used to
-    update the state of the animation with a call to :meth:`.Animation.interpolate`.
-  - After all of the passed animations have been processed, the updater functions
-    of all mobjects in the scene, and finally those attached to
-    the scene itself are run.
+  - then computes the relative time progression (``t / run_time``), applies
+    the ``rate_func`` of the play to it, and updates the state of the animation with a
+    call to :meth:`.Animation.interpolate`. An :class:`.AnimationGroup` calls this
+    method of its animations in turn.
+  - After that, the updater functions of all mobjects in the scene are run.
+  - Finally, the updater functions attached to the scene itself are run.
+
+- After the last frame, the animation is set to its final state with
+  ``interpolate(rate_func(1))``, which no frame of the play has shown yet, and
+  :meth:`.Animation.finish` is called.
+
+Whichever frames are left out, every animation is set at least to ``rate_func(0)`` at the
+start and to ``rate_func(1)`` at the end.
 
 At this point, the internal (Python) state of all mobjects has been updated
 to match the currently processed timestamp. If the play is part of the output,
@@ -1041,9 +1034,9 @@ wait of the same requested duration instead repeats one frame and advances by
 frames: the time is the number of frames played so far divided by the frame
 rate.
 
-After the last step, ``finish()`` and ``clean_up_from_scene()`` see the time at
+After the last step, ``finish()`` sees the time at
 the end of the frames processed so far. This also applies when a stop condition
-ends a non-frozen wait early. We will return to those methods below.
+ends a non-frozen wait early. We will return to this method below.
 
 A TL;DR for the render loop, in the context of our toy example, reads as follows:
 
@@ -1054,8 +1047,8 @@ A TL;DR for the render loop, in the context of our toy example, reads as follows
 - In the internal render loop, each of these time stamps is processed:
   there are no updater functions, so effectively the scene updates the
   state of the transformation animation to the desired time stamp (for example,
-  at time stamp ``t = 45/30``, the animation is completed to a rate of
-  ``alpha = 0.5``).
+  at time stamp ``t = 45/30``, half of the run time is over, and the rate function
+  ``smooth`` turns this into ``alpha = 0.5``).
 - Then the encoder asks for the frame: the frame builder makes the snapshot of the
   only mobject in the scene, the main mobject attached to the transformation, and
   the renderer draws it. The encoder passes the frame's RGBA pixels to the file
@@ -1066,13 +1059,17 @@ Completing the render loop
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 The last few steps of the run loop are not too exciting: for every animation,
-the corresponding :meth:`.Animation.finish` and
-:meth:`.Animation.clean_up_from_scene` methods are called.
+the corresponding :meth:`.Animation.finish` method is called. In it, our
+:class:`.ReplacementTransform` replaces the square with the circle in the scene that it was
+given as ``scene=self``, and animations
+like :class:`.Flash` remove the mobjects that they added themselves. The other mobjects passed
+to an animation stay in the scene, which is why our toy example removes ``blue_circle``
+and ``small_dot`` after it plays :class:`.FadeOut`.
 
 .. NOTE::
 
-  Note that as part of :meth:`.Animation.finish`, the :meth:`.Animation.interpolate`
-  method is called with an argument of 1.0 -- you might have noticed already that
+  Note that before :meth:`.Animation.finish`, the :meth:`.Animation.interpolate`
+  method is called once more, for the end of the run time -- you might have noticed already that
   the last frame of an animation can sometimes be a bit off or incomplete.
   The render loop samples times strictly before the requested run time. When that
   run time is a whole number of frame intervals, the last image shows the animation

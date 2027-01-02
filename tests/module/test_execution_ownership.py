@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from manim import Animation, Scene, Square, Wait, tempconfig
+from manim import MobjectAnimation, Scene, Square, Wait, linear, tempconfig
 
 
 @pytest.fixture
@@ -45,15 +45,6 @@ def test_scenes_created_with_skip_animations_leave_plays_out(tmp_path: Path) -> 
         assert scene._get_manager().animations_hashes == [None]
 
 
-def test_shared_play_compiles_once(scene, monkeypatch):
-    compile_data = Mock(wraps=scene.compile_animation_data)
-    compile_animations = Mock(wraps=scene.compile_animations)
-    monkeypatch.setattr(scene, "compile_animation_data", compile_data)
-    monkeypatch.setattr(scene, "compile_animations", compile_animations)
-    scene.play(Wait(1, frozen_frame=False))
-    assert compile_data.call_count == compile_animations.call_count == 1
-
-
 def test_raw_backend_drawing_does_not_advance_clock_or_write(scene, monkeypatch):
     scene.add(Square())
     manager = scene._get_manager()
@@ -73,7 +64,7 @@ def test_cached_play_goes_to_its_last_frame(scene, monkeypatch):
     manager.time = 2
     observed = []
 
-    class Probe(Animation):
+    class Probe(MobjectAnimation):
         def begin(self):
             observed.append(("begin", scene.time))
             super().begin()
@@ -90,14 +81,14 @@ def test_cached_play_goes_to_its_last_frame(scene, monkeypatch):
     )
     monkeypatch.setattr(manager.file_writer, "is_already_cached", lambda _: True)
     with tempconfig({"disable_caching": False}):
-        scene.play(Probe(Square(), run_time=0.3))
+        scene.play(Probe(Square(), run_time=0.3), rate_func=linear)
     # 0.3 s at 4 fps is two frames, so the play takes 0.5 s, as a render would.
     assert observed == [
         ("begin", 2),
         ("interpolate", 2, 0.0),
         ("interpolate", 2.25, pytest.approx(0.25 / 0.3)),
-        ("finish", 2.5),
         ("interpolate", 2.5, 1.0),
+        ("finish", 2.5),
     ]
     assert manager.time == 2.5
 

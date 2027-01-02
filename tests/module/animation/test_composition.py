@@ -1,20 +1,16 @@
 from __future__ import annotations
 
-from unittest.mock import MagicMock
-
 import pytest
 
-from manim.animation.animation import Animation, Wait
+from manim.animation.animation import Animation, MobjectAnimation, Wait
 from manim.animation.composition import AnimationGroup, LaggedStartMap, Succession
-from manim.animation.creation import Create, Write
 from manim.animation.fading import FadeIn, FadeOut
 from manim.constants import DOWN, UP
 from manim.mobject.geometry.arc import Circle
 from manim.mobject.geometry.line import Line
-from manim.mobject.geometry.polygram import RegularPolygon, Square
+from manim.mobject.geometry.polygram import Square
 from manim.mobject.types.vectorized_mobject import VGroup
 from manim.scene.scene import Scene
-from manim.utils.rate_functions import linear, there_and_back
 
 
 def test_succession_timing():
@@ -23,8 +19,7 @@ def test_succession_timing():
     animation_1s = FadeIn(line, shift=UP, run_time=1.0)
     animation_4s = FadeOut(line, shift=DOWN, run_time=4.0)
     succession = Succession(animation_1s, animation_4s)
-    assert succession.get_run_time() == 5.0
-    succession._setup_scene(MagicMock())
+    assert succession.run_time == 5.0
     succession.begin()
     assert succession.active_index == 0
     # The first animation takes 20% of the total run time.
@@ -54,9 +49,8 @@ def test_succession_in_succession_timing():
         nested_succession,
         FadeIn(line, shift=UP, run_time=1.0),
     )
-    assert nested_succession.get_run_time() == 5.0
-    assert succession.get_run_time() == 10.0
-    succession._setup_scene(MagicMock())
+    assert nested_succession.run_time == 5.0
+    assert succession.run_time == 10.0
     succession.begin()
     succession.interpolate(0.1)
     assert succession.active_index == 0
@@ -99,7 +93,6 @@ def test_timescaled_succession():
         FadeIn(s2),
         FadeIn(s3),
     )
-    anim.scene = MagicMock()
     anim.run_time = 42
     anim.begin()
     anim.interpolate(0.2)
@@ -133,48 +126,8 @@ def test_animationgroup_with_wait():
     assert timings.tolist() == [(wait, 0.0, 1.0), (sqr_anim, 1.0, 2.0)]
 
 
-@pytest.mark.parametrize(
-    ("animation_remover", "animation_group_remover"),
-    [(False, True), (True, False)],
-)
-def test_animationgroup_is_passing_remover_to_animations(
-    animation_remover, animation_group_remover
-):
-    scene = Scene()
-    sqr_animation = Create(Square(), remover=animation_remover)
-    circ_animation = Write(Circle(), remover=animation_remover)
-    animation_group = AnimationGroup(
-        sqr_animation, circ_animation, remover=animation_group_remover
-    )
-
-    scene.play(animation_group)
-    scene.wait(0.1)
-
-    assert sqr_animation.remover
-    assert circ_animation.remover
-
-
-def test_animationgroup_is_passing_remover_to_nested_animationgroups():
-    scene = Scene()
-    sqr_animation = Create(Square())
-    circ_animation = Write(Circle(), remover=True)
-    polygon_animation = Create(RegularPolygon(5))
-    animation_group = AnimationGroup(
-        AnimationGroup(sqr_animation, polygon_animation),
-        circ_animation,
-        remover=True,
-    )
-
-    scene.play(animation_group)
-    scene.wait(0.1)
-
-    assert sqr_animation.remover
-    assert circ_animation.remover
-    assert polygon_animation.remover
-
-
 def test_animationgroup_calls_finish():
-    class MyAnimation(Animation):
+    class MyAnimation(MobjectAnimation):
         def __init__(self, mobject):
             super().__init__(mobject)
             self.finished = False
@@ -196,16 +149,14 @@ def test_laggedstartmap_only_passes_kwargs_to_subanimations():
     animation = LaggedStartMap(
         FadeIn,
         mobject,
-        rate_func=there_and_back,
+        shift=UP,
         lag_ratio=0.3,
     )
 
-    assert animation.rate_func is linear
+    # FadeIn would raise a TypeError if the lag_ratio was passed to it.
     assert animation.lag_ratio == 0.3
-    assert all(
-        subanimation.rate_func is there_and_back
-        for subanimation in animation.animations
-    )
+    for subanimation in animation.animations:
+        assert subanimation.shift_vector is UP
 
 
 def test_laggedstartmap_default_arg_creator_keeps_submobject_whole():
@@ -215,7 +166,7 @@ def test_laggedstartmap_default_arg_creator_keeps_submobject_whole():
 
     received_args = []
 
-    class RecordingAnimation(Animation):
+    class RecordingAnimation(MobjectAnimation):
         def __init__(self, *args, **kwargs):
             received_args.append(args)
             super().__init__(args[0], **kwargs)

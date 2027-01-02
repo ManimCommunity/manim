@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Self
 import numpy as np
 import svgelements as se
 
-from manim.animation.animation import Animation
+from manim.animation.animation import MobjectAnimation
 from manim.animation.composition import AnimationGroup
 from manim.animation.fading import FadeIn
 from manim.animation.growing import GrowFromCenter
@@ -263,8 +263,8 @@ class BraceLabel(VMobject):
 
     def creation_anim(
         self,
-        label_anim: type[Animation] = FadeIn,
-        brace_anim: type[Animation] = GrowFromCenter,
+        label_anim: type[MobjectAnimation] = FadeIn,
+        brace_anim: type[MobjectAnimation] = GrowFromCenter,
     ) -> AnimationGroup:
         return AnimationGroup(brace_anim(self.brace), label_anim(self.label))
 
@@ -370,7 +370,10 @@ class BraceBetweenPoints(Brace):
                     p1 = [0,0,0]
                     p2 = [1,2,0]
                     brace = BraceBetweenPoints(p1,p2)
-                    self.play(Create(NumberPlane()))
+                    plane = NumberPlane()
+                    self.add(plane)
+                    self.play(Create(plane))
+                    self.add(brace)
                     self.play(Create(brace))
                     self.wait(2)
     """

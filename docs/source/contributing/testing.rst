@@ -178,7 +178,9 @@ frames of an animation are significant:
 
    @frames_comparison(last_frame=False)
    def test_CircleCreation(scene):
-       scene.play(Create(Circle()))
+       circle = Circle()
+       scene.add(circle)
+       scene.play(Create(circle))
 
 You can also select a different base scene when necessary:
 

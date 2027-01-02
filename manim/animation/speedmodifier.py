@@ -3,19 +3,15 @@
 from __future__ import annotations
 
 import inspect
-import types
-from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from numpy import piecewise
 
-from manim.animation.animation import Animation, Wait, prepare_animation
-from manim.animation.composition import AnimationGroup
+from manim.animation.animation import Animation, prepare_animation
 from manim.mobject.mobject import Mobject, _AnimationBuilder
 
 if TYPE_CHECKING:
     from manim.mobject.mobject import Updater
-    from manim.scene.scene import Scene
 
 __all__ = ["ChangeSpeed"]
 
@@ -32,8 +28,6 @@ class ChangeSpeed(Animation):
         Animation of which the speed is to be modified.
     speedinfo
         Contains nodes (percentage of ``run_time``) and its corresponding speed factor.
-    rate_func
-        Overrides ``rate_func`` of passed animation, applied before changing speed.
 
     Examples
     --------
@@ -52,8 +46,8 @@ class ChangeSpeed(Animation):
                             b.animate(run_time=1).shift(LEFT * 8),
                         ),
                         speedinfo={0.3: 1, 0.4: 0.1, 0.6: 0.1, 1: 1},
-                        rate_func=linear,
-                    )
+                    ),
+                    rate_func=linear,
                 )
 
     .. manim:: SpeedModifierUpdaterExample
@@ -69,7 +63,8 @@ class ChangeSpeed(Animation):
                         Wait(2),
                         speedinfo={0.4: 1, 0.5: 0.2, 0.8: 0.2, 1: 1},
                         affects_speed_updaters=True,
-                    )
+                    ),
+                    rate_func=linear,
                 )
 
     .. manim:: SpeedModifierUpdaterExample2
@@ -86,7 +81,8 @@ class ChangeSpeed(Animation):
                         Wait(),
                         speedinfo={1: 0},
                         affects_speed_updaters=True,
-                    )
+                    ),
+                    rate_func=linear,
                 )
 
     """
@@ -98,30 +94,13 @@ class ChangeSpeed(Animation):
         self,
         anim: Animation | _AnimationBuilder,
         speedinfo: dict[float, float],
-        rate_func: Callable[[float], float] | None = None,
         affects_speed_updaters: bool = True,
         **kwargs,
     ) -> None:
-        if issubclass(type(anim), AnimationGroup):
-            self.anim = type(anim)(
-                *map(self.setup, anim.animations),
-                group=anim.group,
-                run_time=anim.run_time,
-                rate_func=anim.rate_func,
-                lag_ratio=anim.lag_ratio,
-            )
-        else:
-            self.anim = self.setup(anim)
+        self.anim = prepare_animation(anim)
 
-        if affects_speed_updaters:
-            assert ChangeSpeed.is_changing_dt is False, (
-                "Only one animation at a time can play that changes speed (dt) for ChangeSpeed updaters"
-            )
-            ChangeSpeed.is_changing_dt = True
-            self.t = 0
         self.affects_speed_updaters = affects_speed_updaters
-
-        self.rate_func = self.anim.rate_func if rate_func is None else rate_func
+        self._changes_dt = False
 
         # A function where, f(0) = 0, f'(0) = initial speed, f'( f-1(1) ) = final speed
         # Following function obtained when conditions applied to vertical parabola
@@ -134,6 +113,7 @@ class ChangeSpeed(Animation):
 
         # if speed factors for the starting node (0) and the final node (1) are
         # not set, set them to 1 and the penultimate factor, respectively
+        speedinfo = dict(speedinfo)
         if 0 not in speedinfo:
             speedinfo[0] = 1
         if 1 not in speedinfo:
@@ -191,34 +171,13 @@ class ChangeSpeed(Animation):
             prevnode = node
             init_speed = final_speed
 
-        def func(t):
-            if t == 1:
-                ChangeSpeed.is_changing_dt = False
-            new_t = piecewise(
-                self.rate_func(t),
-                [condition(self.rate_func(t)) for condition in self.conditions],
-                self.functions,
-            )
-            if self.affects_speed_updaters:
-                ChangeSpeed.dt = (new_t - self.t) * self.anim.run_time
-                self.t = new_t
-            return new_t
-
-        self.anim.set_rate_func(func)
-
         super().__init__(
-            self.anim.mobject,
-            rate_func=self.rate_func,
             run_time=scaled_total_time * self.anim.run_time,
             **kwargs,
         )
 
-    def setup(self, anim):
-        if type(anim) is Wait:
-            anim.interpolate = types.MethodType(
-                lambda self, alpha: self.rate_func(alpha), anim
-            )
-        return prepare_animation(anim)
+    def __str__(self) -> str:
+        return f"{self.__class__.__name__}({self.anim})"
 
     def get_scaled_total_time(self) -> float:
         """The time taken by the animation under the assumption that the ``run_time`` is 1."""
@@ -242,7 +201,7 @@ class ChangeSpeed(Animation):
     ):
         """This static method can be used to apply speed change to updaters.
 
-        This updater will follow speed and rate function of any :class:`.ChangeSpeed`
+        This updater will follow the speed of any :class:`.ChangeSpeed`
         animation that is playing with ``affects_speed_updaters=True``. By default,
         updater functions added via the usual :meth:`.Mobject.add_updater` method
         do not respect the change of animation speed.
@@ -277,20 +236,34 @@ class ChangeSpeed(Animation):
             mobject.add_updater(update_function, index=index, call_updater=call_updater)
 
     def interpolate(self, alpha: float) -> None:
-        self.anim.interpolate(alpha)
-
-    def update_mobjects(self, dt: float) -> None:
-        self.anim.update_mobjects(dt)
+        alpha = min(max(alpha, 0), 1)
+        new_t = float(
+            piecewise(
+                alpha,
+                [condition(alpha) for condition in self.conditions],
+                self.functions,
+            )
+        )
+        if self._changes_dt:
+            # At the end, the updaters go on with their usual speed.
+            ChangeSpeed.is_changing_dt = alpha != 1
+            ChangeSpeed.dt = (new_t - self.t) * self.anim.run_time
+            self.t = new_t
+        self.anim.interpolate(new_t)
 
     def finish(self) -> None:
-        ChangeSpeed.is_changing_dt = False
+        if self._changes_dt:
+            ChangeSpeed.is_changing_dt = self._changes_dt = False
         self.anim.finish()
 
     def begin(self) -> None:
+        if self.affects_speed_updaters:
+            assert ChangeSpeed.is_changing_dt is False, (
+                "Only one animation at a time can play that changes speed (dt) for ChangeSpeed updaters"
+            )
+            ChangeSpeed.is_changing_dt = self._changes_dt = True
+            self.t = 0
         self.anim.begin()
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        self.anim.clean_up_from_scene(scene)
-
-    def _setup_scene(self, scene) -> None:
-        self.anim._setup_scene(scene)
+    def get_mobjects(self) -> list[Mobject]:
+        return self.anim.get_mobjects()

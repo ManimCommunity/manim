@@ -13,15 +13,23 @@ Examples
             self.add(names[0])
             for i in range(len(names)):
                 if indications[i] is Flash:
-                    self.play(Flash(UP))
+                    self.play(Flash(UP, scene=self))
                 elif indications[i] is ShowPassingFlash:
-                    self.play(ShowPassingFlash(Underline(names[i])))
+                    underline = Underline(names[i])
+                    self.add(underline)
+                    self.play(ShowPassingFlash(underline))
+                    self.remove(underline)
+                elif indications[i] in (Circumscribe, FocusOn):
+                    self.play(indications[i](names[i], scene=self))
                 else:
                     self.play(indications[i](names[i]))
+                next_name = names[(i+1)%len(names)]
+                self.add(next_name)
                 self.play(AnimationGroup(
                     FadeOut(names[i], shift=UP*1.5),
-                    FadeIn(names[(i+1)%len(names)], shift=UP*1.5),
+                    FadeIn(next_name, shift=UP*1.5),
                 ))
+                self.remove(names[i])
 
 """
 
@@ -45,7 +53,7 @@ from typing import TYPE_CHECKING, Any, Self
 import numpy as np
 
 from manim._config import config
-from manim.animation.animation import Animation
+from manim.animation.animation import LaggedAnimation
 from manim.animation.composition import AnimationGroup, Succession
 from manim.animation.creation import Create, ShowPartial, Uncreate
 from manim.animation.fading import FadeIn, FadeOut
@@ -83,6 +91,9 @@ class FocusOn(Transform):
         The color of the spotlight.
     run_time
         The duration of the animation.
+    scene
+        The scene in which the animation is played, usually ``self``. The spotlight is added to it
+        for the time of the animation.
 
     Examples
     --------
@@ -92,9 +103,11 @@ class FocusOn(Transform):
             def construct(self):
                 dot = Dot(color=PURE_YELLOW).shift(DOWN)
                 self.add(Tex("Focusing on the dot below:"), dot)
-                self.play(FocusOn(dot))
+                self.play(FocusOn(dot, scene=self))
                 self.wait()
     """
+
+    scene: Scene
 
     def __init__(
         self,
@@ -102,25 +115,38 @@ class FocusOn(Transform):
         opacity: float = 0.2,
         color: ParsableManimColor = GREY,
         run_time: float = 2,
+        *,
+        scene: Scene,
         **kwargs: Any,
     ):
         self.focus_point = focus_point
         self.color = color
         self.opacity = opacity
-        remover = True
         starting_dot = Dot(
             radius=config.frame_x_radius + config.frame_y_radius,
             stroke_width=0,
             fill_color=self.color,
             fill_opacity=0,
         )
-        super().__init__(starting_dot, run_time=run_time, remover=remover, **kwargs)
+        super().__init__(starting_dot, scene=scene, run_time=run_time, **kwargs)
+
+    def begin(self) -> None:
+        super().begin()
+        self.scene.add(self.mobject)
+
+    def finish(self) -> None:
+        super().finish()
+        self.scene.remove(self.mobject)
 
     def create_target(self) -> Dot:
-        little_dot = Dot(radius=0)
-        little_dot.set_fill(self.color, opacity=self.opacity)
-        little_dot.add_updater(lambda d: d.move_to(self.focus_point))
-        return little_dot
+        self._little_dot = Dot(radius=0)
+        self._little_dot.set_fill(self.color, opacity=self.opacity)
+        return self._little_dot
+
+    def interpolate(self, alpha: float) -> None:
+        # The focus point can be a mobject that moves.
+        self._target_copy.move_to(self.focus_point)
+        super().interpolate(alpha)
 
 
 class Indicate(Transform):
@@ -134,8 +160,6 @@ class Indicate(Transform):
         The factor by which the mobject will be temporally scaled
     color
         The color the mobject temporally takes.
-    rate_func
-        The function defining the animation progress at every point in time.
     kwargs
         Additional arguments to be passed to the :class:`~.Succession` constructor
 
@@ -146,6 +170,7 @@ class Indicate(Transform):
         class UsingIndicate(Scene):
             def construct(self):
                 tex = Tex("Indicate").scale(3)
+                self.add(tex)
                 self.play(Indicate(tex))
                 self.wait()
     """
@@ -155,18 +180,20 @@ class Indicate(Transform):
         mobject: Mobject,
         scale_factor: float = 1.2,
         color: ParsableManimColor = PURE_YELLOW,
-        rate_func: RateFunction = there_and_back,
         **kwargs: Any,
     ):
         self.color = color
         self.scale_factor = scale_factor
-        super().__init__(mobject, rate_func=rate_func, **kwargs)
+        super().__init__(mobject, **kwargs)
 
     def create_target(self) -> Mobject:
         target = self.mobject.copy()
         target.scale(self.scale_factor)
         target.set_color(self.color)
         return target
+
+    def interpolate(self, alpha: float) -> None:
+        super().interpolate(there_and_back(alpha))
 
 
 class Flash(AnimationGroup):
@@ -190,6 +217,9 @@ class Flash(AnimationGroup):
         The time width used for the flash lines. See :class:`.~ShowPassingFlash` for more details.
     run_time
         The duration of the animation.
+    scene
+        The scene in which the animation is played, usually ``self``. The lines are added to it
+        for the time of the animation.
     kwargs
         Additional arguments to be passed to the :class:`~.Succession` constructor
 
@@ -201,7 +231,7 @@ class Flash(AnimationGroup):
             def construct(self):
                 dot = Dot(color=PURE_YELLOW).shift(DOWN)
                 self.add(Tex("Flash the dot below:"), dot)
-                self.play(Flash(dot))
+                self.play(Flash(dot, scene=self))
                 self.wait()
 
     .. manim:: FlashOnCircle
@@ -216,8 +246,8 @@ class Flash(AnimationGroup):
                     num_lines=30, color=RED,
                     flash_radius=radius+SMALL_BUFF,
                     time_width=0.3, run_time=2,
-                    rate_func = rush_from
-                ))
+                    scene=self,
+                ), rate_func=rush_from)
     """
 
     def __init__(
@@ -230,12 +260,13 @@ class Flash(AnimationGroup):
         color: ParsableManimColor = PURE_YELLOW,
         time_width: float = 1,
         run_time: float = 1.0,
+        *,
+        scene: Scene,
         **kwargs: Any,
     ):
-        if isinstance(point, Mobject):
-            self.point: Point3D = point.get_center()
-        else:
-            self.point = np.asarray(point)
+        self.scene = scene
+        self.source = point
+        self.point = self._get_point()
         self.color = color
         self.line_length = line_length
         self.num_lines = num_lines
@@ -247,7 +278,24 @@ class Flash(AnimationGroup):
 
         self.lines = self.create_lines()
         animations = self.create_line_anims()
-        super().__init__(*animations, group=self.lines)
+        super().__init__(*animations)
+
+    def _get_point(self) -> Point3D:
+        if isinstance(self.source, Mobject):
+            return self.source.get_center()
+        return np.asarray(self.source)
+
+    def begin(self) -> None:
+        # A mobject can have moved since the animation was created.
+        point = self._get_point()
+        self.lines.shift(point - self.point)
+        self.point = point
+        super().begin()
+        self.scene.add(self.lines)
+
+    def finish(self) -> None:
+        super().finish()
+        self.scene.remove(self.lines)
 
     def create_lines(self) -> VGroup[Line]:
         lines: VGroup[Line] = VGroup()
@@ -275,6 +323,9 @@ class Flash(AnimationGroup):
 class ShowPassingFlash(ShowPartial):
     r"""Show only a sliver of the VMobject each frame.
 
+    Remove the mobject from the scene after the play. It is whole again when the animation
+    is over.
+
     Parameters
     ----------
     mobject
@@ -294,11 +345,14 @@ class ShowPassingFlash(ShowPartial):
                 p = p.copy().set_color(BLUE)
                 for time_width in [0.2, 0.5, 1, 2]:
                     lbl.become(Tex(r"\texttt{time\_width={{%.1f}}}"%time_width))
+                    flash = p.copy()
+                    self.add(flash)
                     self.play(ShowPassingFlash(
-                        p.copy().set_color(BLUE),
+                        flash,
                         run_time=2,
                         time_width=time_width
                     ))
+                    self.remove(flash)
 
     See Also
     --------
@@ -310,7 +364,7 @@ class ShowPassingFlash(ShowPartial):
         self, mobject: VMobject, time_width: float = 0.1, **kwargs: Any
     ) -> None:
         self.time_width = time_width
-        super().__init__(mobject, remover=True, introducer=True, **kwargs)
+        super().__init__(mobject, **kwargs)
 
     def _get_bounds(self, alpha: float) -> tuple[float, float]:
         tw = self.time_width
@@ -320,8 +374,8 @@ class ShowPassingFlash(ShowPartial):
         lower = max(lower, 0)
         return (lower, upper)
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
+    def finish(self) -> None:
+        super().finish()
         for submob, start in self.get_all_families_zipped():
             submob.pointwise_become_partial(start, 0, 1)
 
@@ -332,28 +386,37 @@ class ShowPassingFlashWithThinningStrokeWidth(AnimationGroup):
         vmobject: VMobject,
         n_segments: int = 10,
         time_width: float = 0.1,
-        remover: bool = True,
+        *,
+        scene: Scene,
         **kwargs: Any,
     ):
+        self.scene = scene
         self.n_segments = n_segments
         self.time_width = time_width
-        self.remover = remover
-        max_stroke_width = vmobject.get_stroke_width()
+        self.source = vmobject
         max_time_width = kwargs.pop("time_width", self.time_width)
+        self.copies = [vmobject.copy() for _ in range(self.n_segments)]
         super().__init__(
             *(
-                ShowPassingFlash(
-                    vmobject.copy().set_stroke(width=stroke_width),
-                    time_width=time_width,
-                    **kwargs,
-                )
-                for stroke_width, time_width in zip(
-                    np.linspace(0, max_stroke_width, self.n_segments),
+                ShowPassingFlash(copy, time_width=time_width, **kwargs)
+                for copy, time_width in zip(
+                    self.copies,
                     np.linspace(max_time_width, 0, self.n_segments),
                     strict=True,
                 )
             ),
         )
+
+    def begin(self) -> None:
+        stroke_widths = np.linspace(0, self.source.get_stroke_width(), self.n_segments)
+        for copy, stroke_width in zip(self.copies, stroke_widths, strict=True):
+            copy.become(self.source).set_stroke(width=stroke_width)
+        super().begin()
+        self.scene.add(*self.copies)
+
+    def finish(self) -> None:
+        super().finish()
+        self.scene.remove(*self.copies)
 
 
 class ApplyWave(Homotopy):
@@ -384,6 +447,7 @@ class ApplyWave(Homotopy):
         class ApplyingWaves(Scene):
             def construct(self):
                 tex = Tex("WaveWaveWaveWaveWave").scale(2)
+                self.add(tex)
                 self.play(ApplyWave(tex))
                 self.play(ApplyWave(
                     tex,
@@ -393,9 +457,8 @@ class ApplyWave(Homotopy):
                 ))
                 self.play(ApplyWave(
                     tex,
-                    rate_func=linear,
                     ripples=4
-                ))
+                ), rate_func=linear)
 
     """
 
@@ -410,83 +473,89 @@ class ApplyWave(Homotopy):
         run_time: float = 2,
         **kwargs: Any,
     ):
-        x_min = mobject.get_left()[0]
-        x_max = mobject.get_right()[0]
-        vect = amplitude * normalize(direction)
+        self.vect = amplitude * normalize(direction)
+        self.wave_func = wave_func
+        self.time_width = time_width
+        self.ripples = ripples
+        super().__init__(self._nudge, mobject, run_time=run_time, **kwargs)
 
-        def wave(t: float) -> float:
-            # Creates a wave with n ripples from a simple rate_func
-            # This wave is build up as follows:
-            # The time is split into 2*ripples phases. In every phase the amplitude
-            # either rises to one or goes down to zero. Consecutive ripples will have
-            # their amplitudes in opposing directions (first ripple from 0 to 1 to 0,
-            # second from 0 to -1 to 0 and so on). This is how two ripples would be
-            # divided into phases:
+    def begin(self) -> None:
+        self.x_min = self.mobject.get_left()[0]
+        self.x_max = self.mobject.get_right()[0]
+        super().begin()
 
-            #         ####|####        |            |
-            #       ##    |    ##      |            |
-            #     ##      |      ##    |            |
-            # ####        |        ####|####        |        ####
-            #             |            |    ##      |      ##
-            #             |            |      ##    |    ##
-            #             |            |        ####|####
+    def _wave(self, t: float) -> float:
+        # Creates a wave with n ripples from a simple rate_func
+        # This wave is build up as follows:
+        # The time is split into 2*ripples phases. In every phase the amplitude
+        # either rises to one or goes down to zero. Consecutive ripples will have
+        # their amplitudes in opposing directions (first ripple from 0 to 1 to 0,
+        # second from 0 to -1 to 0 and so on). This is how two ripples would be
+        # divided into phases:
 
-            # However, this looks weird in the middle between two ripples. Therefore the
-            # middle phases do actually use only one appropriately scaled version of the
-            # rate like this:
+        #         ####|####        |            |
+        #       ##    |    ##      |            |
+        #     ##      |      ##    |            |
+        # ####        |        ####|####        |        ####
+        #             |            |    ##      |      ##
+        #             |            |      ##    |    ##
+        #             |            |        ####|####
 
-            # 1 / 4 Time  | 2 / 4 Time            | 1 / 4 Time
-            #         ####|######                 |
-            #       ##    |      ###              |
-            #     ##      |         ##            |
-            # ####        |           #           |        ####
-            #             |            ##         |      ##
-            #             |              ###      |    ##
-            #             |                 ######|####
+        # However, this looks weird in the middle between two ripples. Therefore the
+        # middle phases do actually use only one appropriately scaled version of the
+        # rate like this:
 
-            # Mirrored looks better in the way the wave is used.
-            t = 1 - t
+        # 1 / 4 Time  | 2 / 4 Time            | 1 / 4 Time
+        #         ####|######                 |
+        #       ##    |      ###              |
+        #     ##      |         ##            |
+        # ####        |           #           |        ####
+        #             |            ##         |      ##
+        #             |              ###      |    ##
+        #             |                 ######|####
 
-            # Clamp input
-            if t >= 1 or t <= 0:
-                return 0
+        # Mirrored looks better in the way the wave is used.
+        t = 1 - t
 
-            phases = ripples * 2
-            phase = int(t * phases)
-            if phase == 0:
-                # First rising ripple
-                return wave_func(t * phases)
-            elif phase == phases - 1:
-                # last ripple. Rising or falling depending on the number of ripples
-                # The (ripples % 2)-term is used to make this distinction.
-                t -= phase / phases  # Time relative to the phase
-                return (1 - wave_func(t * phases)) * (2 * (ripples % 2) - 1)
-            else:
-                # Longer phases:
-                phase = int((phase - 1) / 2)
-                t -= (2 * phase + 1) / phases
+        # Clamp input
+        if t >= 1 or t <= 0:
+            return 0
 
-                # Similar to last ripple:
-                return (1 - 2 * wave_func(t * ripples)) * (1 - 2 * ((phase) % 2))
+        phases = self.ripples * 2
+        phase = int(t * phases)
+        if phase == 0:
+            # First rising ripple
+            return self.wave_func(t * phases)
+        elif phase == phases - 1:
+            # last ripple. Rising or falling depending on the number of ripples
+            # The (ripples % 2)-term is used to make this distinction.
+            t -= phase / phases  # Time relative to the phase
+            return (1 - self.wave_func(t * phases)) * (2 * (self.ripples % 2) - 1)
+        else:
+            # Longer phases:
+            phase = int((phase - 1) / 2)
+            t -= (2 * phase + 1) / phases
 
-        def homotopy(
-            x: float,
-            y: float,
-            z: float,
-            t: float,
-        ) -> tuple[float, float, float]:
-            upper = interpolate(0, 1 + time_width, t)
-            lower = upper - time_width
-            relative_x = inverse_interpolate(x_min, x_max, x)
-            wave_phase = inverse_interpolate(lower, upper, relative_x)
-            nudge = wave(wave_phase) * vect
-            return_value: tuple[float, float, float] = np.array([x, y, z]) + nudge
-            return return_value
+            # Similar to last ripple:
+            return (1 - 2 * self.wave_func(t * self.ripples)) * (1 - 2 * ((phase) % 2))
 
-        super().__init__(homotopy, mobject, run_time=run_time, **kwargs)
+    def _nudge(
+        self,
+        x: float,
+        y: float,
+        z: float,
+        t: float,
+    ) -> tuple[float, float, float]:
+        upper = interpolate(0, 1 + self.time_width, t)
+        lower = upper - self.time_width
+        relative_x = inverse_interpolate(self.x_min, self.x_max, x)
+        wave_phase = inverse_interpolate(lower, upper, relative_x)
+        nudge = self._wave(wave_phase) * self.vect
+        return_value: tuple[float, float, float] = np.array([x, y, z]) + nudge
+        return return_value
 
 
-class Wiggle(Animation):
+class Wiggle(LaggedAnimation):
     """Wiggle a Mobject.
 
     Parameters
@@ -514,6 +583,7 @@ class Wiggle(Animation):
         class ApplyingWaves(Scene):
             def construct(self):
                 tex = Tex("Wiggle").scale(3)
+                self.add(tex)
                 self.play(Wiggle(tex))
                 self.wait()
 
@@ -591,6 +661,9 @@ class Circumscribe(Succession):
         The color of the surrounding shape.
     run_time
         The duration of the entire animation.
+    scene
+        The scene in which the animation is played, usually ``self``. The frame is added to it
+        for the time of the animation.
     kwargs
         Additional arguments to be passed to the :class:`~.Succession` constructor
 
@@ -603,11 +676,11 @@ class Circumscribe(Succession):
             def construct(self):
                 lbl = Tex(r"Circum-\\scribe").scale(2)
                 self.add(lbl)
-                self.play(Circumscribe(lbl))
-                self.play(Circumscribe(lbl, Circle))
-                self.play(Circumscribe(lbl, fade_out=True))
-                self.play(Circumscribe(lbl, time_width=2))
-                self.play(Circumscribe(lbl, Circle, True))
+                self.play(Circumscribe(lbl, scene=self))
+                self.play(Circumscribe(lbl, Circle, scene=self))
+                self.play(Circumscribe(lbl, fade_out=True, scene=self))
+                self.play(Circumscribe(lbl, time_width=2, scene=self))
+                self.play(Circumscribe(lbl, Circle, True, scene=self))
 
     """
 
@@ -622,24 +695,19 @@ class Circumscribe(Succession):
         color: ParsableManimColor = PURE_YELLOW,
         run_time: float = 1,
         stroke_width: float = DEFAULT_STROKE_WIDTH,
+        *,
+        scene: Scene,
         **kwargs: Any,
     ):
-        if shape is Rectangle:
-            frame: SurroundingRectangle | Circle = SurroundingRectangle(
-                mobject,
-                color=color,
-                buff=buff,
-                stroke_width=stroke_width,
-            )
-        elif shape is Circle:
-            frame = Circle(color=color, stroke_width=stroke_width).surround(
-                mobject,
-                buffer_factor=1,
-            )
-            radius = frame.width / 2
-            frame.scale((radius + buff) / radius)
-        else:
-            raise ValueError("shape should be either Rectangle or Circle.")
+        self.scene = scene
+        self.source = mobject
+        self.shape = shape
+        self.buff = buff
+        self.color = color
+        self.stroke_width = stroke_width
+        # A frame that was faded in is undrawn from its start.
+        self.reverse_frame = fade_in and not fade_out
+        self.frame = frame = self.create_frame()
 
         if fade_in and fade_out:
             super().__init__(
@@ -648,7 +716,6 @@ class Circumscribe(Succession):
                 **kwargs,
             )
         elif fade_in:
-            frame.reverse_direction()
             super().__init__(
                 FadeIn(frame, run_time=run_time / 2),
                 Uncreate(frame, run_time=run_time / 2),
@@ -664,6 +731,37 @@ class Circumscribe(Succession):
             super().__init__(
                 ShowPassingFlash(frame, time_width, run_time=run_time), **kwargs
             )
+
+    def create_frame(self) -> SurroundingRectangle | Circle:
+        """Create the frame around the current state of the mobject."""
+        if self.shape is Rectangle:
+            frame: SurroundingRectangle | Circle = SurroundingRectangle(
+                self.source,
+                color=self.color,
+                buff=self.buff,
+                stroke_width=self.stroke_width,
+            )
+        elif self.shape is Circle:
+            frame = Circle(color=self.color, stroke_width=self.stroke_width).surround(
+                self.source,
+                buffer_factor=1,
+            )
+            radius = frame.width / 2
+            frame.scale((radius + self.buff) / radius)
+        else:
+            raise ValueError("shape should be either Rectangle or Circle.")
+        if self.reverse_frame:
+            frame.reverse_direction()
+        return frame
+
+    def begin(self) -> None:
+        self.frame.become(self.create_frame())
+        super().begin()
+        self.scene.add(self.frame)
+
+    def finish(self) -> None:
+        super().finish()
+        self.scene.remove(self.frame)
 
 
 class Blink(Succession):
@@ -693,7 +791,7 @@ class Blink(Succession):
             def construct(self):
                 text = Text("Blinking").scale(1.5)
                 self.add(text)
-                self.play(Blink(text, blinks=3))
+                self.play(Blink(text, blinks=3), rate_func=linear)
 
     """
 

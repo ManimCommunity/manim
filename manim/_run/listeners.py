@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 
     from manim._run.loop import _Frame, _Play
     from manim.manager import Manager, RenderedFrame
+    from manim.scene.scene import Scene
 
 __all__: list[str] = []
 
@@ -35,7 +36,7 @@ class _Encoder(_RunListener):
     is not drawn or encoded again; its cached file is used instead.
     """
 
-    def __init__(self, manager: Manager) -> None:
+    def __init__(self, manager: Manager[Scene]) -> None:
         self._manager = manager
         self._writing = False
         self._start = 0.0
@@ -100,7 +101,7 @@ class _Preview(_RunListener):
     Only scenes rendered with a live preview show frames.
     """
 
-    def __init__(self, manager: Manager) -> None:
+    def __init__(self, manager: Manager[Scene]) -> None:
         self._manager = manager
         self._start = 0.0
 
@@ -135,7 +136,7 @@ class _FrameRequests(_RunListener):
 
     def __init__(
         self,
-        manager: Manager,
+        manager: Manager[Scene],
         times: Iterable[float],
         on_frame: Callable[[RenderedFrame], object],
     ) -> None:
@@ -181,7 +182,7 @@ class _Progress(_RunListener):
     whose frames are not observed jumps to its last frame in one step.
     """
 
-    def __init__(self, manager: Manager) -> None:
+    def __init__(self, manager: Manager[Scene]) -> None:
         self._manager = manager
         self._bar: tqdm[float] | None = None
 
@@ -189,21 +190,15 @@ class _Progress(_RunListener):
         if play.frozen:
             # A frozen wait has a single frame; a bar would stop at 1/N.
             return
-        stop_condition = _stop_condition(play)
-        if stop_condition is not None:
+        if play.stop_condition is not None:
             # Ends when the condition holds: show the frames without a total.
-            description = f"Waiting for {stop_condition.__name__}"
+            description = f"Waiting for {play.stop_condition.__name__}"
             total = None
         else:
-            animations = play.animations
-            if len(animations) == 1 and isinstance(animations[0], Wait):
+            if isinstance(play.animation, Wait):
                 description = f"Waiting {play.index}"
             else:
-                description = f"Animation {play.index}" + "".join(
-                    [": ", str(animations[0]), ", etc." if len(animations) > 1 else ""]
-                    if animations
-                    else []
-                )
+                description = f"Animation {play.index}: {play.animation}"
             total = frame_count(play.run_time, self._manager.session_spec.frame_rate)
         self._bar = tqdm(
             total=total,
@@ -212,7 +207,6 @@ class _Progress(_RunListener):
             ascii=True if platform.system() == "Windows" else None,
             disable=config["progress_bar"] == "none",
         )
-        self._manager.scene.time_progression = self._bar
 
     def frame(self, frame: _Frame) -> None:
         if self._bar is not None:
@@ -228,10 +222,3 @@ class _Progress(_RunListener):
 
     def play_failed(self, play: _Play) -> None:
         self.play_finished(play)
-
-
-def _stop_condition(play: _Play) -> Callable[[], bool] | None:
-    """The stop condition of a play that is a single wait with one, else None."""
-    if len(play.animations) == 1 and isinstance(play.animations[0], Wait):
-        return play.animations[0].stop_condition
-    return None

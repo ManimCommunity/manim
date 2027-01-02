@@ -3,16 +3,22 @@
 from __future__ import annotations
 
 from manim._config import logger
-from manim.mobject.mobject import Group, Mobject, _AnimationBuilder
-from manim.utils.rate_functions import linear, smooth
+from manim.mobject.mobject import Mobject, _AnimationBuilder
+from manim.utils.defaults import settable_defaults
 
-__all__ = ["Animation", "Wait", "Add", "override_animation"]
+__all__ = [
+    "Animation",
+    "MobjectAnimation",
+    "LaggedAnimation",
+    "Wait",
+    "Add",
+    "Remove",
+]
 
 
 from collections.abc import Callable, Iterable, Sequence
 from copy import deepcopy
-from functools import partialmethod
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from manim.scene.scene import Scene
@@ -22,278 +28,92 @@ DEFAULT_ANIMATION_RUN_TIME: float = 1.0
 DEFAULT_ANIMATION_LAG_RATIO: float = 0.0
 
 
+@settable_defaults
 class Animation:
-    """An animation.
+    """The base class of all animations.
 
-    Animations have a fixed time span.
+    An animation has a fixed time span, and does nothing in it by itself. Subclasses
+    implement :meth:`begin`, :meth:`interpolate` and :meth:`finish` as needed. To animate
+    a mobject, extend :class:`MobjectAnimation` instead.
+
+    Each method has its own task:
+
+    - ``__init__`` stores the arguments. It does not change the mobjects or the scene, as
+      the animation may be played later, or not at all.
+    - :meth:`begin` prepares the animation: it reads the state from which the animation
+      starts, for example by copying a mobject, but does not show the first step.
+    - :meth:`interpolate` shows the state for a given progress.
+    - :meth:`finish` cleans up. It does not set the final state.
 
     Parameters
     ----------
-    mobject
-        The mobject to be animated. This is not required for all types of animations.
-    lag_ratio
-        Defines the delay after which the animation is applied to submobjects. This lag
-        is relative to the duration of the animation.
-
-        This does not influence the total
-        runtime of the animation. Instead the runtime of individual animations is
-        adjusted so that the complete animation has the defined run time.
-
     run_time
         The duration of the animation in seconds.
-    rate_func
-        The function defining the animation progress based on the relative runtime (see  :mod:`~.rate_functions`) .
-
-        For example ``rate_func(0.5)`` is the proportion of the animation that is done
-        after half of the animations run time.
-
-    reverse_rate_function
-        Reverses the rate function of the animation. Setting ``reverse_rate_function``
-        does not have any effect on ``remover`` or ``introducer``. These need to be
-        set explicitly if an introducer-animation should be turned into a remover one
-        and vice versa.
-    name
-        The name of the animation. This gets displayed while rendering the animation.
-        Defaults to <class-name>(<Mobject-name>).
-    remover
-        Whether the given mobject should be removed from the scene after this animation.
-    suspend_mobject_updating
-        Whether updaters of the mobject should be suspended during the animation.
-
-
-    .. NOTE::
-
-        In the current implementation of this class, the specified rate function is applied
-        within :meth:`.Animation.interpolate_mobject` call as part of the call to
-        :meth:`.Animation.interpolate_submobject`. For subclasses of :class:`.Animation`
-        that are implemented by overriding :meth:`interpolate_mobject`, the rate function
-        has to be applied manually (e.g., by passing ``self.rate_func(alpha)`` instead
-        of just ``alpha``).
-
-
-    Examples
-    --------
-
-    .. manim:: LagRatios
-
-        class LagRatios(Scene):
-            def construct(self):
-                ratios = [0, 0.1, 0.5, 1, 2]  # demonstrated lag_ratios
-
-                # Create dot groups
-                group = VGroup(*[Dot() for _ in range(4)]).arrange_submobjects()
-                groups = VGroup(*[group.copy() for _ in ratios]).arrange_submobjects(buff=1)
-                self.add(groups)
-
-                # Label groups
-                self.add(Text("lag_ratio = ", font_size=36).next_to(groups, UP, buff=1.5))
-                for group, ratio in zip(groups, ratios):
-                    self.add(Text(str(ratio), font_size=36).next_to(group, UP))
-
-                #Animate groups with different lag_ratios
-                self.play(AnimationGroup(*[
-                    group.animate(lag_ratio=ratio, run_time=1.5).shift(DOWN * 2)
-                    for group, ratio in zip(groups, ratios)
-                ]))
-
-                # lag_ratio also works recursively on nested submobjects:
-                self.play(groups.animate(run_time=1, lag_ratio=0.1).shift(UP * 2))
-
     """
 
-    def __new__(
-        cls,
-        mobject: Mobject | None = None,
-        *args: Any,
-        use_override: bool = True,
-        **kwargs: Any,
-    ) -> Self:
-        if isinstance(mobject, Mobject) and use_override:
-            func = mobject.animation_override_for(cls)
-            if func is not None:
-                anim = func(mobject, *args, **kwargs)
-                logger.debug(
-                    f"The {cls.__name__} animation has been overridden for "
-                    f"{type(mobject).__name__} mobjects. use_override = False can "
-                    f" be used as keyword argument to prevent animation overriding.",
-                )
-                return anim  # type: ignore[no-any-return]
-        return super().__new__(cls)
-
-    def __init__(
-        self,
-        mobject: Mobject | None,
-        lag_ratio: float = DEFAULT_ANIMATION_LAG_RATIO,
-        run_time: float = DEFAULT_ANIMATION_RUN_TIME,
-        rate_func: Callable[[float], float] = smooth,
-        reverse_rate_function: bool = False,
-        name: str | None = None,
-        remover: bool = False,  # remove a mobject from the screen?
-        suspend_mobject_updating: bool = True,
-        introducer: bool = False,
-        *,
-        _on_finish: Callable[[Scene], None] = lambda _: None,
-        use_override: bool = True,  # included here to avoid TypeError if passed from a subclass' constructor
-    ) -> None:
-        self._typecheck_input(mobject)
-        self.run_time: float = run_time
-        self.rate_func: Callable[[float], float] = rate_func
-        self.reverse_rate_function: bool = reverse_rate_function
-        self.name: str | None = name
-        self.remover: bool = remover
-        self.introducer: bool = introducer
-        self.suspend_mobject_updating: bool = suspend_mobject_updating
-        self.lag_ratio: float = lag_ratio
-        self._on_finish: Callable[[Scene], None] = _on_finish
-        self.starting_mobject = Mobject()
-        self.mobject = mobject if mobject is not None else Mobject()
-
-        if hasattr(self, "CONFIG"):
-            logger.error(
-                (
-                    "CONFIG has been removed from ManimCommunity.",
-                    "Please use keyword arguments instead.",
-                ),
-            )
-
-    @property
-    def run_time(self) -> float:
-        return self._run_time
-
-    @run_time.setter
-    def run_time(self, value: float) -> None:
-        if value < 0:
+    def __init__(self, *, run_time: float = DEFAULT_ANIMATION_RUN_TIME) -> None:
+        if run_time < 0:
             raise ValueError(
                 f"The run_time of {self.__class__.__name__} cannot be "
-                f"negative. The given value was {value}."
+                f"negative. The given value was {run_time}."
             )
-        self._run_time = value
-
-    def _typecheck_input(self, mobject: Mobject | None) -> None:
-        if mobject is None:
-            logger.debug("Animation with empty mobject")
-        elif not isinstance(mobject, Mobject):
-            raise TypeError("Animation only works on Mobjects")
+        self.run_time: float = run_time
 
     def __str__(self) -> str:
-        if self.name:
-            return self.name
-        return f"{self.__class__.__name__}({str(self.mobject)})"
+        return self.__class__.__name__
 
     def __repr__(self) -> str:
         return str(self)
 
     def begin(self) -> None:
-        """Begin the animation.
+        """Prepare the animation.
 
-        This method is called right as an animation is being played. As much
-        initialization as possible, especially any mobject copying, should live in this
-        method.
+        This method is called right before the animation starts. In a
+        :class:`.Succession`, this is when its turn comes. Everything that depends on the
+        current state of a mobject should be read here and not in ``__init__``.
 
+        This method does not have to show the start of the animation: ``interpolate(0)`` is
+        called next, or ``interpolate(rate_func(0))`` for the animation of a
+        :meth:`.Scene.play` call.
+
+        The mobjects that an animation is given are not added to the scene; it has to
+        contain them already. Animations that show mobjects which they create themselves
+        have a ``scene`` argument, and add them to it here.
         """
-        self.starting_mobject = self.create_starting_mobject()
-        if self.suspend_mobject_updating:
-            # All calls to self.mobject's internal updaters
-            # during the animation, either from this Animation
-            # or from the surrounding scene, should do nothing.
-            # It is, however, okay and desirable to call
-            # the internal updaters of self.starting_mobject,
-            # or any others among self.get_all_mobjects()
-            self.mobject.suspend_updating()
-        self.interpolate(0)
+
+    def interpolate(self, alpha: float) -> None:
+        """Set the animation progress.
+
+        This method gets called for every frame during an animation. A play that is left
+        out of the output can skip frames, but :meth:`.Scene.play` always calls it at least
+        with ``rate_func(0)`` at the start and with ``rate_func(1)`` at the end. In the
+        same way, an :class:`.AnimationGroup` calls it at least with 0 and then with the
+        progress that the animation has in the end.
+
+        Parameters
+        ----------
+        alpha
+            The progress to set the animation to, 0 meaning the start, 1 meaning the
+            end. The rate function has already been applied to it, so it can go back, and
+            some rate functions exceed 0 and 1.
+        """
 
     def finish(self) -> None:
-        # TODO: begin and finish should require a scene as parameter.
-        # That way Animation.clean_up_from_screen and Scene.add_mobjects_from_animations
-        # could be removed as they fulfill basically the same purpose.
         """Finish the animation.
 
-        This method gets called when the animation is over.
-
+        This method gets called when the animation is over, after :meth:`interpolate` has
+        set the final state. That is not always ``interpolate(1)``: it depends on the rate
+        function, so do not set it here. Animations that have added mobjects to the scene in
+        :meth:`begin` remove them here.
         """
-        self.interpolate(1)
-        if self.suspend_mobject_updating and self.mobject is not None:
-            self.mobject.resume_updating()
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        """Clean up the :class:`~.Scene` after finishing the animation.
+    def get_mobjects(self) -> list[Mobject]:
+        """The mobjects that take part in the animation, none by default.
 
-        This includes to :meth:`~.Scene.remove` the Animation's
-        :class:`~.Mobject` if the animation is a remover.
-
-        Parameters
-        ----------
-        scene
-            The scene the animation should be cleaned up from.
+        They do not have to be in the scene. A play that is left out of the output jumps
+        to its end, unless one of them or of the mobjects in the scene has updaters.
         """
-        self._on_finish(scene)
-        if self.is_remover():
-            scene.remove(self.mobject)
-
-    def _setup_scene(self, scene: Scene) -> None:
-        """Setup up the :class:`~.Scene` before starting the animation.
-
-        This includes to :meth:`~.Scene.add` the Animation's
-        :class:`~.Mobject` if the animation is an introducer.
-
-        Parameters
-        ----------
-        scene
-            The scene the animation should be cleaned up from.
-        """
-        if scene is None:
-            return
-        if (
-            self.is_introducer()
-            and self.mobject not in scene.get_mobject_family_members()
-        ):
-            scene.add(self.mobject)
-
-    def create_starting_mobject(self) -> Mobject:
-        # Keep track of where the mobject starts
-        return self.mobject.copy()
-
-    def get_all_mobjects(self) -> Sequence[Mobject]:
-        """Get all mobjects involved in the animation.
-
-        Ordering must match the ordering of arguments to interpolate_submobject
-
-        Returns
-        -------
-        Sequence[Mobject]
-            The sequence of mobjects.
-        """
-        return self.mobject, self.starting_mobject
-
-    def get_all_families_zipped(self) -> Iterable[tuple]:
-        return zip(
-            *(mob.family_members_with_points() for mob in self.get_all_mobjects()),
-            strict=False,
-        )
-
-    def update_mobjects(self, dt: float) -> None:
-        """
-        Updates things like starting_mobject, and (for
-        Transforms) target_mobject.  Note, since typically
-        (always?) self.mobject will have its updating
-        suspended during the animation, this will do
-        nothing to self.mobject.
-        """
-        for mob in self.get_all_mobjects_to_update():
-            mob.update(dt)
-
-    def get_all_mobjects_to_update(self) -> list[Mobject]:
-        """Get all mobjects to be updated during the animation.
-
-        Returns
-        -------
-        List[Mobject]
-            The list of mobjects to be updated during the animation.
-        """
-        # The surrounding scene typically handles
-        # updating of self.mobject.  Besides, in
-        # most cases its updating is suspended anyway
-        return list(filter(lambda m: m is not self.mobject, self.get_all_mobjects()))
+        return []
 
     def copy(self) -> Animation:
         """Create a copy of the animation.
@@ -305,24 +125,90 @@ class Animation:
         """
         return deepcopy(self)
 
-    # Methods for interpolation, the mean of an Animation
+    def __deepcopy__(self, memo: dict[int, Any]) -> Animation:
+        # Local import to avoid an import cycle.
+        from manim.scene.scene import Scene
 
-    # TODO: stop using alpha as parameter name in different meanings.
+        result = self.__class__.__new__(self.__class__)
+        memo[id(self)] = result
+        for name, value in self.__dict__.items():
+            # The copy is played in the same scene, unless the scene itself is copied.
+            copied = (
+                memo.get(id(value), value)
+                if isinstance(value, Scene)
+                else deepcopy(value, memo)
+            )
+            result.__dict__[name] = copied
+        return result
+
+    if TYPE_CHECKING:
+        # Added by the settable_defaults decorator.
+        @classmethod
+        def set_default(cls, **kwargs: Any) -> None: ...
+
+
+class MobjectAnimation(Animation):
+    """An animation of a mobject.
+
+    To write one of your own, extend this class and implement :meth:`interpolate_mobject`.
+    To animate each part of the mobject on its own, extend :class:`LaggedAnimation`
+    instead.
+
+    Parameters
+    ----------
+    mobject
+        The mobject to be animated.
+    kwargs
+        Further keyword arguments passed to :class:`Animation`, such as ``run_time``.
+
+    .. NOTE::
+
+        Playing an animation does not add its mobject to the scene. Add the mobject
+        with :meth:`.Scene.add` before the animation is played, or it will not be shown.
+        It is not removed either: after animations like :class:`.FadeOut` and
+        :class:`.Uncreate`, remove the mobject with :meth:`.Scene.remove`. In the middle
+        of a :class:`.Succession`, use :class:`.Add` and :class:`.Remove`.
+
+    .. NOTE::
+
+        The updaters of the mobject keep running during the animation, after each of its
+        steps, so they can undo what the animation does. Call
+        :meth:`.Mobject.suspend_updating` before the play and
+        :meth:`.Mobject.resume_updating` after it to prevent this.
+
+        Most animations compute each step from the state in which the mobject was at the
+        start. Small changes that an updater makes in every frame, as with
+        :func:`.always_rotate`, then do not add up until the animation is over.
+    """
+
+    def __init__(self, mobject: Mobject, **kwargs: Any) -> None:
+        self._typecheck_input(mobject)
+        self.mobject = mobject
+        super().__init__(**kwargs)
+
+        if hasattr(self, "CONFIG"):
+            logger.error(
+                (
+                    "CONFIG has been removed from ManimCommunity.",
+                    "Please use keyword arguments instead.",
+                ),
+            )
+
+    def _typecheck_input(self, mobject: Mobject | None) -> None:
+        if not isinstance(mobject, Mobject):
+            raise TypeError("Animation only works on Mobjects")
+
+    def __str__(self) -> str:
+        return f"{self.__class__.__name__}({str(self.mobject)})"
+
+    def get_mobjects(self) -> list[Mobject]:
+        return [self.mobject]
+
     def interpolate(self, alpha: float) -> None:
-        """Set the animation progress.
-
-        This method gets called for every frame during an animation.
-
-        Parameters
-        ----------
-        alpha
-            The relative time to set the animation to, 0 meaning the start, 1 meaning
-            the end.
-        """
         self.interpolate_mobject(alpha)
 
     def interpolate_mobject(self, alpha: float) -> None:
-        """Interpolates the mobject of the :class:`Animation` based on alpha value.
+        """Interpolates the mobject of the :class:`MobjectAnimation` based on alpha value.
 
         Parameters
         ----------
@@ -331,16 +217,92 @@ class Animation:
             is completed. For example, alpha-values of 0, 0.5, and 1 correspond
             to the animation being completed 0%, 50%, and 100%, respectively.
         """
+
+
+class LaggedAnimation(MobjectAnimation):
+    """An animation that can animate the submobjects of its mobject one after another.
+
+    To write one of your own, extend this class and implement ``interpolate_submobject``.
+    It is called for each part of the mobject, together with the same part of
+    ``starting_mobject``, a copy of the mobject from the beginning of the animation.
+
+    Parameters
+    ----------
+    mobject
+        The mobject to be animated.
+    lag_ratio
+        When the animation of the next submobject starts, relative to the duration of the
+        current one. This does not change the run time of the whole animation.
+    kwargs
+        Further keyword arguments passed to :class:`MobjectAnimation`.
+
+    Examples
+    --------
+    .. manim:: LaggedAnimationExample
+
+        class Drop(LaggedAnimation):
+            def interpolate_submobject(self, submobject, starting_submobject, alpha):
+                submobject.points = starting_submobject.points
+                submobject.shift(3 * alpha * DOWN)
+
+        class LaggedAnimationExample(Scene):
+            def construct(self):
+                squares = VGroup(*[Square(0.5) for _ in range(5)]).arrange(RIGHT)
+                squares.to_edge(UP)
+                self.add(squares)
+                self.play(Drop(squares, lag_ratio=0.5, run_time=2))
+
+    See Also
+    --------
+    :class:`~.LaggedStart`
+    """
+
+    def __init__(
+        self,
+        mobject: Mobject,
+        lag_ratio: float = DEFAULT_ANIMATION_LAG_RATIO,
+        **kwargs: Any,
+    ) -> None:
+        self.lag_ratio = lag_ratio
+        super().__init__(mobject, **kwargs)
+
+    def begin(self) -> None:
+        self.starting_mobject = self.create_starting_mobject()
+        super().begin()
+
+    def create_starting_mobject(self) -> Mobject:
+        # Keep track of where the mobject starts
+        return self.mobject.copy()
+
+    def get_all_mobjects(self) -> Sequence[Mobject]:
+        """Get all mobjects involved in the animation, including its internal copies.
+
+        Ordering must match the ordering of arguments to interpolate_submobject
+
+        Returns
+        -------
+        Sequence[Mobject]
+            The sequence of mobjects.
+        """
+        return self.mobject, self.starting_mobject
+
+    def get_all_families_zipped(self) -> Iterable[tuple[Mobject, ...]]:
+        return zip(
+            *(mob.family_members_with_points() for mob in self.get_all_mobjects()),
+            strict=False,
+        )
+
+    # TODO: stop using alpha as parameter name in different meanings.
+    def interpolate_mobject(self, alpha: float) -> None:
         families = list(self.get_all_families_zipped())
         for i, mobs in enumerate(families):
             sub_alpha = self.get_sub_alpha(alpha, i, len(families))
-            self.interpolate_submobject(*mobs, sub_alpha)  # type: ignore[call-arg]
+            self.interpolate_submobject(*mobs, sub_alpha)  # type: ignore[arg-type, call-arg]
 
     def interpolate_submobject(  # type: ignore[empty-body]
         self,
         submobject: Mobject,
         starting_submobject: Mobject,
-        # target_copy: Mobject, #Todo: fix - signature of interpolate_submobject differs in Transform().
         alpha: float,
     ) -> Animation:
         # Typically implemented by subclass
@@ -366,163 +328,16 @@ class Animation:
         # TODO, make this more understandable, and/or combine
         # its functionality with AnimationGroup's method
         # build_animations_with_timings
-        lag_ratio = self.lag_ratio
-        full_length = (num_submobjects - 1) * lag_ratio + 1
+        full_length = (num_submobjects - 1) * self.lag_ratio + 1
         value = alpha * full_length
-        lower = index * lag_ratio
-        if self.reverse_rate_function:
-            return self.rate_func(1 - (value - lower))
-        else:
-            return self.rate_func(value - lower)
-
-    # Getters and setters
-    def set_run_time(self, run_time: float) -> Animation:
-        """Set the run time of the animation.
-
-        Parameters
-        ----------
-        run_time
-            The new time the animation should take in seconds.
-
-        .. note::
-
-            The run_time of an animation should not be changed while it is already
-            running.
-
-        Returns
-        -------
-        Animation
-            ``self``
-        """
-        self.run_time = run_time
-        return self
-
-    # TODO: is this getter even necessary?
-    def get_run_time(self) -> float:
-        """Get the run time of the animation.
-
-        Returns
-        -------
-        float
-            The time the animation takes in seconds.
-        """
-        return self.run_time
-
-    def set_rate_func(
-        self,
-        rate_func: Callable[[float], float],
-    ) -> Animation:
-        """Set the rate function of the animation.
-
-        Parameters
-        ----------
-        rate_func
-            The new function defining the animation progress based on the
-            relative runtime (see :mod:`~.rate_functions`).
-
-        Returns
-        -------
-        Animation
-            ``self``
-        """
-        self.rate_func = rate_func
-        return self
-
-    def get_rate_func(
-        self,
-    ) -> Callable[[float], float]:
-        """Get the rate function of the animation.
-
-        Returns
-        -------
-        Callable[[float], float]
-            The rate function of the animation.
-        """
-        return self.rate_func
-
-    def set_name(self, name: str) -> Animation:
-        """Set the name of the animation.
-
-        Parameters
-        ----------
-        name
-            The new name of the animation.
-
-        Returns
-        -------
-        Animation
-            ``self``
-        """
-        self.name = name
-        return self
-
-    def is_remover(self) -> bool:
-        """Test if the animation is a remover.
-
-        Returns
-        -------
-        bool
-            ``True`` if the animation is a remover, ``False`` otherwise.
-        """
-        return self.remover
-
-    def is_introducer(self) -> bool:
-        """Test if the animation is an introducer.
-
-        Returns
-        -------
-        bool
-            ``True`` if the animation is an introducer, ``False`` otherwise.
-        """
-        return self.introducer
-
-    @classmethod
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        super().__init_subclass__(**kwargs)
-
-        cls._original__init__ = cls.__init__
-
-    _original__init__ = __init__  # needed if set_default() is called with no kwargs directly from Animation
-
-    @classmethod
-    def set_default(cls, **kwargs: Any) -> None:
-        """Sets the default values of keyword arguments.
-
-        If this method is called without any additional keyword
-        arguments, the original default values of the initialization
-        method of this class are restored.
-
-        Parameters
-        ----------
-
-        kwargs
-            Passing any keyword argument will update the default
-            values of the keyword arguments of the initialization
-            function of this class.
-
-        Examples
-        --------
-
-        .. manim:: ChangeDefaultAnimation
-
-            class ChangeDefaultAnimation(Scene):
-                def construct(self):
-                    Rotate.set_default(run_time=2, rate_func=rate_functions.linear)
-                    Indicate.set_default(color=None)
-
-                    S = Square(color=BLUE, fill_color=BLUE, fill_opacity=0.25)
-                    self.add(S)
-                    self.play(Rotate(S, PI))
-                    self.play(Indicate(S))
-
-                    Rotate.set_default()
-                    Indicate.set_default()
-
-        """
-        if kwargs:
-            cls.__init__ = partialmethod(cls.__init__, **kwargs)  # type: ignore[assignment]
-        else:
-            cls.__init__ = cls._original__init__
+        lower = index * self.lag_ratio
+        # Some rate functions exceed 0 and 1. Only the submobjects that start or end
+        # together with the animation follow them.
+        if alpha < 0 and lower == 0:
+            return alpha
+        if alpha > 1 and (self.lag_ratio == 0 or index == num_submobjects - 1):
+            return alpha
+        return min(max(value - lower, 0), 1)
 
 
 def prepare_animation(anim: Animation | _AnimationBuilder) -> Animation:
@@ -542,7 +357,7 @@ def prepare_animation(anim: Animation | _AnimationBuilder) -> Animation:
     ::
 
         >>> prepare_animation(s.animate.scale(2).rotate(42))
-        _MethodAnimation(Square)
+        Transform(Square)
 
     ::
 
@@ -578,8 +393,8 @@ class Wait(Animation):
         to a frozen frame. If ``False`` is passed, the render loop still
         progresses through the animation as usual and (among other things)
         continues to call updater functions. If ``None`` (the default value),
-        the :meth:`.Scene.play` call tries to determine whether the Wait call
-        can be static or not itself via :meth:`.Scene.should_mobjects_update`.
+        the wait is static if it has no ``stop_condition`` and nothing in the scene
+        depends on time, see :meth:`.Scene.has_time_based_updaters`.
     kwargs
         Keyword arguments to be passed to the parent class, :class:`.Animation`.
     """
@@ -589,7 +404,6 @@ class Wait(Animation):
         run_time: float = 1,
         stop_condition: Callable[[], bool] | None = None,
         frozen_frame: bool | None = None,
-        rate_func: Callable[[float], float] = linear,
         **kwargs: Any,
     ) -> None:
         if stop_condition and frozen_frame:
@@ -597,23 +411,8 @@ class Wait(Animation):
 
         self.duration: float = run_time
         self.stop_condition = stop_condition
-        self.is_static_wait: bool | None = frozen_frame
-        super().__init__(None, run_time=run_time, rate_func=rate_func, **kwargs)
-
-    def begin(self) -> None:
-        pass
-
-    def finish(self) -> None:
-        pass
-
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        pass
-
-    def update_mobjects(self, dt: float) -> None:
-        pass
-
-    def interpolate(self, alpha: float) -> None:
-        pass
+        self.frozen_frame = frozen_frame
+        super().__init__(run_time=run_time, **kwargs)
 
 
 class Add(Animation):
@@ -625,6 +424,8 @@ class Add(Animation):
     ----------
     mobjects
         One :class:`~.Mobject` or more to add to a scene.
+    scene
+        The scene to add them to. Usually ``self``.
     run_time
         The duration of the animation after adding the ``mobjects``. Defaults
         to 0, which means this is an instant animation without extra wait time
@@ -645,15 +446,16 @@ class Add(Animation):
                 texts = VGroup(text_1, text_2, text_3).arrange(DOWN)
                 rect = SurroundingRectangle(texts, buff=0.5)
 
+                self.add(rect)
                 self.play(
                     Create(rect, run_time=3.0),
                     Succession(
                         Wait(1.0),
                         # You can Add a Mobject in the middle of an animation...
-                        Add(text_1),
+                        Add(text_1, scene=self),
                         Wait(1.0),
                         # ...or multiple Mobjects at once!
-                        Add(text_2, text_3),
+                        Add(text_2, text_3, scene=self),
                     ),
                 )
                 self.wait()
@@ -671,76 +473,95 @@ class Add(Animation):
                     Succession(
                         # Add a run_time of 0.2 to wait for 0.2 seconds after
                         # adding the circle, instead of using Wait(0.2) after Add!
-                        *[Add(circle, run_time=0.2) for circle in circles],
-                        rate_func=smooth,
+                        *[Add(circle, scene=self, run_time=0.2) for circle in circles],
                     )
                 )
                 self.wait()
-    """
-
-    def __init__(
-        self, *mobjects: Mobject, run_time: float = 0.0, **kwargs: Any
-    ) -> None:
-        mobject = mobjects[0] if len(mobjects) == 1 else Group(*mobjects)
-        super().__init__(mobject, run_time=run_time, introducer=True, **kwargs)
-
-    def begin(self) -> None:
-        pass
-
-    def finish(self) -> None:
-        pass
-
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        pass
-
-    def update_mobjects(self, dt: float) -> None:
-        pass
-
-    def interpolate(self, alpha: float) -> None:
-        pass
-
-
-def override_animation(
-    animation_class: type[Animation],
-) -> Callable[[Callable], Callable]:
-    """Decorator used to mark methods as overrides for specific :class:`~.Animation` types.
-
-    Should only be used to decorate methods of classes derived from :class:`~.Mobject`.
-    ``Animation`` overrides get inherited to subclasses of the ``Mobject`` who defined
-    them. They don't override subclasses of the ``Animation`` they override.
 
     See Also
     --------
-    :meth:`~.Mobject.add_animation_override`
+    :class:`Remove`
+    """
+
+    def __init__(
+        self, *mobjects: Mobject, scene: Scene, run_time: float = 0.0, **kwargs: Any
+    ) -> None:
+        self.scene = scene
+        self.mobjects = mobjects
+        super().__init__(run_time=run_time, **kwargs)
+
+    def begin(self) -> None:
+        shown = self.scene.get_mobject_family_members()
+        self.scene.add(*(mobject for mobject in self.mobjects if mobject not in shown))
+
+    def get_mobjects(self) -> list[Mobject]:
+        return list(self.mobjects)
+
+
+class Remove(Animation):
+    """Remove Mobjects from a scene, without animating them in any other way. This
+    is similar to the :meth:`.Scene.remove` method, but :class:`Remove` is an
+    animation which can be grouped into other animations.
+
+    The mobjects are removed as soon as the animation starts. In a :class:`.Succession`,
+    this is when its turn comes. An :class:`.AnimationGroup` starts all of its animations
+    at once.
 
     Parameters
     ----------
-    animation_class
-        The animation to be overridden.
-
-    Returns
-    -------
-    Callable[[Callable], Callable]
-        The actual decorator. This marks the method as overriding an animation.
+    mobjects
+        One :class:`~.Mobject` or more to remove from a scene.
+    scene
+        The scene to remove them from. Usually ``self``.
+    run_time
+        The duration of the animation after removing the ``mobjects``. Defaults
+        to 0, which means this is an instant animation without extra wait time
+        after removing them.
+    **kwargs
+        Additional arguments to pass to the parent :class:`Animation` class.
 
     Examples
     --------
 
-    .. manim:: OverrideAnimationExample
+    .. manim:: DefaultRemoveScene
 
-        class MySquare(Square):
-            @override_animation(FadeIn)
-            def _fade_in_override(self, **kwargs):
-                return Create(self, **kwargs)
-
-        class OverrideAnimationExample(Scene):
+        class DefaultRemoveScene(Scene):
             def construct(self):
-                self.play(FadeIn(MySquare()))
+                text_1 = Text("I will be removed with Remove!")
+                text_2 = Text("Me too!")
+                text_3 = Text("And me!")
+                texts = VGroup(text_1, text_2, text_3).arrange(DOWN)
+                rect = SurroundingRectangle(texts, buff=0.5)
 
+                self.add(rect, text_1, text_2, text_3)
+                self.play(
+                    Uncreate(rect, run_time=3.0),
+                    Succession(
+                        Wait(1.0),
+                        # You can Remove a Mobject in the middle of an animation...
+                        Remove(text_1, scene=self),
+                        Wait(1.0),
+                        # ...or multiple Mobjects at once!
+                        Remove(text_2, text_3, scene=self),
+                    ),
+                )
+                self.remove(rect)
+                self.wait()
+
+    See Also
+    --------
+    :class:`Add`
     """
 
-    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
-        func._override_animation = animation_class  # type: ignore[attr-defined]
-        return func
+    def __init__(
+        self, *mobjects: Mobject, scene: Scene, run_time: float = 0.0, **kwargs: Any
+    ) -> None:
+        self.scene = scene
+        self.mobjects = mobjects
+        super().__init__(run_time=run_time, **kwargs)
 
-    return decorator
+    def begin(self) -> None:
+        self.scene.remove(*self.mobjects)
+
+    def get_mobjects(self) -> list[Mobject]:
+        return list(self.mobjects)

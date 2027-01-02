@@ -8,10 +8,8 @@ from typing import Self
 
 import svgelements as se
 
-from manim.animation.animation import override_animation
-from manim.animation.composition import AnimationGroup, Succession
-from manim.animation.creation import Create, SpiralIn
-from manim.animation.fading import FadeIn
+from manim.animation.composition import Succession
+from manim.animation.rate_functions import EaseInOutCubic, Smooth
 from manim.animation.updaters.update import UpdateFromAlphaFunc
 from manim.constants import (
     DEFAULT_FONT_SIZE,
@@ -28,7 +26,6 @@ from manim.mobject.mobject import Mobject
 from manim.mobject.svg.svg_mobject import VMobjectFromSVGPath
 from manim.mobject.types.vectorized_mobject import VGroup
 from manim.typing import Vector3D
-from manim.utils.rate_functions import ease_in_out_cubic, smooth
 
 MANIM_SVG_PATHS: list[se.Path] = [
     se.Path(  # double stroke letter M
@@ -114,7 +111,7 @@ MANIM_SVG_PATHS: list[se.Path] = [
 class ManimBanner(VGroup):
     r"""Convenience class representing Manim's banner.
 
-    Can be animated using custom methods.
+    Can be animated using :class:`~.CreateManimBanner` and :meth:`expand`.
 
     Parameters
     ----------
@@ -130,10 +127,12 @@ class ManimBanner(VGroup):
         class DarkThemeBanner(Scene):
             def construct(self):
                 banner = ManimBanner()
-                self.play(banner.create())
+                self.add(banner)
+                self.play(CreateManimBanner(banner))
                 self.play(banner.expand())
                 self.wait()
                 self.play(Unwrite(banner))
+                self.remove(banner)
 
     .. manim:: LightThemeBanner
 
@@ -141,10 +140,12 @@ class ManimBanner(VGroup):
             def construct(self):
                 self.camera.background_color = "#ece6e2"
                 banner = ManimBanner(dark_theme=False)
-                self.play(banner.create())
+                self.add(banner)
+                self.play(CreateManimBanner(banner))
                 self.play(banner.expand())
                 self.wait()
                 self.play(Unwrite(banner))
+                self.remove(banner)
 
     """
 
@@ -217,26 +218,6 @@ class ManimBanner(VGroup):
         super().scale(scale_factor, scale_stroke, **kwargs)
         return self
 
-    @override_animation(Create)
-    def create(self, run_time: float = 2) -> AnimationGroup:
-        """The creation animation for Manim's logo.
-
-        Parameters
-        ----------
-        run_time
-            The run time of the animation.
-
-        Returns
-        -------
-        :class:`~.AnimationGroup`
-            An animation to be used in a :meth:`.Scene.play` call.
-        """
-        return AnimationGroup(
-            SpiralIn(self.shapes, run_time=run_time),
-            FadeIn(self.M, run_time=run_time / 2),
-            lag_ratio=0.1,
-        )
-
     def expand(self, run_time: float = 1.5, direction: str = "center") -> Succession:
         """An animation that expands Manim's logo into its banner.
 
@@ -272,6 +253,7 @@ class ManimBanner(VGroup):
             class ExpandDirections(Scene):
                 def construct(self):
                     banners = [ManimBanner().scale(0.5).shift(UP*x) for x in [-2, 0, 2]]
+                    self.add(*banners)
                     self.play(
                         banners[0].expand(direction="right"),
                         banners[1].expand(direction="center"),
@@ -343,16 +325,8 @@ class ManimBanner(VGroup):
                 mob.add_to_back(mob.shapes)
 
         return Succession(
-            UpdateFromAlphaFunc(
-                self,
-                slide_and_uncover,
-                run_time=run_time * 2 / 3,
-                rate_func=ease_in_out_cubic,
+            EaseInOutCubic(
+                UpdateFromAlphaFunc(self, slide_and_uncover, run_time=run_time * 2 / 3)
             ),
-            UpdateFromAlphaFunc(
-                self,
-                slide_back,
-                run_time=run_time * 1 / 3,
-                rate_func=smooth,
-            ),
+            Smooth(UpdateFromAlphaFunc(self, slide_back, run_time=run_time * 1 / 3)),
         )

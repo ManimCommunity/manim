@@ -50,6 +50,7 @@ r"""Animate the display or removal of a mobject from a scene.
                 ShowSubmobjectsOneByOne(objs[4]),
                 run_time=3,
             )
+            self.remove(objs[1])
 
             self.wait()
 
@@ -84,20 +85,18 @@ import numpy as np
 if TYPE_CHECKING:
     from manim.mobject.text.text_mobject import Text
     from manim.mobject.three_d.mesh import MeshMobject
-    from manim.scene.scene import Scene
 
 from manim._config import config
-from manim.animation.animation import Animation
+from manim.animation.animation import LaggedAnimation, MobjectAnimation, Wait
 from manim.animation.composition import Succession
 from manim.constants import RIGHT, TAU
 from manim.mobject.mobject import Group, Mobject, _supports
 from manim.mobject.types.vectorized_mobject import VMobject
 from manim.utils.bezier import integer_interpolate
 from manim.utils.color.core import ManimColor
-from manim.utils.rate_functions import double_smooth, linear
 
 
-class ShowPartial(Animation):
+class ShowPartial(LaggedAnimation):
     """Abstract class for Animations that show the VMobject partially.
 
     Raises
@@ -147,6 +146,10 @@ class Create(ShowPartial):
     ----------
     mobject
         The VMobject to animate.
+    lag_ratio
+        When the animation of the next submobject starts, relative to the duration of the
+        current one. By default, they are drawn one after another.
+        This does not change the run time of the whole animation.
 
     Raises
     ------
@@ -159,7 +162,9 @@ class Create(ShowPartial):
 
         class CreateScene(Scene):
             def construct(self):
-                self.play(Create(Square()))
+                square = Square()
+                self.add(square)
+                self.play(Create(square))
 
     See Also
     --------
@@ -171,10 +176,9 @@ class Create(ShowPartial):
         self,
         mobject: VMobject | MeshMobject,
         lag_ratio: float = 1.0,
-        introducer: bool = True,
         **kwargs,
     ) -> None:
-        super().__init__(mobject, lag_ratio=lag_ratio, introducer=introducer, **kwargs)
+        super().__init__(mobject, lag_ratio=lag_ratio, **kwargs)
 
     def _get_bounds(self, alpha: float) -> tuple[float, float]:
         return (0, alpha)
@@ -183,13 +187,18 @@ class Create(ShowPartial):
 class Uncreate(Create):
     """Like :class:`Create` but in reverse.
 
+    Remove the mobject from the scene after the play.
+
     Examples
     --------
     .. manim:: ShowUncreate
 
         class ShowUncreate(Scene):
             def construct(self):
-                self.play(Uncreate(Square()))
+                square = Square()
+                self.add(square)
+                self.play(Uncreate(square))
+                self.remove(square)
 
     See Also
     --------
@@ -197,23 +206,14 @@ class Uncreate(Create):
 
     """
 
-    def __init__(
-        self,
-        mobject: VMobject,
-        reverse_rate_function: bool = True,
-        remover: bool = True,
-        **kwargs,
-    ) -> None:
-        super().__init__(
-            mobject,
-            reverse_rate_function=reverse_rate_function,
-            introducer=False,
-            remover=remover,
-            **kwargs,
+    def get_sub_alpha(self, alpha: float, index: int, num_submobjects: int) -> float:
+        # Go backwards in time, but still begin with the first submobject.
+        return super().get_sub_alpha(
+            1 - alpha, num_submobjects - 1 - index, num_submobjects
         )
 
 
-class DrawBorderThenFill(Animation):
+class DrawBorderThenFill(LaggedAnimation):
     """Draw the border first and then show the fill.
 
     Examples
@@ -222,29 +222,26 @@ class DrawBorderThenFill(Animation):
 
         class ShowDrawBorderThenFill(Scene):
             def construct(self):
-                self.play(DrawBorderThenFill(Square(fill_opacity=1, fill_color=ORANGE)))
+                square = Square(fill_opacity=1, fill_color=ORANGE)
+                self.add(square)
+                self.play(DrawBorderThenFill(square))
     """
 
     def __init__(
         self,
         vmobject: VMobject,
         run_time: float = 2,
-        rate_func: Callable[[float], float] = double_smooth,
         stroke_width: float = 2,
         stroke_color: str = None,
-        introducer: bool = True,
         **kwargs,
     ) -> None:
         super().__init__(
             vmobject,
             run_time=run_time,
-            introducer=introducer,
-            rate_func=rate_func,
             **kwargs,
         )
         self.stroke_width = stroke_width
         self.stroke_color = stroke_color
-        self.outline = self.get_outline()
 
     def _typecheck_input(self, mobject: Mobject | None) -> None:
         # The outline is drawn in part and styled: each part with points must have
@@ -307,13 +304,17 @@ class Write(DrawBorderThenFill):
 
         class ShowWrite(Scene):
             def construct(self):
-                self.play(Write(Text("Hello", font_size=144)))
+                text = Text("Hello", font_size=144)
+                self.add(text)
+                self.play(Write(text))
 
     .. manim:: ShowWriteReversed
 
         class ShowWriteReversed(Scene):
             def construct(self):
-                self.play(Write(Text("Hello", font_size=144), reverse=True, remover=False))
+                text = Text("Hello", font_size=144)
+                self.add(text)
+                self.play(Write(text, reverse=True))
 
     Tests
     -----
@@ -328,7 +329,6 @@ class Write(DrawBorderThenFill):
     def __init__(
         self,
         vmobject: VMobject,
-        rate_func: Callable[[float], float] = linear,
         reverse: bool = False,
         **kwargs,
     ) -> None:
@@ -340,14 +340,10 @@ class Write(DrawBorderThenFill):
             lag_ratio,
         )
         self.reverse = reverse
-        if "remover" not in kwargs:
-            kwargs["remover"] = reverse
         super().__init__(
             vmobject,
-            rate_func=rate_func,
             run_time=run_time,
             lag_ratio=lag_ratio,
-            introducer=not reverse,
             **kwargs,
         )
 
@@ -381,6 +377,8 @@ class Write(DrawBorderThenFill):
 class Unwrite(Write):
     """Simulate erasing by hand a :class:`~.Text` or a :class:`~.VMobject`.
 
+    Remove the mobject from the scene after the play.
+
     Parameters
     ----------
     reverse
@@ -396,6 +394,7 @@ class Unwrite(Write):
                 text = Tex("Alice and Bob").scale(3)
                 self.add(text)
                 self.play(Unwrite(text))
+                self.remove(text)
 
     .. manim:: UnwriteReverseFalse
 
@@ -404,12 +403,12 @@ class Unwrite(Write):
                 text = Tex("Alice and Bob").scale(3)
                 self.add(text)
                 self.play(Unwrite(text, reverse=False))
+                self.remove(text)
     """
 
     def __init__(
         self,
         vmobject: VMobject,
-        rate_func: Callable[[float], float] = linear,
         reverse: bool = True,
         **kwargs,
     ) -> None:
@@ -424,13 +423,18 @@ class Unwrite(Write):
             vmobject,
             run_time=run_time,
             lag_ratio=lag_ratio,
-            reverse_rate_function=True,
             reverse=reverse,
             **kwargs,
         )
 
+    def get_sub_alpha(self, alpha: float, index: int, num_submobjects: int) -> float:
+        # Go backwards in time, but still begin with the first submobject.
+        return super().get_sub_alpha(
+            1 - alpha, num_submobjects - 1 - index, num_submobjects
+        )
 
-class SpiralIn(Animation):
+
+class SpiralIn(MobjectAnimation):
     r"""Create the Mobject with sub-Mobjects flying in on spiral trajectories.
 
     Parameters
@@ -455,6 +459,7 @@ class SpiralIn(Animation):
                 circle = Circle(color=GREEN_C, fill_opacity=1).shift(LEFT)
                 square = Square(color=BLUE_D, fill_opacity=1).shift(UP)
                 shapes = VGroup(pi, circle, square)
+                self.add(shapes)
                 self.play(SpiralIn(shapes))
     """
 
@@ -465,25 +470,19 @@ class SpiralIn(Animation):
         fade_in_fraction=0.3,
         **kwargs,
     ) -> None:
-        self.shapes = shapes.copy()
         self.scale_factor = scale_factor
-        self.shape_center = shapes.get_center()
         self.fade_in_fraction = fade_in_fraction
-        for shape in shapes:
-            shape.final_position = shape.get_center()
-            shape.initial_position = (
-                shape.final_position
-                + (shape.final_position - self.shape_center) * self.scale_factor
-            )
-            shape.move_to(shape.initial_position)
-            shape.save_state()
+        super().__init__(shapes, **kwargs)
 
-        super().__init__(shapes, introducer=True, **kwargs)
+    def begin(self) -> None:
+        self.shapes = self.mobject.copy()
+        self.shape_center = self.mobject.get_center()
+        super().begin()
 
     def interpolate_mobject(self, alpha: float) -> None:
-        alpha = self.rate_func(alpha)
         for original_shape, shape in zip(self.shapes, self.mobject, strict=True):
-            shape.restore()
+            shape.become(original_shape)
+            distance = (shape.get_center() - self.shape_center) * self.scale_factor
             fill_opacity = original_shape.get_fill_opacity()
             stroke_opacity = original_shape.get_stroke_opacity()
             new_fill_opacity = min(
@@ -492,14 +491,14 @@ class SpiralIn(Animation):
             new_stroke_opacity = min(
                 stroke_opacity, alpha * stroke_opacity / self.fade_in_fraction
             )
-            shape.shift((shape.final_position - shape.initial_position) * alpha)
+            shape.shift(distance * (1 - alpha))
             shape.rotate(TAU * alpha, about_point=self.shape_center)
             shape.rotate(-TAU * alpha, about_point=shape.get_center_of_mass())
             shape.set_fill(opacity=new_fill_opacity)
             shape.set_stroke(opacity=new_stroke_opacity)
 
 
-class ShowIncreasingSubsets(Animation):
+class ShowIncreasingSubsets(MobjectAnimation):
     """Show one submobject at a time, leaving all previous ones displayed on screen.
 
     Examples
@@ -518,30 +517,21 @@ class ShowIncreasingSubsets(Animation):
     def __init__(
         self,
         group: Mobject,
-        suspend_mobject_updating: bool = False,
         int_func: Callable[[np.ndarray], np.ndarray] = np.floor,
-        reverse_rate_function=False,
         **kwargs,
     ) -> None:
-        self.all_submobs = list(group.submobjects)
         self.int_func = int_func
-        for mobj in self.all_submobs:
-            mobj.set_opacity(0)
-        super().__init__(
-            group,
-            suspend_mobject_updating=suspend_mobject_updating,
-            reverse_rate_function=reverse_rate_function,
-            **kwargs,
-        )
+        super().__init__(group, **kwargs)
+
+    def begin(self) -> None:
+        self.all_submobs = list(self.mobject.submobjects)
+        super().begin()
 
     def interpolate_mobject(self, alpha: float) -> None:
-        n_submobs = len(self.all_submobs)
-        value = (
-            1 - self.rate_func(alpha)
-            if self.reverse_rate_function
-            else self.rate_func(alpha)
-        )
-        index = int(self.int_func(value * n_submobs))
+        self._show_fraction(alpha)
+
+    def _show_fraction(self, fraction: float) -> None:
+        index = int(self.int_func(fraction * len(self.all_submobs)))
         self.update_submobject_list(index)
 
     def update_submobject_list(self, index: int) -> None:
@@ -568,13 +558,9 @@ class AddTextLetterByLetter(ShowIncreasingSubsets):
     def __init__(
         self,
         text: Text,
-        suspend_mobject_updating: bool = False,
         int_func: Callable[[np.ndarray], np.ndarray] = np.ceil,
-        rate_func: Callable[[float], float] = linear,
         time_per_char: float = 0.1,
         run_time: float | None = None,
-        reverse_rate_function=False,
-        introducer=True,
         **kwargs,
     ) -> None:
         self.time_per_char = time_per_char
@@ -589,18 +575,16 @@ class AddTextLetterByLetter(ShowIncreasingSubsets):
             run_time = np.max((1 / config.frame_rate, self.time_per_char)) * len(text)
         super().__init__(
             text,
-            suspend_mobject_updating=suspend_mobject_updating,
             int_func=int_func,
-            rate_func=rate_func,
             run_time=run_time,
-            reverse_rate_function=reverse_rate_function,
-            introducer=introducer,
             **kwargs,
         )
 
 
 class RemoveTextLetterByLetter(AddTextLetterByLetter):
-    """Remove a :class:`~.Text` letter by letter from the scene.
+    """Hide a :class:`~.Text` letter by letter.
+
+    Remove the text from the scene after the play.
 
     Parameters
     ----------
@@ -613,31 +597,8 @@ class RemoveTextLetterByLetter(AddTextLetterByLetter):
 
     """
 
-    def __init__(
-        self,
-        text: Text,
-        suspend_mobject_updating: bool = False,
-        int_func: Callable[[np.ndarray], np.ndarray] = np.ceil,
-        rate_func: Callable[[float], float] = linear,
-        time_per_char: float = 0.1,
-        run_time: float | None = None,
-        reverse_rate_function=True,
-        introducer=False,
-        remover=True,
-        **kwargs,
-    ) -> None:
-        super().__init__(
-            text,
-            suspend_mobject_updating=suspend_mobject_updating,
-            int_func=int_func,
-            rate_func=rate_func,
-            time_per_char=time_per_char,
-            run_time=run_time,
-            reverse_rate_function=reverse_rate_function,
-            introducer=introducer,
-            remover=remover,
-            **kwargs,
-        )
+    def interpolate_mobject(self, alpha: float) -> None:
+        self._show_fraction(1 - alpha)
 
 
 class ShowSubmobjectsOneByOne(ShowIncreasingSubsets):
@@ -653,11 +614,8 @@ class ShowSubmobjectsOneByOne(ShowIncreasingSubsets):
         super().__init__(new_group, int_func=int_func, **kwargs)
 
     def update_submobject_list(self, index: int) -> None:
-        current_submobjects = self.all_submobs[:index]
-        for mobj in current_submobjects[:-1]:
-            mobj.set_opacity(0)
-        if len(current_submobjects) > 0:
-            current_submobjects[-1].set_opacity(1)
+        for i, mobj in enumerate(self.all_submobs, start=1):
+            mobj.set_opacity(1 if i == index else 0)
 
 
 # TODO, this is broken...
@@ -677,12 +635,19 @@ class AddTextWordByWord(Succession):
             *(
                 [
                     ShowIncreasingSubsets(word, run_time=tpc * len(word)),
-                    Animation(word, run_time=0.005 * len(word) ** 1.5),
+                    Wait(0.005 * len(word) ** 1.5),
                 ]
                 for word in text_mobject
             )
         )
+        self.words = list(text_mobject)
         super().__init__(*anims, **kwargs)
+
+    def interpolate(self, alpha: float) -> None:
+        super().interpolate(alpha)
+        # Each word has two animations. The next words are hidden until their turn comes.
+        for word in self.words[self.active_index // 2 + 1 :]:
+            word.set_opacity(0)
 
 
 class TypeWithCursor(AddTextLetterByLetter):
@@ -722,8 +687,9 @@ class TypeWithCursor(AddTextLetterByLetter):
                     width = 0.5,
                 ).move_to(text[0]) # Position the cursor
 
-                self.play(TypeWithCursor(text, cursor))
-                self.play(Blink(cursor, blinks=2))
+                self.add(text)
+                self.play(TypeWithCursor(text, cursor), rate_func=linear)
+                self.play(Blink(cursor, blinks=2), rate_func=linear)
 
     """
 
@@ -735,8 +701,6 @@ class TypeWithCursor(AddTextLetterByLetter):
         keep_cursor_y: bool = True,
         leave_cursor_on: bool = True,
         time_per_char: float = 0.1,
-        reverse_rate_function=False,
-        introducer=True,
         **kwargs,
     ) -> None:
         self.cursor = cursor
@@ -746,8 +710,6 @@ class TypeWithCursor(AddTextLetterByLetter):
         super().__init__(
             text,
             time_per_char=time_per_char,
-            reverse_rate_function=reverse_rate_function,
-            introducer=introducer,
             **kwargs,
         )
 
@@ -757,9 +719,10 @@ class TypeWithCursor(AddTextLetterByLetter):
         if self.keep_cursor_y:
             self.cursor.set_y(self.y_cursor)
 
+        super().begin()
+        # Not one of the submobjects that are shown one after another.
         self.cursor.set_opacity(0)
         self.mobject.add(self.cursor)
-        super().begin()
 
     def finish(self) -> None:
         if self.leave_cursor_on:
@@ -768,11 +731,6 @@ class TypeWithCursor(AddTextLetterByLetter):
             self.cursor.set_opacity(0)
             self.mobject.remove(self.cursor)
         super().finish()
-
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        if not self.leave_cursor_on:
-            scene.remove(self.cursor)
-        super().clean_up_from_scene(scene)
 
     def update_submobject_list(self, index: int) -> None:
         for mobj in self.all_submobs[:index]:
@@ -797,6 +755,9 @@ class TypeWithCursor(AddTextLetterByLetter):
 
 class UntypeWithCursor(TypeWithCursor):
     """Similar to :class:`~.RemoveTextLetterByLetter` , but with an additional cursor mobject at the end.
+
+    Remove the text from the scene after the play. This also removes the cursor, which is
+    a submobject of the text by then; add it again to keep showing it.
 
     Parameters
     ----------
@@ -832,8 +793,11 @@ class UntypeWithCursor(TypeWithCursor):
                     width = 0.5,
                 ).move_to(text[0]) # Position the cursor
 
-                self.play(UntypeWithCursor(text, cursor))
-                self.play(Blink(cursor, blinks=2))
+                self.add(text)
+                self.play(UntypeWithCursor(text, cursor), rate_func=linear)
+                self.remove(text)
+                self.add(cursor)
+                self.play(Blink(cursor, blinks=2), rate_func=linear)
 
     """
 
@@ -842,17 +806,14 @@ class UntypeWithCursor(TypeWithCursor):
         text: Text,
         cursor: VMobject | None = None,
         time_per_char: float = 0.1,
-        reverse_rate_function=True,
-        introducer=False,
-        remover=True,
         **kwargs,
     ) -> None:
         super().__init__(
             text,
             cursor=cursor,
             time_per_char=time_per_char,
-            reverse_rate_function=reverse_rate_function,
-            introducer=introducer,
-            remover=remover,
             **kwargs,
         )
+
+    def interpolate_mobject(self, alpha: float) -> None:
+        self._show_fraction(1 - alpha)

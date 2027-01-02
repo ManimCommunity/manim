@@ -15,8 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from manim.animation.animation import Animation
-from manim.utils.rate_functions import linear
+from manim.animation.animation import LaggedAnimation, MobjectAnimation
 
 if TYPE_CHECKING:
     from typing import Self
@@ -24,10 +23,9 @@ if TYPE_CHECKING:
     from manim.mobject.mobject import Mobject
     from manim.mobject.types.vectorized_mobject import VMobject
     from manim.typing import MappingFunction, Point3D
-    from manim.utils.rate_functions import RateFunction
 
 
-class Homotopy(Animation):
+class Homotopy(LaggedAnimation):
     """A Homotopy.
 
     This is an animation transforming the points of a mobject according
@@ -49,7 +47,7 @@ class Homotopy(Animation):
     apply_function_kwargs
         Keyword arguments propagated to :meth:`.Mobject.apply_function`.
     kwargs
-        Further keyword arguments passed to the parent class.
+        Further keyword arguments passed to the parent class, such as ``lag_ratio``.
 
     Examples
     --------
@@ -68,7 +66,8 @@ class Homotopy(Animation):
                         wave_progress = (t - 0.25) / 0.75
                         return (x, y + 0.2 * np.sin(x + 10 * wave_progress), z)
 
-                self.play(Homotopy(homotopy, square, rate_func= linear, run_time=2))
+                self.add(square)
+                self.play(Homotopy(homotopy, square, run_time=2), rate_func=linear)
 
     """
 
@@ -141,35 +140,32 @@ class ComplexHomotopy(Homotopy):
         super().__init__(homotopy, mobject, **kwargs)
 
 
-class PhaseFlow(Animation):
+class PhaseFlow(MobjectAnimation):
     def __init__(
         self,
         function: Callable[[np.ndarray], np.ndarray],
         mobject: Mobject,
         virtual_time: float = 1,
-        suspend_mobject_updating: bool = False,
-        rate_func: RateFunction = linear,
         **kwargs: Any,
     ):
         self.virtual_time = virtual_time
         self.function = function
         super().__init__(
             mobject,
-            suspend_mobject_updating=suspend_mobject_updating,
-            rate_func=rate_func,
             **kwargs,
         )
 
+    def begin(self) -> None:
+        self.last_alpha = 0.0
+        super().begin()
+
     def interpolate_mobject(self, alpha: float) -> None:
-        if hasattr(self, "last_alpha"):
-            dt = self.virtual_time * (
-                self.rate_func(alpha) - self.rate_func(self.last_alpha)
-            )
-            self.mobject.apply_function(lambda p: p + dt * self.function(p))
-        self.last_alpha: float = alpha
+        dt = self.virtual_time * (alpha - self.last_alpha)
+        self.mobject.apply_function(lambda p: p + dt * self.function(p))
+        self.last_alpha = alpha
 
 
-class MoveAlongPath(Animation):
+class MoveAlongPath(MobjectAnimation):
     """Make one mobject move along the path of another mobject.
 
     .. manim:: MoveAlongPathExample
@@ -188,14 +184,11 @@ class MoveAlongPath(Animation):
         self,
         mobject: Mobject,
         path: VMobject,
-        suspend_mobject_updating: bool = False,
         **kwargs: Any,
     ):
         self.path = path
-        super().__init__(
-            mobject, suspend_mobject_updating=suspend_mobject_updating, **kwargs
-        )
+        super().__init__(mobject, **kwargs)
 
     def interpolate_mobject(self, alpha: float) -> None:
-        point = self.path.point_from_proportion(self.rate_func(alpha))
+        point = self.path.point_from_proportion(alpha)
         self.mobject.move_to(point)

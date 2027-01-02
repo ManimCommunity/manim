@@ -430,7 +430,7 @@ class ArcBetweenPoints(Arc):
               dot_2 = Dot(color=GREEN).move_to([0, 2, 0]).scale(0.5)
               dot_2_text = Tex("(0,2)").scale(0.5).next_to(dot_2, UP).set_color(BLUE)
               arc= ArcBetweenPoints(start=2 * RIGHT, end=2 * UP, stroke_color=YELLOW)
-              self.add(circle, dot_1, dot_2, dot_1_text, dot_2_text)
+              self.add(circle, dot_1, dot_2, dot_1_text, dot_2_text, arc)
               self.play(Create(arc))
     """
 
@@ -1187,6 +1187,7 @@ class ArcPolygon(VMobject[ArcBetweenPoints]):
                                             {'angle': 20*DEGREES, 'color': BLUE},
                                             {'radius': 1}])
                 ap_group = VGroup(ap1, ap2, ap3, ap4).arrange()
+                self.add(ap1, ap2, ap3, ap4)
                 self.play(*[Create(ap) for ap in [ap1, ap2, ap3, ap4]])
                 self.wait()
 
@@ -1316,6 +1317,7 @@ class ArcPolygonFromArcs(VMobject[Arc]):
                 arc1 = ArcBetweenPoints(b, c, radius=2, **arc_conf)
                 arc2 = ArcBetweenPoints(c, a, radius=2, **arc_conf)
                 reuleaux_tri = ArcPolygonFromArcs(arc0, arc1, arc2, **poly_conf)
+                self.add(reuleaux_tri)
                 self.play(FadeIn(reuleaux_tri))
                 self.wait(2)
 
@@ -1336,6 +1338,7 @@ class ArcPolygonFromArcs(VMobject[Arc]):
                 arc1 = ArcBetweenPoints(b, c, radius=2, **arc_conf)
                 arc2 = ArcBetweenPoints(c, a, radius=2, stroke_color=RED)
                 reuleaux_tri = ArcPolygonFromArcs(arc0, arc1, arc2, **poly_conf)
+                self.add(reuleaux_tri)
                 self.play(FadeIn(reuleaux_tri))
                 self.wait(2)
     """

@@ -322,6 +322,7 @@ class Typst(SVGMobject):
         class TypstExample(Scene):
             def construct(self):
                 formula = Typst(r"$ integral_a^b f(x) dif x $")
+                self.add(formula)
                 self.play(Write(formula))
 
     .. manim:: TypstTextExample

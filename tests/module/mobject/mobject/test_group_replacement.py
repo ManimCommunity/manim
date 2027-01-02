@@ -30,5 +30,6 @@ def test_group_members_restore_and_rotate(build: Callable[[], Group]) -> None:
     animation.begin()
     animation.interpolate(0.25)
     assert not np.allclose(group.get_all_points(), before)
+    animation.interpolate(1)
     animation.finish()
     np.testing.assert_allclose(group.get_all_points(), before, atol=1e-12)

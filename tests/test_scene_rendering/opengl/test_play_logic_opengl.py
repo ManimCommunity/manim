@@ -6,10 +6,9 @@ from unittest.mock import Mock
 import pytest
 
 from manim import (
-    Scene,
-    ValueTracker,
     np,
 )
+from manim._run.loop import _RunLoop
 
 from ..simple_scenes import (
     SceneForFrozenFrameTests,
@@ -21,53 +20,57 @@ from ..simple_scenes import (
 )
 
 
+def last_play(scene):
+    return scene._get_manager()._loop.record.entries[-1]
+
+
 @pytest.mark.skipif(
     sys.version_info < (3, 8),
     reason="Mock object has a different implementation in python 3.7, which makes it broken with this logic.",
 )
 @pytest.mark.parametrize("frame_rate", argvalues=[15, 30, 60])
-def test_t_values(config, using_temp_opengl_config, disabling_caching, frame_rate):
+def test_t_values(
+    monkeypatch, config, using_temp_opengl_config, disabling_caching, frame_rate
+):
     """Test that the framerate corresponds to the number of t values generated"""
     config.frame_rate = frame_rate
     scene = SquareToCircle()
-    scene.update_to_time = Mock()
+    update = Mock()
+    monkeypatch.setattr(_RunLoop, "_update", update)
     scene.render()
-    assert scene.update_to_time.call_count == config["frame_rate"]
+    assert update.call_count == config["frame_rate"]
     np.testing.assert_allclose(
-        ([call.args[0] for call in scene.update_to_time.call_args_list]),
+        ([call.args[1] for call in update.call_args_list]),
         np.arange(0, 1, 1 / config["frame_rate"]),
     )
 
 
 def test_t_values_with_skip_animations(
-    config, using_temp_opengl_config, disabling_caching
+    monkeypatch, config, using_temp_opengl_config, disabling_caching
 ):
     """Skipped plays without updaters go to their end in one step."""
     scene = SquareToCircle()
-    scene.update_to_time = Mock()
+    update = Mock()
+    monkeypatch.setattr(_RunLoop, "_update", update)
     scene.skip_animations = True
     scene.render()
-    assert scene.update_to_time.call_count == 1
+    assert update.call_count == 1
 
 
 def test_static_wait_detection(using_temp_opengl_config, disabling_caching):
     """Test if a static wait (wait that freeze the frame) is correctly detected"""
     scene = SceneWithStaticWait()
     scene.render()
-    # Test is is_static_wait of the Wait animation has been set to True by compile_animation_ata
-    assert scene.animations[0].is_static_wait
-    assert scene.is_current_animation_frozen_frame()
+    assert last_play(scene)["frozen"]
 
 
 def test_non_static_wait_detection(using_temp_opengl_config, disabling_caching):
     scene = SceneWithNonStaticWait()
     scene.render()
-    assert not scene.animations[0].is_static_wait
-    assert not scene.is_current_animation_frozen_frame()
+    assert not last_play(scene)["frozen"]
     scene = SceneWithSceneUpdater()
     scene.render()
-    assert not scene.animations[0].is_static_wait
-    assert not scene.is_current_animation_frozen_frame()
+    assert not last_play(scene)["frozen"]
 
 
 def test_frozen_frame(using_temp_opengl_config, disabling_caching):
@@ -84,36 +87,24 @@ def test_t_values_with_cached_data(using_temp_opengl_config, monkeypatch):
     # Simulate cache hits without assembling nonexistent cached segments.
     monkeypatch.setattr(writer, "is_already_cached", Mock(return_value=True))
     monkeypatch.setattr(writer, "finish", Mock())
-    scene.update_to_time = Mock()
+    update = Mock()
+    monkeypatch.setattr(_RunLoop, "_update", update)
 
     scene.render()
-    assert scene.update_to_time.call_count == 10
+    assert update.call_count == 10
 
 
 @pytest.mark.parametrize(
     "still_config",
     [{"save_last_frame": True}, {"format": "png"}],
 )
-def test_t_values_save_last_frame(config, using_temp_opengl_config, still_config):
+def test_t_values_save_last_frame(
+    monkeypatch, config, using_temp_opengl_config, still_config
+):
     """Still output takes one step per play without updaters, and draws once."""
     config.update(still_config)
     scene = SquareToCircle()
-    scene.update_to_time = Mock()
+    update = Mock()
+    monkeypatch.setattr(_RunLoop, "_update", update)
     scene.render()
-    assert scene.update_to_time.call_count == 1
-
-
-def test_animate_with_changed_custom_attribute(using_temp_opengl_config):
-    """Test that animating the change of a custom attribute
-    using the animate syntax works correctly.
-    """
-
-    class CustomAnimateScene(Scene):
-        def construct(self):
-            vt = ValueTracker(0)
-            vt.custom_attribute = "hello"
-            self.play(vt.animate.set_value(42).set(custom_attribute="world"))
-            assert vt.get_value() == 42
-            assert vt.custom_attribute == "world"
-
-    CustomAnimateScene().render()
+    assert update.call_count == 1

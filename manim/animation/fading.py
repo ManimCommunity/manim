@@ -6,9 +6,11 @@
         def construct(self):
             tex_in = Tex("Fade", "In").scale(3)
             tex_out = Tex("Fade", "Out").scale(3)
+            self.add(tex_in)
             self.play(FadeIn(tex_in, shift=DOWN, scale=0.66))
-            self.play(ReplacementTransform(tex_in, tex_out))
+            self.play(ReplacementTransform(tex_in, tex_out, scene=self))
             self.play(FadeOut(tex_out, shift=DOWN * 2, scale=1.5))
+            self.remove(tex_out)
 
 """
 
@@ -28,7 +30,7 @@ from manim.constants import ORIGIN
 from manim.mobject.mobject import Group, Mobject
 
 if TYPE_CHECKING:
-    from manim.scene.scene import Scene
+    pass
 
 
 class _Fade(Transform):
@@ -61,18 +63,19 @@ class _Fade(Transform):
             raise ValueError("At least one mobject must be passed.")
         mobject = mobjects[0] if len(mobjects) == 1 else Group(*mobjects)
 
-        self.point_target = False
-        if shift is None:
-            if target_position is not None:
-                if isinstance(target_position, Mobject):
-                    target_position = target_position.get_center()
-                shift = target_position - mobject.get_center()
-                self.point_target = True
-            else:
-                shift = ORIGIN
-        self.shift_vector = shift
+        self.target_position = target_position
+        self.point_target = shift is None and target_position is not None
+        self.shift_vector = ORIGIN if shift is None else shift
         self.scale_factor = scale
         super().__init__(mobject, **kwargs)
+
+    def begin(self) -> None:
+        if self.point_target:
+            target = self.target_position
+            if isinstance(target, Mobject):
+                target = target.get_center()
+            self.shift_vector = target - self.mobject.get_center()
+        super().begin()
 
     def _create_faded_mobject(self, fadeIn: bool) -> Mobject:
         """Create a faded, shifted and scaled copy of the mobject.
@@ -129,15 +132,16 @@ class FadeIn(_Fade):
                     FadeIn(tex[2], target_position=dot),
                     FadeIn(tex[3], scale=1.5),
                 ]
+                self.add(tex)
                 self.play(AnimationGroup(*animations, lag_ratio=0.5))
 
     """
 
     def __init__(self, *mobjects: Mobject, **kwargs: Any) -> None:
-        super().__init__(*mobjects, introducer=True, **kwargs)
+        super().__init__(*mobjects, **kwargs)
 
     def create_target(self) -> Mobject:
-        return self.mobject
+        return self.mobject.copy()
 
     def create_starting_mobject(self) -> Mobject:
         return self._create_faded_mobject(fadeIn=True)
@@ -145,6 +149,9 @@ class FadeIn(_Fade):
 
 class FadeOut(_Fade):
     r"""Fade out :class:`~.Mobject` s.
+
+    Remove the mobjects from the scene after the play. They get their original look back
+    when the animation is over, so that they can be shown again later.
 
     Parameters
     ----------
@@ -176,17 +183,19 @@ class FadeOut(_Fade):
                     FadeOut(tex[2], target_position=dot),
                     FadeOut(tex[3], scale=0.5),
                 ]
+                self.add(tex)
                 self.play(AnimationGroup(*animations, lag_ratio=0.5))
+                self.remove(tex)
 
 
     """
 
     def __init__(self, *mobjects: Mobject, **kwargs: Any) -> None:
-        super().__init__(*mobjects, remover=True, **kwargs)
+        super().__init__(*mobjects, **kwargs)
 
     def create_target(self) -> Mobject:
         return self._create_faded_mobject(fadeIn=False)
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        super().clean_up_from_scene(scene)
+    def finish(self) -> None:
         self.interpolate(0)
+        super().finish()

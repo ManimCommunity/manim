@@ -55,9 +55,7 @@ def _image(scene):
 
 def test_a_light_moves_and_animates_like_a_mobject() -> None:
     light = PointLight(LEFT)
-    light.generate_target()
-    light.target.move_to(RIGHT).set_intensity(10)
-    animation = Transform(light, light.target)
+    animation = Transform(light, PointLight(RIGHT).set_intensity(10))
     animation.begin()
     animation.interpolate(0.5)
     np.testing.assert_allclose(light.position, [0, 0, 0])
@@ -77,8 +75,6 @@ def test_fading_out_a_light_turns_it_off() -> None:
         assert 0 < light.intensity < DEFAULT_LIGHT_INTENSITY
         animation.interpolate(1)
         assert light.intensity == 0
-        animation.clean_up_from_scene(scene)
-        assert light not in scene.mobjects
 
 
 def test_the_default_light_is_a_mobject_of_the_scene() -> None:

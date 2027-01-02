@@ -34,4 +34,5 @@ class VerifyImage(Scene):
         xetex = Tex(r"XeLaTeX: \textbf{fontspec}", tex_template=XELATEX)
         text = Text("Pango text")
         group = VGroup(tex, packages, calligra, xetex, text).arrange(DOWN)
+        self.add(group)
         self.play(Write(group), run_time=0.5)

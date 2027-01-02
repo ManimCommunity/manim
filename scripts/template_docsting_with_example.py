@@ -55,6 +55,7 @@ class SomeClass:
         class AddTextLetterByLetterScene(Scene):
             def construct(self):
                 t = Text("Hello World word by word")
+                self.add(t)
                 self.play(AddTextWordByWord(t))
 
 

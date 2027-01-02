@@ -66,8 +66,8 @@ def test_failed_constructor_play_does_not_strand_encoder(tmp_path):
     result = render(
         tmp_path,
         "cairo",
-        """from manim import Animation, Scene, Square
-class BrokenAnimation(Animation):
+        """from manim import MobjectAnimation, Scene, Square
+class BrokenAnimation(MobjectAnimation):
     def interpolate_mobject(self, alpha):
         raise RuntimeError("constructor play failed")
 class BrokenConstructor(Scene):

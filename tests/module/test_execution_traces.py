@@ -2,7 +2,7 @@
 
 import pytest
 
-from manim import Animation, Scene, Square, tempconfig
+from manim import MobjectAnimation, Scene, Square, tempconfig
 
 
 @pytest.mark.parametrize("backend", ["cairo", "opengl"])
@@ -27,7 +27,7 @@ def test_animation_clock_trace(backend, duration, skip):
         scene.skip_animations = skip
         scene.add(Square())
 
-        class Probe(Animation):
+        class Probe(MobjectAnimation):
             def begin(self):
                 trace.append(("begin", scene.time))
                 super().begin()
@@ -38,10 +38,6 @@ def test_animation_clock_trace(backend, duration, skip):
             def finish(self):
                 trace.append(("finish", scene.time))
                 super().finish()
-
-            def clean_up_from_scene(self, scene):
-                trace.append(("cleanup", scene.time))
-                super().clean_up_from_scene(scene)
 
         scene.add_updater(lambda dt: trace.append(("update", scene.time, float(dt))))
         with scene._get_manager():
@@ -57,7 +53,6 @@ def test_animation_clock_trace(backend, duration, skip):
     assert updates == expected
     finish_time = count / 4
     assert ("finish", finish_time) in trace
-    assert ("cleanup", finish_time) in trace
     assert final_time == count / 4
     assert plays == 1
 

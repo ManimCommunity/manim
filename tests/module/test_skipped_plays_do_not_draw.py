@@ -50,7 +50,9 @@ def total_calls(counters):
 class ShortcutScene(Scene):
     def construct(self):
         self.add(Square(fill_opacity=1))
-        self.play(Square().animate.shift(np.array([1.0, 0.0, 0.0])), run_time=0.5)
+        square = Square()
+        self.add(square)
+        self.play(square.animate.shift(np.array([1.0, 0.0, 0.0])), run_time=0.5)
         self.wait(0.5, frozen_frame=True)
         start = self.time
         self.wait(1, stop_condition=lambda: self.time >= start + 0.5)

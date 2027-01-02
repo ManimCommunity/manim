@@ -151,6 +151,7 @@ def test_skipped_section_does_not_shift_sound(tmp_path):
         def construct(self):
             square = Square()
             self.next_section("intro", skip_animations=True)
+            self.add(square)
             self.play(square.animate.shift([1, 0, 0]), run_time=2)
             self.next_section("main")
             self.add_sound(str(beep))  # before the first included play
@@ -179,6 +180,7 @@ def test_excluded_plays_cut_sound_like_the_video(tmp_path, manim_caplog):
             self.add_sound(str(long))
             for _ in range(3):
                 self.add_sound(str(beep))
+                self.add(square)
                 self.play(square.animate.shift([0.5, 0, 0]), run_time=1)
 
     path = render_scene(tmp_path, ThreePlays, format="mp4", from_animation_number=1)
@@ -211,6 +213,7 @@ def test_subcaptions_follow_the_movie(tmp_path, manim_caplog):
             square = Square()
             self.next_section("intro", skip_animations=True)
             self.add_subcaption("hidden", duration=1)
+            self.add(square)
             self.play(square.animate.shift([1, 0, 0]), run_time=2)
             self.next_section("main")
             self.add_subcaption("first", duration=0.5)
@@ -241,6 +244,7 @@ def test_section_videos_carry_their_slice_of_the_mix(tmp_path):
             square = Square()
             self.next_section("first")
             self.add_sound(str(long))  # runs into the second section
+            self.add(square)
             self.play(square.animate.shift([1, 0, 0]), run_time=1)
             self.next_section("second")
             self.add_sound(str(beep), time_offset=0.25)

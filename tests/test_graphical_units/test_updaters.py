@@ -31,6 +31,7 @@ def test_UpdateSceneDuringAnimation(scene):
         scene.add(Square())
 
     s = Circle().add_updater(f)
+    scene.add(s)
     scene.play(Create(s))
 
 
@@ -39,7 +40,7 @@ def test_LastFrameWhenCleared(scene):
     dot = Dot()
     square = Square()
     square.add_updater(lambda m: m.move_to(dot, UL))
-    scene.add(square)
+    scene.add(square, dot)
     scene.play(dot.animate.shift(UP * 2), rate_func=linear)
     square.clear_updaters()
     scene.wait()

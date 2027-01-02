@@ -3,116 +3,114 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from manim.animation.creation import Uncreate
-from manim.mobject.geometry.arc import Dot
-from manim.mobject.geometry.line import Line
-from manim.mobject.geometry.polygram import Square
-from manim.mobject.mobject import override_animate
-from manim.mobject.types.vectorized_mobject import VGroup
+from manim import (
+    PI,
+    RIGHT,
+    AnimationGroup,
+    Scene,
+    Square,
+    Transform,
+    VGroup,
+)
+
+
+@pytest.fixture
+def scene(dry_run):
+    return Scene()
 
 
 def test_simple_animate():
     s = Square()
-    scale_factor = 2
-    anim = s.animate.scale(scale_factor).build()
-    assert anim.mobject.target.width == scale_factor * s.width
+    anim = s.animate.scale(2).build()
+    assert type(anim) is Transform
+    assert anim.mobject is s
+    assert anim.target_mobject.width == 2 * s.width
 
 
 def test_chained_animate():
     s = Square()
-    scale_factor = 2
     direction = np.array((1, 1, 0))
-    anim = s.animate.scale(scale_factor).shift(direction).build()
-    assert anim.mobject.target.width == scale_factor * s.width
-    assert (anim.mobject.target.get_center() == direction).all()
+    anim = s.animate.scale(2).shift(direction).build()
+    assert anim.target_mobject.width == 2 * s.width
+    assert (anim.target_mobject.get_center() == direction).all()
 
 
-def test_overridden_animate():
-    class DotsWithLine(VGroup):
-        def __init__(self):
-            super().__init__()
-            self.left_dot = Dot().shift((-1, 0, 0))
-            self.right_dot = Dot().shift((1, 0, 0))
-            self.line = Line(self.left_dot, self.right_dot)
-            self.add(self.left_dot, self.right_dot, self.line)
-
-        def remove_line(self):
-            self.remove(self.line)
-
-        @override_animate(remove_line)
-        def _remove_line_animation(self, anim_args=None):
-            if anim_args is None:
-                anim_args = {}
-            self.remove_line()
-            return Uncreate(self.line, **anim_args)
-
-    dots_with_line = DotsWithLine()
-    anim = dots_with_line.animate.remove_line().build()
-    assert len(dots_with_line.submobjects) == 2
-    assert type(anim) is Uncreate
-
-
-def test_chaining_overridden_animate():
-    class DotsWithLine(VGroup):
-        def __init__(self):
-            super().__init__()
-            self.left_dot = Dot().shift((-1, 0, 0))
-            self.right_dot = Dot().shift((1, 0, 0))
-            self.line = Line(self.left_dot, self.right_dot)
-            self.add(self.left_dot, self.right_dot, self.line)
-
-        def remove_line(self):
-            self.remove(self.line)
-
-        @override_animate(remove_line)
-        def _remove_line_animation(self, anim_args=None):
-            if anim_args is None:
-                anim_args = {}
-            self.remove_line()
-            return Uncreate(self.line, **anim_args)
-
-    with pytest.raises(
-        NotImplementedError,
-        match="not supported for overridden animations",
-    ):
-        DotsWithLine().animate.shift((1, 0, 0)).remove_line()
-
-    with pytest.raises(
-        NotImplementedError,
-        match="not supported for overridden animations",
-    ):
-        DotsWithLine().animate.remove_line().shift((1, 0, 0))
-
-
-def test_animate_with_args():
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda s: s.animate(run_time=2, path_arc=PI).scale(2).shift(RIGHT),
+        lambda s: s.animate(run_time=2)(path_arc=PI).scale(2).shift(RIGHT),
+        lambda s: s.animate.scale(2).shift(RIGHT)(run_time=2, path_arc=PI),
+    ],
+)
+def test_animate_with_args(make):
     s = Square()
-    scale_factor = 2
-    run_time = 2
-
-    anim = s.animate(run_time=run_time).scale(scale_factor).build()
-    assert anim.mobject.target.width == scale_factor * s.width
-    assert anim.run_time == run_time
+    anim = make(s).build()
+    assert (anim.run_time, anim.path_arc) == (2, PI)
+    assert anim.target_mobject.width == 2 * s.width
+    assert anim.target_mobject.get_x() == 1
 
 
-def test_chained_animate_with_args():
+def test_unknown_args_are_rejected(scene):
     s = Square()
-    scale_factor = 2
-    direction = np.array((1, 1, 0))
-    run_time = 2
-
-    anim = s.animate(run_time=run_time).scale(scale_factor).shift(direction).build()
-    assert anim.mobject.target.width == scale_factor * s.width
-    assert (anim.mobject.target.get_center() == direction).all()
-    assert anim.run_time == run_time
+    with pytest.raises(TypeError, match="speed"):
+        s.animate(speed=2).scale(2).build()
+    with pytest.raises(TypeError, match="speed"):
+        scene.play(s.animate(speed=2).scale(2))
 
 
-def test_animate_with_args_misplaced():
+def test_attributes_and_getters_give_their_value_for_the_target():
     s = Square()
-    scale_factor = 2
-    run_time = 2
+    builder = s.animate.scale(2)
+    assert builder.side_length == builder.width == 4
+    np.testing.assert_allclose(builder.shift(RIGHT).get_center(), RIGHT)
+    with pytest.raises(AttributeError, match="no attribute 'missing'"):
+        builder.missing
 
-    with pytest.raises(ValueError, match="must be passed before"):
-        s.animate.scale(scale_factor)(run_time=run_time)
 
-    with pytest.raises(ValueError, match="must be passed before"):
-        s.animate(run_time=run_time)(run_time=run_time).scale(scale_factor)
+def test_a_submobject_of_the_target_can_be_changed(scene):
+    group = VGroup(Square(), Square())
+    scene.add(group)
+    builder = group.animate
+    builder.submobjects[0].shift(RIGHT)
+    scene.play(builder)
+    assert [part.get_x() for part in group] == [1, 0]
+
+
+def test_methods_without_a_result_can_be_chained(scene):
+    class Stretchable(Square):
+        def stretch_twice(self):
+            self.stretch(2, 0)
+
+    s = Stretchable()
+    scene.add(s)
+    scene.play(s.animate.stretch_twice().shift(RIGHT))
+    assert (s.width, s.get_x()) == pytest.approx((4, 1))
+
+
+def test_only_what_is_interpolated_changes(scene):
+    s = Square()
+    s.note = "before"
+    scene.add(s)
+    scene.play(s.animate.shift(RIGHT).set(note="after").set_z_index(5))
+    assert s.get_x() == 1
+    assert (s.note, s.z_index) == ("before", 0)
+
+
+def test_animations_of_the_same_mobject_have_their_own_targets():
+    s = Square()
+    group = AnimationGroup(s.animate.scale(2), s.animate.scale(3))
+    assert [a.target_mobject.width for a in group.animations] == [4, 6]
+
+
+@pytest.mark.parametrize(
+    ("argument", "message"),
+    [
+        (Square().shift, "Use Mobject.animate instead"),
+        (Square(), "Unexpected argument Square"),
+        (42, "Unexpected argument 42"),
+    ],
+)
+def test_play_rejects_other_arguments(scene, argument, message):
+    with pytest.raises(TypeError, match=message):
+        scene.play(argument)

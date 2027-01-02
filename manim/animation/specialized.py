@@ -3,12 +3,15 @@ from __future__ import annotations
 __all__ = ["Broadcast"]
 
 from collections.abc import Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from manim.animation.composition import LaggedStart
 from manim.animation.transform import Restore
 from manim.constants import ORIGIN
-from manim.mobject.mobject import Mobject
+from manim.mobject.mobject import Group, Mobject
+
+if TYPE_CHECKING:
+    from manim.scene.scene import Scene
 
 
 class Broadcast(LaggedStart):
@@ -28,12 +31,13 @@ class Broadcast(LaggedStart):
         The final stroke opacity of the mobjects emitted from the broadcast, by default 0.
     initial_width
         The initial width of the mobjects, by default 0.0.
-    remover
-        Whether the mobjects should be removed from the scene after the animation, by default True.
     lag_ratio
         The time between each iteration of the mobject, by default 0.2.
     run_time
         The total duration of the animation, by default 3.
+    scene
+        The scene in which the animation is played, usually ``self``. The copies are added to it
+        for the time of the animation.
     kwargs
         Additional arguments to be passed to :class:`~.LaggedStart`.
 
@@ -45,7 +49,7 @@ class Broadcast(LaggedStart):
         class BroadcastExample(Scene):
             def construct(self):
                 mob = Circle(radius=4, color=TEAL_A)
-                self.play(Broadcast(mob))
+                self.play(Broadcast(mob, scene=self))
     """
 
     def __init__(
@@ -56,24 +60,34 @@ class Broadcast(LaggedStart):
         initial_opacity: float = 1,
         final_opacity: float = 0,
         initial_width: float = 0.0,
-        remover: bool = True,
         lag_ratio: float = 0.2,
         run_time: float = 3,
+        *,
+        scene: Scene,
         **kwargs: Any,
     ):
+        self.scene = scene
         self.focal_point = focal_point
         self.n_mobs = n_mobs
         self.initial_opacity = initial_opacity
         self.final_opacity = final_opacity
         self.initial_width = initial_width
 
-        anims = []
+        self.source = mobject
+        self.copies = Group(*(mobject.copy() for _ in range(self.n_mobs)))
+        super().__init__(
+            *(Restore(mob) for mob in self.copies),
+            run_time=run_time,
+            lag_ratio=lag_ratio,
+            **kwargs,
+        )
 
-        # Works by saving the mob that is passed into the animation, scaling it to 0 (or the initial_width) and then restoring the original mob.
-        fill_o = bool(mobject.fill_opacity)
+    def begin(self) -> None:
+        # Works by saving each copy in its final state, scaling it to 0 (or the initial_width) and then restoring it.
+        fill_o = bool(self.source.fill_opacity)
 
-        for _ in range(self.n_mobs):
-            mob = mobject.copy()
+        for mob in self.copies:
+            mob.become(self.source)
 
             if fill_o:
                 mob.set_opacity(self.final_opacity)
@@ -89,6 +103,9 @@ class Broadcast(LaggedStart):
             else:
                 mob.set_stroke(opacity=self.initial_opacity)
 
-            anims.append(Restore(mob, remover=remover))
+        super().begin()
+        self.scene.add(self.copies)
 
-        super().__init__(*anims, run_time=run_time, lag_ratio=lag_ratio, **kwargs)
+    def finish(self) -> None:
+        super().finish()
+        self.scene.remove(self.copies)

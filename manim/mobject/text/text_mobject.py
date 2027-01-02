@@ -144,8 +144,10 @@ class Paragraph(VGroup[VGroup]):
 
     Remove unwanted invisible characters::
 
-        self.play(Transform(remove_invisible_chars(paragraph.chars[0:2]),
-                            remove_invisible_chars(paragraph.chars[3][0:3]))
+        start = remove_invisible_chars(paragraph.chars[0:2])
+        end = remove_invisible_chars(paragraph.chars[3][0:3])
+        self.add(start)
+        self.play(Transform(start, end))
 
     """
 
@@ -426,6 +428,7 @@ class Text(SVGMobject):
         class PangoRender(Scene):
             def construct(self):
                 morning = Text("வணக்கம்", font="sans-serif")
+                self.add(morning)
                 self.play(Write(morning))
                 self.wait(2)
 
@@ -1136,13 +1139,14 @@ class MarkupText(SVGMobject):
                 not_justified_text = MarkupText(ipsum_text, justify=False).scale(0.4)
                 just_title = Title("Justified")
                 njust_title = Title("Not Justified")
-                self.add(njust_title, not_justified_text)
+                self.add(njust_title, not_justified_text, justified_text, just_title)
                 self.play(
                     FadeOut(not_justified_text),
                     FadeIn(justified_text),
                     FadeOut(njust_title),
                     FadeIn(just_title),
                 )
+                self.remove(not_justified_text, njust_title)
                 self.wait(1)
 
     Tests

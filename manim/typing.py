@@ -117,7 +117,6 @@ __all__ = [
     "Spline",
     "SplineLike",
     "FlatBezierPoints",
-    "FunctionOverride",
     "PathFuncType",
     "MappingFunction",
     "MultiMappingFunction",
@@ -988,16 +987,6 @@ A flattened array of Bézier control points:
 """
 [CATEGORY]
 Function types
-"""
-
-# Due to current limitations
-# (see https://github.com/python/mypy/issues/14656 / 8263),
-# we don't specify the first argument type (Mobject).
-# Nor are we able to specify the return type (Animation) since we cannot import
-# that here.
-FunctionOverride: TypeAlias = Callable
-"""Function type returning an :class:`~.Animation` for the specified
-:class:`~.Mobject`.
 """
 
 PathFuncType: TypeAlias = Callable[[Point3DLike, Point3DLike, float], Point3DLike]

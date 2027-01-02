@@ -49,6 +49,10 @@ There are primarily 3 kinds of standard easing functions:
 #. Ease Out - The animation has a smooth end.
 #. Ease In Out - The animation has a smooth start as well as smooth end.
 
+Pass a rate function as ``rate_func`` to :meth:`.Scene.play`. To play animations with
+different rate functions at the same time, use the :mod:`~.animation.rate_functions`
+animations.
+
 .. note:: The standard functions are not exported, so to use them you do something like this:
     rate_func=rate_functions.ease_in_sine
     On the other hand, the non-standard functions, which are used more commonly, are exported and can be used directly.
@@ -69,16 +73,17 @@ There are primarily 3 kinds of standard easing functions:
             label2 = Tex("Ease out").next_to(line2, RIGHT)
             label3 = Tex("Ease In Out").next_to(line3, RIGHT)
 
+            lines = VGroup(line1, line2, line3)
+            dots = VGroup(dot1, dot2, dot3)
+            labels = VGroup(label1, label2, label3)
+            self.add(lines, dots, labels)
+            self.play(FadeIn(lines), FadeIn(dots), Write(labels))
             self.play(
-                FadeIn(VGroup(line1, line2, line3)),
-                FadeIn(VGroup(dot1, dot2, dot3)),
-                Write(VGroup(label1, label2, label3)),
-            )
-            self.play(
-                MoveAlongPath(dot1, line1, rate_func=rate_functions.ease_in_sine),
-                MoveAlongPath(dot2, line2, rate_func=rate_functions.ease_out_sine),
-                MoveAlongPath(dot3, line3, rate_func=rate_functions.ease_in_out_sine),
-                run_time=7
+                EaseInSine(MoveAlongPath(dot1, line1)),
+                EaseOutSine(MoveAlongPath(dot2, line2)),
+                EaseInOutSine(MoveAlongPath(dot3, line3)),
+                run_time=7,
+                rate_func=linear,
             )
             self.wait()
 """

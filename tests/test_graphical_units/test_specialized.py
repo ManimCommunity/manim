@@ -9,4 +9,4 @@ __module_test__ = "specialized"
 @frames_comparison(last_frame=False)
 def test_Broadcast(scene):
     circle = Circle()
-    scene.play(Broadcast(circle))
+    scene.play(Broadcast(circle, scene=scene))

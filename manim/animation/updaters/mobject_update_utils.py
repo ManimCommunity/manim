@@ -22,6 +22,7 @@ import numpy as np
 
 from manim.constants import DEGREES, RIGHT
 from manim.mobject.mobject import Mobject
+from manim.utils.rate_functions import smooth
 from manim.utils.space_ops import normalize
 
 if TYPE_CHECKING:
@@ -140,7 +141,7 @@ def always_shift(
                 # shifted to the right
                 always_shift(sq, RIGHT, rate=5)
 
-                self.add(sq)
+                self.add(sq, tri)
                 self.play(tri.animate.set_fill(opacity=1))
     """
     mobject.add_updater(lambda m, dt: m.shift(dt * rate * normalize(direction)))
@@ -181,16 +182,25 @@ def always_rotate(mobject: M, rate: float = 20 * DEGREES, **kwargs) -> M:
 
 
 def turn_animation_into_updater(
-    animation: Animation, cycle: bool = False, delay: float = 0, **kwargs
+    animation: Animation,
+    cycle: bool = False,
+    delay: float = 0,
+    rate_func: Callable[[float], float] = smooth,
+    mobject: Mobject | None = None,
+    **kwargs,
 ) -> Mobject:
     """
-    Add an updater to the animation's mobject which applies
-    the interpolation and update functions of the animation
+    Add an updater to the animation's mobject which plays the animation
 
     If cycle is True, this repeats over and over.  Otherwise,
     the updater will be popped upon completion
 
-    The ``delay`` parameter is the delay (in seconds) before the animation starts..
+    The ``delay`` parameter is the delay (in seconds) before the animation starts. The
+    ``rate_func`` is applied to the progress of the animation, as in :meth:`.Scene.play`.
+
+    The updater is added to ``mobject``, by default the mobject of a
+    :class:`.MobjectAnimation`. Other animations, such as an :class:`.AnimationGroup`,
+    have none, so pass a mobject that is in the scene.
 
     Examples
     --------
@@ -203,25 +213,31 @@ def turn_animation_into_updater(
                 banner = ManimBanner().scale(0.5)
                 VGroup(words, banner).arrange(DOWN)
 
-                turn_animation_into_updater(Write(words, run_time=0.9))
+                turn_animation_into_updater(Write(words, run_time=0.9), rate_func=linear)
                 self.add(words)
                 self.wait(0.5)
+                self.add(banner)
                 self.play(banner.expand(), run_time=0.5)
     """
-    mobject = animation.mobject
-    animation.suspend_mobject_updating = False
+    # Local import to avoid an import cycle.
+    from manim.animation.animation import MobjectAnimation
+
+    if mobject is None:
+        if not isinstance(animation, MobjectAnimation):
+            raise TypeError(f"{animation} has no mobject. Pass one as mobject=...")
+        mobject = animation.mobject
     animation.begin()
+    animation.interpolate(rate_func(0))
     animation.total_time = -delay
 
     def update(m: Mobject, dt: float):
         if animation.total_time >= 0:
-            run_time = animation.get_run_time()
+            run_time = animation.run_time
 
             # handle zero/negative runtime safely
             if run_time <= 0:
                 # instantly snap to final state once, then remove updater
-                animation.interpolate(1)
-                animation.update_mobjects(dt)
+                animation.interpolate(rate_func(1))
                 animation.finish()
                 m.remove_updater(update)
                 return
@@ -232,11 +248,11 @@ def turn_animation_into_updater(
             else:
                 alpha = np.clip(time_ratio, 0, 1)
                 if alpha >= 1:
+                    animation.interpolate(rate_func(1))
                     animation.finish()
                     m.remove_updater(update)
                     return
-            animation.interpolate(alpha)
-            animation.update_mobjects(dt)
+            animation.interpolate(rate_func(alpha))
         animation.total_time += dt
 
     mobject.add_updater(update)

@@ -7,7 +7,7 @@ from unittest.mock import Mock, call
 import pytest
 
 import manim._run.cache as cache_module
-from manim import Manager, tempconfig
+from manim import Manager, Wait, smooth, tempconfig
 from manim._run.loop import _RunLoop
 from manim.renderer.backends import OpenGL
 from manim.utils import caching
@@ -139,22 +139,12 @@ def test_opengl_cache_inputs_and_per_play_policy(
             self.session_spec = Mock(
                 video_encoder=encoder, output=Mock(is_still=False), frame_rate=60.0
             )
-            self.stop_condition = None
             self.updaters = []
-            self.animations = []
             self.manager = None
             # Scene.__init__ sets it; the Manager takes it over.
             self._log_buffer = None
-            self.duration = 1
-            self.compile_animation_data = Mock()
-            self.begin_animations = Mock()
-            self.is_current_animation_frozen_frame = Mock(return_value=False)
-
-        def compile_animations(self, *args, **kwargs):
-            return []
-
-        def add_mobjects_from_animations(self, animations):
-            pass
+            self.has_time_based_updaters = Mock(return_value=True)
+            self.update_mobjects = Mock()
 
     class FakeRenderer:
         anti_alias_width = 1.5
@@ -173,10 +163,10 @@ def test_opengl_cache_inputs_and_per_play_policy(
     monkeypatch.setattr(_RunLoop, "_step", lambda loop, play: None)
 
     with tempconfig({"disable_caching": False, "frame_rate": 60}):
-        manager._play()
+        manager._play(Wait(), smooth)
         with tempconfig({"disable_caching": True}):
-            manager._play()
-        manager._play()
+            manager._play(Wait(), smooth)
+        manager._play(Wait(), smooth)
 
     assert fingerprint.call_args_list == [call(encoder), call(encoder)]
     assert hash_play.call_count == 2
@@ -190,6 +180,8 @@ def test_opengl_cache_inputs_and_per_play_policy(
             },
             "scene": {"ambient_light": 0.25},
             "execution": {
+                "rate_func": smooth,
+                "frozen": False,
                 "clock": "sample-v3",
                 "drawing": cache_module._DRAWING_VERSION,
                 "time": 0,

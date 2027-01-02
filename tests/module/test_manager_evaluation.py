@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 from manim import (
-    Animation,
     Manager,
+    MobjectAnimation,
     Scene,
     Square,
     ThreeDScene,
@@ -24,7 +24,7 @@ class TraceScene(Scene):
     def construct(self):
         scene = self
 
-        class Probe(Animation):
+        class Probe(MobjectAnimation):
             def begin(self):
                 scene.trace.append(("begin", scene.time))
                 super().begin()
@@ -37,12 +37,10 @@ class TraceScene(Scene):
                 scene.trace.append(("finish", scene.time))
                 super().finish()
 
-            def clean_up_from_scene(self, scene):
-                scene.trace.append(("cleanup", scene.time))
-                super().clean_up_from_scene(scene)
-
         self.add_updater(lambda dt: self.trace.append(("update", self.time, float(dt))))
-        self.play(Probe(Square(), run_time=0.3), subcaption="first")
+        square = Square()
+        self.add(square)
+        self.play(Probe(square, run_time=0.3), subcaption="first")
         self.wait(0.3, frozen_frame=True)
         start = self.time
         self.wait(1, stop_condition=lambda: self.time >= start + 0.5)

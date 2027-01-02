@@ -31,7 +31,7 @@
       "frozen": false,
       "animations": [
         {
-          "type": "manim.animation.transform._MethodAnimation",
+          "type": "manim.animation.transform.Transform",
           "run_time": 0.3
         }
       ],

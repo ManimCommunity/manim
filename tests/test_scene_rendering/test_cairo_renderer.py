@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 import pytest
 
 from manim import *
+from manim._run.loop import _RunLoop
 from manim.renderer.backends import Cairo
 from manim.renderer.protocol import CapabilityError
 
@@ -57,15 +58,16 @@ def test_skipping_status_with_from_to_and_up_to(using_temp_config, disabling_cac
             number = Integer(0)
             self.add(number)
             for i in range(10):
-                self.play(Animation(Square()))
+                square = Square()
+                self.add(square)
+                self.play(MobjectAnimation(square))
 
                 assert ((i >= 2) and (i <= 6)) or self._get_manager().skip_animations
 
     SceneWithMultipleCalls().render()
 
 
-@pytest.mark.xfail(reason="caching issue")
-def test_when_animation_is_cached(using_temp_config):
+def test_when_animation_is_cached(monkeypatch, using_temp_config):
     partial_movie_files = []
     for _ in range(2):
         # Render several times to generate a cache.
@@ -75,7 +77,8 @@ def test_when_animation_is_cached(using_temp_config):
         scene.render()
         partial_movie_files.append(scene._get_manager().file_writer.partial_movie_files)
     scene = SquareToCircle()
-    scene.update_to_time = Mock()
+    update = Mock()
+    monkeypatch.setattr(_RunLoop, "_update", update)
     scene.render()
     assert scene._get_manager().file_writer.is_already_cached(
         scene._get_manager().animations_hashes[0],
@@ -84,7 +87,7 @@ def test_when_animation_is_cached(using_temp_config):
     # As there might have been several hashes, a list is used.
     assert scene._get_manager().file_writer.partial_movie_files in partial_movie_files
     # Check that manim correctly skipped the animation.
-    scene.update_to_time.assert_called_once_with(1)
+    update.assert_called_once()
     # Check that the output video has been generated.
     assert_file_exists(scene._get_manager().file_writer.final_file_path)
 
@@ -114,7 +117,7 @@ def test_hash_logic_is_called_when_caching_is_enabled(using_temp_config):
         assert mocked.call_args.kwargs["encoder_fingerprint"] != "none"
 
 
-class _FailHalfway(Animation):
+class _FailHalfway(MobjectAnimation):
     def interpolate_mobject(self, alpha):
         if alpha > 0.5:
             raise RuntimeError("failed halfway")
@@ -122,7 +125,9 @@ class _FailHalfway(Animation):
 
 class _RecoversFromFailedPlays(Scene):
     def construct(self):
-        self.play(Create(Circle()), run_time=0.2)
+        circle = Circle()
+        self.add(circle)
+        self.play(Create(circle), run_time=0.2)
         with pytest.raises(ValueError, match="no animations"):
             self.play()
         with pytest.raises(RuntimeError, match="failed halfway"):
@@ -130,7 +135,9 @@ class _RecoversFromFailedPlays(Scene):
         # Fails after all of its frames were played.
         with pytest.raises(RuntimeError, match="no subcaptions"):
             self.play(Create(Square()), run_time=0.2, subcaption="caption")
-        self.play(Create(Square()), run_time=0.2)
+        square = Square()
+        self.add(square)
+        self.play(Create(square), run_time=0.2)
 
     def add_subcaption(self, *args, **kwargs):
         raise RuntimeError("no subcaptions")
@@ -158,7 +165,9 @@ def test_handled_play_failure_does_not_hide_an_earlier_encoder_failure(
 
     class FailsAfterAnEncodedPlay(Scene):
         def construct(self):
-            self.play(Create(Circle()), run_time=0.2)
+            circle = Circle()
+            self.add(circle)
+            self.play(Create(circle), run_time=0.2)
             # The first play's segment is in flight; let it fail on join.
             [job] = self._get_manager().file_writer._inflight_encode_jobs
             monkeypatch.setattr(job, "join", Mock(side_effect=earlier))

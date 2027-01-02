@@ -217,11 +217,11 @@ def test_fields_on_one_grid_fade_and_other_pairs_switch_at_the_end() -> None:
 
 
 def test_a_field_comes_back_with_there_and_back() -> None:
-    from manim import there_and_back
+    from manim import ThereAndBack
 
     square = Square().set_stroke(_field())
     target = square.copy().set_stroke(SolidColor(GREEN))
-    animation = Transform(square, target, rate_func=there_and_back)
+    animation = ThereAndBack(Transform(square, target))
     animation.begin()
     animation.interpolate(1)
     assert isinstance(square.stroke, ColorField)

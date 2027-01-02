@@ -8,12 +8,12 @@ __all__ = ["ChangingDecimal", "ChangeDecimalToValue"]
 from collections.abc import Callable
 from typing import Any
 
-from manim.animation.animation import Animation
+from manim.animation.animation import MobjectAnimation
 from manim.mobject.text.numbers import DecimalNumber
 from manim.utils.bezier import interpolate
 
 
-class ChangingDecimal(Animation):
+class ChangingDecimal(MobjectAnimation):
     """Animate a :class:`~.DecimalNumber` to values specified by a user-supplied function.
 
     Parameters
@@ -22,8 +22,6 @@ class ChangingDecimal(Animation):
         The :class:`~.DecimalNumber` instance to animate.
     number_update_func
         A function that returns the number to display at each point in the animation.
-    suspend_mobject_updating
-        If ``True``, the mobject is not updated outside this animation.
 
     Raises
     ------
@@ -53,21 +51,18 @@ class ChangingDecimal(Animation):
         self,
         decimal_mob: DecimalNumber,
         number_update_func: Callable[[float], float],
-        suspend_mobject_updating: bool = False,
         **kwargs: Any,
     ) -> None:
         self.check_validity_of_input(decimal_mob)
         self.number_update_func = number_update_func
-        super().__init__(
-            decimal_mob, suspend_mobject_updating=suspend_mobject_updating, **kwargs
-        )
+        super().__init__(decimal_mob, **kwargs)
 
     def check_validity_of_input(self, decimal_mob: DecimalNumber) -> None:
         if not isinstance(decimal_mob, DecimalNumber):
             raise TypeError("ChangingDecimal can only take in a DecimalNumber")
 
     def interpolate_mobject(self, alpha: float) -> None:
-        self.mobject.set_value(self.number_update_func(self.rate_func(alpha)))
+        self.mobject.set_value(self.number_update_func(alpha))
 
 
 class ChangeDecimalToValue(ChangingDecimal):
@@ -96,7 +91,13 @@ class ChangeDecimalToValue(ChangingDecimal):
     def __init__(
         self, decimal_mob: DecimalNumber, target_number: int, **kwargs: Any
     ) -> None:
-        start_number = decimal_mob.number
-        super().__init__(
-            decimal_mob, lambda a: interpolate(start_number, target_number, a), **kwargs
-        )
+        self.target_number = target_number
+        super().__init__(decimal_mob, self._get_number, **kwargs)
+
+    def begin(self) -> None:
+        self.start_number = self.mobject.number
+        super().begin()
+
+    def _get_number(self, alpha: float) -> float:
+        number: float = interpolate(self.start_number, self.target_number, alpha)
+        return number

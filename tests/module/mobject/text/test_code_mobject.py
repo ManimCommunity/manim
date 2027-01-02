@@ -11,6 +11,7 @@ def test_code_initialization_from_string():
 class FadeInSquare(Scene):
     def construct(self):
         s = Square()
+        self.add(s)
         self.play(FadeIn(s))
         self.play(s.animate.scale(2))
         self.wait()"""

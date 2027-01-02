@@ -94,6 +94,758 @@ its own records for this, so its ``fixed_in_frame_mobjects`` and
 
 Copies of fixed mobjects inherit the camera-relative properties of the original.
 
+Animation overrides are removed
+-------------------------------
+
+A mobject can no longer replace an animation that is played on it: an animation
+class now does the same for every mobject, and ``.animate`` always interpolates
+between the mobject before and after the method calls. What used to be an override
+is an animation class of its own.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - ``Create(banner)`` for a :class:`.ManimBanner`, ``banner.create()``
+     - :class:`CreateManimBanner(banner) <.CreateManimBanner>`.
+       ``Create(banner)`` now draws the banner like any other mobject.
+   * - ``graph.animate.add_vertices(...)``
+     - :class:`AddVertices(graph, ...) <.AddVertices>`
+   * - ``graph.animate.remove_vertices(...)``
+     - :class:`RemoveVertices(graph, ...) <.RemoveVertices>`
+   * - ``graph.animate.add_edges(...)``
+     - :class:`AddEdges(graph, ...) <.AddEdges>`. Arguments for new vertices, such as
+       ``labels``, are passed as ``vertex_options={"labels": True}``.
+   * - ``graph.animate.remove_edges(...)``
+     - :class:`RemoveEdges(graph, ...) <.RemoveEdges>`
+   * - ``@override_animation``, ``@override_animate``,
+       ``Mobject.add_animation_override()``, ``Mobject.animation_override_for()``
+     - Your own subclass of :class:`.Animation` or :class:`.AnimationGroup`
+   * - The ``use_override`` argument of :class:`.Animation`
+     - Nothing: animations are never overridden.
+   * - ``MultiAnimationOverrideException``, ``manim.typing.FunctionOverride``
+     - None.
+
+Arguments given to ``.animate`` are passed to the animation class instead:
+
+.. code-block:: python
+
+    # before
+    self.play(graph.animate(animation=FadeIn, run_time=2).add_vertices(4))
+    # after
+    self.play(AddVertices(graph, 4, animation=FadeIn, run_time=2, scene=self))
+
+To replace an override of your own, move its body into the constructor of an animation
+class:
+
+.. code-block:: python
+
+    # before
+    class CircleWithContent(VGroup):
+        ...
+
+        @override_animate(clear_content)
+        def _clear_content_animation(self, anim_args=None):
+            anim = Uncreate(self.content, **(anim_args or {}))
+            self.clear_content()
+            return anim
+
+    self.play(my_mobject.animate.clear_content())
+
+    # after
+    class ClearContent(Uncreate):
+        def __init__(self, mobject, *, scene, **kwargs):
+            super().__init__(mobject.content, **kwargs)
+            self.scene = scene
+            mobject.clear_content()
+
+        # The content is not part of the mobject anymore, so show it only for this play.
+        def begin(self):
+            super().begin()
+            self.scene.add(self.mobject)
+
+        def finish(self):
+            super().finish()
+            self.scene.remove(self.mobject)
+
+    self.play(ClearContent(my_mobject, scene=self))
+
+Animations do not add mobjects to the scene
+-------------------------------------------
+
+Playing an animation used to add its mobject to the scene. Now you add every mobject
+yourself with :meth:`.Scene.add`, also for animations like :class:`.Create`,
+:class:`.Write` and :class:`.FadeIn`. A mobject that is not in the scene is not shown,
+and :class:`.ReplacementTransform` raises a ``ValueError`` for it.
+
+.. code-block:: python
+
+    # before
+    self.play(Create(Circle()))
+
+    # after
+    circle = Circle()
+    self.add(circle)
+    self.play(Create(circle))
+
+The circle does not flash up before it is drawn: ``add`` renders no frame, and the first
+frame of the play already shows the start of the animation.
+
+In a :class:`.Succession`, every animation starts when its turn comes, so mobjects that
+were added before the play are visible until then. Use the :class:`.Add` animation to
+add them in time:
+
+.. code-block:: python
+
+    self.add(circle)
+    self.play(Succession(Create(circle), Add(square, scene=self), Create(square)))
+
+Animations still add the mobjects that they create themselves, such as the lines of
+:class:`.Flash`, the frame of :class:`.Circumscribe` or the new vertices of
+:class:`.AddVertices`. Animations that replace a mobject by another one, such as
+:class:`.ReplacementTransform`, :class:`.FadeTransform` and
+:class:`.TransformMatchingShapes`, still leave the new one in the scene; only the mobject
+they start from has to be added. They all need the scene for this, see
+:ref:`upgrading-scene-argument`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - The ``introducer`` argument and attribute of :class:`.Animation`,
+       ``Animation.is_introducer()``
+     - :meth:`.Scene.add` before the play, or the :class:`.Add` animation. An animation
+       class that creates mobjects itself can take the scene as an argument and add
+       them in ``begin``.
+   * - ``Scene.add_mobjects_from_animations()``
+     - :meth:`.Scene.add`
+
+Two side effects of the automatic adding are gone as well:
+
+- An :class:`.AnimationGroup` (or :class:`.LaggedStart`, etc.) no longer brings its
+  mobjects to the front. Add the mobjects in the order in which they should be drawn, or
+  use :meth:`.Scene.bring_to_front`.
+- It also no longer takes them out of a group which is in the scene. If that group has an
+  updater that moves its submobjects, such as a :class:`.Graph`, the updater now keeps
+  running and can undo the animation, see :ref:`upgrading-suspend-updating`.
+
+Updaters only run for mobjects in the scene. This also applies to the frame of a
+:class:`.MovingCameraScene`, which used to be added by animating it: if the frame has an
+updater, call ``self.add(self.camera.frame)``.
+
+Animations do not remove mobjects from the scene
+------------------------------------------------
+
+Animations like :class:`.FadeOut`, :class:`.Uncreate`, :class:`.Unwrite`,
+:class:`.ShowPassingFlash`, :class:`.RemoveTextLetterByLetter` and
+:class:`.UntypeWithCursor` used to remove their mobject from the scene at the end. Now
+you remove it yourself with :meth:`.Scene.remove`:
+
+.. code-block:: python
+
+    # before
+    self.play(FadeOut(circle))
+
+    # after
+    self.play(FadeOut(circle))
+    self.remove(circle)
+
+To remove a mobject in the middle of a :class:`.Succession`, use the new :class:`.Remove`
+animation:
+
+.. code-block:: python
+
+    self.play(
+        Succession(
+            FadeOut(circle), Remove(circle, scene=self), square.animate.shift(RIGHT)
+        )
+    )
+
+After the play, a mobject that was animated with :class:`.FadeOut` or
+:class:`.ShowPassingFlash` has its original look again, as before. If you do not remove
+it, it is visible again in the next frame.
+
+Animations still remove the mobjects that they add themselves, such as the lines of
+:class:`.Flash`, the frame of :class:`.Circumscribe` or the vertices and edges of
+:class:`.RemoveVertices` and :class:`.RemoveEdges`. Animations that replace a mobject by
+another one, such as :class:`.ReplacementTransform`, still take the first one out of the
+scene.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - The ``remover`` argument and attribute of :class:`.Animation`,
+       ``Animation.is_remover()``
+     - :meth:`.Scene.remove` after the play, or the :class:`.Remove` animation. An
+       animation class that adds mobjects in ``begin`` can remove them in ``finish``.
+   * - The ``remover`` argument of :class:`.Broadcast` and
+       ``ShowPassingFlashWithThinningStrokeWidth``
+     - None. They always remove the copies that they show.
+
+.. _upgrading-suspend-updating:
+
+Animations do not suspend updaters
+----------------------------------
+
+Most animations used to suspend the updaters of their mobject during the play. Now the
+updaters keep running, after each step of the animation. An updater that only moves a
+label, for example, works together with a :class:`.FadeIn` of that label. But an updater
+that changes the same properties as the animation undoes it. Suspend such updaters
+yourself with :meth:`.Mobject.suspend_updating` and :meth:`.Mobject.resume_updating`:
+
+.. code-block:: python
+
+    square = always_redraw(lambda: Square(side_length=tracker.get_value()))
+    self.add(square)
+
+    # before
+    self.play(Create(square))
+
+    # after
+    square.suspend_updating()
+    self.play(Create(square))
+    square.resume_updating()
+
+You need this for example when you
+
+- animate the look of a mobject that was made with :func:`.always_redraw`, also with
+  :class:`.FadeOut`,
+- play :class:`.Create` with a :class:`.Graph`, or animate its edges. :class:`.AddEdges`
+  does it for you.
+- play :class:`.Write` with a :class:`.Variable`. Without it, an error is raised.
+
+While its updating is suspended, a mobject does not react to other mobjects at all. The
+animations used to update the copies that they work with, so that for example a
+:class:`.FadeIn` followed the changes of an :func:`.always_redraw` mobject. They no longer
+do. Most animations compute each step from the state in which the mobject was at the
+start, so small changes that an updater makes in every frame do not add up during the
+animation:
+
+.. code-block:: python
+
+    square = always_rotate(Square())
+    self.add(square)
+    self.play(FadeIn(square))  # The square does not turn yet.
+    self.wait()  # Now it does.
+
+An updater that sets a state, for example with :meth:`.Mobject.move_to` or
+:meth:`.Mobject.next_to`, works as before.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - The ``suspend_mobject_updating`` argument and attribute of :class:`.Animation`
+     - :meth:`.Mobject.suspend_updating` before the play and
+       :meth:`.Mobject.resume_updating` after it. For ``suspend_mobject_updating=False``,
+       nothing.
+
+Animations have no reverse_rate_function argument
+-------------------------------------------------
+
+The ``reverse_rate_function`` argument and attribute of :class:`.Animation` are removed.
+To play an animation backwards, reverse the rate function yourself:
+
+.. code-block:: python
+
+    # before
+    self.play(FadeIn(square, reverse_rate_function=True))
+
+    # after
+    self.play(FadeIn(square), rate_func=lambda t: smooth(1 - t))
+
+:class:`.Uncreate`, :class:`.Unwrite`, :class:`.RemoveTextLetterByLetter` and
+:class:`.UntypeWithCursor` always play backwards, with any ``rate_func``. Use
+:class:`.Create`, :class:`.Write`, :class:`.AddTextLetterByLetter` and
+:class:`.TypeWithCursor` for the other direction.
+
+Animations have no name
+-----------------------
+
+The ``name`` argument and attribute of :class:`.Animation` and ``Animation.set_name()``
+are removed. The progress bar shows ``str(animation)``, which is the name of the class and
+of the mobject, for example ``Create(Square)``. To show something else, override
+``__str__`` in your animation class:
+
+.. code-block:: python
+
+    # before
+    self.play(Create(square, name="Drawing the square"))
+
+    # after
+    class DrawTheSquare(Create):
+        def __str__(self):
+            return "Drawing the square"
+
+    self.play(DrawTheSquare(square))
+
+Animations have no getter and setter for the run time
+-----------------------------------------------------
+
+``Animation.get_run_time()`` and ``Animation.set_run_time()`` are removed. Use the
+``run_time`` attribute:
+
+.. code-block:: python
+
+    # before
+    animation.set_run_time(2 * animation.get_run_time())
+
+    # after
+    animation.run_time = 2 * animation.run_time
+
+``set_run_time()`` returned the animation. To set the run time in one expression, pass it
+when you create the animation, as in ``FadeIn(square, run_time=2)``. A negative run time
+is only rejected there, and no longer when you set the attribute.
+
+The rate function belongs to the play
+-------------------------------------
+
+Animations have no ``rate_func`` any more. Pass it to :meth:`.Scene.play`, or give single
+animations a rate function of their own with :class:`.ApplyRateFunction`. There is a
+shorthand for each of the :mod:`~.utils.rate_functions`, such as :class:`.Linear`,
+:class:`.ThereAndBack` and :class:`.EaseOutBounce`:
+
+.. code-block:: python
+
+    # before
+    self.play(Create(square, rate_func=linear))
+    self.play(
+        first.animate(rate_func=linear).shift(RIGHT),
+        second.animate(rate_func=there_and_back).shift(RIGHT),
+    )
+
+    # after
+    self.play(Create(square), rate_func=linear)
+    self.play(
+        first.animate.shift(RIGHT),
+        ThereAndBack(second.animate.shift(RIGHT)),
+        rate_func=linear,
+    )
+
+The rate function of the play is always applied first, and it is :func:`~.rate_functions.smooth`
+by default. This changes how some animations look:
+
+- Animations that used another rate function by default are now played with ``smooth``.
+  To play them as before, pass
+
+  - ``rate_func=linear`` for :class:`.Write`, :class:`.Unwrite`, :class:`.Rotating`,
+    :class:`.PhaseFlow`, :class:`.Blink`, :class:`.AddTextLetterByLetter` and similar,
+    :meth:`.ManimBanner.expand`, and for :class:`.ChangeSpeed` with a :class:`.Wait` or
+    an :class:`.AnimationGroup`,
+  - ``rate_func=double_smooth`` for :class:`.DrawBorderThenFill`,
+  - ``rate_func=linear`` for :class:`.Indicate`, which always goes there and back.
+
+- An :class:`.AnimationGroup`, :class:`.LaggedStart` or :class:`.Succession` is smoothed as
+  a whole, and its animations progress evenly within it. They used to be smoothed one by
+  one. For this, write
+  ``self.play(LaggedStart(Smooth(a), Smooth(b)), rate_func=linear)``.
+- In the same way, the submobjects of an animation with a ``lag_ratio``, for example
+  :class:`.Create` with a group, are no longer smoothed one by one.
+- Several animations in one play are also smoothed as a whole, see
+  :ref:`upgrading-one-animation`.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - The ``rate_func`` argument and attribute of animations, ``Animation.set_rate_func()``
+     - The ``rate_func`` argument of :meth:`.Scene.play`, or :class:`.ApplyRateFunction`
+   * - ``Animation.get_rate_func()``
+     - None.
+   * - ``mobject.animate(rate_func=...)``
+     - ``ApplyRateFunction(mobject.animate..., ...)``. The old way raises an error.
+
+In your own animations, the ``alpha`` of :meth:`.Animation.interpolate` and
+:meth:`.MobjectAnimation.interpolate_mobject` already includes the rate function, so do not apply
+one again. :meth:`.Animation.begin` no longer calls ``interpolate(0)`` and
+:meth:`.Animation.finish` no longer calls ``interpolate(1)``. If you run an animation
+without a scene, set its first and its last state yourself:
+
+.. code-block:: python
+
+    animation.begin()
+    animation.interpolate(0)
+    animation.interpolate(0.5)
+    animation.interpolate(1)
+    animation.finish()
+
+:func:`.turn_animation_into_updater` has a new ``rate_func`` argument, which is
+:func:`~.rate_functions.smooth` by default.
+
+Only some animations have a lag_ratio
+-------------------------------------
+
+The ``lag_ratio`` argument and attribute of :class:`.Animation` are removed. The
+animations that make use of it keep it: :class:`.Create`, :class:`.ShowPassingFlash`,
+:class:`.DrawBorderThenFill`, :class:`.Homotopy`, :class:`.Wiggle` and their subclasses,
+such as :class:`.Write`, as well as :class:`.AnimationGroup` and its subclasses.
+
+:class:`.Transform` and its subclasses, such as :class:`.FadeIn`, :class:`.FadeOut`,
+:class:`.Rotate` and :class:`.Indicate`, no longer have a ``lag_ratio``, and neither does
+``mobject.animate``. Animate the parts of the mobject in a :class:`.LaggedStart` instead:
+
+.. code-block:: python
+
+    # before
+    self.play(FadeIn(group, lag_ratio=0.5))
+    self.play(group.animate(lag_ratio=0.5).shift(UP))
+
+    # after
+    self.play(LaggedStart(*[FadeIn(part) for part in group], lag_ratio=0.5))
+    self.play(LaggedStart(*[part.animate.shift(UP) for part in group], lag_ratio=0.5))
+
+The others, for example :class:`.Rotating`, :class:`.MoveAlongPath`, :class:`.SpiralIn`
+and :class:`.UpdateFromFunc`, used to ignore a ``lag_ratio``. Now they raise a
+``TypeError`` for it, so leave it out.
+
+If you have an animation of your own that implements ``interpolate_submobject``, extend
+:class:`.LaggedAnimation`. Other animations, including :class:`.Transform`, no longer call
+this method.
+
+Transform is simpler
+--------------------
+
+- All arguments of :class:`.Transform` after ``target_mobject`` are keyword-only, including
+  ``path_func``.
+- The path is made when the animation begins. Until then, you can change ``path_func``,
+  ``path_arc``, ``path_arc_axis`` and ``path_arc_centers``. A ``path_func`` takes
+  precedence over the others.
+- ``starting_mobject`` and ``target_copy`` are removed. In a subclass, override
+  ``create_starting_mobject()`` and ``create_target()`` to change the start and the end.
+  Both have to return a new mobject, not ``self.mobject``.
+- A mobject that is replaced, as in :class:`.ReplacementTransform`, has to be in the scene
+  itself. For a group that you only make for the animation, it is not enough that its
+  submobjects are in the scene. Add the group first.
+
+Animations read and change mobjects only when they are played
+-------------------------------------------------------------
+
+Creating an animation does not change its mobjects any more, and the state from which it
+starts is read when it begins. In a :class:`.Succession`, this is when its turn comes:
+
+- :class:`.ShowIncreasingSubsets`, :class:`.ShowSubmobjectsOneByOne`,
+  :class:`.AddTextLetterByLetter` and :class:`.SpiralIn` no longer hide or move their
+  mobject when they are created. Like with :class:`.Create`, a mobject that is in the
+  scene is visible until its animation starts.
+- :class:`.AddEdges`, :class:`.RemoveEdges` and :class:`.RemoveVertices` change the graph
+  when they begin. If you create several of them before you play them, each one sees the
+  graph as it is at that time.
+- :class:`.Rotate`, :class:`.GrowFromCenter`, :class:`.GrowFromEdge`, :class:`.GrowArrow`,
+  :class:`.FadeIn` and :class:`.FadeOut` with a ``target_position``, :class:`.ApplyWave`,
+  :class:`.Flash`, :class:`.Circumscribe`, :class:`.Broadcast` and
+  :class:`.ChangeDecimalToValue` use the position or value that the mobject has when they
+  begin. They can follow another animation of the same mobject.
+- :class:`.FadeTransform` and :class:`.TransformMatchingShapes` no longer overwrite the
+  state that you saved with :meth:`.Mobject.save_state`.
+- Only one :class:`.ChangeSpeed` with ``affects_speed_updaters=True`` can be *played* at a
+  time, but you can create several.
+
+The target of ``mobject.animate`` is still made when you write it.
+
+Divide the work in your own animations in the same way: store the arguments in
+``__init__``, read the state of the mobjects in :meth:`.Animation.begin`, and show a state
+only in :meth:`.Animation.interpolate`. ``begin`` does not have to show the start:
+``interpolate`` is called right after it. If your ``begin`` relied on ``super().begin()``
+to do that, call ``self.interpolate(0)`` yourself.
+
+.. code-block:: python
+
+    # before
+    class GrowHigher(MobjectAnimation):
+        def __init__(self, mobject, **kwargs):
+            self.start_height = mobject.height
+            super().__init__(mobject, **kwargs)
+
+    # after
+    class GrowHigher(MobjectAnimation):
+        def begin(self):
+            self.start_height = self.mobject.height
+            super().begin()
+
+.. _upgrading-scene-argument:
+
+Animations that change the scene take it as an argument
+-------------------------------------------------------
+
+Animations no longer know the scene in which they are played. Those that add or remove
+mobjects need it as the keyword argument ``scene``:
+
+- :class:`.Add` and :class:`.Remove`,
+- :class:`.ReplacementTransform`, :class:`.FadeTransform`, :class:`.FadeTransformPieces`,
+  :class:`.TransformMatchingShapes` and :class:`.TransformMatchingTex`, and
+  :class:`.Transform` with ``replace_mobject_with_target_in_scene=True``,
+- :class:`.Flash`, :class:`.FocusOn`, :class:`.Circumscribe`, :class:`.Broadcast` and
+  ``ShowPassingFlashWithThinningStrokeWidth``,
+- :class:`.AddVertices`, :class:`.RemoveVertices` and :class:`.RemoveEdges`.
+
+.. code-block:: python
+
+    # before
+    self.play(ReplacementTransform(square, circle))
+
+    # after
+    self.play(ReplacementTransform(square, circle, scene=self))
+
+In your own animations, replace ``_setup_scene`` and ``clean_up_from_scene``, which are
+removed:
+
+.. code-block:: python
+
+    # before
+    class ShowLabel(Write):
+        def _setup_scene(self, scene):
+            scene.add(self.mobject)
+
+        def clean_up_from_scene(self, scene):
+            scene.remove(self.mobject)
+
+    # after
+    class ShowLabel(Write):
+        def __init__(self, label, *, scene, **kwargs):
+            super().__init__(label, **kwargs)
+            self.scene = scene
+
+        def begin(self):
+            super().begin()
+            self.scene.add(self.mobject)
+
+        def finish(self):
+            super().finish()
+            self.scene.remove(self.mobject)
+
+In a :class:`.Succession`, an animation now changes the scene as soon as it is over, and no
+longer when the whole play ends. So the target of a :class:`.ReplacementTransform` can be
+animated by the next animation. But a mobject also has its original look again right after
+its :class:`.FadeOut` or :class:`.ShowPassingFlash`. Remove it before the next animation:
+
+.. code-block:: python
+
+    # before
+    self.play(Succession(FadeOut(circle), Create(square)))
+
+    # after
+    self.play(Succession(FadeOut(circle), Remove(circle, scene=self), Create(square)))
+
+Animations are not tied to a mobject
+------------------------------------
+
+:class:`.Animation` only has a ``run_time`` and does nothing by itself. Everything about
+the mobject is now in its subclass :class:`.MobjectAnimation`. Extend that one in your own
+animations:
+
+.. code-block:: python
+
+    # before
+    class Count(Animation):
+        def interpolate_mobject(self, alpha):
+            self.mobject.set_value(100 * alpha)
+
+    # after
+    class Count(MobjectAnimation):
+        def interpolate_mobject(self, alpha):
+            self.mobject.set_value(100 * alpha)
+
+Only a :class:`.LaggedAnimation` has a ``starting_mobject``, a copy of the mobject from the
+beginning of the animation. If your animation needs one, make it yourself:
+
+.. code-block:: python
+
+    class Turn(MobjectAnimation):
+        def begin(self):
+            self.start = self.mobject.copy()
+            super().begin()
+
+        def interpolate_mobject(self, alpha):
+            self.mobject.become(self.start).rotate(alpha * PI)
+
+An animation of several mobjects, or of none, can extend :class:`.Animation` and implement
+:meth:`.Animation.begin`, :meth:`.Animation.interpolate` and :meth:`.Animation.finish` as
+needed:
+
+.. code-block:: python
+
+    class Swing(Animation):
+        def __init__(self, left, right, **kwargs):
+            super().__init__(**kwargs)
+            self.left = left
+            self.right = right
+
+        def interpolate(self, alpha):
+            self.left.set_y(alpha)
+            self.right.set_y(-alpha)
+
+        def get_mobjects(self):
+            return [self.left, self.right]
+
+With :meth:`.Animation.get_mobjects`, Manim finds the updaters of mobjects that are not in
+the scene when the play starts.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - ``Animation(mobject)`` or ``None`` as the mobject, to play nothing
+     - :class:`.Wait`
+   * - ``starting_mobject``, ``create_starting_mobject()``, ``get_all_mobjects()``,
+       ``get_all_families_zipped()``, ``interpolate_submobject()`` and ``get_sub_alpha()``
+       of :class:`.Animation`
+     - The same of :class:`.LaggedAnimation`
+   * - ``TransformAnimations``
+     - None. It did not work.
+   * - ``Animation.update_mobjects()``, ``Animation.get_all_mobjects_to_update()``
+     - None. Animations do not update their copies of the mobject, see
+       :ref:`upgrading-suspend-updating`.
+   * - The ``mobject`` attribute of :class:`.AnimationGroup`, :class:`.ApplyRateFunction`
+       and :class:`.ChangeSpeed`
+     - The ``mobject`` of the animations in them
+   * - The ``mobject`` attribute of :class:`.Add` and :class:`.Remove`
+     - ``mobjects``, a tuple
+   * - The ``group`` argument and attribute of :class:`.AnimationGroup`
+     - None.
+
+:func:`.turn_animation_into_updater` and :func:`.cycle_animation` add the updater to the
+mobject of a :class:`.MobjectAnimation`. For other animations, pass a mobject that is in the
+scene:
+
+.. code-block:: python
+
+    group = VGroup(square, circle)
+    self.add(group)
+    turn_animation_into_updater(
+        AnimationGroup(FadeIn(square), FadeIn(circle)), mobject=group
+    )
+
+:class:`.Add` with several mobjects now adds them to the scene one by one, and no longer in
+a group.
+
+.. _upgrading-one-animation:
+
+A play has one animation
+------------------------
+
+:meth:`.Scene.play` still takes several animations, but plays them as one
+:class:`.AnimationGroup`. You notice this only if they have different run times: the
+``rate_func`` of the play now applies to the play as a whole, and no longer to each
+animation. A shorter animation ends at another time, and no longer slows down at its
+end. To have each animation smoothed on its own, write
+
+.. code-block:: python
+
+    # before
+    self.play(FadeIn(square, run_time=1), Create(circle, run_time=3))
+
+    # after
+    self.play(
+        Smooth(FadeIn(square, run_time=1)),
+        Smooth(Create(circle, run_time=3)),
+        rate_func=linear,
+    )
+
+A ``run_time`` that you pass to :meth:`.Scene.play` is still set on each animation, so
+they all take equally long.
+
+The progress bar and the :doc:`timeline <timeline>` show such a play as an
+``AnimationGroup``, without its animations.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - ``Scene.compile_animations()``
+     - None. :meth:`.Scene.play` does this.
+   * - Several animations as arguments of :meth:`.Manager.play`
+     - A single animation
+
+The scene does not handle plays
+-------------------------------
+
+:meth:`.Scene.play` and :meth:`.Scene.wait` only pass the call on to the scene's
+:class:`.Manager`. What the scene used to know about the current play, and the methods that
+ran it, are removed:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Removed
+     - Use instead
+   * - ``Scene.animations``, ``Scene.duration``, ``Scene.last_t``, ``Scene.stop_condition``
+     - None. Keep the animation in a variable of your own if you need it.
+   * - ``Scene.compile_animation_data()``, ``Scene.begin_animations()``,
+       ``Scene.update_to_time()``, ``Scene.is_current_animation_frozen_frame()``
+     - None. To run an animation without a scene, call its :meth:`~.Animation.begin`,
+       :meth:`~.Animation.interpolate` and :meth:`~.Animation.finish`.
+   * - ``Scene.get_run_time()``, ``Scene.validate_run_time()``
+     - The ``run_time`` of the animation
+   * - ``Scene.should_update_mobjects()``
+     - :meth:`.Scene.has_time_based_updaters`, which does not need a play
+   * - ``Scene.time_progression``, ``Scene.get_time_progression()``
+     - None. The progress bars are not accessible.
+   * - ``Wait.is_static_wait``
+     - ``Wait.frozen_frame``, the argument as it was passed. It is no longer changed when
+       the wait is played, so you can play the same :class:`.Wait` again.
+
+The ``.animate`` syntax
+-----------------------
+
+``mobject.animate`` works as before, with a few differences:
+
+- It is now a plain :class:`.Transform` of the mobject into a changed copy. What cannot be
+  interpolated is no longer set at the end, for example the ``z_index``, the number of a
+  :class:`.DecimalNumber`, updaters and attributes of your own. Set it yourself:
+
+  .. code-block:: python
+
+      # before
+      self.play(number.animate.set_value(5).set_z_index(2))
+
+      # after
+      self.play(number.animate.set_value(5))
+      number.set_value(5).set_z_index(2)
+
+- Options as in ``mobject.animate(run_time=2)`` are passed to :class:`.Transform`, so unknown
+  ones raise a ``TypeError``. They used to be ignored. You can now also pass them after the
+  methods.
+- Methods can be chained if they return the mobject itself or nothing. Others, such as
+  ``mobject.animate.get_center()``, return their result for the target, and so do attributes,
+  such as ``mobject.animate.width``. A method of your own that changes the mobject and returns
+  something else has to return ``self`` instead.
+
+Mobjects have no target
+-----------------------
+
+``MoveToTarget``, ``Mobject.generate_target()`` and the ``target`` argument and attribute of
+:class:`.Mobject` are removed. Keep the target in a variable, or use ``.animate``:
+
+.. code-block:: python
+
+    # before
+    circle.generate_target()
+    circle.target.set_fill(GREEN, 0.5).shift(RIGHT)
+    self.play(MoveToTarget(circle))
+
+    # after
+    target = circle.copy().set_fill(GREEN, 0.5).shift(RIGHT)
+    self.play(Transform(circle, target))
+
+    # or
+    self.play(circle.animate.set_fill(GREEN, 0.5).shift(RIGHT))
+
+The methods of :class:`.LinearTransformationScene` that used the attribute have changed:
+
+- ``get_piece_movement(pieces, targets)`` takes the targets as a second argument.
+- ``get_transformable_label_movement(func)`` takes the function, like
+  ``get_vector_movement(func)``.
+- ``add_moving_mobject(mobject, target_mobject)`` works as before. The target is kept in
+  ``self.moving_mobject_targets``.
+
 .. _upgrading-opengl-mobjects:
 
 OpenGL-specific mobject classes are removed

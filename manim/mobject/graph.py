@@ -21,20 +21,17 @@ if TYPE_CHECKING:
 
     import networkx as nx
 
-    from manim.scene.scene import Scene
     from manim.typing import Point3D, Point3DLike
+    from manim.utils.color import ParsableManimColor
 
     NxGraph: TypeAlias = nx.classes.graph.Graph | nx.classes.digraph.DiGraph
 else:
     nx = lazy_import("networkx")
 
-from manim.animation.composition import AnimationGroup
-from manim.animation.creation import Create, Uncreate
 from manim.mobject.geometry.arc import Dot, LabeledDot
 from manim.mobject.geometry.line import Line
-from manim.mobject.mobject import Group, Mobject, override_animate
+from manim.mobject.mobject import Group, Mobject
 from manim.mobject.text.tex_mobject import MathTex
-from manim.mobject.types.vectorized_mobject import VGroup
 from manim.utils.color.manim_colors import BLACK
 
 
@@ -53,7 +50,8 @@ class LayoutFunction(Protocol):
 
         class CustomLayoutExample(Scene):
             def construct(self):
-                import numpy as np
+                from typing import Any
+
                 import networkx as nx
 
                 # create custom layout
@@ -776,61 +774,12 @@ class GenericGraph(Group):
 
         return self.vertices[vertex]
 
-    def _add_vertex(
-        self,
-        vertex: Hashable,
-        position: Point3DLike | None = None,
-        label: bool = False,
-        label_fill_color: str = BLACK,
-        vertex_type: type[Mobject] = Dot,
-        vertex_config: dict | None = None,
-        vertex_mobject: dict | None = None,
-    ) -> Mobject:
-        """Add a vertex to the graph.
-
-        Parameters
-        ----------
-
-        vertex
-            A hashable vertex identifier.
-        position
-            The coordinates where the new vertex should be added. If ``None``, the center
-            of the graph is used.
-        label
-            Controls whether or not the vertex is labeled. If ``False`` (the default),
-            the vertex is not labeled; if ``True`` it is labeled using its
-            names (as specified in ``vertex``) via :class:`~.MathTex`. Alternatively,
-            any :class:`~.Mobject` can be passed to be used as the label.
-        label_fill_color
-            Sets the fill color of the default labels generated when ``labels``
-            is set to ``True``. Has no effect for other values of ``label``.
-        vertex_type
-            The mobject class used for displaying vertices in the scene.
-        vertex_config
-            A dictionary containing keyword arguments to be passed to
-            the class specified via ``vertex_type``.
-        vertex_mobject
-            The mobject to be used as the vertex. Overrides all other
-            vertex customization options.
-        """
-        return self._add_created_vertex(
-            *self._create_vertex(
-                vertex=vertex,
-                position=position,
-                label=label,
-                label_fill_color=label_fill_color,
-                vertex_type=vertex_type,
-                vertex_config=vertex_config,
-                vertex_mobject=vertex_mobject,
-            )
-        )
-
     def _create_vertices(
-        self: Graph,
+        self,
         *vertices: Hashable,
         positions: dict | None = None,
-        labels: bool = False,
-        label_fill_color: str = BLACK,
+        labels: bool | dict[Hashable, bool | Mobject] = False,
+        label_fill_color: ParsableManimColor = BLACK,
         vertex_type: type[Mobject] = Dot,
         vertex_config: dict | None = None,
         vertex_mobjects: dict | None = None,
@@ -880,16 +829,18 @@ class GenericGraph(Group):
         ]
 
     def add_vertices(
-        self: Graph,
+        self,
         *vertices: Hashable,
         positions: dict | None = None,
-        labels: bool = False,
-        label_fill_color: str = BLACK,
+        labels: bool | dict[Hashable, bool | Mobject] = False,
+        label_fill_color: ParsableManimColor = BLACK,
         vertex_type: type[Mobject] = Dot,
         vertex_config: dict | None = None,
         vertex_mobjects: dict | None = None,
     ):
         """Add a list of vertices to the graph.
+
+        Play :class:`~.AddVertices` to animate this.
 
         Parameters
         ----------
@@ -930,25 +881,13 @@ class GenericGraph(Group):
             )
         ]
 
-    @override_animate(add_vertices)
-    def _add_vertices_animation(self, *args, anim_args=None, **kwargs):
-        if anim_args is None:
-            anim_args = {}
-
-        animation = anim_args.pop("animation", Create)
-
-        vertex_mobjects = self._create_vertices(*args, **kwargs)
-
-        def on_finish(scene: Scene):
-            for v in vertex_mobjects:
-                scene.remove(v[-1])
-                self._add_created_vertex(*v)
-
-        return AnimationGroup(
-            *(animation(v[-1], **anim_args) for v in vertex_mobjects),
-            group=self,
-            _on_finish=on_finish,
-        )
+    def _incident_edges(self, vertex: Hashable) -> list[tuple[Hashable, Hashable]]:
+        """The edges that start or end at a vertex."""
+        if vertex not in self.vertices:
+            raise ValueError(
+                f"The graph does not contain a vertex with identifier '{vertex}'",
+            )
+        return [e for e in self.edges if vertex in e]
 
     def _remove_vertex(self, vertex):
         """Remove a vertex (as well as all incident edges) from the graph.
@@ -966,18 +905,13 @@ class GenericGraph(Group):
             A mobject containing all removed objects.
 
         """
-        if vertex not in self.vertices:
-            raise ValueError(
-                f"The graph does not contain a vertex with identifier '{vertex}'",
-            )
-
+        edge_tuples = self._incident_edges(vertex)
         self._graph.remove_node(vertex)
         self._layout.pop(vertex)
         if vertex in self._labels:
             self._labels.pop(vertex)
         self._vertex_config.pop(vertex)
 
-        edge_tuples = [e for e in self.edges if vertex in e]
         for e in edge_tuples:
             self._edge_config.pop(e)
         to_remove = [self.edges.pop(e) for e in edge_tuples]
@@ -986,8 +920,10 @@ class GenericGraph(Group):
         self.remove(*to_remove)
         return self.get_group_class()(*to_remove)
 
-    def remove_vertices(self, *vertices):
+    def remove_vertices(self, *vertices: Hashable) -> Group:
         """Remove several vertices from the graph.
+
+        Play :class:`~.RemoveVertices` to animate this.
 
         Parameters
         ----------
@@ -1011,68 +947,59 @@ class GenericGraph(Group):
             mobjects.extend(self._remove_vertex(v).submobjects)
         return self.get_group_class()(*mobjects)
 
-    @override_animate(remove_vertices)
-    def _remove_vertices_animation(self, *vertices, anim_args=None):
-        if anim_args is None:
-            anim_args = {}
-
-        animation = anim_args.pop("animation", Uncreate)
-
-        mobjects = self.remove_vertices(*vertices)
-        return AnimationGroup(
-            *(animation(mobj, **anim_args) for mobj in mobjects), group=self
-        )
-
-    def _add_edge(
+    def _create_edges(
         self,
-        edge: tuple[Hashable, Hashable],
+        *edges: tuple[Hashable, Hashable],
         edge_type: type[Mobject] = Line,
         edge_config: dict | None = None,
-    ):
-        """Add a new edge to the graph.
+        **kwargs,
+    ) -> tuple[
+        list[tuple[Hashable, Point3D, dict, Mobject]],
+        list[tuple[tuple[Hashable, Hashable], dict, Mobject]],
+    ]:
+        """Create edges, and the vertices that they need, without adding them to the graph.
 
-        Parameters
-        ----------
-
-        edge
-            The edge (as a tuple of vertex identifiers) to be added. If a non-existing
-            vertex is passed, a new vertex with default settings will be created. Create
-            new vertices yourself beforehand to customize them.
-        edge_type
-            The mobject class used for displaying edges in the scene.
-        edge_config
-            A dictionary containing keyword arguments to be passed
-            to the class specified via ``edge_type``.
+        See :meth:`add_edges` for the parameters.
 
         Returns
         -------
-        Group
-            A group containing all newly added vertices and edges.
-
+        tuple
+            The arguments of :meth:`_add_created_vertex` for each new vertex and those of
+            :meth:`_add_created_edge` for each edge.
         """
         if edge_config is None:
-            edge_config = self.default_edge_config.copy()
-        added_mobjects = [self._add_vertex(v) for v in edge if v not in self.vertices]
-        u, v = edge
-
-        self._graph.add_edge(u, v)
-
+            edge_config = {}
+        non_edge_settings = {k: v for (k, v) in edge_config.items() if k not in edges}
         base_edge_config = self.default_edge_config.copy()
-        base_edge_config.update(edge_config)
-        edge_config = base_edge_config
-        self._edge_config[(u, v)] = edge_config
+        base_edge_config.update(non_edge_settings)
 
-        edge_mobject = edge_type(
-            start=self[u].get_center(),
-            end=self[v].get_center(),
-            z_index=-1,
-            **edge_config,
-        )
-        self.edges[(u, v)] = edge_mobject
+        edge_vertices = set(it.chain(*edges))
+        new_vertices = [v for v in edge_vertices if v not in self.vertices]
+        created_vertices = self._create_vertices(*new_vertices, **kwargs)
+        vertices = {**self.vertices, **{v[0]: v[-1] for v in created_vertices}}
 
+        created_edges = []
+        for edge in edges:
+            config = {**base_edge_config, **edge_config.get(edge, {})}
+            u, v = edge
+            edge_mobject = edge_type(
+                start=vertices[u].get_center(),
+                end=vertices[v].get_center(),
+                z_index=-1,
+                **config,
+            )
+            created_edges.append((edge, config, edge_mobject))
+        return created_vertices, created_edges
+
+    def _add_created_edge(
+        self, edge: tuple[Hashable, Hashable], edge_config: dict, edge_mobject: Mobject
+    ) -> Mobject:
+        """Add an edge to the graph whose vertices are part of it already."""
+        self._graph.add_edge(*edge)
+        self._edge_config[edge] = edge_config
+        self.edges[edge] = edge_mobject
         self.add(edge_mobject)
-        added_mobjects.append(edge_mobject)
-        return self.get_group_class()(*added_mobjects)
+        return edge_mobject
 
     def add_edges(
         self,
@@ -1082,6 +1009,8 @@ class GenericGraph(Group):
         **kwargs,
     ):
         """Add new edges to the graph.
+
+        Play :class:`~.AddEdges` to animate this.
 
         Parameters
         ----------
@@ -1108,45 +1037,21 @@ class GenericGraph(Group):
             A group containing all newly added vertices and edges.
 
         """
-        if edge_config is None:
-            edge_config = {}
-        non_edge_settings = {k: v for (k, v) in edge_config.items() if k not in edges}
-        base_edge_config = self.default_edge_config.copy()
-        base_edge_config.update(non_edge_settings)
-        base_edge_config = {e: base_edge_config.copy() for e in edges}
-        for e in edges:
-            base_edge_config[e].update(edge_config.get(e, {}))
-        edge_config = base_edge_config
-
-        edge_vertices = set(it.chain(*edges))
-        new_vertices = [v for v in edge_vertices if v not in self.vertices]
-        added_vertices = self.add_vertices(*new_vertices, **kwargs)
-
-        added_mobjects = sum(
-            (
-                self._add_edge(
-                    edge,
-                    edge_type=edge_type,
-                    edge_config=edge_config[edge],
-                ).submobjects
-                for edge in edges
-            ),
-            added_vertices,
+        created_vertices, created_edges = self._create_edges(
+            *edges, edge_type=edge_type, edge_config=edge_config, **kwargs
         )
+        added_mobjects = [
+            *(self._add_created_vertex(*vertex) for vertex in created_vertices),
+            *(self._add_created_edge(*edge) for edge in created_edges),
+        ]
         return self.get_group_class()(*added_mobjects)
 
-    @override_animate(add_edges)
-    def _add_edges_animation(self, *args, anim_args=None, **kwargs):
-        if anim_args is None:
-            anim_args = {}
-        animation = anim_args.pop("animation", Create)
+    def _get_edge(self, edge: tuple[Hashable, Hashable]) -> Mobject:
+        if edge not in self.edges:
+            raise ValueError(f"The graph does not contain a edge '{edge}'")
+        return self.edges[edge]
 
-        mobjects = self.add_edges(*args, **kwargs)
-        return AnimationGroup(
-            *(animation(mobj, **anim_args) for mobj in mobjects), group=self
-        )
-
-    def _remove_edge(self, edge: tuple[Hashable]):
+    def _remove_edge(self, edge: tuple[Hashable, Hashable]):
         """Remove an edge from the graph.
 
         Parameters
@@ -1162,10 +1067,8 @@ class GenericGraph(Group):
             The removed edge.
 
         """
-        if edge not in self.edges:
-            raise ValueError(f"The graph does not contain a edge '{edge}'")
-
-        edge_mobject = self.edges.pop(edge)
+        edge_mobject = self._get_edge(edge)
+        self.edges.pop(edge)
 
         self._graph.remove_edge(*edge)
         self._edge_config.pop(edge, None)
@@ -1173,8 +1076,10 @@ class GenericGraph(Group):
         self.remove(edge_mobject)
         return edge_mobject
 
-    def remove_edges(self, *edges: tuple[Hashable]) -> VGroup:
+    def remove_edges(self, *edges: tuple[Hashable, Hashable]) -> Group:
         """Remove several edges from the graph.
+
+        Play :class:`~.RemoveEdges` to animate this.
 
         Parameters
         ----------
@@ -1189,16 +1094,6 @@ class GenericGraph(Group):
         """
         edge_mobjects = [self._remove_edge(edge) for edge in edges]
         return self.get_group_class()(*edge_mobjects)
-
-    @override_animate(remove_edges)
-    def _remove_edges_animation(self, *edges, anim_args=None):
-        if anim_args is None:
-            anim_args = {}
-
-        animation = anim_args.pop("animation", Uncreate)
-
-        mobjects = self.remove_edges(*edges)
-        return AnimationGroup(*(animation(mobj, **anim_args) for mobj in mobjects))
 
     @classmethod
     def from_networkx(
@@ -1227,11 +1122,16 @@ class GenericGraph(Group):
             class ImportNetworkxGraph(Scene):
                 def construct(self):
                     G = Graph.from_networkx(nxgraph, layout="spring", layout_scale=3.5)
+                    self.add(G)
+                    G.suspend_updating()
                     self.play(Create(G))
+                    G.resume_updating()
                     self.play(*[G[v].animate.move_to(5*RIGHT*np.cos(ind/7 * PI) +
                                                      3*UP*np.sin(ind/7 * PI))
                                 for ind, v in enumerate(G.vertices)])
+                    G.suspend_updating()
                     self.play(Uncreate(G))
+                    self.remove(G)
 
         """
         return cls(list(nxgraph.nodes), list(nxgraph.edges), **kwargs)
@@ -1260,7 +1160,10 @@ class GenericGraph(Group):
                               layout={1: [-2, 0, 0], 2: [-1, 0, 0], 3: [0, 0, 0],
                                       4: [1, 0, 0], 5: [2, 0, 0]}
                               )
+                    self.add(G)
+                    G.suspend_updating()
                     self.play(Create(G))
+                    G.resume_updating()
                     self.play(G.animate.change_layout("circular"))
                     self.wait()
         """
@@ -1369,17 +1272,24 @@ class Graph(GenericGraph):
                 vertices = [1, 2, 3, 4]
                 edges = [(1, 2), (2, 3), (3, 4), (1, 3), (1, 4)]
                 g = Graph(vertices, edges)
+                self.add(g)
+                # The graph has an updater that keeps the edges between their vertices.
+                # Without suspending it, the edges would be shown in full from the start.
+                g.suspend_updating()
                 self.play(Create(g))
+                g.resume_updating()
                 self.wait()
                 self.play(g[1].animate.move_to([1, 1, 0]),
                           g[2].animate.move_to([-1, 1, 0]),
                           g[3].animate.move_to([1, -1, 0]),
                           g[4].animate.move_to([-1, -1, 0]))
+                g.suspend_updating()  # so that the edges can wiggle
                 self.play(LaggedStart(Wiggle(g[(1, 2)]),
                                       Wiggle(g[(2, 3)]),
                                       Wiggle(g[(3, 4)]),
                                       Wiggle(g[(1, 3)]),
                                       Wiggle(g[(1, 4)])))
+                g.resume_updating()
                 self.wait()
 
     There are several automatic positioning algorithms to choose from:
@@ -1398,10 +1308,10 @@ class Graph(GenericGraph):
                                "spectral", "spiral"]
                 graphs = [Graph(vertices, edges, layout=lt).scale(0.5)
                           for lt in autolayouts]
-                r1 = VGroup(*graphs[:3]).arrange()
-                r2 = VGroup(*graphs[3:6]).arrange()
-                r3 = VGroup(*graphs[6:]).arrange()
-                self.add(VGroup(r1, r2, r3).arrange(direction=DOWN))
+                r1 = Group(*graphs[:3]).arrange()
+                r2 = Group(*graphs[3:6]).arrange()
+                r3 = Group(*graphs[6:]).arrange()
+                self.add(Group(r1, r2, r3).arrange(direction=DOWN))
 
     Vertices can also be positioned manually:
 
@@ -1461,7 +1371,10 @@ class Graph(GenericGraph):
                 G.add_nodes_from([0, 1, 2, 3])
                 G.add_edges_from([(0, 2), (0,3), (1, 2)])
                 graph = Graph(list(G.nodes), list(G.edges), layout="partite", partitions=[[0, 1]])
+                self.add(graph)
+                graph.suspend_updating()
                 self.play(Create(graph))
+                graph.resume_updating()
 
     The representation of a linear artificial neural network is facilitated
     by the use of the partite layout and defining partitions for each layer.
@@ -1520,8 +1433,11 @@ class Graph(GenericGraph):
                     G.add_edge("Child_%i" % i, "Grandchild_%i" % i)
                     G.add_edge("Grandchild_%i" % i, "Greatgrandchild_%i" % i)
 
-                self.play(Create(
-                    Graph(list(G.nodes), list(G.edges), layout="tree", root_vertex="ROOT")))
+                graph = Graph(list(G.nodes), list(G.edges), layout="tree", root_vertex="ROOT")
+                self.add(graph)
+                graph.suspend_updating()
+                self.play(Create(graph))
+                graph.resume_updating()
 
     The following code sample illustrates the use of the ``vertex_spacing``
     layout parameter specific to the ``"tree"`` layout. As mentioned
@@ -1733,7 +1649,10 @@ class DiGraph(GenericGraph):
                     edge_config=edge_config,
                 ).scale(1.4)
 
+                self.add(g)
+                g.suspend_updating()
                 self.play(Create(g))
+                g.resume_updating()
                 self.wait()
 
     Since this implementation respects the labels boundary you can also use
@@ -1765,7 +1684,10 @@ class DiGraph(GenericGraph):
                     edge_config=edge_config,
                 ).scale(1.4)
 
+                self.add(g)
+                g.suspend_updating()
                 self.play(Create(g))
+                g.resume_updating()
                 self.wait()
 
                 self.play(

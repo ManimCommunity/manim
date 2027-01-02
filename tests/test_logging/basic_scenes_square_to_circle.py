@@ -7,4 +7,6 @@ from manim import *
 
 class SquareToCircle(Scene):
     def construct(self):
-        self.play(Transform(Square(), Circle()))
+        square = Square()
+        self.add(square)
+        self.play(Transform(square, Circle()))

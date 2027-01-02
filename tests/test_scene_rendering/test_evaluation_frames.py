@@ -76,7 +76,9 @@ def test_frames_match_the_rendered_frames(backend, tmp_path, monkeypatch):
 def test_frames_are_delivered_in_time_order(tmp_path):
     class Short(Scene):
         def construct(self):
-            self.play(Square().animate.shift(RIGHT), run_time=0.3)
+            square = Square()
+            self.add(square)
+            self.play(square.animate.shift(RIGHT), run_time=0.3)
             self.wait(1, frozen_frame=True)
 
     frames = []

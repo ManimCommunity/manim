@@ -169,7 +169,9 @@ def test_ZIndex(scene):
     triangle.z_index = 1
     circle.z_index = 2
 
-    scene.play(FadeIn(VGroup(circle, square, triangle)))
+    group = VGroup(circle, square, triangle)
+    scene.add(group)
+    scene.play(FadeIn(group))
     scene.play(ApplyMethod(circle.shift, UP))
     scene.play(ApplyMethod(triangle.shift, 2 * UP))
 
@@ -178,6 +180,7 @@ def test_ZIndex(scene):
 def test_negative_z_index_AnimationGroup(scene):
     # https://github.com/ManimCommunity/manim/issues/3334
     s = Square().set_z_index(-1)
+    scene.add(s)
     scene.play(AnimationGroup(GrowFromCenter(s)))
 
 
@@ -186,12 +189,17 @@ def test_negative_z_index_LaggedStart(scene):
     # https://github.com/ManimCommunity/manim/issues/3914
     line_1 = Line(LEFT, RIGHT, color=BLUE)
     line_2 = Line(UP + LEFT, UP + RIGHT, color=RED).set_z_index(-1)
-    scene.play(LaggedStart(FadeIn(line_1), FadeIn(line_2), lag_ratio=0.5))
+    scene.add(line_1, line_2)
+    scene.play(
+        LaggedStart(Smooth(FadeIn(line_1)), Smooth(FadeIn(line_2)), lag_ratio=0.5),
+        rate_func=linear,
+    )
 
 
 @frames_comparison(last_frame=False)
 def test_nested_animation_groups_with_negative_z_index(scene):
     line = Line(LEFT, RIGHT, color=BLUE).set_z_index(-1)
+    scene.add(line)
     scene.play(AnimationGroup(AnimationGroup(AnimationGroup(FadeIn(line)))))
 
 

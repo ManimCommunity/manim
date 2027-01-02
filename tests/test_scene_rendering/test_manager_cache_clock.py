@@ -7,10 +7,10 @@ import av
 import numpy as np
 import pytest
 
-from manim import RIGHT, UP, Animation, Scene, Square, tempconfig
+from manim import RIGHT, UP, MobjectAnimation, Scene, Square, tempconfig
 
 
-class TimeDriven(Animation):
+class TimeDriven(MobjectAnimation):
     def __init__(self, mobject, scene):
         self.scene = scene
         super().__init__(mobject, run_time=0.3)
@@ -210,9 +210,11 @@ class _SplitPlay(Scene):
     def construct(self):
         square = Square()
         if self.split:
+            self.add(square)
             self.play(square.animate.shift(0.5 * RIGHT), run_time=0.25)
             self.play(square.animate.shift(0.5 * RIGHT), run_time=0.25)
         else:
+            self.add(square)
             self.play(square.animate.shift(RIGHT), run_time=0.5)
         self.play(square.animate.shift(UP), run_time=0.5)
 

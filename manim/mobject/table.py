@@ -994,6 +994,8 @@ class Table(VGroup):
     ) -> AnimationGroup:
         """Customized create-type function for tables.
 
+        Add the table to the scene before playing the animation.
+
         Parameters
         ----------
         lag_ratio
@@ -1027,6 +1029,7 @@ class Table(VGroup):
                         row_labels=[Text("R1"), Text("R2")],
                         col_labels=[Text("C1"), Text("C2")],
                         include_outer_lines=True)
+                    self.add(table)
                     self.play(table.create())
                     self.wait()
         """
@@ -1043,17 +1046,19 @@ class Table(VGroup):
                 label_animation(self.get_labels(), **kwargs),
             ]
 
-        if self.get_entries():
-            for entry in self.elements_without_labels:
-                try:
-                    animations += [
-                        entry_animation(
-                            entry.background_rectangle,
-                            **kwargs,
-                        )
-                    ]
-                except AttributeError:
-                    continue
+        # The scene contains the whole table: what is not animated here would be visible
+        # from the start.
+        if hasattr(self, "background_rectangle"):
+            animations[0] = AnimationGroup(
+                entry_animation(self.background_rectangle, **kwargs), animations[0]
+            )
+        for entry in self.elements:
+            # A background that is a submobject of its entry is drawn with the entry.
+            if (
+                hasattr(entry, "background_rectangle")
+                and entry.background_rectangle not in entry.submobjects
+            ):
+                animations.append(entry_animation(entry.background_rectangle, **kwargs))
 
         return AnimationGroup(*animations, lag_ratio=lag_ratio)
 

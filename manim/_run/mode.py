@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from manim.manager import Manager
+    from manim.scene.scene import Scene
 
 __all__: list[str] = []
 
@@ -31,7 +32,7 @@ class _RunMode:
         run.
         """
 
-    def rollback(self, manager: Manager) -> Callable[[], None]:
+    def rollback(self, manager: Manager[Scene]) -> Callable[[], None]:
         """Return a callback that undoes the output bookkeeping of a play that
         fails; see :meth:`.Manager._play_rollback`.
         """
@@ -53,7 +54,7 @@ class _EvaluationRun(_RunMode):
     def check(self, what: str) -> None:
         raise RuntimeError(f"{what} is unavailable in an evaluated scene.")
 
-    def rollback(self, manager: Manager) -> Callable[[], None]:
+    def rollback(self, manager: Manager[Scene]) -> Callable[[], None]:
         # Evaluation produces no output to keep consistent, and the clock stays
         # where the mobjects were left, for inspection after a failure.
         return lambda: None

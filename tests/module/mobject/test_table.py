@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from manim import Circle, Table
-from manim.utils.color import GREEN
+from manim import Circle, Table, tempconfig
+from manim.utils.color import BLUE, GREEN
 
 
 def test_highlighted_cell_color_access():
@@ -96,3 +96,29 @@ def test_empty_label_iterables_are_treated_as_absent():
 
     assert len(table_without_col_labels.get_row_labels()) == 2
     assert len(table_without_col_labels.get_col_labels()) == 0
+
+
+def test_create_animates_the_whole_table():
+    """The table is in the scene, so what ``create`` leaves out would show too early."""
+    table = Table(
+        [["A", "B"], ["C", "D"]],
+        row_labels=[Circle(), Circle()],
+        add_background_rectangles_to_entries=True,
+        include_background_rectangle=True,
+        background_rectangle_color=BLUE,
+    )
+    # a label and an entry
+    table.add_highlighted_cell((1, 1)).add_highlighted_cell((2, 2))
+
+    def pixels() -> np.ndarray:
+        with tempconfig({"pixel_width": 160, "pixel_height": 90}):
+            return np.asarray(table.get_image().convert("RGB"))
+
+    whole_table = pixels()
+    animation = table.create()
+    animation.begin()
+    animation.interpolate(0)
+    assert not pixels().any()
+    animation.interpolate(1)
+    animation.finish()
+    np.testing.assert_array_equal(pixels(), whole_table)

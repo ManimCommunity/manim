@@ -2,20 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from manim.animation.animation import Animation, prepare_animation
-from manim.mobject.mobject import Group, Mobject
-from manim.utils.iterables import remove_list_redundancies
 from manim.utils.parameter_parsing import flatten_iterable_parameters
-from manim.utils.rate_functions import linear
 
 if TYPE_CHECKING:
-    from manim.mobject.types.vectorized_mobject import VGroup
-    from manim.scene.scene import Scene
+    from manim.mobject.mobject import Mobject
 
 __all__ = ["AnimationGroup", "Succession", "LaggedStart", "LaggedStartMap"]
 
@@ -30,13 +26,8 @@ class AnimationGroup(Animation):
     ----------
     animations
         Sequence of :class:`~.Animation` objects to be played.
-    group
-        A group of multiple :class:`~.Mobject`.
     run_time
         The duration of the animation in seconds.
-    rate_func
-        The function defining the animation progress based on the relative
-        runtime (see :mod:`~.rate_functions`) .
     lag_ratio
         Defines the delay after which the animation is applied to submobjects. A lag_ratio of
         ``n.nn`` means the next animation will play when ``nnn%`` of the current animation has played.
@@ -50,29 +41,14 @@ class AnimationGroup(Animation):
     def __init__(
         self,
         *animations: Animation | Iterable[Animation],
-        group: Group | VGroup | None = None,
         run_time: float | None = None,
-        rate_func: Callable[[float], float] = linear,
         lag_ratio: float = 0,
         **kwargs: Any,
     ):
         arg_anim = flatten_iterable_parameters(animations)
         self.animations = [prepare_animation(anim) for anim in arg_anim]
-        self.rate_func = rate_func
-        if group is None:
-            mobjects = remove_list_redundancies(
-                [anim.mobject for anim in self.animations if not anim.is_introducer()],
-            )
-            self.group: Group | VGroup = Group(*mobjects)
-        else:
-            self.group = group
-        super().__init__(
-            self.group, rate_func=self.rate_func, lag_ratio=lag_ratio, **kwargs
-        )
-        self.run_time: float = self.init_run_time(run_time)
-
-    def get_all_mobjects(self) -> Sequence[Mobject]:
-        return list(self.group)
+        self.lag_ratio = lag_ratio
+        super().__init__(run_time=self.init_run_time(run_time), **kwargs)
 
     def begin(self) -> None:
         if not self.animations:
@@ -81,35 +57,20 @@ class AnimationGroup(Animation):
                 "Please add at least one subanimation."
             )
         self.anim_group_time = 0.0
-        if self.suspend_mobject_updating:
-            self.group.suspend_updating()
+        self.start_is_shown = False
+        self.anims_begun[:] = False
+        self.anims_finished[:] = False
         for anim in self.animations:
             anim.begin()
-
-    def _setup_scene(self, scene: Scene) -> None:
-        for anim in self.animations:
-            anim._setup_scene(scene)
 
     def finish(self) -> None:
         for anim in self.animations:
             anim.finish()
         self.anims_begun[:] = True
         self.anims_finished[:] = True
-        if self.suspend_mobject_updating:
-            self.group.resume_updating()
 
-    def clean_up_from_scene(self, scene: Scene) -> None:
-        self._on_finish(scene)
-        for anim in self.animations:
-            if self.remover:
-                anim.remover = self.remover
-            anim.clean_up_from_scene(scene)
-
-    def update_mobjects(self, dt: float) -> None:
-        for anim in self.anims_with_timings["anim"][
-            self.anims_begun & ~self.anims_finished
-        ]:
-            anim.update_mobjects(dt)
+    def get_mobjects(self) -> list[Mobject]:
+        return [mobject for anim in self.animations for mobject in anim.get_mobjects()]
 
     def init_run_time(self, run_time: float | None) -> float:
         """Calculates the run time of the animation, if different from ``run_time``.
@@ -151,12 +112,18 @@ class AnimationGroup(Animation):
         self.anims_with_timings["end"] = self.anims_with_timings["start"] + run_times
 
     def interpolate(self, alpha: float) -> None:
+        if not self.start_is_shown:
+            # Also the animations that start later show their start from now on.
+            for anim in self.animations:
+                anim.interpolate(0)
+            self.start_is_shown = True
+
         # Note, if the run_time of AnimationGroup has been
         # set to something other than its default, these
         # times might not correspond to actual times,
         # e.g. of the surrounding scene.  Instead they'd
         # be a rescaled version.  But that's okay!
-        anim_group_time = self.rate_func(alpha) * self.max_end_time
+        anim_group_time = min(max(alpha, 0), 1) * self.max_end_time
         time_goes_back = anim_group_time < self.anim_group_time
 
         # Only update ongoing animations
@@ -171,10 +138,14 @@ class AnimationGroup(Animation):
         with_zero_run_time = run_times == 0
         run_times[with_zero_run_time] = 1
         sub_alphas = (anim_group_time - to_update["start"]) / run_times
-        if time_goes_back:
-            sub_alphas[(sub_alphas < 0) | with_zero_run_time] = 0
-        else:
-            sub_alphas[(sub_alphas > 1) | with_zero_run_time] = 1
+        sub_alphas = np.clip(sub_alphas, 0, 1)
+        sub_alphas[with_zero_run_time] = 0 if time_goes_back else 1
+        # Some rate functions exceed 0 and 1. Only the animations that start or end
+        # together with the group follow them.
+        if alpha < 0:
+            sub_alphas[to_update["start"] == 0] = alpha
+        elif alpha > 1:
+            sub_alphas[to_update["end"] == self.max_end_time] = alpha
 
         for anim_to_update, sub_alpha in zip(
             to_update["anim"], sub_alphas, strict=True
@@ -188,6 +159,15 @@ class AnimationGroup(Animation):
 
 class Succession(AnimationGroup):
     """Plays a series of animations in succession.
+
+    Every animation starts when its turn comes, so a mobject that is already in the
+    scene is visible until then. Use :class:`~.Add` to add it in time, for example
+    ``Succession(Create(circle), Add(square, scene=self), Create(square))``.
+
+    It also finishes when the next one starts. A mobject that was hidden by
+    :class:`~.FadeOut` or :class:`~.ShowPassingFlash` has its original look again then, so
+    add :class:`~.Remove` right after such an animation, for example
+    ``Succession(FadeOut(circle), Remove(circle, scene=self), Create(square))``.
 
     Parameters
     ----------
@@ -238,20 +218,6 @@ class Succession(AnimationGroup):
         while self.active_animation is not None:
             self.next_animation()
 
-    def update_mobjects(self, dt: float) -> None:
-        if self.active_animation:
-            self.active_animation.update_mobjects(dt)
-
-    def _setup_scene(self, scene: Scene | None) -> None:
-        if scene is None:
-            return
-        if self.is_introducer():
-            for anim in self.animations:
-                if not anim.is_introducer() and anim.mobject is not None:
-                    scene.add(anim.mobject)
-
-        self.scene = scene
-
     def update_active_animation(self, index: int) -> None:
         self.active_index = index
         if index >= len(self.animations):
@@ -260,8 +226,8 @@ class Succession(AnimationGroup):
             self.active_end_time: float | None = None
         else:
             self.active_animation = self.animations[index]
-            self.active_animation._setup_scene(self.scene)
             self.active_animation.begin()
+            self.start_is_shown = False
             self.active_start_time = self.anims_with_timings[index]["start"]
             self.active_end_time = self.anims_with_timings[index]["end"]
 
@@ -271,18 +237,32 @@ class Succession(AnimationGroup):
         This method is called right when the active animation finishes.
         """
         if self.active_animation is not None:
+            self.interpolate_active_animation(1)
             self.active_animation.finish()
         self.update_active_animation(self.active_index + 1)
 
+    def interpolate_active_animation(self, alpha: float) -> None:
+        """Set the progress of the active animation, which always starts with 0."""
+        if self.active_animation is None:
+            return
+        if not self.start_is_shown:
+            self.active_animation.interpolate(0)
+            self.start_is_shown = True
+        self.active_animation.interpolate(alpha)
+
     def interpolate(self, alpha: float) -> None:
-        current_time = self.rate_func(alpha) * self.max_end_time
+        current_time = alpha * self.max_end_time
         while self.active_end_time is not None and current_time >= self.active_end_time:
             self.next_animation()
         if self.active_animation is not None and self.active_start_time is not None:
             elapsed = current_time - self.active_start_time
             active_run_time = self.active_animation.run_time
             subalpha = elapsed / active_run_time if active_run_time != 0.0 else 1.0
-            self.active_animation.interpolate(subalpha)
+            # Only the first animation follows rate functions that go below 0.
+            subalpha = (
+                alpha if self.active_index == 0 and alpha < 0 else max(subalpha, 0)
+            )
+            self.interpolate_active_animation(subalpha)
 
 
 class LaggedStart(AnimationGroup):
@@ -319,7 +299,7 @@ class LaggedStart(AnimationGroup):
                     color=RED
                 )
                 label = Text("25%", font_size=24).next_to(line_25, UP)
-                self.add(title, dot1, dot2, dot3, line_25, label)
+                self.add(title, line_25, label, dot1, dot2, dot3)
 
                 self.play(LaggedStart(
                     dot1.animate.shift(RIGHT * 4),
@@ -345,7 +325,7 @@ class LaggedStartMap(LaggedStart):
     Parameters
     ----------
     animation_class
-        :class:`~.Animation` to apply to mobject.
+        :class:`~.Animation` to apply to mobject, or a function that returns one.
     mobject
         :class:`~.Mobject` whose submobjects the animation, and optionally the function,
         are to be applied.
@@ -380,12 +360,11 @@ class LaggedStartMap(LaggedStart):
                 # Animate yellow ripple effect
                 for mob in dots, title:
                     self.play(LaggedStartMap(
-                        ApplyMethod, mob,
+                        lambda *args: ThereAndBack(ApplyMethod(*args)), mob,
                         lambda m : (m.set_color, YELLOW),
                         lag_ratio = 0.1,
-                        rate_func = there_and_back,
                         run_time = 2
-                    ))
+                    ), rate_func=linear)
     """
 
     def __init__(

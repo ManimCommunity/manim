@@ -24,6 +24,7 @@ class SquareToCircle(Scene):
     def construct(self):
         square = Square()
         circle = Circle()
+        self.add(square)
         self.play(Transform(square, circle))
 
 
@@ -32,19 +33,18 @@ class SceneWithMultipleCalls(Scene):
         number = Integer(0)
         self.add(number)
         for _i in range(10):
-            self.play(Animation(Square()))
+            square = Square()
+            self.add(square)
+            self.play(MobjectAnimation(square))
 
 
 class SceneWithMultipleWaitCalls(Scene):
     def construct(self):
-        self.play(Create(Square()))
-        self.wait(1)
-        self.play(Create(Square().shift(DOWN)))
-        self.wait(1)
-        self.play(Create(Square().shift(2 * DOWN)))
-        self.wait(1)
-        self.play(Create(Square().shift(3 * DOWN)))
-        self.wait(1)
+        for i in range(4):
+            square = Square().shift(i * DOWN)
+            self.add(square)
+            self.play(Create(square))
+            self.wait(1)
 
 
 class NoAnimations(Scene):
@@ -148,6 +148,7 @@ class ElaborateSceneWithSections(Scene):
         # the first automatically created section should be deleted <- it's empty
         self.next_section("create square")
         square = Square()
+        self.add(square)
         self.play(FadeIn(square))
         self.wait()
 
@@ -164,6 +165,7 @@ class ElaborateSceneWithSections(Scene):
 
         self.next_section("fade out")
         self.play(FadeOut(square))
+        self.remove(square)
         self.wait()
 
 

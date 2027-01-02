@@ -282,18 +282,18 @@ def test_guide_example_prints_and_saves_what_the_guide_shows(tmp_path, monkeypat
         "section",
         "6",
         "play",
-        "7",
+        "9",
         "caption",
-        "7",
+        "9",
         "wait",
-        "8",
+        "10",
     ]
 
 
 def test_a_handled_play_failure_leaves_no_entry():
-    from manim import Animation, Square
+    from manim import MobjectAnimation, Square
 
-    class FailsHalfway(Animation):
+    class FailsHalfway(MobjectAnimation):
         def interpolate_mobject(self, alpha):
             if alpha > 0.5:
                 raise RuntimeError("failed halfway")

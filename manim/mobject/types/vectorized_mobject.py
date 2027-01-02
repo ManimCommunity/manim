@@ -144,17 +144,16 @@ class VMobject(Mobject[VM]):
     #: own points) instead of scene order. Not a depth test.
     sort_by_depth: Field[bool] = Field()
     tolerance_for_point_equality: Field[float] = Field()
-    target: VMobject
 
     def __init__(
         self,
         fill_color: ParsableManimColor | None = None,
-        fill_opacity: float | None = None,
+        fill_opacity: float | Sequence[float] | None = None,
         stroke_color: ParsableManimColor | None = None,
-        stroke_opacity: float | None = None,
+        stroke_opacity: float | Sequence[float] | None = None,
         stroke_width: float = DEFAULT_STROKE_WIDTH,
         background_stroke_color: ParsableManimColor | None = BLACK,
-        background_stroke_opacity: float | None = None,
+        background_stroke_opacity: float | Sequence[float] | None = None,
         background_stroke_width: float = 0,
         joint_type: LineJointType | None = None,
         close_new_points: bool = False,
@@ -181,14 +180,13 @@ class VMobject(Mobject[VM]):
             kwargs["color"] = solid.color
             if has_alpha:
                 alpha = solid.opacity
-        self.fill = SolidColor(
-            BLACK, (alpha or 0.0) if fill_opacity is None else fill_opacity
-        )
-        self.stroke = SolidColor(
-            BLACK, alpha if stroke_opacity is None else stroke_opacity
-        )
-        self.background_stroke = SolidColor(
-            BLACK if background_stroke_color is None else background_stroke_color,
+        self.fill = painted(SolidColor(BLACK, alpha or 0.0), None, fill_opacity)
+        self.stroke = painted(SolidColor(BLACK, alpha), None, stroke_opacity)
+        self.background_stroke = painted(
+            SolidColor(
+                BLACK if background_stroke_color is None else background_stroke_color
+            ),
+            None,
             background_stroke_opacity,
         )
         self.stroke_width = stroke_width
@@ -2006,6 +2004,7 @@ class VMobject(Mobject[VM]):
                     cw = RegularPolygon(5)
                     cw.shift(RIGHT).reverse_direction()
 
+                    self.add(ccw, cw)
                     self.play(Create(ccw), Create(cw),
                     run_time=4)
         """
@@ -2311,6 +2310,7 @@ class VDict(VMobject):
                 my_dict = VDict(pairs, show_keys=True)
 
                 # display it just like a VGroup
+                self.add(my_dict)
                 self.play(Create(my_dict))
                 self.wait()
 
@@ -2339,12 +2339,15 @@ class VDict(VMobject):
                 self.wait()
 
                 self.play(Uncreate(my_dict["s"]))
+                self.remove(my_dict["s"])
                 self.wait()
 
                 self.play(FadeOut(my_dict["c"]))
+                self.remove(my_dict["c"])
                 self.wait()
 
                 self.play(FadeOut(my_dict["r"], shift=DOWN))
+                self.remove(my_dict["r"])
                 self.wait()
 
                 # you can also make a VDict from an existing dict of mobjects
@@ -2356,11 +2359,13 @@ class VDict(VMobject):
 
                 vdict_from_plain_dict = VDict(plain_dict)
                 vdict_from_plain_dict.shift(1.5 * (UP + LEFT))
+                self.add(vdict_from_plain_dict)
                 self.play(Create(vdict_from_plain_dict))
 
                 # you can even use zip
                 vdict_using_zip = VDict(zip(["s", "c", "r"], [Square(), Circle(), Rectangle()]))
                 vdict_using_zip.shift(1.5 * RIGHT)
+                self.add(vdict_using_zip)
                 self.play(Create(vdict_using_zip))
                 self.wait()
     """
@@ -2459,6 +2464,7 @@ class VDict(VMobject):
         --------
         Normal usage::
 
+           self.add(my_dict["s"])
            self.play(Create(my_dict["s"]))
         """
         submob = self.submob_dict[key]
@@ -2558,6 +2564,7 @@ class VDict(VMobject):
         Normal usage::
 
             for submob in my_dict.get_all_submobjects():
+                self.add(submob)
                 self.play(Create(submob))
         """
         submobjects = self.submob_dict.values()
