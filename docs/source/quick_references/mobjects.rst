@@ -30,7 +30,11 @@ An overview of mobjects.
                     self.add(
                         line1,
                         line2,
-                        Angle(line1, line2, radius=2),
+                        Angle(
+                            line1,
+                            line2,
+                            radius=2,
+                        ),
                     )
 
     .. grid-item-card:: AnimatedBoundary
@@ -48,7 +52,11 @@ An overview of mobjects.
                     self.add(
                         AnimatedBoundary(
                             Square(side_length=4),
-                            colors=[RED, GREEN, BLUE],
+                            colors=(
+                                RED,
+                                GREEN,
+                                BLUE,
+                            ),
                             max_stroke_width=10,
                             cycle_rate=1,
                         )
@@ -211,9 +219,21 @@ An overview of mobjects.
                 def construct(self) -> None:
                     self.add(
                         ArcPolygonFromArcs(
-                            ArcBetweenPoints((-3, -2, 0), (3, -2, 0), radius=6),
-                            ArcBetweenPoints((3, -2, 0), (0, 3, 0), radius=6),
-                            ArcBetweenPoints((0, 3, 0), (-3, -2, 0), radius=6),
+                            ArcBetweenPoints(
+                                (-3, -2, 0),
+                                (3, -2, 0),
+                                radius=6,
+                            ),
+                            ArcBetweenPoints(
+                                (3, -2, 0),
+                                (0, 3, 0),
+                                radius=6,
+                            ),
+                            ArcBetweenPoints(
+                                (0, 3, 0),
+                                (-3, -2, 0),
+                                radius=6,
+                            ),
                         )
                     )
 
@@ -272,7 +292,10 @@ An overview of mobjects.
             class ArrowCircleFilledTipScene(Scene):
                 def construct(self) -> None:
                     self.add(
-                        Line((-4, 0, 0), (4, 0, 0)).add_tip(
+                        Line(
+                            (-4, 0, 0),
+                            (4, 0, 0),
+                        ).add_tip(
                             ArrowCircleFilledTip(
                                 length=1.5,
                             )
@@ -292,7 +315,10 @@ An overview of mobjects.
             class ArrowCircleTipScene(Scene):
                 def construct(self) -> None:
                     self.add(
-                        Line((-4, 0, 0), (4, 0, 0)).add_tip(
+                        Line(
+                            (-4, 0, 0),
+                            (4, 0, 0),
+                        ).add_tip(
                             ArrowCircleTip(
                                 length=1.5,
                             )
@@ -312,7 +338,10 @@ An overview of mobjects.
             class ArrowSquareFilledTipScene(Scene):
                 def construct(self) -> None:
                     self.add(
-                        Line((-4, 0, 0), (4, 0, 0)).add_tip(
+                        Line(
+                            (-4, 0, 0),
+                            (4, 0, 0),
+                        ).add_tip(
                             ArrowSquareFilledTip(
                                 length=1.5,
                             )
@@ -332,7 +361,10 @@ An overview of mobjects.
             class ArrowSquareTipScene(Scene):
                 def construct(self) -> None:
                     self.add(
-                        Line((-4, 0, 0), (4, 0, 0)).add_tip(
+                        Line(
+                            (-4, 0, 0),
+                            (4, 0, 0),
+                        ).add_tip(
                             ArrowSquareTip(
                                 length=1.5,
                             )
@@ -352,7 +384,10 @@ An overview of mobjects.
             class ArrowTriangleFilledTipScene(Scene):
                 def construct(self) -> None:
                     self.add(
-                        Line((-4, 0, 0), (4, 0, 0)).add_tip(
+                        Line(
+                            (-4, 0, 0),
+                            (4, 0, 0),
+                        ).add_tip(
                             ArrowTriangleFilledTip(
                                 length=1.5,
                                 width=1.5,
@@ -373,7 +408,10 @@ An overview of mobjects.
             class ArrowTriangleTipScene(Scene):
                 def construct(self) -> None:
                     self.add(
-                        Line((-4, 0, 0), (4, 0, 0)).add_tip(
+                        Line(
+                            (-4, 0, 0),
+                            (4, 0, 0),
+                        ).add_tip(
                             ArrowTriangleTip(
                                 length=1.5,
                                 width=1.5,
@@ -395,7 +433,9 @@ An overview of mobjects.
                 def construct(self) -> None:
                     self.add(
                         ArrowVectorField(
-                            lambda pos: (-pos[1] * RIGHT + pos[0] * UP) / 3,
+                            lambda pos: (
+                                (-pos[1] * RIGHT + pos[0] * UP) / 3
+                            ),
                         )
                     )
 
@@ -591,9 +631,14 @@ An overview of mobjects.
                 def construct(self) -> None:
                     self.add(
                         Code(
-                            code_string='def hello():\n    print("Hello")\n',
+                            code_string=(
+                                'def hello():\n'
+                                '    print("Hello")'
+                            ),
                             language="python",
-                            paragraph_config={"font_size": 48},
+                            paragraph_config={
+                                "font_size": 48,
+                            },
                         )
                     )
 
@@ -629,10 +674,20 @@ An overview of mobjects.
             class ComplexValueTrackerScene(Scene):
                 def construct(self) -> None:
                     tracker = ComplexValueTracker(2 + 1j)
-                    dot = Dot(radius=0.2, color=YELLOW)
-                    dot.add_updater(lambda mobject: mobject.move_to(tracker.points[0]))
-                    self.add(ComplexPlane(), dot)
-                    self.play(tracker.animate.set_value(-2 - 1j))
+                    dot = Dot(
+                        radius=0.2,
+                        color=YELLOW,
+                    )
+                    dot.add_updater(lambda mobject: (
+                        mobject.move_to(tracker.points[0])
+                    ))
+                    self.add(
+                        ComplexPlane(),
+                        dot,
+                    )
+                    self.play(
+                        tracker.animate.set_value(-2 - 1j),
+                    )
 
     .. grid-item-card:: Cone
         :class-title: sd-text-center
@@ -721,7 +776,6 @@ An overview of mobjects.
 
             class CrossScene(Scene):
                 def construct(self) -> None:
-                    square = Square(side_length=4)
                     self.add(
                         Cross()
                     )
@@ -822,8 +876,14 @@ An overview of mobjects.
                 def construct(self) -> None:
                     self.add(
                         CurvesAsSubmobjects(
-                            Circle(radius=3, stroke_width=12),
-                        ).set_color_by_gradient(BLUE, YELLOW)
+                            Circle(
+                                radius=3,
+                                stroke_width=12,
+                            ),
+                        ).set_color_by_gradient(
+                            BLUE,
+                            YELLOW,
+                        )
                     )
 
     .. grid-item-card:: Cutout
@@ -982,8 +1042,14 @@ An overview of mobjects.
                 def construct(self) -> None:
                     self.add(
                         Difference(
-                            Square(side_length=4),
-                            Circle(radius=1.5).move_to((1.5, 1.5, 0)),
+                            Square(
+                                side_length=4,
+                            ),
+                            Circle(
+                                radius=1.5,
+                            ).move_to(
+                                (1.5, 1.5, 0),
+                            ),
                             fill_opacity=1,
                         )
                     )
@@ -1003,7 +1069,13 @@ An overview of mobjects.
                     self.add(
                         DiGraph(
                             [1, 2, 3, 4],
-                            [(1, 2), (2, 3), (3, 4), (4, 1), (1, 3)],
+                            [
+                                (1, 2),
+                                (2, 3),
+                                (3, 4),
+                                (4, 1),
+                                (1, 3),
+                            ],
                             layout="circular",
                             layout_scale=3,
                             labels=True,
@@ -1140,7 +1212,9 @@ An overview of mobjects.
                     self.add(
                         Exclusion(
                             Square(side_length=4),
-                            Circle(radius=1.5).move_to((1.5, 1.5, 0)),
+                            Circle(radius=1.5).move_to(
+                                (1.5, 1.5, 0),
+                            ),
                             fill_opacity=1,
                         )
                     )
@@ -1178,7 +1252,9 @@ An overview of mobjects.
                 def construct(self) -> None:
                     self.add(
                         FunctionGraph(
-                            lambda x: 2 * np.sin(x),
+                            lambda x: (
+                                2 * np.sin(x)
+                            ),
                             x_range=(-2 * PI, 2 * PI),
                         )
                     )
@@ -1198,7 +1274,13 @@ An overview of mobjects.
                     self.add(
                         Graph(
                             [1, 2, 3, 4],
-                            [(1, 2), (2, 3), (3, 4), (4, 1), (1, 3)],
+                            [
+                                (1, 2),
+                                (2, 3),
+                                (3, 4),
+                                (4, 1),
+                                (1, 3),
+                            ],
                             layout="circular",
                             layout_scale=3,
                             labels=True,
@@ -1308,7 +1390,9 @@ An overview of mobjects.
                 def construct(self) -> None:
                     self.add(
                         ImplicitFunction(
-                            lambda x, y: x * y**2 - x**2 * y - 2,
+                            lambda x, y: (
+                                x * y**2 - x**2 * y - 2
+                            ),
                         )
                     )
 
@@ -1388,7 +1472,9 @@ An overview of mobjects.
                     self.add(
                         Intersection(
                             Square(side_length=4),
-                            Circle(radius=1.5).move_to((1.5, 1.5, 0)),
+                            Circle(radius=1.5).move_to(
+                                (1.5, 1.5, 0),
+                            ),
                             fill_opacity=1,
                         )
                     )
@@ -1572,7 +1658,11 @@ An overview of mobjects.
                 def construct(self) -> None:
                     self.add(
                         MarkupText(
-                            '<b>Hello</b> <i>World</i>',
+                            (
+                                '<b>Hello</b>'
+                                ' '
+                                '<i>World</i>'
+                            ),
                             font_size=96,
                         )
                     )
@@ -1753,8 +1843,14 @@ An overview of mobjects.
                     self.add(
                         MobjectMatrix(
                             [
-                                [Circle(radius=0.4), Square(side_length=0.8)],
-                                [Triangle(radius=0.4), Star(outer_radius=0.4)],
+                                [
+                                    Circle(radius=0.4),
+                                    Square(side_length=0.8),
+                                ],
+                                [
+                                    Triangle(radius=0.4),
+                                    Star(outer_radius=0.4),
+                                ],
                             ],
                         ).scale(2)
                     )
@@ -1774,8 +1870,14 @@ An overview of mobjects.
                     self.add(
                         MobjectTable(
                             [
-                                [Circle(radius=1), Square(side_length=2)],
-                                [Triangle(radius=1), Star(outer_radius=1)],
+                                [
+                                    Circle(radius=1),
+                                    Square(side_length=2),
+                                ],
+                                [
+                                    Triangle(radius=1),
+                                    Star(outer_radius=1),
+                                ],
                             ],
                         )
                     )
@@ -1873,7 +1975,9 @@ An overview of mobjects.
                 def construct(self) -> None:
                     self.add(
                         ParametricFunction(
-                            lambda t: (4 * np.sin(3 * t), 3 * np.sin(2 * t), 0),
+                            lambda t: (
+                                (4 * np.sin(3 * t), 3 * np.sin(2 * t), 0)
+                            ),
                             t_range=(0, TAU),
                         )
                     )
@@ -1893,7 +1997,9 @@ An overview of mobjects.
                     self.set_camera_orientation(phi=75 * DEGREES, theta=30 * DEGREES)
                     self.add(
                         ParametricSurface(
-                            lambda u, v: (u, v, (u**2 - v**2) / 4),
+                            lambda u, v: (
+                                (u, v, (u**2 - v**2) / 4)
+                            ),
                             u_range=(-2, 2),
                             v_range=(-2, 2),
                         )
@@ -1913,8 +2019,15 @@ An overview of mobjects.
                 def construct(self) -> None:
                     self.add(
                         PGroup(
-                            PointCloudDot(center=(-2, 0, 0), radius=1.5),
-                            PointCloudDot(center=(2, 0, 0), radius=1.5, color=BLUE),
+                            PointCloudDot(
+                                center=(-2, 0, 0),
+                                radius=1.5,
+                            ),
+                            PointCloudDot(
+                                center=(2, 0, 0),
+                                radius=1.5,
+                                color=BLUE,
+                            ),
                         )
                     )
 
@@ -1934,7 +2047,11 @@ An overview of mobjects.
                         PMobject(
                             stroke_width=20,
                         ).add_points(
-                            [(x, y, 0) for x in range(-4, 5) for y in range(-2, 3)],
+                            [
+                                (x, y, 0)
+                                for x in range(-4, 5)
+                                for y in range(-2, 3)
+                            ],
                         )
                     )
 
@@ -1991,7 +2108,10 @@ An overview of mobjects.
                     self.set_camera_orientation(phi=75 * DEGREES, theta=30 * DEGREES)
                     self.remove(self.light)
                     self.add(
-                        Sphere(radius=2, fill_color=WHITE),
+                        Sphere(
+                            radius=2,
+                            fill_color=WHITE,
+                        ),
                         PointLight(
                             position=(4, 4, 2),
                             color=ORANGE,
@@ -2205,7 +2325,11 @@ An overview of mobjects.
                     self.add(
                         line1,
                         line2,
-                        RightAngle(line1, line2, length=1),
+                        RightAngle(
+                            line1,
+                            line2,
+                            length=1,
+                        ),
                     )
 
     .. grid-item-card:: RoundedRectangle
@@ -2373,7 +2497,10 @@ An overview of mobjects.
             class StealthTipScene(Scene):
                 def construct(self) -> None:
                     self.add(
-                        Line((-4, 0, 0), (4, 0, 0)).add_tip(
+                        Line(
+                            (-4, 0, 0),
+                            (4, 0, 0),
+                        ).add_tip(
                             StealthTip(
                                 length=1.5,
                             )
@@ -2394,7 +2521,9 @@ An overview of mobjects.
                 def construct(self) -> None:
                     self.add(
                         StreamLines(
-                            lambda pos: (-pos[1] * RIGHT + pos[0] * UP) / 3,
+                            lambda pos: (
+                                (-pos[1] * RIGHT + pos[0] * UP) / 3
+                            ),
                             stroke_width=2,
                         )
                     )
@@ -2414,7 +2543,9 @@ An overview of mobjects.
                     self.set_camera_orientation(phi=75 * DEGREES, theta=30 * DEGREES)
                     self.add(
                         Surface(
-                            lambda u, v: np.array([u, v, np.sin(u) * np.cos(v)]),
+                            lambda u, v: (
+                                np.array([u, v, np.sin(u) * np.cos(v)])
+                            ),
                             u_range=(-3, 3),
                             v_range=(-3, 3),
                         )
@@ -2433,9 +2564,15 @@ An overview of mobjects.
             class SurroundingRectangleScene(Scene):
                 def construct(self) -> None:
                     self.add(
-                        Text("Hello", font_size=144),
+                        Text(
+                            "Hello",
+                            font_size=144,
+                        ),
                         SurroundingRectangle(
-                            Text("Hello", font_size=144),
+                            Text(
+                                "Hello",
+                                font_size=144,
+                            ),
                         ),
                     )
 
@@ -2502,8 +2639,14 @@ An overview of mobjects.
                 def construct(self) -> None:
                     self.add(
                         TangentialArc(
-                            Line((0, 0, 0), (0, 2, 0)),
-                            Line((0, 0, 0), (2, 0, 0)),
+                            Line(
+                                (0, 0, 0),
+                                (0, 2, 0),
+                            ),
+                            Line(
+                                (0, 0, 0),
+                                (2, 0, 0),
+                            ),
                             radius=3,
                             corner=(1, 1),
                         ),
@@ -2658,8 +2801,8 @@ An overview of mobjects.
                                 (4, 2, 0),
                             ]
                         )
-                        .add_tip()
                         .add_tip(at_start=True)
+                        .add_tip(at_start=False)
                     )
 
     .. grid-item-card:: Title
@@ -2713,7 +2856,11 @@ An overview of mobjects.
 
             class TracedPathScene(Scene):
                 def construct(self) -> None:
-                    dot = Dot(2 * LEFT, radius=0.2, color=YELLOW)
+                    dot = Dot(
+                        2 * LEFT,
+                        radius=0.2,
+                        color=YELLOW,
+                    )
                     self.add(
                         dot,
                         TracedPath(
@@ -2794,7 +2941,9 @@ An overview of mobjects.
                     self.add(
                         Union(
                             Square(side_length=4),
-                            Circle(radius=1.5).move_to((1.5, 1.5, 0)),
+                            Circle(radius=1.5,).move_to(
+                                (1.5, 1.5, 0),
+                            ),
                             fill_opacity=1,
                         )
                     )
@@ -2831,8 +2980,13 @@ An overview of mobjects.
             class ValueTrackerScene(Scene):
                 def construct(self) -> None:
                     tracker = ValueTracker(0)
-                    number = DecimalNumber(0, font_size=144)
-                    number.add_updater(lambda mobject: mobject.set_value(tracker.get_value()))
+                    number = DecimalNumber(
+                        0,
+                        font_size=144,
+                    )
+                    number.add_updater(lambda mobject: (
+                        mobject.set_value(tracker.get_value())
+                    ))
                     self.add(number)
                     self.play(tracker.animate.set_value(100))
 
@@ -2910,8 +3064,14 @@ An overview of mobjects.
 
             class VectorFieldScene(Scene):
                 def construct(self) -> None:
-                    field = VectorField(lambda pos: -pos[1] * RIGHT + pos[0] * UP)
-                    dot = Dot(2 * RIGHT, radius=0.2, color=YELLOW)
+                    field = VectorField(lambda pos: (
+                        -pos[1] * RIGHT + pos[0] * UP
+                    ))
+                    dot = Dot(
+                        2 * RIGHT,
+                        radius=0.2,
+                        color=YELLOW,
+                    )
                     dot.add_updater(field.get_nudge_updater())
                     self.add(field, dot)
                     self.wait(3)

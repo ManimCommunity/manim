@@ -27,8 +27,14 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         Succession(
-                            Add(Square().shift(2 * LEFT), run_time=0.5),
-                            Add(Circle().shift(2 * RIGHT), run_time=0.5),
+                            Add(
+                                Square().shift(2 * LEFT),
+                                run_time=0.5,
+                            ),
+                            Add(
+                                Circle().shift(2 * RIGHT),
+                                run_time=0.5,
+                            ),
                         )
                     )
 
@@ -45,7 +51,12 @@ An overview of animations.
             class AddTextLetterByLetterScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        AddTextLetterByLetter(Text("Hello", font_size=144))
+                        AddTextLetterByLetter(
+                            Text(
+                                "Hello",
+                                font_size=144,
+                            ),
+                        )
                     )
 
     .. grid-item-card:: AddTextWordByWord
@@ -61,7 +72,12 @@ An overview of animations.
             class AddTextWordByWordScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        AddTextWordByWord(Text("Hello World", font_size=96))
+                        AddTextWordByWord(
+                            Text(
+                                "Hello World",
+                                font_size=96,
+                            ),
+                        )
                     )
 
     .. grid-item-card:: AnimationGroup
@@ -97,8 +113,13 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         ApplyComplexFunction(
-                            lambda z: z**2 / 2,
-                            ComplexPlane(x_range=(-3, 3), y_range=(-3, 3)).prepare_for_nonlinear_transform(),
+                            lambda z: (
+                                z**2 / 2
+                            ),
+                            ComplexPlane(
+                                x_range=(-3, 3),
+                                y_range=(-3, 3),
+                            ).prepare_for_nonlinear_transform(),
                         )
                     )
 
@@ -116,7 +137,11 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         ApplyFunction(
-                            lambda mobject: mobject.scale(2).set_color(RED),
+                            lambda mobject: (
+                                mobject
+                                .scale(2)
+                                .set_color(RED)
+                            ),
                             Square(),
                         )
                     )
@@ -173,7 +198,9 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         ApplyPointwiseFunction(
-                            lambda point: point + np.sin(point[1] * PI) * RIGHT / 2,
+                            lambda point: (
+                                point + np.sin(point[1] * PI) * RIGHT / 2
+                            ),
                             Square(side_length=4),
                         )
                     )
@@ -191,7 +218,12 @@ An overview of animations.
             class ApplyWaveScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        ApplyWave(Text("Hello", font_size=144))
+                        ApplyWave(
+                            Text(
+                                "Hello",
+                                font_size=144,
+                            ),
+                        )
                     )
 
     .. grid-item-card:: Blink
@@ -245,7 +277,10 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         ChangeDecimalToValue(
-                            DecimalNumber(0, font_size=144),
+                            DecimalNumber(
+                                0,
+                                font_size=144,
+                            ),
                             100,
                         )
                     )
@@ -264,8 +299,16 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         ChangeSpeed(
-                            Rotate(Square(), angle=PI),
-                            speedinfo={0.3: 1, 0.4: 0.1, 0.6: 0.1, 1: 1},
+                            Rotate(
+                                Square(),
+                                angle=PI,
+                            ),
+                            speedinfo={
+                                0.3: 1,
+                                0.4: 0.1,
+                                0.6: 0.1,
+                                1: 1,
+                            },
                         )
                     )
 
@@ -283,8 +326,13 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         ChangingDecimal(
-                            DecimalNumber(0, font_size=144),
-                            lambda alpha: 100 * alpha,
+                            DecimalNumber(
+                                0,
+                                font_size=144,
+                            ),
+                            lambda alpha: (
+                                100 * alpha
+                            ),
                         )
                     )
 
@@ -302,7 +350,12 @@ An overview of animations.
                 def construct(self) -> None:
                     self.add(Text("Hello", font_size=144))
                     self.play(
-                        Circumscribe(Text("Hello", font_size=144))
+                        Circumscribe(
+                            Text(
+                                "Hello",
+                                font_size=144,
+                            )
+                        )
                     )
 
     .. grid-item-card:: ClockwiseTransform
@@ -338,7 +391,9 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         ComplexHomotopy(
-                            lambda z, t: z * np.exp(1j * t * PI / 2) * (1 + t),
+                            lambda z, t: (
+                                z * np.exp(1j * t * PI / 2) * (1 + t)
+                            ),
                             Square(),
                         )
                     )
@@ -375,7 +430,9 @@ An overview of animations.
             class CreateScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        Create(Circle(radius=2))
+                        Create(
+                            Circle(radius=2),
+                        )
                     )
 
     .. grid-item-card:: CyclicReplace
@@ -412,7 +469,10 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         DrawBorderThenFill(
-                            Square(side_length=4, fill_opacity=1),
+                            Square(
+                                side_length=4,
+                                fill_opacity=1,
+                            ),
                         )
                     )
 
@@ -506,8 +566,14 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         FadeTransformPieces(
-                            VGroup(Square(), Circle()).arrange(RIGHT),
-                            VGroup(Triangle(), Star()).arrange(RIGHT),
+                            VGroup(
+                                Square(),
+                                Circle(),
+                            ).arrange(RIGHT),
+                            VGroup(
+                                Triangle(),
+                                Star(),
+                            ).arrange(RIGHT),
                         )
                     )
 
@@ -563,7 +629,12 @@ An overview of animations.
             class GrowArrowScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        GrowArrow(Arrow(2 * LEFT, 2 * RIGHT))
+                        GrowArrow(
+                            Arrow(
+                                2 * LEFT,
+                                2 * RIGHT,
+                            ),
+                        )
                     )
 
     .. grid-item-card:: GrowFromCenter
@@ -579,7 +650,9 @@ An overview of animations.
             class GrowFromCenterScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        GrowFromCenter(Square())
+                        GrowFromCenter(
+                            Square(),
+                        )
                     )
 
     .. grid-item-card:: GrowFromEdge
@@ -634,7 +707,9 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         Homotopy(
-                            lambda x, y, z, t: (x + t * y, y, z),
+                            lambda x, y, z, t: (
+                                (x + t * y, y, z)
+                            ),
                             Square(),
                         )
                     )
@@ -652,7 +727,12 @@ An overview of animations.
             class IndicateScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        Indicate(Text("Hello", font_size=144))
+                        Indicate(
+                            Text(
+                                "Hello",
+                                font_size=144,
+                            ),
+                        )
                     )
 
     .. grid-item-card:: LaggedStart
@@ -669,7 +749,12 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         LaggedStart(
-                            *(GrowFromCenter(Square().shift(x * RIGHT)) for x in (-3, 0, 3)),
+                            *(
+                                GrowFromCenter(
+                                    Square().shift(x * RIGHT),
+                                )
+                                for x in (-3, 0, 3)
+                            ),
                             lag_ratio=0.5,
                         )
                     )
@@ -689,7 +774,9 @@ An overview of animations.
                     self.play(
                         LaggedStartMap(
                             FadeIn,
-                            VGroup(*(Square() for _ in range(4))).arrange(RIGHT),
+                            VGroup(
+                                Square() for _ in range(4)
+                            ).arrange(RIGHT),
                             lag_ratio=0.5,
                         )
                     )
@@ -710,7 +797,10 @@ An overview of animations.
                     dot = Dot().next_to(square, UP)
                     self.play(
                         square.animate.shift(2 * RIGHT),
-                        MaintainPositionRelativeTo(dot, square),
+                        MaintainPositionRelativeTo(
+                            dot,
+                            square,
+                        ),
                     )
 
     .. grid-item-card:: MoveAlongPath
@@ -750,7 +840,9 @@ An overview of animations.
                     square.generate_target()
                     square.target.shift(2 * RIGHT).set_color(RED)
                     self.play(
-                        MoveToTarget(square)
+                        MoveToTarget(
+                            square,
+                        )
                     )
 
     .. grid-item-card:: PhaseFlow
@@ -767,7 +859,9 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         PhaseFlow(
-                            lambda point: np.array([-point[1], point[0], 0]),
+                            lambda point: (
+                                np.array([-point[1], point[0], 0])
+                            ),
                             Square().shift(2 * RIGHT),
                         )
                     )
@@ -785,7 +879,12 @@ An overview of animations.
             class RemoveTextLetterByLetterScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        RemoveTextLetterByLetter(Text("Hello", font_size=144))
+                        RemoveTextLetterByLetter(
+                            Text(
+                                "Hello",
+                                font_size=144,
+                            ),
+                        )
                     )
 
     .. grid-item-card:: ReplacementTransform
@@ -824,7 +923,9 @@ An overview of animations.
                     square.shift(2 * RIGHT).set_color(RED)
                     self.add(square)
                     self.play(
-                        Restore(square)
+                        Restore(
+                            square,
+                        )
                     )
 
     .. grid-item-card:: Rotate
@@ -898,7 +999,12 @@ An overview of animations.
             class ShowIncreasingSubsetsScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        ShowIncreasingSubsets(Text("Hello", font_size=144))
+                        ShowIncreasingSubsets(
+                            Text(
+                                "Hello",
+                                font_size=144,
+                            )
+                        )
                     )
 
     .. grid-item-card:: ShowPassingFlash
@@ -915,7 +1021,10 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         ShowPassingFlash(
-                            Circle(radius=2, color=YELLOW),
+                            Circle(
+                                radius=2,
+                                color=YELLOW,
+                            ),
                             time_width=0.5,
                         )
                     )
@@ -934,7 +1043,10 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         ShowPassingFlashWithThinningStrokeWidth(
-                            Circle(radius=2, color=YELLOW),
+                            Circle(
+                                radius=2,
+                                color=YELLOW,
+                            ),
                             time_width=0.5,
                         )
                     )
@@ -952,7 +1064,12 @@ An overview of animations.
             class ShowSubmobjectsOneByOneScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        ShowSubmobjectsOneByOne(Text("Hello", font_size=144))
+                        ShowSubmobjectsOneByOne(
+                            Text(
+                                "Hello",
+                                font_size=144,
+                            ),
+                        )
                     )
 
     .. grid-item-card:: ShrinkToCenter
@@ -968,7 +1085,9 @@ An overview of animations.
             class ShrinkToCenterScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        ShrinkToCenter(Square())
+                        ShrinkToCenter(
+                            Square(),
+                        )
                     )
 
     .. grid-item-card:: SpinInFromNothing
@@ -984,7 +1103,9 @@ An overview of animations.
             class SpinInFromNothingScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        SpinInFromNothing(Square())
+                        SpinInFromNothing(
+                            Square(),
+                        )
                     )
 
     .. grid-item-card:: SpiralIn
@@ -1001,7 +1122,11 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         SpiralIn(
-                            VGroup(Square(), Circle(), Triangle()).arrange(RIGHT),
+                            VGroup(
+                                Square(),
+                                Circle(),
+                                Triangle(),
+                            ).arrange(RIGHT),
                         )
                     )
 
@@ -1019,7 +1144,10 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         Succession(
-                            *(GrowFromCenter(Square().shift(x * RIGHT)) for x in (-3, 0, 3)),
+                            GrowFromCenter(
+                                Square().shift(x * RIGHT),
+                            )
+                            for x in (-3, 0, 3)
                         )
                     )
 
@@ -1115,8 +1243,14 @@ An overview of animations.
                 def construct(self) -> None:
                     self.play(
                         TransformMatchingTex(
-                            MathTex("a", "+", "b", font_size=144),
-                            MathTex("b", "+", "a", font_size=144),
+                            MathTex(
+                                "a", "+", "b",
+                                font_size=144,
+                            ),
+                            MathTex(
+                                "b", "+", "a",
+                                font_size=144,
+                            ),
                         )
                     )
 
@@ -1133,9 +1267,7 @@ An overview of animations.
             class TypeWithCursorScene(Scene):
                 def construct(self) -> None:
                     text = Text("Hello", font_size=144)
-                    cursor = Rectangle(
-                        height=1.5, width=0.1, fill_opacity=1, color=WHITE
-                    ).move_to(text[0])
+                    cursor = Rectangle(height=1.5, width=0.1, fill_opacity=1, color=WHITE).move_to(text[0])
                     self.play(
                         TypeWithCursor(
                             text,
@@ -1156,7 +1288,9 @@ An overview of animations.
             class UncreateScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        Uncreate(Circle(radius=2))
+                        Uncreate(
+                            Circle(radius=2),
+                        )
                     )
 
     .. grid-item-card:: UntypeWithCursor
@@ -1172,9 +1306,7 @@ An overview of animations.
             class UntypeWithCursorScene(Scene):
                 def construct(self) -> None:
                     text = Text("Hello", font_size=144)
-                    cursor = Rectangle(
-                        height=1.5, width=0.1, fill_opacity=1, color=WHITE
-                    ).move_to(text[-1])
+                    cursor = Rectangle(height=1.5, width=0.1, fill_opacity=1, color=WHITE).move_to(text[-1])
                     self.add(text)
                     self.play(
                         UntypeWithCursor(
@@ -1196,7 +1328,12 @@ An overview of animations.
             class UnwriteScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        Unwrite(Text("Hello", font_size=144))
+                        Unwrite(
+                            Text(
+                                "Hello",
+                                font_size=144,
+                            ),
+                        )
                     )
 
     .. grid-item-card:: UpdateFromAlphaFunc
@@ -1214,7 +1351,13 @@ An overview of animations.
                     self.play(
                         UpdateFromAlphaFunc(
                             Square(),
-                            lambda mobject, alpha: mobject.set_fill(RED, opacity=alpha),
+                            lambda mobject, alpha: (
+                                mobject
+                                .set_fill(
+                                    RED,
+                                    opacity=alpha,
+                                )
+                            ),
                         )
                     )
 
@@ -1234,7 +1377,12 @@ An overview of animations.
                     dot = Dot()
                     self.play(
                         square.animate.shift(2 * RIGHT),
-                        UpdateFromFunc(dot, lambda mobject: mobject.move_to(square)),
+                        UpdateFromFunc(
+                            dot,
+                            lambda mobject: (
+                                mobject.move_to(square)
+                            ),
+                        ),
                     )
 
     .. grid-item-card:: Wait
@@ -1270,7 +1418,12 @@ An overview of animations.
             class WiggleScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        Wiggle(Text("Hello", font_size=144))
+                        Wiggle(
+                            Text(
+                                "Hello",
+                                font_size=144,
+                            ),
+                        )
                     )
 
     .. grid-item-card:: Write
@@ -1286,5 +1439,10 @@ An overview of animations.
             class WriteScene(Scene):
                 def construct(self) -> None:
                     self.play(
-                        Write(Text("Hello", font_size=144))
+                        Write(
+                            Text(
+                                "Hello",
+                                font_size=144,
+                            ),
+                        )
                     )
