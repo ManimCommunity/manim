@@ -340,19 +340,17 @@ An overview of animations.
 
         .. manim:: CircumscribeScene
             :no_autoplay:
-            :hide_levels: 3
+            :hide_levels: 2
             :title: None
             :ref_classes: Circumscribe
 
             class CircumscribeScene(Scene):
                 def construct(self) -> None:
-                    self.add(Text("Hello", font_size=144))
+                    text = Text("Hello", font_size=144)
+                    self.add(text)
                     self.play(
                         Circumscribe(
-                            Text(
-                                "Hello",
-                                font_size=144,
-                            )
+                            text,
                         )
                     )
 
