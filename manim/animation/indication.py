@@ -76,7 +76,7 @@ class FocusOn(Transform):
     Parameters
     ----------
     focus_point
-        The point at which to shrink the spotlight. If it is a :class:`.~Mobject` its center will be used.
+        The point at which to shrink the spotlight. If it is a :class:`~.Mobject` its center will be used.
     opacity
         The opacity of the spotlight.
     color
@@ -175,7 +175,7 @@ class Flash(AnimationGroup):
     Parameters
     ----------
     point
-        The center of the flash lines. If it is a :class:`.~Mobject` its center will be used.
+        The center of the flash lines. If it is a :class:`~.Mobject` its center will be used.
     line_length
         The length of the flash lines.
     num_lines
@@ -187,7 +187,7 @@ class Flash(AnimationGroup):
     color
         The color of the flash lines.
     time_width
-        The time width used for the flash lines. See :class:`.~ShowPassingFlash` for more details.
+        The time width used for the flash lines. See :class:`~.ShowPassingFlash` for more details.
     run_time
         The duration of the animation.
     kwargs

@@ -181,7 +181,7 @@ class Polygram(VMobject):
 
 
         .. seealso::
-            :class:`.~RoundedRectangle`
+            :class:`~.RoundedRectangle`
 
         .. note::
             If `radius` is supplied as a single value, then the same radius
