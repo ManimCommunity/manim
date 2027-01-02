@@ -908,7 +908,7 @@ An overview of animations.
 
         .. manim:: RestoreScene
             :no_autoplay:
-            :hide_levels: 3
+            :hide_levels: 2
             :title: None
             :ref_classes: Restore
 
