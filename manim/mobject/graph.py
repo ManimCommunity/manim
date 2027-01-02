@@ -1398,10 +1398,10 @@ class Graph(GenericGraph):
                                "spectral", "spiral"]
                 graphs = [Graph(vertices, edges, layout=lt).scale(0.5)
                           for lt in autolayouts]
-                r1 = VGroup(*graphs[:3]).arrange()
-                r2 = VGroup(*graphs[3:6]).arrange()
-                r3 = VGroup(*graphs[6:]).arrange()
-                self.add(VGroup(r1, r2, r3).arrange(direction=DOWN))
+                r1 = Group(*graphs[:3]).arrange()
+                r2 = Group(*graphs[3:6]).arrange()
+                r3 = Group(*graphs[6:]).arrange()
+                self.add(Group(r1, r2, r3).arrange(direction=DOWN))
 
     Vertices can also be positioned manually:
 
