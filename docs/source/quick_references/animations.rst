@@ -826,7 +826,7 @@ An overview of animations.
 
         .. manim:: MoveToTargetScene
             :no_autoplay:
-            :hide_levels: 3
+            :hide_levels: 2
             :title: None
             :ref_classes: MoveToTarget
 
