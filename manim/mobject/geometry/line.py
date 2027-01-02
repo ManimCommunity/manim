@@ -818,8 +818,8 @@ class DoubleArrow(Arrow):
 
 
     .. seealso::
-        :class:`.~ArrowTip`
-        :class:`.~CurvedDoubleArrow`
+        :class:`~.ArrowTip`
+        :class:`~.CurvedDoubleArrow`
 
     Examples
     --------
